@@ -348,6 +348,11 @@ export class GameEngine {
       wheelieVel: 0,
       suspensionOffset: 0,
       suspensionVel: 0,
+      frontComp: 0,
+      frontCompVel: 0,
+      rearComp: 0,
+      rearCompVel: 0,
+      pitchAngle: 0,
       wheelSpin: 0,
       isDrifting: false,
       driftIntensity: 0,
@@ -843,6 +848,41 @@ export class GameEngine {
     this.notify('Motosiklet en yakın güvenli yola çıkarıldı.', 'info');
   }
 
+  public resetRunState(): void {
+    this.missions.cancelMission();
+    this.ai.wantedStars = 0;
+    this.bikeState.x = -2.6;
+    this.bikeState.z = -14;
+    this.bikeState.y = groundHeightAt(-2.6, -14);
+    this.bikeState.vx = 0;
+    this.bikeState.vy = 0;
+    this.bikeState.vz = 0;
+    this.bikeState.speed = 0;
+    this.bikeState.rotY = 0;
+    this.bikeState.steerAngle = 0;
+    this.bikeState.leanAngle = 0;
+    this.bikeState.wheelieAngle = 0;
+    this.bikeState.wheelieVel = 0;
+    this.bikeState.suspensionOffset = 0;
+    this.bikeState.suspensionVel = 0;
+    this.bikeState.frontComp = 0;
+    this.bikeState.frontCompVel = 0;
+    this.bikeState.rearComp = 0;
+    this.bikeState.rearCompVel = 0;
+    this.bikeState.pitchAngle = 0;
+    this.bikeState.isDrifting = false;
+    this.bikeState.driftIntensity = 0;
+    this.bikeState.tippedOver = false;
+    this.bikeState.tipTimer = 0;
+    this.bikeState.cleanRideAccumM = 0;
+    if (!this.playerState.onBike) {
+      this.mountBike();
+    }
+    this.cameraManualOffset = 0;
+    this.freeCamYaw = 0;
+    this.cameraYaw = 0;
+  }
+
   private mountBike(): void {
     this.playerState.onBike = true;
     this.scene.remove(this.playerRig.root);
@@ -1315,7 +1355,8 @@ export class GameEngine {
       this.saveData.settings.steeringSensitivity,
       dt,
       weatherGripMult,
-      this.bikeRig.wheelRadius
+      this.bikeRig.wheelRadius,
+      this.saveData.settings.suspensionMode
     );
 
     if (this.playerState.onBike) {
@@ -1377,11 +1418,13 @@ export class GameEngine {
     }
 
     if (bikeEvents.crashed) {
-      this.cameraShake = Math.min(0.65, bikeEvents.impactSpeed * 0.025);
+      if (this.saveData.settings.cameraShake) {
+        this.cameraShake = Math.min(0.65, bikeEvents.impactSpeed * 0.025);
+      }
       this.audio.playCrash(Math.min(1, bikeEvents.impactSpeed / 22));
     }
 
-    // Traffic, Pedestrians & Police
+    // Pedestrians
     this.ai.update(
       dt,
       this.bikeState,
@@ -1389,7 +1432,9 @@ export class GameEngine {
       isNight,
       nsGreen,
       (impactSpeed) => {
-        this.cameraShake = Math.min(0.7, impactSpeed * 0.03);
+        if (this.saveData.settings.cameraShake) {
+          this.cameraShake = Math.min(0.7, impactSpeed * 0.03);
+        }
         this.audio.playCrash(0.85);
         this.bikeState.cleanRideAccumM = 0;
         const hp = this.saveData.bikeHealthById[bikeId] ?? 100;
@@ -1397,14 +1442,7 @@ export class GameEngine {
         this.saveDirty = true;
       },
       () => {
-        const fine = Math.min(this.saveData.money, 250);
-        this.saveData = { ...this.saveData, money: this.saveData.money - fine };
-        this.onSaveChange(this.saveData);
-        this.persistSave(this.saveData);
-        this.bikeState.vx = 0;
-        this.bikeState.vz = 0;
-        this.bikeState.speed = 0;
-        this.notify(`Polis yakaladı! ${fine} ₺ trafik cezası kesildi.`, 'error');
+        // No car-based police chase; speed traps issue direct radar warnings
       }
     );
 
@@ -1457,7 +1495,7 @@ export class GameEngine {
             this.notify(`${trap.name}: ${currentKmh} km/s! (+${bonus} ₺ · +35 XP)`, 'success');
           } else if (currentKmh > trap.limitKmh + 25) {
             this.ai.addWantedHeat(1, px, pz);
-            this.notify(`${trap.name}: ${currentKmh} km/s (Limit ${trap.limitKmh}) — Polis uyarısı!`, 'warn');
+            this.notify(`${trap.name}: ${currentKmh} km/s (Limit ${trap.limitKmh}) — Radara yakalandın!`, 'warn');
           } else {
             const bonus = 140;
             const xpRes = applyXpGain({ ...this.saveData, money: this.saveData.money + bonus }, 25);
@@ -1752,9 +1790,10 @@ export class GameEngine {
       this.bikeRig.chassisGroup.rotation.x = 0;
     } else {
       this.bikeRig.chassisGroup.rotation.z = this.bikeState.leanAngle;
-      this.bikeRig.chassisGroup.rotation.x = -this.bikeState.wheelieAngle;
+      this.bikeRig.chassisGroup.rotation.x = this.bikeState.pitchAngle - this.bikeState.wheelieAngle;
     }
 
+    this.bikeRig.updateSuspension(this.bikeState.frontComp, this.bikeState.rearComp);
     this.bikeRig.forkGroup.rotation.y = this.bikeState.steerAngle;
     this.bikeRig.frontWheel.rotation.x = this.bikeState.wheelSpin;
     this.bikeRig.rearWheel.rotation.x = this.bikeState.wheelSpin;
@@ -1872,10 +1911,11 @@ export class GameEngine {
     const groundUnderCam = groundHeightAt(finalX, finalZ);
     const idealY = Math.max(groundUnderCam + 0.55, focusY + camHeight * Math.max(0.5, safeFrac));
 
+    const shakeAmt = this.saveData.settings.cameraShake ? this.cameraShake : 0;
     _camDesiredPos.set(
-      finalX + (Math.random() - 0.5) * this.cameraShake,
-      idealY + (Math.random() - 0.5) * this.cameraShake,
-      finalZ + (Math.random() - 0.5) * this.cameraShake
+      finalX + (Math.random() - 0.5) * shakeAmt,
+      idealY + (Math.random() - 0.5) * shakeAmt,
+      finalZ + (Math.random() - 0.5) * shakeAmt
     );
 
     const posFollow = this.camDragPointerId !== null ? 22 : 12;

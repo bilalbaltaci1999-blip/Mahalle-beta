@@ -24,6 +24,7 @@ import { GarageTheme, SaveData } from '../game/types';
 
 interface ProgressionModalProps {
   saveData: SaveData;
+  initialTab?: TabKey;
   onClose: () => void;
   onClaimDailyReward: () => void;
   onClaimDailyTask: (taskId: string) => void;
@@ -36,6 +37,7 @@ type TabKey = 'daily' | 'profile' | 'themes';
 
 export const ProgressionModal: React.FC<ProgressionModalProps> = ({
   saveData,
+  initialTab = 'daily',
   onClose,
   onClaimDailyReward,
   onClaimDailyTask,
@@ -43,7 +45,7 @@ export const ProgressionModal: React.FC<ProgressionModalProps> = ({
   onUpdatePlayerName,
   onSelectOrBuyGarageTheme,
 }) => {
-  const [tab, setTab] = useState<TabKey>('daily');
+  const [tab, setTab] = useState<TabKey>(initialTab);
   const [nameDraft, setNameDraft] = useState(saveData.playerName);
   const [msg, setMsg] = useState<string | null>(null);
 

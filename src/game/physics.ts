@@ -1,4 +1,4 @@
-import { AABB, BikeMods, InputState, MotorcycleSpec } from './types';
+import { AABB, BikeMods, InputState, MotorcycleSpec, SuspensionMode } from './types';
 import { WORLD_HALF_SIZE } from './config';
 import { getSurfaceType, groundHeightAt } from './world';
 
@@ -30,6 +30,11 @@ export interface BikePhysicsState {
   wheelieVel: number;
   suspensionOffset: number;
   suspensionVel: number;
+  frontComp: number; // +m = front telescopic fork compressed
+  frontCompVel: number;
+  rearComp: number; // +m = rear shock absorber compressed
+  rearCompVel: number;
+  pitchAngle: number; // rad (+ = brake nose-dive, - = throttle squat)
   wheelSpin: number;
   isDrifting: boolean;
   driftIntensity: number;
@@ -266,7 +271,8 @@ export function stepMotorcyclePhysics(
   sensitivity: number,
   dt: number,
   weatherGripMult = 1.0,
-  wheelRadius = 0.3
+  wheelRadius = 0.3,
+  suspensionMode: SuspensionMode = 'balanced'
 ): PhysicsStepEvents {
   const initialSurface = getSurfaceType(bike.x, bike.z);
   const events: PhysicsStepEvents = {
@@ -479,15 +485,23 @@ export function stepMotorcyclePhysics(
     }
   }
 
-  // Terrain height & suspension reaction (ramps & speed bumps!)
+  // Terrain height & suspension reaction (ramps, curbs & speed bumps!)
   const prevGroundH = groundHeightAt(prevX, prevZ);
   const gh = groundHeightAt(bike.x, bike.z);
   const slopeUp = gh - prevGroundH;
 
-  if (bike.grounded && slopeUp > 0.04 && Math.abs(fwdVel) > 5) {
-    // Launch off ramp or pop over speed bump
+  const suspModeStiffness =
+    suspensionMode === 'soft' ? 0.72 : suspensionMode === 'sport' ? 1.38 : 1.0;
+  const suspModeDamping =
+    suspensionMode === 'soft' ? 0.76 : suspensionMode === 'sport' ? 1.28 : 1.0;
+
+  if (bike.grounded && slopeUp > 0.035 && Math.abs(fwdVel) > 4.5) {
+    // Launch off ramp or pop over speed bump / curb
     bike.vy = Math.max(bike.vy, (slopeUp / Math.max(0.008, dt)) * 0.55);
-    bike.suspensionOffset -= Math.min(0.14, slopeUp * 0.7);
+    const bumpKick = Math.min(0.065, slopeUp * 0.45);
+    bike.frontCompVel += bumpKick * 12;
+    bike.rearCompVel += bumpKick * 9;
+    bike.suspensionOffset -= Math.min(0.11, slopeUp * 0.55);
   }
 
   bike.vy -= 19.5 * dt;
@@ -495,8 +509,10 @@ export function stepMotorcyclePhysics(
 
   if (bike.y <= gh) {
     const landingImpact = -bike.vy;
-    if (!bike.grounded && landingImpact > 2.5) {
-      bike.suspensionVel -= landingImpact * 0.45;
+    if (!bike.grounded && landingImpact > 2.2) {
+      bike.suspensionVel -= landingImpact * 0.42;
+      bike.frontCompVel += landingImpact * 0.34;
+      bike.rearCompVel += landingImpact * 0.38;
     }
     bike.y = gh;
     bike.vy = 0;
@@ -505,13 +521,60 @@ export function stepMotorcyclePhysics(
     bike.grounded = false;
   }
 
-  // Spring-damper suspension
-  const k = 95 * spec.suspensionStiffness * suspMult;
-  const c = 14;
+  // Independent Front Telescopic Fork & Rear Amortisör (Shock Absorber) Dynamics
+  const absFwd = Math.abs(fwdVel);
+  const isBrakingFwd = playerOnBike && input.brake && fwdVel > 1.8 && bike.grounded;
+  const isAccelFwd = playerOnBike && input.throttle && bike.grounded && absFwd < maxFwdSpeed * 0.96;
+
+  // Dynamic weight transfer targets
+  const brakeDiveTarget = isBrakingFwd ? Math.min(0.068, (fwdVel / 22) * 0.062) : 0;
+  const accelSquatTarget = isAccelFwd ? Math.min(0.052, (1 - absFwd / Math.max(12, maxFwdSpeed)) * 0.048 + 0.012) : 0;
+  const wheelieRearSquat = bike.wheelieAngle > 0.04 ? Math.min(0.058, bike.wheelieAngle * 0.085) : 0;
+  const wheelieFrontExtend = bike.wheelieAngle > 0.04 ? -Math.min(0.035, bike.wheelieAngle * 0.05) : 0;
+
+  // Subtle surface ripple (cobblestone / dirt / off-road excites shocks naturally)
+  const rippleAmp =
+    !bike.grounded || absFwd < 1.5
+      ? 0
+      : surface === 'offroad'
+      ? 0.016
+      : surface === 'dirt'
+      ? 0.009
+      : 0.0025;
+  const ripplePhase = bike.wheelSpin * 1.45;
+  const frontRipple = Math.sin(ripplePhase) * rippleAmp;
+  const rearRipple = Math.sin(ripplePhase - 1.35) * rippleAmp;
+
+  const frontTarget = brakeDiveTarget + wheelieFrontExtend - accelSquatTarget * 0.3 + frontRipple;
+  const rearTarget = accelSquatTarget + wheelieRearSquat - brakeDiveTarget * 0.32 + rearRipple;
+
+  const kFront = 110 * spec.suspensionStiffness * suspMult * suspModeStiffness;
+  const cFront = 15.5 * suspModeDamping;
+  const kRear = 98 * spec.suspensionStiffness * suspMult * suspModeStiffness;
+  const cRear = 14.2 * suspModeDamping;
+
+  const fForce = -kFront * (bike.frontComp - frontTarget) - cFront * bike.frontCompVel;
+  bike.frontCompVel += fForce * dt;
+  bike.frontComp += bike.frontCompVel * dt;
+  bike.frontComp = Math.max(-0.04, Math.min(0.095, bike.frontComp));
+
+  const rForce = -kRear * (bike.rearComp - rearTarget) - cRear * bike.rearCompVel;
+  bike.rearCompVel += rForce * dt;
+  bike.rearComp += bike.rearCompVel * dt;
+  bike.rearComp = Math.max(-0.032, Math.min(0.085, bike.rearComp));
+
+  // Derive overall chassis vertical travel & pitch from front/rear shock travel
+  const avgShockDrop = (bike.frontComp + bike.rearComp) * 0.5;
+  const targetPitch = (bike.frontComp - bike.rearComp) * 0.85;
+  bike.pitchAngle += (targetPitch - bike.pitchAngle) * Math.min(1, dt * 18);
+
+  // Spring-damper main chassis bounce (landing / vertical shock)
+  const k = 95 * spec.suspensionStiffness * suspMult * suspModeStiffness;
+  const c = 14 * suspModeDamping;
   const suspForce = -k * bike.suspensionOffset - c * bike.suspensionVel;
   bike.suspensionVel += suspForce * dt;
   bike.suspensionOffset += bike.suspensionVel * dt;
-  bike.suspensionOffset = Math.max(-0.14, Math.min(0.14, bike.suspensionOffset));
+  bike.suspensionOffset = Math.max(-0.12, Math.min(0.1, bike.suspensionOffset - avgShockDrop * 0.04));
 
   // Wheel rotation scaled accurately by tire radius
   bike.wheelSpin += (fwdVel / Math.max(0.22, wheelRadius)) * dt;

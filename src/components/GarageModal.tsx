@@ -10,6 +10,7 @@ import { BikeMods, SaveData } from '../game/types';
 
 interface GarageModalProps {
   saveData: SaveData;
+  initialTab?: 'bikes' | 'mod';
   onClose: () => void;
   onStartPreview: (bikeId: string, mods: BikeMods) => void;
   onUpdatePreview: (bikeId: string, mods: BikeMods) => void;
@@ -20,6 +21,7 @@ interface GarageModalProps {
 
 export const GarageModal: React.FC<GarageModalProps> = ({
   saveData,
+  initialTab = 'bikes',
   onClose,
   onStartPreview,
   onUpdatePreview,
@@ -27,7 +29,7 @@ export const GarageModal: React.FC<GarageModalProps> = ({
   onBuyBike,
   onApplyModsPurchase,
 }) => {
-  const [tab, setTab] = useState<'bikes' | 'mod'>('bikes');
+  const [tab, setTab] = useState<'bikes' | 'mod'>(initialTab);
   const [selectedBikeId, setSelectedBikeId] = useState(saveData.activeBikeId);
   const [confirmBikeId, setConfirmBikeId] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);

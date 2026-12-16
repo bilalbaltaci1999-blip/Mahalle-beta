@@ -376,6 +376,13 @@ export function validateSaveData(raw: unknown): SaveData {
           ? rawSettings.graphicsQuality
           : 'medium',
       steeringSensitivity: clampNumber(rawSettings.steeringSensitivity, 0.5, 1.8, 1.0),
+      suspensionMode:
+        rawSettings.suspensionMode === 'soft' || rawSettings.suspensionMode === 'sport'
+          ? rawSettings.suspensionMode
+          : 'balanced',
+      cameraShake: rawSettings.cameraShake !== false,
+      steeringControlStyle:
+        rawSettings.steeringControlStyle === 'joystick' ? 'joystick' : 'buttons',
     },
   };
 }

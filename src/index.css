@@ -50,3 +50,150 @@
 .safe-right {
   padding-right: max(env(safe-area-inset-right, 0px), 12px);
 }
+
+@keyframes splashGlow {
+  0% {
+    opacity: 0;
+    transform: scale(0.75);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+  100% {
+    opacity: 0.7;
+    transform: scale(1);
+  }
+}
+
+@keyframes splashMarkIn {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.86);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes splashHexDraw {
+  0% {
+    stroke-dashoffset: 180;
+    opacity: 0.2;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+@keyframes splashStrokeDraw {
+  0% {
+    stroke-dashoffset: 110;
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+@keyframes splashSubIn {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes splashTitleIn {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes splashSheen {
+  0% {
+    transform: translateX(0) skewX(-22deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(460%) skewX(-22deg);
+    opacity: 0;
+  }
+}
+
+@keyframes splashLineIn {
+  0% {
+    opacity: 0;
+    transform: scaleX(0);
+  }
+  100% {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+}
+
+.splash-glow {
+  animation: splashGlow 1.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.splash-mark {
+  animation: splashMarkIn 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.splash-hex {
+  stroke-dasharray: 180;
+  animation: splashHexDraw 0.65s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.splash-stroke {
+  stroke-dasharray: 110;
+  animation: splashStrokeDraw 0.65s cubic-bezier(0.16, 1, 0.3, 1) 0.08s both;
+}
+
+.splash-sub {
+  animation: splashSubIn 0.45s cubic-bezier(0.16, 1, 0.3, 1) 0.1s both;
+}
+
+.splash-title {
+  animation: splashTitleIn 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.18s both;
+}
+
+.splash-sheen {
+  animation: splashSheen 0.9s ease-in-out 0.45s both;
+}
+
+.splash-line {
+  animation: splashLineIn 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.28s both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .splash-glow,
+  .splash-mark,
+  .splash-hex,
+  .splash-stroke,
+  .splash-sub,
+  .splash-title,
+  .splash-sheen,
+  .splash-line {
+    animation-duration: 0.2s;
+    animation-delay: 0s;
+  }
+}
+

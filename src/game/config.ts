@@ -247,6 +247,9 @@ export const DEFAULT_SETTINGS: GameSettings = {
   weatherMode: 'auto',
   graphicsQuality: 'medium',
   steeringSensitivity: 1.0,
+  suspensionMode: 'balanced',
+  cameraShake: true,
+  steeringControlStyle: 'buttons',
 };
 
 export const MISSIONS: MissionObjective[] = [

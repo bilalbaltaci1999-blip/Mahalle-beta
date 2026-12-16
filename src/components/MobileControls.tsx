@@ -6,7 +6,7 @@ import {
   Volume2,
   Zap,
 } from 'lucide-react';
-import { InputState } from '../game/types';
+import { InputState, SteeringControlStyle } from '../game/types';
 
 interface MobileControlsProps {
   onBike: boolean;
@@ -14,6 +14,7 @@ interface MobileControlsProps {
   headlightOn: boolean;
   hasInteraction: boolean;
   interactionLabel: string;
+  steeringControlStyle?: SteeringControlStyle;
   onTouchInput: (partial: Partial<InputState>) => void;
   onAction: (action: 'horn' | 'interact' | 'mount' | 'headlight' | 'camera') => void;
 }
@@ -82,6 +83,7 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
   headlightOn,
   hasInteraction,
   interactionLabel,
+  steeringControlStyle = 'buttons',
   onTouchInput,
   onAction,
 }) => {
@@ -168,9 +170,9 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
 
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 flex items-end justify-between px-4 pb-4 safe-bottom safe-left safe-right">
-      {/* Bottom-Left: Left/Right Steer Capsule on Bike OR 360° Joystick on Foot */}
+      {/* Bottom-Left: Left/Right Steer Capsule on Bike OR 360° Joystick */}
       <div className="pointer-events-auto flex flex-col items-start">
-        {onBike ? (
+        {onBike && steeringControlStyle === 'buttons' ? (
           <div
             ref={steerBarRef}
             aria-label="Motosiklet Yönlendirme"

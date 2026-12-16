@@ -81,6 +81,8 @@ export type TimeOfDayMode = 'auto' | 'day' | 'evening' | 'night';
 export type WeatherMode = 'auto' | 'clear' | 'cloudy' | 'rain';
 export type GraphicsQuality = 'low' | 'medium' | 'high';
 export type GarageTheme = 'classic' | 'modern' | 'industrial';
+export type SuspensionMode = 'soft' | 'balanced' | 'sport';
+export type SteeringControlStyle = 'buttons' | 'joystick';
 
 export interface GameSettings {
   masterVolume: number;
@@ -92,6 +94,9 @@ export interface GameSettings {
   weatherMode: WeatherMode;
   graphicsQuality: GraphicsQuality;
   steeringSensitivity: number;
+  suspensionMode: SuspensionMode;
+  cameraShake: boolean;
+  steeringControlStyle: SteeringControlStyle;
 }
 
 export interface MissionObjective {

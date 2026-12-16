@@ -484,196 +484,303 @@ export const MissionsModal: React.FC<{
   );
 };
 
+type SettingsTab = 'audio' | 'ride' | 'world';
+
 export const SettingsModal: React.FC<{
   settings: GameSettings;
   onClose: () => void;
   onChange: (next: GameSettings) => void;
   onResetSave: () => void;
 }> = ({ settings, onClose, onChange, onResetSave }) => {
+  const [tab, setTab] = useState<SettingsTab>('ride');
   const [confirmReset, setConfirmReset] = useState(false);
+
+  const renderSegmented = <T extends string>(
+    label: string,
+    value: T,
+    options: Array<{ value: T; title: string; hint?: string }>,
+    onSelect: (v: T) => void
+  ) => (
+    <div className="space-y-1.5">
+      <div className="text-xs font-semibold text-slate-200">{label}</div>
+      <div
+        className={`grid gap-2 ${
+          options.length === 2
+            ? 'grid-cols-2'
+            : options.length === 3
+            ? 'grid-cols-3'
+            : 'grid-cols-2 sm:grid-cols-4'
+        }`}
+      >
+        {options.map((opt) => {
+          const active = value === opt.value;
+          return (
+            <button
+              key={opt.value}
+              type="button"
+              onClick={() => onSelect(opt.value)}
+              className={`min-h-[42px] rounded-xl border px-3 py-2 text-left transition-colors ${
+                active
+                  ? 'border-amber-400 bg-amber-500/15 text-amber-200'
+                  : 'border-white/10 bg-slate-900/70 text-slate-300 hover:bg-slate-800/80'
+              }`}
+            >
+              <div className="text-xs font-bold leading-tight">{opt.title}</div>
+              {opt.hint && (
+                <div className="mt-0.5 text-[10px] text-slate-400 leading-tight">{opt.hint}</div>
+              )}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+
+  const renderToggle = (label: string, sublabel: string, checked: boolean, onToggle: () => void) => (
+    <button
+      type="button"
+      onClick={onToggle}
+      className="flex w-full min-h-[48px] items-center justify-between gap-3 rounded-xl border border-white/10 bg-slate-900/60 px-3.5 py-2.5 text-left hover:bg-slate-800/70"
+    >
+      <div>
+        <div className="text-xs font-semibold text-white">{label}</div>
+        <div className="text-[11px] text-slate-400">{sublabel}</div>
+      </div>
+      <span
+        className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
+          checked ? 'bg-amber-500' : 'bg-slate-700'
+        }`}
+      >
+        <span
+          className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+            checked ? 'translate-x-6' : 'translate-x-1'
+          }`}
+        />
+      </span>
+    </button>
+  );
+
+  const renderSlider = (
+    label: string,
+    displayValue: string,
+    value: number,
+    min: number,
+    max: number,
+    step: number,
+    onSlide: (v: number) => void
+  ) => (
+    <div className="rounded-xl border border-white/10 bg-slate-900/60 p-3.5 space-y-2">
+      <div className="flex items-center justify-between text-xs">
+        <span className="font-semibold text-slate-200">{label}</span>
+        <span className="font-mono-num font-bold text-amber-300">{displayValue}</span>
+      </div>
+      <input
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onChange={(e) => onSlide(Number(e.target.value))}
+        className="w-full h-2 cursor-pointer accent-amber-500"
+      />
+    </div>
+  );
 
   return (
     <ModalFrame title="AYARLAR" onClose={onClose}>
-      <div className="space-y-4 text-xs">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="space-y-3 rounded-xl border border-white/10 bg-slate-900/50 p-3.5">
-            <div className="font-semibold text-white">Ses Ayarları</div>
-
-            <label className="flex items-center justify-between text-slate-300">
-              <span>Tüm Sesleri Kapat</span>
-              <input
-                type="checkbox"
-                checked={settings.muted}
-                onChange={(e) => onChange({ ...settings, muted: e.target.checked })}
-                className="accent-amber-500 h-4 w-4"
-              />
-            </label>
-
-            <div>
-              <div className="flex justify-between text-slate-300 mb-1">
-                <span>Ana Ses</span>
-                <span className="font-mono-num">{Math.round(settings.masterVolume * 100)}%</span>
-              </div>
-              <input
-                type="range"
-                min={0}
-                max={1}
-                step={0.05}
-                value={settings.masterVolume}
-                onChange={(e) => onChange({ ...settings, masterVolume: Number(e.target.value) })}
-                className="w-full accent-amber-500"
-              />
-            </div>
-
-            <div>
-              <div className="flex justify-between text-slate-300 mb-1">
-                <span>Motor Sesi</span>
-                <span className="font-mono-num">{Math.round(settings.engineVolume * 100)}%</span>
-              </div>
-              <input
-                type="range"
-                min={0}
-                max={1}
-                step={0.05}
-                value={settings.engineVolume}
-                onChange={(e) => onChange({ ...settings, engineVolume: Number(e.target.value) })}
-                className="w-full accent-amber-500"
-              />
-            </div>
-          </div>
-
-          <div className="space-y-3 rounded-xl border border-white/10 bg-slate-900/50 p-3.5">
-            <div className="font-semibold text-white">Dünya & Performans</div>
-
-            <div>
-              <div className="text-slate-300 mb-1">Gün / Gece Zamanı</div>
-              <select
-                value={settings.timeMode}
-                onChange={(e) =>
-                  onChange({ ...settings, timeMode: e.target.value as GameSettings['timeMode'] })
-                }
-                className="w-full rounded-lg border border-white/15 bg-slate-950 px-2.5 py-2 text-white"
-              >
-                <option value="auto">Otomatik Döngü</option>
-                <option value="day">Sabit Gündüz</option>
-                <option value="evening">Akşam Günbatımı</option>
-                <option value="night">Gece</option>
-              </select>
-            </div>
-
-            <div>
-              <div className="text-slate-300 mb-1">Hava Durumu</div>
-              <select
-                value={settings.weatherMode}
-                onChange={(e) =>
-                  onChange({
-                    ...settings,
-                    weatherMode: e.target.value as GameSettings['weatherMode'],
-                  })
-                }
-                className="w-full rounded-lg border border-white/15 bg-slate-950 px-2.5 py-2 text-white"
-              >
-                <option value="auto">Otomatik Hava</option>
-                <option value="clear">Açık Güneşli</option>
-                <option value="cloudy">Bulutlu</option>
-                <option value="rain">Yağmurlu (Islak Zemin)</option>
-              </select>
-            </div>
-
-            <div>
-              <div className="text-slate-300 mb-1">Trafik Yoğunluğu</div>
-              <select
-                value={settings.trafficDensity}
-                onChange={(e) =>
-                  onChange({
-                    ...settings,
-                    trafficDensity: e.target.value as GameSettings['trafficDensity'],
-                  })
-                }
-                className="w-full rounded-lg border border-white/15 bg-slate-950 px-2.5 py-2 text-white"
-              >
-                <option value="low">Düşük (En Akıcı)</option>
-                <option value="medium">Orta</option>
-                <option value="high">Yoğun</option>
-              </select>
-            </div>
-
-            <div>
-              <div className="text-slate-300 mb-1">Grafik Kalitesi</div>
-              <select
-                value={settings.graphicsQuality}
-                onChange={(e) =>
-                  onChange({
-                    ...settings,
-                    graphicsQuality: e.target.value as GameSettings['graphicsQuality'],
-                  })
-                }
-                className="w-full rounded-lg border border-white/15 bg-slate-950 px-2.5 py-2 text-white"
-              >
-                <option value="low">Düşük (Pil & 60 FPS)</option>
-                <option value="medium">Orta (Dengeli)</option>
-                <option value="high">Yüksek (Detaylı & Bloom)</option>
-              </select>
-            </div>
-
-            <div>
-              <div className="flex justify-between text-slate-300 mb-1">
-                <span>Direksiyon Hassasiyeti</span>
-                <span className="font-mono-num">{settings.steeringSensitivity.toFixed(1)}x</span>
-              </div>
-              <input
-                type="range"
-                min={0.6}
-                max={1.6}
-                step={0.1}
-                value={settings.steeringSensitivity}
-                onChange={(e) =>
-                  onChange({ ...settings, steeringSensitivity: Number(e.target.value) })
-                }
-                className="w-full accent-amber-500"
-              />
-            </div>
-          </div>
-        </div>
-
-        <div className="flex items-center justify-between rounded-xl border border-rose-500/20 bg-rose-950/20 px-4 py-3">
-          <div>
-            <div className="font-semibold text-rose-300">Kayıtlı İlerlemeyi Sıfırla</div>
-            <div className="text-[11px] text-slate-400">
-              Para, motosikletler, evler ve görevler başlangıca döner.
-            </div>
-          </div>
-          {confirmReset ? (
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  onResetSave();
-                  setConfirmReset(false);
-                  onClose();
-                }}
-                className="rounded-lg bg-rose-600 px-3 py-1.5 font-bold text-white"
-              >
-                Evet, Sıfırla
-              </button>
-              <button
-                type="button"
-                onClick={() => setConfirmReset(false)}
-                className="rounded-lg border border-white/15 px-3 py-1.5 text-slate-300"
-              >
-                Vazgeç
-              </button>
-            </div>
-          ) : (
+      <div className="space-y-4">
+        <div className="grid grid-cols-3 gap-2 rounded-xl border border-white/10 bg-slate-900/70 p-1">
+          {[
+            { id: 'ride' as const, label: 'Sürüş & Süspansiyon' },
+            { id: 'audio' as const, label: 'Ses' },
+            { id: 'world' as const, label: 'Grafik & Dünya' },
+          ].map((item) => (
             <button
+              key={item.id}
               type="button"
-              onClick={() => setConfirmReset(true)}
-              className="rounded-lg border border-rose-400/40 px-3 py-1.5 font-semibold text-rose-300 hover:bg-rose-950/60"
+              onClick={() => setTab(item.id)}
+              className={`min-h-[38px] rounded-lg px-2.5 py-1.5 text-xs font-bold transition-colors ${
+                tab === item.id
+                  ? 'bg-amber-500 text-slate-950'
+                  : 'text-slate-300 hover:bg-slate-800/80 hover:text-white'
+              }`}
             >
-              Sıfırla
+              {item.label}
             </button>
-          )}
+          ))}
         </div>
+
+        {tab === 'ride' && (
+          <div className="space-y-3.5">
+            {renderSegmented(
+              'Süspansiyon & Amortisör Sertliği',
+              settings.suspensionMode,
+              [
+                { value: 'soft', title: 'Konfor', hint: 'Yumuşak yaylanma' },
+                { value: 'balanced', title: 'Dengeli', hint: 'Şehir içi ideal' },
+                { value: 'sport', title: 'Spor', hint: 'Sert tepki' },
+              ],
+              (suspensionMode) => onChange({ ...settings, suspensionMode })
+            )}
+
+            {renderSegmented(
+              'Sol Yön Kontrolü (Motosiklette)',
+              settings.steeringControlStyle,
+              [
+                { value: 'buttons', title: 'Yön Tuşları', hint: 'Sol / Sağ dokunma' },
+                { value: 'joystick', title: 'Joystick', hint: 'Hassas analog kol' },
+              ],
+              (steeringControlStyle) => onChange({ ...settings, steeringControlStyle })
+            )}
+
+            {renderSlider(
+              'Direksiyon Hassasiyeti',
+              `${settings.steeringSensitivity.toFixed(1)}x`,
+              settings.steeringSensitivity,
+              0.6,
+              1.6,
+              0.1,
+              (steeringSensitivity) => onChange({ ...settings, steeringSensitivity })
+            )}
+
+            {renderToggle(
+              'Kamera Sarsıntısı',
+              'Çarpışma ve sert inişlerde dinamik kamera tepkisi',
+              settings.cameraShake,
+              () => onChange({ ...settings, cameraShake: !settings.cameraShake })
+            )}
+          </div>
+        )}
+
+        {tab === 'audio' && (
+          <div className="space-y-3">
+            {renderToggle(
+              'Tüm Sesleri Kapat',
+              'Motor, korna ve sokak seslerini sessize alır',
+              settings.muted,
+              () => onChange({ ...settings, muted: !settings.muted })
+            )}
+
+            {renderSlider(
+              'Ana Ses Düzeyi',
+              `${Math.round(settings.masterVolume * 100)}%`,
+              settings.masterVolume,
+              0,
+              1,
+              0.05,
+              (masterVolume) => onChange({ ...settings, masterVolume })
+            )}
+
+            {renderSlider(
+              'Motor & Egzoz Sesi',
+              `${Math.round(settings.engineVolume * 100)}%`,
+              settings.engineVolume,
+              0,
+              1,
+              0.05,
+              (engineVolume) => onChange({ ...settings, engineVolume })
+            )}
+
+            {renderSlider(
+              'Efekt & Rüzgar Sesi',
+              `${Math.round(settings.sfxVolume * 100)}%`,
+              settings.sfxVolume,
+              0,
+              1,
+              0.05,
+              (sfxVolume) => onChange({ ...settings, sfxVolume })
+            )}
+          </div>
+        )}
+
+        {tab === 'world' && (
+          <div className="space-y-3.5">
+            {renderSegmented(
+              'Grafik Kalitesi',
+              settings.graphicsQuality,
+              [
+                { value: 'low', title: 'Düşük', hint: 'Pil & yüksek FPS' },
+                { value: 'medium', title: 'Orta', hint: 'Dengeli gölgeler' },
+                { value: 'high', title: 'Yüksek', hint: 'Detay & parlama' },
+              ],
+              (graphicsQuality) => onChange({ ...settings, graphicsQuality })
+            )}
+
+            {renderSegmented(
+              'Gün / Gece Zamanı',
+              settings.timeMode,
+              [
+                { value: 'auto', title: 'Otomatik' },
+                { value: 'day', title: 'Gündüz' },
+                { value: 'evening', title: 'Günbatımı' },
+                { value: 'night', title: 'Gece' },
+              ],
+              (timeMode) => onChange({ ...settings, timeMode })
+            )}
+
+            {renderSegmented(
+              'Hava Durumu',
+              settings.weatherMode,
+              [
+                { value: 'auto', title: 'Otomatik' },
+                { value: 'clear', title: 'Güneşli' },
+                { value: 'cloudy', title: 'Bulutlu' },
+                { value: 'rain', title: 'Yağmurlu' },
+              ],
+              (weatherMode) => onChange({ ...settings, weatherMode })
+            )}
+
+            {renderSegmented(
+              'Yaya Yoğunluğu',
+              settings.trafficDensity,
+              [
+                { value: 'low', title: 'Az', hint: 'Sakin sokaklar' },
+                { value: 'medium', title: 'Orta', hint: 'Normal mahalle' },
+                { value: 'high', title: 'Kalabalık', hint: 'Canlı kaldırım' },
+              ],
+              (trafficDensity) => onChange({ ...settings, trafficDensity })
+            )}
+
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-rose-500/25 bg-rose-950/20 px-4 py-3 text-xs">
+              <div>
+                <div className="font-semibold text-rose-300">Kayıtlı İlerlemeyi Sıfırla</div>
+                <div className="text-[11px] text-slate-400">
+                  Para, motosikletler, evler ve görevler başlangıca döner.
+                </div>
+              </div>
+              {confirmReset ? (
+                <div className="flex gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onResetSave();
+                      setConfirmReset(false);
+                      onClose();
+                    }}
+                    className="min-h-[38px] rounded-lg bg-rose-600 px-3 py-1.5 font-bold text-white"
+                  >
+                    Evet, Sıfırla
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmReset(false)}
+                    className="min-h-[38px] rounded-lg border border-white/15 px-3 py-1.5 text-slate-300"
+                  >
+                    Vazgeç
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setConfirmReset(true)}
+                  className="min-h-[38px] shrink-0 rounded-lg border border-rose-400/40 px-3.5 py-1.5 font-semibold text-rose-300 hover:bg-rose-950/60"
+                >
+                  Sıfırla
+                </button>
+              )}
+            </div>
+          </div>
+        )}
       </div>
     </ModalFrame>
   );

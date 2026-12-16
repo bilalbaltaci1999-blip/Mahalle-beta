@@ -1,22 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import {
-  Play,
-  Wrench,
-  Briefcase,
-  Shirt,
-  Home,
-  Settings,
-  Volume2,
-  VolumeX,
-  Award,
-} from 'lucide-react';
 import { GameHud } from './components/GameHud';
 import { GarageModal } from './components/GarageModal';
 import { MobileControls } from './components/MobileControls';
-import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallBanner';
+import { OfflineIndicator } from './components/PWAInstallBanner';
 import { ProgressionModal } from './components/ProgressionModal';
 import { ClothesModal, HousesModal, MissionsModal, SettingsModal } from './components/ShopModals';
-import { DAILY_TASKS, HOUSES, MOTORCYCLES, xpForNextLevel } from './game/config';
+import { SplashScreen } from './components/SplashScreen';
+import { TitleMenu } from './components/TitleMenu';
+import { DAILY_TASKS, HOUSES, xpForNextLevel } from './game/config';
 import { GameEngine } from './game/GameEngine';
 import {
   applyXpGain,
@@ -84,32 +75,46 @@ export default function App() {
   }));
   const [recoveryNotice] = useState<boolean>(initialLoad.recoveredFromCorrupt);
   const [engineError, setEngineError] = useState<string | null>(null);
+  const [engineReady, setEngineReady] = useState<boolean>(false);
+  const [showSplash, setShowSplash] = useState<boolean>(true);
+  const [modalOrigin, setModalOrigin] = useState<'title' | 'playing'>('playing');
+  const [garageInitialTab, setGarageInitialTab] = useState<'bikes' | 'mod'>('bikes');
+  const [progressionInitialTab, setProgressionInitialTab] = useState<'daily' | 'profile' | 'themes'>('daily');
 
   const applySaveFromEngine = (nextSave: SaveData) => {
     saveDataRef.current = nextSave;
     setSaveData(nextSave);
   };
 
-  // Mount Three.js GameEngine once in isolated container
+  // Mount Three.js GameEngine after initial splash paint so splash text is visible immediately
   useEffect(() => {
     const container = mountRef.current;
     if (!container) return;
 
+    let cancelled = false;
     let engine: GameEngine | null = null;
-    try {
-      engine = new GameEngine(container, initialLoad.data, {
-        onHudUpdate: (snap) => setHud(snap),
-        onScreenRequest: (nextScreen) => setScreen(nextScreen),
-        onSaveChange: applySaveFromEngine,
-      });
-      engineRef.current = engine;
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : '3D grafik motoru başlatılamadı.';
-      setEngineError(msg);
-      console.error('[MAHALLE KRALİ] Grafik motoru başlatma hatası:', err);
-    }
+
+    const raf = window.requestAnimationFrame(() => {
+      if (cancelled) return;
+      try {
+        engine = new GameEngine(container, initialLoad.data, {
+          onHudUpdate: (snap) => setHud(snap),
+          onScreenRequest: (nextScreen) => setScreen(nextScreen),
+          onSaveChange: applySaveFromEngine,
+        });
+        engineRef.current = engine;
+        setEngineReady(true);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : '3D grafik motoru başlatılamadı.';
+        setEngineError(msg);
+        setEngineReady(true);
+        console.error('[MAHALLE KRALİ] Grafik motoru başlatma hatası:', err);
+      }
+    });
 
     return () => {
+      cancelled = true;
+      window.cancelAnimationFrame(raf);
       engine?.dispose();
       engineRef.current = null;
     };
@@ -120,9 +125,9 @@ export default function App() {
     engineRef.current?.setScreen(screen);
   }, [screen]);
 
-  // Enter / Space starts game from Title Screen
+  // Enter / Space starts game from Title Screen (after opening splash)
   useEffect(() => {
-    if (screen !== 'title') return;
+    if (screen !== 'title' || showSplash) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.code === 'Enter' || e.code === 'Space') {
         e.preventDefault();
@@ -133,7 +138,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [screen]);
+  }, [screen, showSplash]);
 
   const getLatestSave = (): SaveData => engineRef.current?.getSaveData() ?? saveDataRef.current;
 
@@ -150,6 +155,30 @@ export default function App() {
     engineRef.current?.audio.unlock();
     engineRef.current?.audio.playStarter();
     setScreen('playing');
+  };
+
+  const handleNewGame = () => {
+    engineRef.current?.audio.unlock();
+    const fresh = resetSaveData();
+    saveDataRef.current = fresh;
+    setSaveData(fresh);
+    engineRef.current?.setSaveData(fresh);
+    engineRef.current?.resetRunState();
+    engineRef.current?.audio.playStarter();
+    setScreen('playing');
+    engineRef.current?.notify('Yeni mahalle hikâyesi başladı!', 'info');
+  };
+
+  const openModalFrom = (
+    origin: 'title' | 'playing',
+    next: GameScreen,
+    options?: { garageTab?: 'bikes' | 'mod'; progressionTab?: 'daily' | 'profile' | 'themes' }
+  ) => {
+    engineRef.current?.audio.unlock();
+    setModalOrigin(origin);
+    if (options?.garageTab) setGarageInitialTab(options.garageTab);
+    if (options?.progressionTab) setProgressionInitialTab(options.progressionTab);
+    setScreen(next);
   };
 
   const handleSelectBike = (bikeId: string) => {
@@ -363,9 +392,6 @@ export default function App() {
     commitSave((s) => ({ ...s, settings: { ...s.settings, muted: !s.settings.muted } }));
   };
 
-  const activeBikeSpec =
-    MOTORCYCLES.find((b) => b.id === saveData.activeBikeId) ?? MOTORCYCLES[0];
-
   return (
     <div className="relative h-full w-full overflow-hidden bg-slate-950">
       {/* Isolated WebGL Mount Container */}
@@ -392,146 +418,33 @@ export default function App() {
         </div>
       )}
 
+      {/* OPENING STUDIO SPLASH */}
+      {showSplash && (
+        <SplashScreen
+          ready={engineReady}
+          onComplete={() => {
+            setShowSplash(false);
+          }}
+        />
+      )}
+
       {/* TITLE SCREEN */}
       {screen === 'title' && (
-        <div className="fixed inset-0 z-20 flex flex-col justify-between bg-gradient-to-t from-slate-950/90 via-slate-950/35 to-slate-950/60 p-5 sm:p-8 safe-top safe-bottom">
-          {/* Top Minimal Strip */}
-          <div className="flex items-center justify-between">
-            <div className="text-xs sm:text-sm font-medium text-slate-200">
-              <span>{saveData.playerName}</span>
-              <span className="mx-2 text-slate-500" aria-hidden="true">·</span>
-              <span className="font-mono-num text-amber-400">Sv.{saveData.level}</span>
-              <span className="mx-2 text-slate-500" aria-hidden="true">·</span>
-              <span>{activeBikeSpec.name}</span>
-              <span className="mx-2 text-slate-500" aria-hidden="true">·</span>
-              <span className="font-mono-num font-bold text-emerald-400">
-                {saveData.money.toLocaleString('tr-TR')} ₺
-              </span>
-            </div>
-
-            <button
-              type="button"
-              onClick={toggleMute}
-              aria-label={saveData.settings.muted ? 'Sesi Aç' : 'Sesi Kapat'}
-              className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/15 bg-slate-950/80 text-slate-200 hover:bg-slate-900"
-            >
-              {saveData.settings.muted ? (
-                <VolumeX className="h-4 w-4 text-rose-400" />
-              ) : (
-                <Volume2 className="h-4 w-4" />
-              )}
-            </button>
-          </div>
-
-          {/* Center-Left Hero Lockup with clean negative space */}
-          <div className="my-auto max-w-xl">
-            <svg
-              viewBox="0 0 460 110"
-              className="w-full max-w-[400px] drop-shadow-lg"
-              aria-label="MAHALLE KRALİ"
-            >
-              <text
-                x="0"
-                y="54"
-                fill="#f8fafc"
-                fontFamily="Barlow Condensed, sans-serif"
-                fontWeight="800"
-                fontSize="58"
-                letterSpacing="2"
-              >
-                MAHALLE
-              </text>
-              <text
-                x="0"
-                y="102"
-                fill="#f59e0b"
-                fontFamily="Barlow Condensed, sans-serif"
-                fontWeight="800"
-                fontSize="58"
-                letterSpacing="3"
-              >
-                KRALİ
-              </text>
-            </svg>
-            <p className="mt-2 max-w-md text-sm text-slate-200/90 leading-relaxed">
-              3D Türk mahallesi sokaklarında motosikletini sür, modifiye et, esnaf görevlerini tamamla ve mahallenin zirvesine çık.
-            </p>
-
-            {recoveryNotice && (
-              <p className="mt-2 text-xs text-amber-300">
-                Önceki bozuk kayıt dosyası güvenli varsayılanlarla yenilendi.
-              </p>
-            )}
-
-            <div className="mt-6 flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={handleStartGame}
-                className="inline-flex min-h-[48px] items-center gap-2.5 rounded-xl bg-amber-500 px-6 py-3 text-base font-bold text-slate-950 shadow-lg hover:bg-amber-400 active:scale-95 transition-transform whitespace-nowrap"
-              >
-                <Play className="h-5 w-5 fill-current" /> Oyuna Başla
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  engineRef.current?.audio.unlock();
-                  setScreen('garage');
-                }}
-                className="inline-flex min-h-[48px] items-center gap-2 rounded-xl border border-white/15 bg-slate-950/85 px-4 py-3 text-sm font-semibold text-white hover:bg-slate-900 whitespace-nowrap"
-              >
-                <Wrench className="h-4 w-4 text-amber-400" /> Garaj & Modifiye
-              </button>
-
-              <PWAInstallButton />
-            </div>
-          </div>
-
-          {/* Bottom Secondary Menu Row + Control Hint */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-white/10 pt-4">
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setScreen('progression')}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-slate-950/80 px-3.5 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-900 whitespace-nowrap"
-              >
-                <Award className="h-3.5 w-3.5 text-amber-400" /> Ödüller & Profil
-              </button>
-              <button
-                type="button"
-                onClick={() => setScreen('missions')}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-slate-950/80 px-3.5 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-900 whitespace-nowrap"
-              >
-                <Briefcase className="h-3.5 w-3.5 text-emerald-400" /> Görevler
-              </button>
-              <button
-                type="button"
-                onClick={() => setScreen('clothes')}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-slate-950/80 px-3.5 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-900 whitespace-nowrap"
-              >
-                <Shirt className="h-3.5 w-3.5 text-sky-400" /> Kıyafet
-              </button>
-              <button
-                type="button"
-                onClick={() => setScreen('houses')}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-slate-950/80 px-3.5 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-900 whitespace-nowrap"
-              >
-                <Home className="h-3.5 w-3.5 text-teal-400" /> Evler
-              </button>
-              <button
-                type="button"
-                onClick={() => setScreen('settings')}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-slate-950/80 px-3.5 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-900 whitespace-nowrap"
-              >
-                <Settings className="h-3.5 w-3.5 text-slate-400" /> Ayarlar
-              </button>
-            </div>
-
-            <div className="text-xs text-slate-400">
-              Dokunmatik Joystick + Pedallar veya WASD · Space Drift · Shift Tek Teker
-            </div>
-          </div>
-        </div>
+        <TitleMenu
+          saveData={saveData}
+          recoveryNotice={recoveryNotice}
+          onStartOrContinue={handleStartGame}
+          onNewGame={handleNewGame}
+          onOpenGarage={(tab) => openModalFrom('title', 'garage', { garageTab: tab })}
+          onOpenClothes={() => openModalFrom('title', 'clothes')}
+          onOpenHouses={() => openModalFrom('title', 'houses')}
+          onOpenMissions={() => openModalFrom('title', 'missions')}
+          onOpenProgression={(tab = 'daily') =>
+            openModalFrom('title', 'progression', { progressionTab: tab })
+          }
+          onOpenSettings={() => openModalFrom('title', 'settings')}
+          onToggleMute={toggleMute}
+        />
       )}
 
       {/* ACTIVE PLAYING HUD & MOBILE CONTROLS */}
@@ -539,7 +452,7 @@ export default function App() {
         <>
           <GameHud
             hud={hud}
-            onOpenMenu={(next) => setScreen(next)}
+            onOpenMenu={(next) => openModalFrom('playing', next)}
             onCancelMission={() => engineRef.current?.cancelMission()}
             onAcceptDynamicEvent={(missionId) => engineRef.current?.startMission(missionId)}
           />
@@ -549,6 +462,7 @@ export default function App() {
             headlightOn={hud.headlightOn}
             hasInteraction={Boolean(hud.interaction)}
             interactionLabel={hud.interaction?.actionLabel ?? 'Etkileşim'}
+            steeringControlStyle={saveData.settings.steeringControlStyle}
             onTouchInput={(partial) => engineRef.current?.setTouchInput(partial)}
             onAction={(act) => engineRef.current?.triggerMobileAction(act)}
           />
@@ -580,28 +494,28 @@ export default function App() {
               </button>
               <button
                 type="button"
-                onClick={() => setScreen('progression')}
+                onClick={() => openModalFrom('playing', 'progression', { progressionTab: 'daily' })}
                 className="w-full min-h-[42px] rounded-xl border border-white/10 bg-slate-900 font-semibold text-slate-100 text-sm hover:bg-slate-800"
               >
                 Ödüller, Görevler & Profil
               </button>
               <button
                 type="button"
-                onClick={() => setScreen('garage')}
+                onClick={() => openModalFrom('playing', 'garage', { garageTab: 'bikes' })}
                 className="w-full min-h-[42px] rounded-xl border border-white/10 bg-slate-900 font-semibold text-slate-100 text-sm hover:bg-slate-800"
               >
                 Garaj & Modifiye
               </button>
               <button
                 type="button"
-                onClick={() => setScreen('missions')}
+                onClick={() => openModalFrom('playing', 'missions')}
                 className="w-full min-h-[42px] rounded-xl border border-white/10 bg-slate-900 font-semibold text-slate-100 text-sm hover:bg-slate-800"
               >
                 Görevler
               </button>
               <button
                 type="button"
-                onClick={() => setScreen('settings')}
+                onClick={() => openModalFrom('playing', 'settings')}
                 className="w-full min-h-[42px] rounded-xl border border-white/10 bg-slate-900 font-semibold text-slate-100 text-sm hover:bg-slate-800"
               >
                 Ayarlar
@@ -622,7 +536,8 @@ export default function App() {
       {screen === 'progression' && (
         <ProgressionModal
           saveData={saveData}
-          onClose={() => setScreen('playing')}
+          initialTab={progressionInitialTab}
+          onClose={() => setScreen(modalOrigin)}
           onClaimDailyReward={handleClaimDailyReward}
           onClaimDailyTask={handleClaimDailyTask}
           onClaimWeeklyGoal={handleClaimWeeklyGoal}
@@ -635,9 +550,10 @@ export default function App() {
       {screen === 'garage' && (
         <GarageModal
           saveData={saveData}
+          initialTab={garageInitialTab}
           onClose={() => {
             engineRef.current?.endBikePreview();
-            setScreen('playing');
+            setScreen(modalOrigin);
           }}
           onStartPreview={(bikeId, mods) => engineRef.current?.startBikePreview(bikeId, mods)}
           onUpdatePreview={(bikeId, mods) => engineRef.current?.updateBikePreviewMods(bikeId, mods)}
@@ -653,7 +569,7 @@ export default function App() {
           saveData={saveData}
           onClose={() => {
             engineRef.current?.updateClothingPreview(saveData.clothing);
-            setScreen('playing');
+            setScreen(modalOrigin);
           }}
           onPreview={(cfg) => engineRef.current?.updateClothingPreview(cfg)}
           onSaveClothing={handleSaveClothing}
@@ -664,7 +580,7 @@ export default function App() {
       {screen === 'houses' && (
         <HousesModal
           saveData={saveData}
-          onClose={() => setScreen('playing')}
+          onClose={() => setScreen(modalOrigin)}
           onBuyHouse={handleBuyHouse}
           onGoToHouse={handleGoToHouse}
           onUpdateHouseDecor={handleUpdateHouseDecor}
@@ -676,7 +592,7 @@ export default function App() {
         <MissionsModal
           saveData={saveData}
           activeMissionTitle={hud.activeMission?.title ?? null}
-          onClose={() => setScreen('playing')}
+          onClose={() => setScreen(modalOrigin)}
           onStartMission={(id) => {
             engineRef.current?.startMission(id);
             setScreen('playing');
@@ -688,7 +604,7 @@ export default function App() {
       {screen === 'settings' && (
         <SettingsModal
           settings={saveData.settings}
-          onClose={() => setScreen('playing')}
+          onClose={() => setScreen(modalOrigin)}
           onChange={handleSettingsChange}
           onResetSave={handleResetSave}
         />
