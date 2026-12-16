@@ -67,6 +67,7 @@ export class GameEngine {
   private isSoftwareGl: boolean;
   private frameId = 0;
   private disposed = false;
+  private contextLost = false;
 
   private sunLight: THREE.DirectionalLight;
   private rimLight: THREE.DirectionalLight;
@@ -181,13 +182,17 @@ export class GameEngine {
 
     // Detect software WebGL cleanly
     this.isSoftwareGl = (() => {
-      const probe = document.createElement('canvas').getContext('webgl2');
-      if (!probe) return true;
-      const ext = probe.getExtension('WEBGL_debug_renderer_info');
-      const param = ext ? ext.UNMASKED_RENDERER_WEBGL : probe.RENDERER;
-      const gpu = String(probe.getParameter(param));
-      probe.getExtension('WEBGL_lose_context')?.loseContext();
-      return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
+      try {
+        const probe = document.createElement('canvas').getContext('webgl2');
+        if (!probe) return true;
+        const ext = probe.getExtension('WEBGL_debug_renderer_info');
+        const param = ext ? ext.UNMASKED_RENDERER_WEBGL : probe.RENDERER;
+        const gpu = String(probe.getParameter(param));
+        probe.getExtension('WEBGL_lose_context')?.loseContext();
+        return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
+      } catch {
+        return true;
+      }
     })();
 
     this.renderer = new THREE.WebGLRenderer({
@@ -199,7 +204,9 @@ export class GameEngine {
     this.renderer.toneMappingExposure = 1.08;
     const maxDpr = initialSave.settings.graphicsQuality === 'high' ? 2 : 1.5;
     this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, maxDpr));
-    this.renderer.setSize(container.clientWidth || window.innerWidth, container.clientHeight || window.innerHeight);
+    const initW = Math.max(1, container.clientWidth || window.innerWidth);
+    const initH = Math.max(1, container.clientHeight || window.innerHeight);
+    this.renderer.setSize(initW, initH);
     this.renderer.shadowMap.enabled = !this.isSoftwareGl && initialSave.settings.graphicsQuality !== 'low';
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
@@ -211,10 +218,14 @@ export class GameEngine {
     this.scene.background = new THREE.Color(0x87ceeb);
     this.scene.fog = new THREE.FogExp2(0x87ceeb, 0.0044);
 
-    const pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.scene.environmentIntensity = 0.72;
-    pmrem.dispose();
+    try {
+      const pmrem = new THREE.PMREMGenerator(this.renderer);
+      this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+      this.scene.environmentIntensity = 0.72;
+      pmrem.dispose();
+    } catch {
+      // Fallback safely to directional + hemisphere outdoor lighting
+    }
 
     this.camera = new THREE.PerspectiveCamera(
       62,
@@ -274,13 +285,19 @@ export class GameEngine {
     // Optional GPU-only selective bloom for high graphics mode (never on software WebGL or low/medium mobile)
     this.useBloom = !this.isSoftwareGl && initialSave.settings.graphicsQuality === 'high';
     if (!this.isSoftwareGl) {
-      const w = container.clientWidth || window.innerWidth;
-      const h = Math.max(1, container.clientHeight || window.innerHeight);
-      this.composer = new EffectComposer(this.renderer);
-      this.composer.addPass(new RenderPass(this.scene, this.camera));
-      this.bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.24, 0.28, 0.94);
-      this.composer.addPass(this.bloomPass);
-      this.composer.addPass(new OutputPass());
+      try {
+        const w = Math.max(1, container.clientWidth || window.innerWidth);
+        const h = Math.max(1, container.clientHeight || window.innerHeight);
+        this.composer = new EffectComposer(this.renderer);
+        this.composer.addPass(new RenderPass(this.scene, this.camera));
+        this.bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.24, 0.28, 0.94);
+        this.composer.addPass(this.bloomPass);
+        this.composer.addPass(new OutputPass());
+      } catch {
+        this.composer = null;
+        this.bloomPass = null;
+        this.useBloom = false;
+      }
     }
 
     this.contactTex = createContactShadowTexture();
@@ -387,7 +404,11 @@ export class GameEngine {
     this.syncAllHouseDecors(initialSave);
 
     if (!this.isSoftwareGl) {
-      this.renderer.compile(this.scene, this.camera);
+      try {
+        this.renderer.compile(this.scene, this.camera);
+      } catch {
+        // Shader compilation will happen lazily per-mesh if precompile fails
+      }
     }
 
     this.bindEvents();
@@ -425,6 +446,7 @@ export class GameEngine {
     window.addEventListener('pagehide', this.handlePageHide);
     document.addEventListener('visibilitychange', this.handleVisibilityChange);
     this.renderer.domElement.addEventListener('webglcontextlost', this.handleContextLost);
+    this.renderer.domElement.addEventListener('webglcontextrestored', this.handleContextRestored);
     this.renderer.domElement.addEventListener('pointerdown', this.handlePointerDown);
     window.addEventListener('pointermove', this.handlePointerMove);
     window.addEventListener('pointerup', this.handlePointerUp);
@@ -479,7 +501,7 @@ export class GameEngine {
 
   private handleResize = (): void => {
     if (this.disposed) return;
-    const w = this.container.clientWidth || window.innerWidth;
+    const w = Math.max(1, this.container.clientWidth || window.innerWidth);
     const h = Math.max(1, this.container.clientHeight || window.innerHeight);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
@@ -535,6 +557,22 @@ export class GameEngine {
 
   private handleContextLost = (e: Event): void => {
     e.preventDefault();
+    this.contextLost = true;
+    this.keys.clear();
+    this.touchInput = {};
+    this.camDragPointerId = null;
+    this.flushSaveState(true);
+  };
+
+  private handleContextRestored = (): void => {
+    this.contextLost = false;
+    try {
+      this.handleResize();
+      this.renderer.compile(this.scene, this.camera);
+    } catch {
+      // Ignore transient restore errors
+    }
+    this.lastTimeMs = performance.now();
   };
 
   private cloneSave(s: SaveData): SaveData {
@@ -1673,10 +1711,15 @@ export class GameEngine {
   };
 
   private renderFrame(): void {
-    if (this.composer && this.useBloom) {
-      this.composer.render();
-    } else {
-      this.renderer.render(this.scene, this.camera);
+    if (this.contextLost) return;
+    try {
+      if (this.composer && this.useBloom) {
+        this.composer.render();
+      } else {
+        this.renderer.render(this.scene, this.camera);
+      }
+    } catch {
+      // Skip single frame render error if context is resetting
     }
   }
 
@@ -1858,24 +1901,32 @@ export class GameEngine {
   }
 
   private afterDraw(cb: () => void): void {
-    const gl = this.renderer.getContext() as WebGL2RenderingContext;
-    if (!gl || typeof gl.fenceSync !== 'function') {
-      this.frameId = window.setTimeout(cb, 80);
+    if (this.contextLost) {
+      this.frameId = window.setTimeout(cb, 120);
       return;
     }
-    const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
-    gl.flush();
-    const poll = () => {
-      if (this.disposed) return;
-      const state = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
-      if (state === gl.UNSIGNALED) {
-        this.frameId = window.setTimeout(poll, 5);
-      } else {
-        if (sync) gl.deleteSync(sync);
+    try {
+      const gl = this.renderer.getContext() as WebGL2RenderingContext;
+      if (!gl || typeof gl.fenceSync !== 'function') {
         this.frameId = window.setTimeout(cb, 80);
+        return;
       }
-    };
-    this.frameId = window.setTimeout(poll, 5);
+      const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+      gl.flush();
+      const poll = () => {
+        if (this.disposed) return;
+        const state = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
+        if (state === gl.UNSIGNALED) {
+          this.frameId = window.setTimeout(poll, 5);
+        } else {
+          if (sync) gl.deleteSync(sync);
+          this.frameId = window.setTimeout(cb, 80);
+        }
+      };
+      this.frameId = window.setTimeout(poll, 5);
+    } catch {
+      this.frameId = window.setTimeout(cb, 80);
+    }
   }
 
   public dispose(): void {
@@ -1895,6 +1946,7 @@ export class GameEngine {
     window.removeEventListener('pointercancel', this.handlePointerUp);
     this.renderer.domElement.removeEventListener('pointerdown', this.handlePointerDown);
     this.renderer.domElement.removeEventListener('webglcontextlost', this.handleContextLost);
+    this.renderer.domElement.removeEventListener('webglcontextrestored', this.handleContextRestored);
 
     this.audio.dispose();
     this.ai.dispose();

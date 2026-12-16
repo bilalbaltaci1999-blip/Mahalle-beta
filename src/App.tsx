@@ -83,6 +83,7 @@ export default function App() {
     discoveredZoneIds: initialLoad.data.discoveredZoneIds,
   }));
   const [recoveryNotice] = useState<boolean>(initialLoad.recoveredFromCorrupt);
+  const [engineError, setEngineError] = useState<string | null>(null);
 
   const applySaveFromEngine = (nextSave: SaveData) => {
     saveDataRef.current = nextSave;
@@ -94,15 +95,22 @@ export default function App() {
     const container = mountRef.current;
     if (!container) return;
 
-    const engine = new GameEngine(container, initialLoad.data, {
-      onHudUpdate: (snap) => setHud(snap),
-      onScreenRequest: (nextScreen) => setScreen(nextScreen),
-      onSaveChange: applySaveFromEngine,
-    });
-    engineRef.current = engine;
+    let engine: GameEngine | null = null;
+    try {
+      engine = new GameEngine(container, initialLoad.data, {
+        onHudUpdate: (snap) => setHud(snap),
+        onScreenRequest: (nextScreen) => setScreen(nextScreen),
+        onSaveChange: applySaveFromEngine,
+      });
+      engineRef.current = engine;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '3D grafik motoru başlatılamadı.';
+      setEngineError(msg);
+      console.error('[MAHALLE KRALİ] Grafik motoru başlatma hatası:', err);
+    }
 
     return () => {
-      engine.dispose();
+      engine?.dispose();
       engineRef.current = null;
     };
   }, [initialLoad.data]);
@@ -362,6 +370,27 @@ export default function App() {
     <div className="relative h-full w-full overflow-hidden bg-slate-950">
       {/* Isolated WebGL Mount Container */}
       <div ref={mountRef} className="touch-none-zone absolute inset-0 h-full w-full" />
+
+      {engineError && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/95 p-6">
+          <div className="w-full max-w-md rounded-2xl border border-rose-500/35 bg-slate-900 p-6 space-y-4">
+            <h2 className="font-display text-2xl font-bold text-white">3D Görüntü Başlatılamadı</h2>
+            <p className="text-sm text-slate-300">
+              Cihazınızın grafik belleği şu an yoğun olabilir veya WebGL geçici olarak durdurulmuş olabilir.
+            </p>
+            <p className="rounded-lg bg-slate-950 p-2.5 font-mono text-xs text-rose-300 break-words">
+              {engineError}
+            </p>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="w-full min-h-[44px] rounded-xl bg-amber-500 font-bold text-slate-950 text-sm hover:bg-amber-400"
+            >
+              Sayfayı Yenile
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* TITLE SCREEN */}
       {screen === 'title' && (

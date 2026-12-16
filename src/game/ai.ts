@@ -225,8 +225,10 @@ export class MahalleAIManager {
     const pantsPalette = ['#1d4ed8', '#18181b', '#52525b'];
 
     for (let i = 0; i < pedCount; i++) {
+      if (this.pedLoops.length === 0) break;
       const loopIndex = i % this.pedLoops.length;
       const loop = this.pedLoops[loopIndex];
+      if (!loop || loop.length === 0) continue;
       const wpIndex = i % loop.length;
       const wp = loop[wpIndex];
       const rig = buildCharacterModel(
@@ -428,7 +430,9 @@ export class MahalleAIManager {
     // Update Pedestrians
     for (const p of this.peds) {
       const loop = this.pedLoops[p.loopIndex];
-      const target = loop[p.wpIndex];
+      if (!loop || loop.length === 0) continue;
+      const target = loop[p.wpIndex % loop.length];
+      if (!target) continue;
       const dx = target.x - p.x;
       const dz = target.z - p.z;
       const dist = Math.hypot(dx, dz);
