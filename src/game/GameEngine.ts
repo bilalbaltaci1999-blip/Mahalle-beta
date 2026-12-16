@@ -1,0 +1,1924 @@
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { MahalleAIManager } from './ai';
+import { GameAudioEngine } from './audio';
+import {
+  ACHIEVEMENTS,
+  DEFAULT_HOUSE_DECOR,
+  DISCOVERY_ZONES,
+  MOTORCYCLES,
+  SPEED_TRAPS,
+  xpForNextLevel,
+} from './config';
+import { MissionManager } from './missions';
+import { buildCharacterModel, buildMotorcycleModel, CharacterRig, MotorcycleRig } from './models';
+import {
+  BikePhysicsState,
+  findNearestSafeRoadPos,
+  PlayerPhysicsState,
+  resolveCircleAABB,
+  stepCharacterPhysics,
+  stepMotorcyclePhysics,
+} from './physics';
+import { applyXpGain, getTodayKey, getWeekKey, writeSaveData } from './storage';
+import { createContactShadowTexture } from './textures';
+import {
+  BikeMods,
+  CameraMode,
+  ClothingConfig,
+  GameScreen,
+  HudSnapshot,
+  InputState,
+  InteractionPrompt,
+  SaveData,
+} from './types';
+import { buildNeighborhoodWorld, groundHeightAt, NeighborhoodWorld } from './world';
+
+// Pre-allocated math helpers for zero-GC render loop
+const _camTarget = new THREE.Vector3();
+const _camDesiredPos = new THREE.Vector3();
+const _skyColor = new THREE.Color();
+const _fogColor = new THREE.Color();
+const _daySky = new THREE.Color(0x87ceeb);
+const _eveSky = new THREE.Color(0xfb923c);
+const _nightSky = new THREE.Color(0x0f172a);
+const _daySunColor = new THREE.Color(0xfffbeb);
+const _eveSunColor = new THREE.Color(0xfdba74);
+const _nightSunColor = new THREE.Color(0x64748b);
+
+interface SmokeParticle {
+  mesh: THREE.Mesh;
+  vx: number;
+  vy: number;
+  vz: number;
+  life: number;
+  maxLife: number;
+}
+
+export class GameEngine {
+  private container: HTMLElement;
+  private renderer: THREE.WebGLRenderer;
+  private scene: THREE.Scene;
+  private camera: THREE.PerspectiveCamera;
+  private isSoftwareGl: boolean;
+  private frameId = 0;
+  private disposed = false;
+
+  private sunLight: THREE.DirectionalLight;
+  private rimLight: THREE.DirectionalLight;
+  private hemiLight: THREE.HemisphereLight;
+  private sunDisc: THREE.Mesh;
+  private sunDiscMat: THREE.MeshBasicMaterial;
+  private headlightBeamMesh: THREE.Mesh;
+  private headlightBeamMat: THREE.MeshBasicMaterial;
+  private composer: EffectComposer | null = null;
+  private bloomPass: UnrealBloomPass | null = null;
+  private useBloom = false;
+  private lastIsNight = false;
+  private contactTex: THREE.Texture;
+
+  private world: NeighborhoodWorld;
+  private ai: MahalleAIManager;
+  private missions: MissionManager;
+  public audio: GameAudioEngine;
+
+  private saveData: SaveData;
+  private onHudUpdate: (hud: HudSnapshot) => void;
+  private onScreenRequest: (screen: GameScreen) => void;
+  private onSaveChange: (save: SaveData) => void;
+
+  private screen: GameScreen = 'title';
+  private cameraMode: CameraMode = 'third';
+  private cameraYaw = 0;
+  private freeCamYaw = 0;
+  private cameraPitch = 0.32;
+  private cameraManualOffset = 0;
+  private camDragPointerId: number | null = null;
+  private camDragLastX = 0;
+  private camDragLastY = 0;
+  private camIdleTimer = 0;
+  private cameraShake = 0;
+  private headlightOn = true;
+  private timeOfDay = 0.38; // 0..1 (0.25=morning, 0.5=noon, 0.75=evening, 0/1=night)
+  private saveErrorWarned = false;
+
+  private playerRig: CharacterRig;
+  private bikeRig: MotorcycleRig;
+  private currentBikeMeshId: string;
+
+  private playerState: PlayerPhysicsState;
+  private bikeState: BikePhysicsState;
+
+  private input: InputState = {
+    moveX: 0,
+    moveY: 0,
+    throttle: false,
+    brake: false,
+    drift: false,
+    wheelie: false,
+    jump: false,
+    sprint: false,
+    hornJustPressed: false,
+    interactJustPressed: false,
+    toggleMountJustPressed: false,
+    headlightJustPressed: false,
+    cameraJustPressed: false,
+  };
+  private keys = new Set<string>();
+  private touchInput: Partial<InputState> = {};
+
+  private smokePool: SmokeParticle[] = [];
+  private smokeTimer = 0;
+  private prevThrottle = false;
+  private prevGear = 1;
+  private backfireFlash = 0;
+
+  private rainPoints: THREE.Points;
+  private rainPositions: Float32Array;
+  private weatherTimer = 0;
+  private currentWeather: 'clear' | 'cloudy' | 'rain' = 'clear';
+  private trafficLightTimer = 0;
+
+  private dynamicEvent: HudSnapshot['dynamicEvent'] = null;
+  private dynamicEventCooldown = 38;
+  private wheelieAccumSec = 0;
+
+  private previewActive = false;
+  private previewOrbitAngle = 0.6;
+  private titleOrbitAngle = 0.4;
+
+  private notification: HudSnapshot['notification'] = null;
+  private notificationTimer = 0;
+  private notifSeq = 1;
+  private hudEmitAccum = 0;
+  private lastTimeMs = 0;
+  private saveAccum = 0;
+  private saveDirty = false;
+  private isCheckingAchievements = false;
+  private speedTrapCooldowns = new Map<string, number>();
+  private lowFpsAccum = 0;
+  private fpsAdjustedDown = false;
+
+  constructor(
+    container: HTMLElement,
+    initialSave: SaveData,
+    callbacks: {
+      onHudUpdate: (hud: HudSnapshot) => void;
+      onScreenRequest: (screen: GameScreen) => void;
+      onSaveChange: (save: SaveData) => void;
+    }
+  ) {
+    this.container = container;
+    this.saveData = this.cloneSave(initialSave);
+    this.onHudUpdate = callbacks.onHudUpdate;
+    this.onScreenRequest = callbacks.onScreenRequest;
+    this.onSaveChange = callbacks.onSaveChange;
+    this.audio = new GameAudioEngine(initialSave.settings);
+
+    // Detect software WebGL cleanly
+    this.isSoftwareGl = (() => {
+      const probe = document.createElement('canvas').getContext('webgl2');
+      if (!probe) return true;
+      const ext = probe.getExtension('WEBGL_debug_renderer_info');
+      const param = ext ? ext.UNMASKED_RENDERER_WEBGL : probe.RENDERER;
+      const gpu = String(probe.getParameter(param));
+      probe.getExtension('WEBGL_lose_context')?.loseContext();
+      return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
+    })();
+
+    this.renderer = new THREE.WebGLRenderer({
+      antialias: !this.isSoftwareGl && initialSave.settings.graphicsQuality !== 'low',
+      powerPreference: 'high-performance',
+    });
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.08;
+    const maxDpr = initialSave.settings.graphicsQuality === 'high' ? 2 : 1.5;
+    this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, maxDpr));
+    this.renderer.setSize(container.clientWidth || window.innerWidth, container.clientHeight || window.innerHeight);
+    this.renderer.shadowMap.enabled = !this.isSoftwareGl && initialSave.settings.graphicsQuality !== 'low';
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    this.renderer.domElement.style.touchAction = 'none';
+    container.appendChild(this.renderer.domElement);
+
+    // Scene & Studio Environment IBL
+    this.scene = new THREE.Scene();
+    this.scene.background = new THREE.Color(0x87ceeb);
+    this.scene.fog = new THREE.FogExp2(0x87ceeb, 0.0044);
+
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.scene.environmentIntensity = 0.72;
+    pmrem.dispose();
+
+    this.camera = new THREE.PerspectiveCamera(
+      62,
+      (container.clientWidth || window.innerWidth) / Math.max(1, container.clientHeight || window.innerHeight),
+      0.15,
+      640
+    );
+
+    // Warm/cool 3-point outdoor lighting rig
+    this.hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x4b5563, 0.72);
+    this.scene.add(this.hemiLight);
+
+    this.sunLight = new THREE.DirectionalLight(0xfffbeb, 1.48);
+    this.sunLight.position.set(48, 72, 34);
+    this.sunLight.castShadow = this.renderer.shadowMap.enabled;
+    const shadowRes = initialSave.settings.graphicsQuality === 'high' ? 2048 : 1024;
+    this.sunLight.shadow.mapSize.set(shadowRes, shadowRes);
+    this.sunLight.shadow.camera.near = 5;
+    this.sunLight.shadow.camera.far = 190;
+    const d = 58;
+    this.sunLight.shadow.camera.left = -d;
+    this.sunLight.shadow.camera.right = d;
+    this.sunLight.shadow.camera.top = d;
+    this.sunLight.shadow.camera.bottom = -d;
+    this.sunLight.shadow.bias = -0.0005;
+    this.sunLight.shadow.normalBias = 0.02;
+    this.scene.add(this.sunLight);
+    this.scene.add(this.sunLight.target);
+
+    // Cool sky rim light (no shadow map — crisp silhouette separation on bikes & characters)
+    this.rimLight = new THREE.DirectionalLight(0xbae6fd, 0.42);
+    this.rimLight.position.set(-48, 36, -34);
+    this.scene.add(this.rimLight);
+
+    // Celestial Sun / Moon Disc
+    this.sunDiscMat = new THREE.MeshBasicMaterial({ color: 0xfef3c7, fog: false });
+    this.sunDisc = new THREE.Mesh(new THREE.SphereGeometry(7.5, 16, 12), this.sunDiscMat);
+    this.scene.add(this.sunDisc);
+
+    // Subtle volumetric additive headlight cone (active at night/rain)
+    const beamGeo = new THREE.ConeGeometry(1.45, 9.5, 18, 1, true);
+    beamGeo.translate(0, -4.75, 0);
+    beamGeo.rotateX(-Math.PI / 2);
+    this.headlightBeamMat = new THREE.MeshBasicMaterial({
+      color: 0xfef08a,
+      transparent: true,
+      opacity: 0.085,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    this.headlightBeamMesh = new THREE.Mesh(beamGeo, this.headlightBeamMat);
+    this.headlightBeamMesh.position.set(0, -0.02, 0.2);
+    this.headlightBeamMesh.rotation.x = 0.08;
+    this.headlightBeamMesh.visible = false;
+
+    // Optional GPU-only selective bloom for high graphics mode (never on software WebGL or low/medium mobile)
+    this.useBloom = !this.isSoftwareGl && initialSave.settings.graphicsQuality === 'high';
+    if (!this.isSoftwareGl) {
+      const w = container.clientWidth || window.innerWidth;
+      const h = Math.max(1, container.clientHeight || window.innerHeight);
+      this.composer = new EffectComposer(this.renderer);
+      this.composer.addPass(new RenderPass(this.scene, this.camera));
+      this.bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.24, 0.28, 0.94);
+      this.composer.addPass(this.bloomPass);
+      this.composer.addPass(new OutputPass());
+    }
+
+    this.contactTex = createContactShadowTexture();
+    const maxAniso = this.renderer.capabilities.getMaxAnisotropy();
+
+    // Build World
+    this.world = buildNeighborhoodWorld(maxAniso, initialSave.settings.graphicsQuality, this.contactTex);
+    this.scene.add(this.world.group);
+
+    // AI & Missions
+    this.ai = new MahalleAIManager(
+      this.world.trafficLoops,
+      this.world.pedestrianLoops,
+      this.world.colliders,
+      this.contactTex,
+      initialSave.settings.trafficDensity
+    );
+    this.scene.add(this.ai.root);
+
+    this.missions = new MissionManager();
+    this.scene.add(this.missions.beaconGroup);
+
+    // Spawn Player & Active Motorcycle near Yıldız Bakkal / Central Ave
+    this.playerState = {
+      x: -4,
+      y: 0,
+      z: -14,
+      vx: 0,
+      vy: 0,
+      vz: 0,
+      rotY: 0,
+      grounded: true,
+      onBike: true,
+      fallTimer: 0,
+    };
+    this.bikeState = {
+      x: -2.6,
+      y: 0,
+      z: -14,
+      vx: 0,
+      vz: 0,
+      vy: 0,
+      rotY: 0,
+      speed: 0,
+      steerAngle: 0,
+      leanAngle: 0,
+      wheelieAngle: 0,
+      wheelieVel: 0,
+      suspensionOffset: 0,
+      suspensionVel: 0,
+      wheelSpin: 0,
+      isDrifting: false,
+      driftIntensity: 0,
+      grounded: true,
+      tippedOver: false,
+      tipTimer: 0,
+      cleanRideAccumM: 0,
+    };
+
+    const spec = this.getActiveBikeSpec();
+    const mods = this.getActiveBikeMods();
+    this.currentBikeMeshId = spec.id;
+
+    this.playerRig = buildCharacterModel(initialSave.clothing, this.contactTex);
+    this.bikeRig = buildMotorcycleModel(spec.bikeClass, mods, this.contactTex, !this.isSoftwareGl);
+    this.scene.add(this.bikeRig.root);
+    this.bikeRig.forkGroup.add(this.headlightBeamMesh);
+    this.bikeRig.riderSeatAnchor.add(this.playerRig.root);
+    this.playerRig.root.position.set(0, 0, 0);
+
+    // Pooled smoke particles
+    const smokeGeo = new THREE.SphereGeometry(0.18, 6, 6);
+    const smokeMat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.45 });
+    for (let i = 0; i < 24; i++) {
+      const m = new THREE.Mesh(smokeGeo, smokeMat.clone());
+      m.visible = false;
+      this.scene.add(m);
+      this.smokePool.push({ mesh: m, vx: 0, vy: 0, vz: 0, life: 0, maxLife: 0.6 });
+    }
+
+    // Lightweight pooled rain particle cloud
+    const rainCount = 240;
+    this.rainPositions = new Float32Array(rainCount * 3);
+    for (let i = 0; i < rainCount; i++) {
+      this.rainPositions[i * 3] = (Math.random() - 0.5) * 32;
+      this.rainPositions[i * 3 + 1] = Math.random() * 14;
+      this.rainPositions[i * 3 + 2] = (Math.random() - 0.5) * 32;
+    }
+    const rainGeo = new THREE.BufferGeometry();
+    rainGeo.setAttribute('position', new THREE.BufferAttribute(this.rainPositions, 3));
+    const rainMat = new THREE.PointsMaterial({
+      color: 0xcbd5e1,
+      size: 0.14,
+      transparent: true,
+      opacity: 0.62,
+    });
+    this.rainPoints = new THREE.Points(rainGeo, rainMat);
+    this.rainPoints.visible = false;
+    this.rainPoints.frustumCulled = false;
+    this.scene.add(this.rainPoints);
+
+    // Sync saved discoveries and house decors
+    this.world.syncDiscoveries(initialSave.discoveredZoneIds);
+    this.syncAllHouseDecors(initialSave);
+
+    if (!this.isSoftwareGl) {
+      this.renderer.compile(this.scene, this.camera);
+    }
+
+    this.bindEvents();
+    this.lastTimeMs = performance.now();
+    this.tick();
+  }
+
+  private getActiveBikeSpec() {
+    return MOTORCYCLES.find((m) => m.id === this.saveData.activeBikeId) ?? MOTORCYCLES[0];
+  }
+
+  private getActiveBikeMods(): BikeMods {
+    const spec = this.getActiveBikeSpec();
+    return this.saveData.bikeModsById[spec.id] ?? {
+      paintColor: spec.defaultColor,
+      seatColor: '#1f2937',
+      rimType: 'classic',
+      rimColor: '#cbd5e1',
+      exhaustType: 'stock',
+      mirrorType: 'round',
+      headlightType: 'halogen',
+      decalType: 'none',
+      engineLevel: 0,
+      brakeLevel: 0,
+      suspensionLevel: 0,
+      tireLevel: 0,
+    };
+  }
+
+  private bindEvents(): void {
+    window.addEventListener('resize', this.handleResize);
+    window.addEventListener('keydown', this.handleKeyDown);
+    window.addEventListener('keyup', this.handleKeyUp);
+    window.addEventListener('blur', this.handleWindowBlur);
+    window.addEventListener('pagehide', this.handlePageHide);
+    document.addEventListener('visibilitychange', this.handleVisibilityChange);
+    this.renderer.domElement.addEventListener('webglcontextlost', this.handleContextLost);
+    this.renderer.domElement.addEventListener('pointerdown', this.handlePointerDown);
+    window.addEventListener('pointermove', this.handlePointerMove);
+    window.addEventListener('pointerup', this.handlePointerUp);
+    window.addEventListener('pointercancel', this.handlePointerUp);
+  }
+
+  private handlePointerDown = (e: PointerEvent): void => {
+    if (this.screen !== 'playing' || this.camDragPointerId !== null) return;
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    this.camDragPointerId = e.pointerId;
+    this.camDragLastX = e.clientX;
+    this.camDragLastY = e.clientY;
+    this.camIdleTimer = 0;
+    try {
+      this.renderer.domElement.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore synthetic events lacking pointer capture support
+    }
+  };
+
+  private handlePointerMove = (e: PointerEvent): void => {
+    if (this.camDragPointerId !== e.pointerId) return;
+    const dx = e.clientX - this.camDragLastX;
+    const dy = e.clientY - this.camDragLastY;
+    this.camDragLastX = e.clientX;
+    this.camDragLastY = e.clientY;
+    this.camIdleTimer = 0;
+
+    const sensX = e.pointerType === 'touch' ? 0.0095 : 0.0068;
+    const sensY = e.pointerType === 'touch' ? 0.0065 : 0.005;
+
+    if (this.playerState.onBike) {
+      this.cameraManualOffset -= dx * sensX;
+    } else {
+      this.freeCamYaw -= dx * sensX;
+    }
+    this.cameraPitch = THREE.MathUtils.clamp(this.cameraPitch + dy * sensY, -0.08, 0.82);
+  };
+
+  private handlePointerUp = (e: PointerEvent): void => {
+    if (this.camDragPointerId === e.pointerId) {
+      this.camDragPointerId = null;
+      try {
+        if (this.renderer.domElement.hasPointerCapture(e.pointerId)) {
+          this.renderer.domElement.releasePointerCapture(e.pointerId);
+        }
+      } catch {
+        // Ignore
+      }
+    }
+  };
+
+  private handleResize = (): void => {
+    if (this.disposed) return;
+    const w = this.container.clientWidth || window.innerWidth;
+    const h = Math.max(1, this.container.clientHeight || window.innerHeight);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    this.renderer.setSize(w, h);
+    this.composer?.setSize(w, h);
+    this.bloomPass?.setSize(w, h);
+  };
+
+  private handleKeyDown = (e: KeyboardEvent): void => {
+    const code = e.code;
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(code)) {
+      e.preventDefault();
+    }
+    this.audio.unlock();
+
+    if (!this.keys.has(code)) {
+      if (code === 'KeyH') this.input.hornJustPressed = true;
+      if (code === 'KeyE') this.input.interactJustPressed = true;
+      if (code === 'KeyF') this.input.toggleMountJustPressed = true;
+      if (code === 'KeyL') this.input.headlightJustPressed = true;
+      if (code === 'KeyC') this.input.cameraJustPressed = true;
+      if (code === 'KeyR' && this.screen === 'playing') this.rescuePlayer();
+      if (code === 'Escape' && this.screen === 'playing') {
+        this.onScreenRequest('paused');
+      }
+    }
+    this.keys.add(code);
+  };
+
+  private handleKeyUp = (e: KeyboardEvent): void => {
+    this.keys.delete(e.code);
+  };
+
+  private handleWindowBlur = (): void => {
+    this.keys.clear();
+    this.touchInput = {};
+    this.camDragPointerId = null;
+    this.flushSaveState(true);
+  };
+
+  private handlePageHide = (): void => {
+    this.flushSaveState(false);
+  };
+
+  private handleVisibilityChange = (): void => {
+    if (document.visibilityState === 'hidden') {
+      this.keys.clear();
+      this.touchInput = {};
+      this.camDragPointerId = null;
+      this.flushSaveState(true);
+    }
+  };
+
+  private handleContextLost = (e: Event): void => {
+    e.preventDefault();
+  };
+
+  private cloneSave(s: SaveData): SaveData {
+    return {
+      ...s,
+      ownedBikeIds: [...s.ownedBikeIds],
+      bikeModsById: { ...s.bikeModsById },
+      bikeFuelById: { ...s.bikeFuelById },
+      bikeHealthById: { ...s.bikeHealthById },
+      clothing: { ...s.clothing },
+      ownedClothingIds: [...s.ownedClothingIds],
+      ownedHouseIds: [...s.ownedHouseIds],
+      houseDecorById: { ...s.houseDecorById },
+      ownedGarageThemes: [...s.ownedGarageThemes],
+      discoveredZoneIds: [...s.discoveredZoneIds],
+      completedChainMissionIds: [...s.completedChainMissionIds],
+      bestRaceTimesSec: { ...s.bestRaceTimesSec },
+      dailyReward: { ...s.dailyReward },
+      dailyTasks: {
+        dateKey: s.dailyTasks.dateKey,
+        progress: { ...s.dailyTasks.progress },
+        claimedIds: [...s.dailyTasks.claimedIds],
+      },
+      weeklyGoal: { ...s.weeklyGoal },
+      unlockedAchievementIds: [...s.unlockedAchievementIds],
+      stats: { ...s.stats },
+      settings: { ...s.settings },
+    };
+  }
+
+  private ensureCurrentPeriods(): void {
+    const today = getTodayKey();
+    if (this.saveData.dailyTasks.dateKey !== today) {
+      this.saveData.dailyTasks = {
+        dateKey: today,
+        progress: {},
+        claimedIds: [],
+      };
+      this.saveDirty = true;
+    }
+    const week = getWeekKey();
+    if (this.saveData.weeklyGoal.weekKey !== week) {
+      this.saveData.weeklyGoal = {
+        weekKey: week,
+        completedCount: 0,
+        targetCount: 6,
+        claimed: false,
+      };
+      this.saveDirty = true;
+    }
+  }
+
+  public getSaveData(): SaveData {
+    this.ensureCurrentPeriods();
+    return this.cloneSave(this.saveData);
+  }
+
+  public flushSaveState(notifyReact = true): void {
+    if (!this.saveDirty) return;
+    this.saveDirty = false;
+    this.ensureCurrentPeriods();
+    const snapshot = this.cloneSave(this.saveData);
+    this.saveData = snapshot;
+    this.persistSave(snapshot);
+    if (notifyReact) {
+      this.onSaveChange(snapshot);
+    }
+  }
+
+  private persistSave(next: SaveData): void {
+    const ok = writeSaveData(next);
+    if (!ok && !this.saveErrorWarned) {
+      this.saveErrorWarned = true;
+      this.notify('Kayıt tarayıcıya yazılamadı (depolama veya gizli mod sınırı).', 'warn');
+    }
+  }
+
+  public setTouchInput(partial: Partial<InputState>): void {
+    this.audio.unlock();
+    Object.assign(this.touchInput, partial);
+  }
+
+  public triggerMobileAction(action: 'horn' | 'interact' | 'mount' | 'headlight' | 'camera'): void {
+    this.audio.unlock();
+    if (action === 'horn') this.input.hornJustPressed = true;
+    else if (action === 'interact') this.input.interactJustPressed = true;
+    else if (action === 'mount') this.input.toggleMountJustPressed = true;
+    else if (action === 'headlight') this.input.headlightJustPressed = true;
+    else if (action === 'camera') this.input.cameraJustPressed = true;
+  }
+
+  public setScreen(screen: GameScreen): void {
+    const prevScreen = this.screen;
+    this.screen = screen;
+    if (prevScreen === 'playing' && screen !== 'playing') {
+      this.keys.clear();
+      this.touchInput = {};
+      this.camDragPointerId = null;
+      this.flushSaveState(true);
+    }
+    if (screen !== 'garage' && this.previewActive) {
+      this.endBikePreview();
+    }
+  }
+
+  public setSaveData(next: SaveData): void {
+    const prevDensity = this.saveData.settings.trafficDensity;
+    const prevQuality = this.saveData.settings.graphicsQuality;
+    const prevBikeId = this.saveData.activeBikeId;
+    this.saveData = this.cloneSave(next);
+    this.saveDirty = false;
+    this.audio.applySettings(next.settings);
+
+    if (prevQuality !== next.settings.graphicsQuality) {
+      this.useBloom = !this.isSoftwareGl && next.settings.graphicsQuality === 'high';
+      const maxDpr = next.settings.graphicsQuality === 'high' ? 2 : 1.5;
+      if (!this.isSoftwareGl && !this.fpsAdjustedDown) {
+        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
+      }
+      this.renderer.shadowMap.enabled = !this.isSoftwareGl && next.settings.graphicsQuality !== 'low';
+      this.sunLight.castShadow = this.renderer.shadowMap.enabled;
+      this.handleResize();
+    }
+
+    if (prevDensity !== next.settings.trafficDensity) {
+      this.ai.rebuild(next.settings.trafficDensity);
+    }
+
+    this.playerRig.updateClothing(next.clothing);
+    this.world.syncDiscoveries(next.discoveredZoneIds);
+    this.syncAllHouseDecors(next);
+
+    if (prevBikeId !== next.activeBikeId) {
+      this.rebuildActiveBikeMesh(next.activeBikeId, this.getActiveBikeMods());
+    } else if (!this.previewActive) {
+      this.bikeRig.applyMods(this.getActiveBikeMods());
+    }
+
+    if (!this.isCheckingAchievements) {
+      this.isCheckingAchievements = true;
+      try {
+        this.checkAchievementsAndEmit();
+      } finally {
+        this.isCheckingAchievements = false;
+      }
+    }
+  }
+
+  private syncAllHouseDecors(save: SaveData): void {
+    for (const houseId of save.ownedHouseIds) {
+      const decor = save.houseDecorById[houseId] ?? DEFAULT_HOUSE_DECOR;
+      this.world.applyHouseDecor(houseId, decor);
+    }
+  }
+
+  public updateClothingPreview(cfg: ClothingConfig): void {
+    this.playerRig.updateClothing(cfg);
+  }
+
+  public startBikePreview(bikeId: string, mods: BikeMods): void {
+    this.previewActive = true;
+    this.playerRig.root.visible = false;
+    this.rebuildActiveBikeMesh(bikeId, mods);
+    this.bikeRig.applyMods(mods);
+  }
+
+  public updateBikePreviewMods(bikeId: string, mods: BikeMods): void {
+    if (this.currentBikeMeshId !== bikeId) {
+      this.rebuildActiveBikeMesh(bikeId, mods);
+    } else {
+      this.bikeRig.applyMods(mods);
+    }
+  }
+
+  public endBikePreview(): void {
+    this.previewActive = false;
+    this.playerRig.root.visible = true;
+    const spec = this.getActiveBikeSpec();
+    this.rebuildActiveBikeMesh(spec.id, this.getActiveBikeMods());
+  }
+
+  private rebuildActiveBikeMesh(bikeId: string, mods: BikeMods): void {
+    const spec = MOTORCYCLES.find((m) => m.id === bikeId) ?? MOTORCYCLES[0];
+    if (this.currentBikeMeshId !== spec.id) {
+      const wasOnBike = this.playerState.onBike;
+      this.bikeRig.riderSeatAnchor.remove(this.playerRig.root);
+      this.bikeRig.forkGroup.remove(this.headlightBeamMesh);
+      this.scene.remove(this.bikeRig.root);
+      this.bikeRig.dispose();
+
+      this.bikeRig = buildMotorcycleModel(spec.bikeClass, mods, this.contactTex, !this.isSoftwareGl);
+      this.scene.add(this.bikeRig.root);
+      this.bikeRig.forkGroup.add(this.headlightBeamMesh);
+      if (wasOnBike) {
+        this.bikeRig.riderSeatAnchor.add(this.playerRig.root);
+        this.playerRig.root.position.set(0, 0, 0);
+      }
+      this.currentBikeMeshId = spec.id;
+    } else {
+      this.bikeRig.applyMods(mods);
+    }
+  }
+
+  public startMission(missionId: string): boolean {
+    const started = this.missions.startMission(missionId, this.bikeState.cleanRideAccumM);
+    if (started) {
+      this.notify(`Görev Başladı: ${started.title}`, 'info');
+      this.audio.playUiClick();
+      return true;
+    }
+    return false;
+  }
+
+  public cancelMission(): void {
+    this.missions.cancelMission();
+    this.notify('Aktif görev iptal edildi.', 'warn');
+  }
+
+  public teleportToHouse(houseSpawn: { x: number; z: number; rotY: number }): void {
+    this.bikeState.x = houseSpawn.x;
+    this.bikeState.z = houseSpawn.z;
+    this.bikeState.y = groundHeightAt(houseSpawn.x, houseSpawn.z);
+    this.bikeState.vx = 0;
+    this.bikeState.vz = 0;
+    this.bikeState.speed = 0;
+    this.bikeState.rotY = houseSpawn.rotY;
+    this.cameraManualOffset = 0;
+    this.cameraYaw = houseSpawn.rotY;
+    if (!this.playerState.onBike) {
+      this.mountBike();
+    }
+    this.notify('Evine ışınlandın.', 'success');
+  }
+
+  public notify(text: string, tone: 'info' | 'success' | 'warn' | 'error' = 'info'): void {
+    this.notification = { text, tone, id: this.notifSeq++ };
+    this.notificationTimer = 3.6;
+  }
+
+  public rescuePlayer(): void {
+    const px = this.playerState.onBike ? this.bikeState.x : this.playerState.x;
+    const pz = this.playerState.onBike ? this.bikeState.z : this.playerState.z;
+    const safe = findNearestSafeRoadPos(px, pz, this.world.colliders);
+    this.bikeState.x = safe.x;
+    this.bikeState.z = safe.z;
+    this.bikeState.y = safe.y;
+    this.bikeState.vx = 0;
+    this.bikeState.vy = 0;
+    this.bikeState.vz = 0;
+    this.bikeState.speed = 0;
+    this.bikeState.rotY = safe.rotY;
+    this.bikeState.tippedOver = false;
+    this.bikeState.tipTimer = 0;
+    this.bikeState.leanAngle = 0;
+    this.bikeState.wheelieAngle = 0;
+    if (!this.playerState.onBike) {
+      this.playerState.x = safe.x - Math.cos(safe.rotY) * 1.15;
+      this.playerState.z = safe.z + Math.sin(safe.rotY) * 1.15;
+      this.playerState.y = groundHeightAt(this.playerState.x, this.playerState.z);
+      this.playerState.vx = 0;
+      this.playerState.vy = 0;
+      this.playerState.vz = 0;
+    }
+    this.cameraManualOffset = 0;
+    this.freeCamYaw = safe.rotY;
+    this.cameraYaw = safe.rotY;
+    this.audio.playUiClick();
+    this.notify('Motosiklet en yakın güvenli yola çıkarıldı.', 'info');
+  }
+
+  private mountBike(): void {
+    this.playerState.onBike = true;
+    this.scene.remove(this.playerRig.root);
+    this.bikeRig.riderSeatAnchor.add(this.playerRig.root);
+    this.playerRig.root.position.set(0, 0, 0);
+    this.playerRig.root.rotation.set(0, 0, 0);
+    let diff = this.cameraYaw - this.bikeState.rotY;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    this.cameraManualOffset = diff;
+    this.camIdleTimer = 0.8;
+    this.audio.playStarter();
+  }
+
+  private dismountBike(): void {
+    this.playerState.onBike = false;
+    this.bikeRig.riderSeatAnchor.remove(this.playerRig.root);
+    this.scene.add(this.playerRig.root);
+    const sideX = -Math.cos(this.bikeState.rotY) * 1.15;
+    const sideZ = Math.sin(this.bikeState.rotY) * 1.15;
+    // Try left side first; if blocked by building, try right side and resolve AABB
+    let targetX = this.bikeState.x + sideX;
+    let targetZ = this.bikeState.z + sideZ;
+    let col = resolveCircleAABB(targetX, targetZ, 0.45, this.world.colliders);
+    if (col.hit) {
+      targetX = this.bikeState.x - sideX;
+      targetZ = this.bikeState.z - sideZ;
+      col = resolveCircleAABB(targetX, targetZ, 0.45, this.world.colliders);
+    }
+    this.playerState.x = col.x;
+    this.playerState.z = col.z;
+    this.playerState.y = groundHeightAt(this.playerState.x, this.playerState.z);
+    this.playerState.vx = 0;
+    this.playerState.vy = 0;
+    this.playerState.vz = 0;
+    this.playerState.rotY = this.bikeState.rotY;
+    this.freeCamYaw = this.cameraYaw;
+    this.cameraManualOffset = 0;
+  }
+
+  private mergeInputs(): void {
+    const kLeft = this.keys.has('KeyA') || this.keys.has('ArrowLeft') ? -1 : 0;
+    const kRight = this.keys.has('KeyD') || this.keys.has('ArrowRight') ? 1 : 0;
+    const kUp = this.keys.has('KeyW') || this.keys.has('ArrowUp') ? 1 : 0;
+    const kDown = this.keys.has('KeyS') || this.keys.has('ArrowDown') ? -1 : 0;
+
+    const kbX = kLeft + kRight;
+    const kbY = kUp + kDown;
+
+    const touchX = this.touchInput.moveX ?? 0;
+    const touchY = this.touchInput.moveY ?? 0;
+    this.input.moveX = Math.abs(touchX) > 0.05 ? touchX : kbX;
+    this.input.moveY = Math.abs(touchY) > 0.05 ? touchY : kbY;
+
+    const joyThrottle = touchY > 0.42 && !this.touchInput.brake;
+    const joyBrake = touchY < -0.48 && !this.touchInput.throttle;
+    this.input.throttle = Boolean(this.touchInput.throttle) || joyThrottle || kUp > 0;
+    this.input.brake = Boolean(this.touchInput.brake) || joyBrake || kDown < 0;
+    this.input.drift = Boolean(this.touchInput.drift) || this.keys.has('Space');
+    this.input.wheelie = Boolean(this.touchInput.wheelie) || this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
+    this.input.jump = this.keys.has('Space') || Boolean(this.touchInput.jump);
+    this.input.sprint = this.keys.has('ShiftLeft') || Boolean(this.touchInput.sprint);
+  }
+
+  private spawnSmoke(x: number, y: number, z: number, dark: boolean): void {
+    for (const p of this.smokePool) {
+      if (p.life <= 0) {
+        p.life = p.maxLife;
+        p.mesh.position.set(x, y, z);
+        p.mesh.scale.setScalar(0.6);
+        (p.mesh.material as THREE.MeshBasicMaterial).color.setHex(dark ? 0x64748b : 0xe2e8f0);
+        (p.mesh.material as THREE.MeshBasicMaterial).opacity = 0.45;
+        p.mesh.visible = true;
+        p.vx = (Math.random() - 0.5) * 1.2;
+        p.vy = 0.7 + Math.random() * 0.6;
+        p.vz = (Math.random() - 0.5) * 1.2;
+        return;
+      }
+    }
+  }
+
+  private updateAtmosphere(dt: number): {
+    isNight: boolean;
+    timeLabel: string;
+    weatherLabel: string;
+    weatherGripMult: number;
+  } {
+    const mode = this.saveData.settings.timeMode;
+    if (mode === 'auto') {
+      this.timeOfDay = (this.timeOfDay + dt * 0.0045) % 1;
+    } else if (mode === 'day') {
+      this.timeOfDay = 0.42;
+    } else if (mode === 'evening') {
+      this.timeOfDay = 0.74;
+    } else {
+      this.timeOfDay = 0.96;
+    }
+
+    const wMode = this.saveData.settings.weatherMode;
+    if (wMode === 'auto') {
+      this.weatherTimer += dt;
+      if (this.weatherTimer > 75) {
+        this.weatherTimer = 0;
+        this.currentWeather =
+          this.currentWeather === 'clear'
+            ? 'cloudy'
+            : this.currentWeather === 'cloudy'
+            ? 'rain'
+            : 'clear';
+      }
+    } else {
+      this.currentWeather = wMode;
+    }
+
+    let nightFactor = 0;
+    let eveningFactor = 0;
+    if (this.timeOfDay >= 0.65 && this.timeOfDay < 0.82) {
+      const t = (this.timeOfDay - 0.65) / 0.17;
+      eveningFactor = Math.sin(t * Math.PI);
+      nightFactor = t > 0.5 ? (t - 0.5) * 2 : 0;
+    } else if (this.timeOfDay >= 0.82 || this.timeOfDay < 0.2) {
+      nightFactor = 1;
+    } else if (this.timeOfDay >= 0.2 && this.timeOfDay < 0.28) {
+      const t = (this.timeOfDay - 0.2) / 0.08;
+      nightFactor = 1 - t;
+      eveningFactor = Math.sin(t * Math.PI) * 0.6;
+    }
+
+    _skyColor.copy(_daySky).lerp(_eveSky, eveningFactor).lerp(_nightSky, nightFactor);
+    if (this.currentWeather !== 'clear') {
+      _skyColor.lerp(new THREE.Color(0x475569), this.currentWeather === 'rain' ? 0.55 : 0.35);
+    }
+    _fogColor.copy(_skyColor);
+    (this.scene.background as THREE.Color).copy(_skyColor);
+    (this.scene.fog as THREE.FogExp2).color.copy(_fogColor);
+    (this.scene.fog as THREE.FogExp2).density = this.currentWeather === 'rain' ? 0.0078 : 0.0044;
+
+    this.world.updateAtmosphereVisuals(this.bikeState.x, this.bikeState.z, _skyColor, nightFactor, dt);
+
+    const weatherSunScale = this.currentWeather === 'rain' ? 0.62 : this.currentWeather === 'cloudy' ? 0.78 : 1.0;
+    this.sunLight.color.copy(_daySunColor).lerp(_eveSunColor, eveningFactor).lerp(_nightSunColor, nightFactor);
+    this.sunLight.intensity = THREE.MathUtils.lerp(1.45, 0.32, nightFactor) * weatherSunScale;
+    this.hemiLight.intensity = THREE.MathUtils.lerp(0.75, 0.28, nightFactor);
+
+    // Wet asphalt sheen when raining
+    this.world.roadMaterial.roughness = this.currentWeather === 'rain' ? 0.34 : 0.82;
+    this.rainPoints.visible = this.currentWeather === 'rain';
+    if (this.rainPoints.visible) {
+      this.rainPoints.position.set(this.bikeState.x, 0, this.bikeState.z);
+      const posAttr = this.rainPoints.geometry.attributes.position as THREE.BufferAttribute;
+      for (let i = 0; i < posAttr.count; i++) {
+        let ry = posAttr.getY(i) - dt * 16;
+        if (ry < 0) ry = 14;
+        posAttr.setY(i, ry);
+      }
+      posAttr.needsUpdate = true;
+    }
+
+    const sunAngle = (this.timeOfDay - 0.25) * Math.PI * 2;
+    const sunY = Math.max(12, Math.sin(sunAngle) * 75);
+    const sunX = Math.cos(sunAngle) * 65;
+    this.sunLight.position.set(this.bikeState.x + sunX, sunY, this.bikeState.z + 30);
+    this.sunLight.target.position.set(this.bikeState.x, 0, this.bikeState.z);
+
+    // Opposite cool rim light & celestial Sun/Moon sphere
+    this.rimLight.position.set(this.bikeState.x - sunX * 0.7, 34, this.bikeState.z - 36);
+    this.rimLight.intensity = THREE.MathUtils.lerp(0.45, 0.22, nightFactor);
+
+    const discElevation = Math.sin(sunAngle) * 145;
+    this.sunDisc.visible = this.currentWeather !== 'rain';
+    this.sunDisc.position.set(
+      this.bikeState.x + Math.cos(sunAngle) * 195,
+      nightFactor > 0.5 ? Math.max(48, Math.abs(discElevation) + 32) : Math.max(16, discElevation),
+      this.bikeState.z + 95
+    );
+    this.sunDiscMat.color.setHex(
+      nightFactor > 0.5 ? 0xe2e8f0 : eveningFactor > 0.3 ? 0xfb923c : 0xfef3c7
+    );
+
+    const lampOn = nightFactor > 0.35 || eveningFactor > 0.45 || this.currentWeather === 'rain';
+    this.lastIsNight = lampOn;
+    for (const l of this.world.lampLights) {
+      l.intensity = lampOn ? 14 : 0;
+    }
+    for (const em of this.world.lampEmissives) {
+      em.emissiveIntensity = lampOn ? 2.2 : 0;
+    }
+
+    const hour = Math.floor(this.timeOfDay * 24);
+    const min = Math.floor(((this.timeOfDay * 24) % 1) * 60);
+    const timeLabel = `${String(hour).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
+    const weatherLabel =
+      this.currentWeather === 'rain' ? 'Yağmurlu' : this.currentWeather === 'cloudy' ? 'Bulutlu' : 'Açık';
+    const weatherGripMult = this.currentWeather === 'rain' ? 0.86 : 1.0;
+    return { isNight: lampOn, timeLabel, weatherLabel, weatherGripMult };
+  }
+
+  private findNearestInteraction(): InteractionPrompt | null {
+    const px = this.playerState.onBike ? this.bikeState.x : this.playerState.x;
+    const pz = this.playerState.onBike ? this.bikeState.z : this.playerState.z;
+
+    for (const hs of this.world.hotspots) {
+      if (Math.hypot(hs.x - px, hs.z - pz) <= hs.radius) {
+        return hs.prompt;
+      }
+    }
+    return null;
+  }
+
+  private handleInteraction(prompt: InteractionPrompt): void {
+    this.audio.playUiClick();
+    if (prompt.type === 'garage') {
+      this.onScreenRequest('garage');
+    } else if (prompt.type === 'clothes') {
+      this.onScreenRequest('clothes');
+    } else if (prompt.type === 'business_job') {
+      this.onScreenRequest('missions');
+    } else if (prompt.type === 'mechanic_job' && prompt.jobId) {
+      this.startMission(prompt.jobId);
+    } else if (prompt.type === 'house') {
+      this.onScreenRequest('houses');
+    } else if (prompt.type === 'fuel') {
+      const bikeId = this.saveData.activeBikeId;
+      const currentFuel = this.saveData.bikeFuelById[bikeId] ?? 100;
+      if (currentFuel >= 98) {
+        this.notify('Depon zaten dolu!', 'info');
+        return;
+      }
+      if (this.saveData.money < 120) {
+        this.notify('Yetersiz bakiye! Yakıt için 120 ₺ gerekli.', 'error');
+        return;
+      }
+      this.saveData = {
+        ...this.saveData,
+        money: this.saveData.money - 120,
+        bikeFuelById: { ...this.saveData.bikeFuelById, [bikeId]: 100 },
+      };
+      this.onSaveChange(this.saveData);
+      this.persistSave(this.saveData);
+      this.audio.playCashRegister();
+      this.notify('Depo tamamen dolduruldu! (-120 ₺)', 'success');
+    } else if (prompt.type === 'repair') {
+      const bikeId = this.saveData.activeBikeId;
+      const hp = this.saveData.bikeHealthById[bikeId] ?? 100;
+      if (hp >= 99) {
+        this.notify('Motosikletin durumu zaten mükemmel!', 'info');
+        return;
+      }
+      if (this.saveData.money < 150) {
+        this.notify('Yetersiz bakiye! Tamir için 150 ₺ gerekli.', 'error');
+        return;
+      }
+      this.saveData = {
+        ...this.saveData,
+        money: this.saveData.money - 150,
+        bikeHealthById: { ...this.saveData.bikeHealthById, [bikeId]: 100 },
+        stats: { ...this.saveData.stats, totalRepairsDone: this.saveData.stats.totalRepairsDone + 1 },
+      };
+      this.onSaveChange(this.saveData);
+      this.persistSave(this.saveData);
+      this.audio.playCashRegister();
+      this.notify('Usta motoru sıfır gibi tamir etti! (-150 ₺)', 'success');
+    } else if (prompt.type === 'tea_garden') {
+      if (this.saveData.money < 40) {
+        this.notify('Yetersiz bakiye! Çay & Simit için 40 ₺ gerekli.', 'error');
+        return;
+      }
+      const xpRes = applyXpGain(
+        {
+          ...this.saveData,
+          money: this.saveData.money - 40,
+        },
+        45
+      );
+      this.saveData = xpRes.next;
+      if (this.ai.wantedStars > 0) {
+        this.ai.wantedCooldown = Math.min(this.ai.wantedCooldown, 4);
+      }
+      this.onSaveChange(this.saveData);
+      this.persistSave(this.saveData);
+      this.audio.playCashRegister();
+      this.notify('Taze demli çay & simit molası! (+45 XP)', 'success');
+      if (xpRes.leveledUp) {
+        this.notify(`Seviye Atladın! Yeni Seviye: ${this.saveData.level}`, 'success');
+      }
+    }
+  }
+
+  private checkAchievementsAndEmit(): void {
+    let next = this.saveData;
+    let bonus = 0;
+    const unlockedNames: string[] = [];
+
+    const check = (id: string, cond: boolean) => {
+      if (cond && !next.unlockedAchievementIds.includes(id)) {
+        const ach = ACHIEVEMENTS.find((a) => a.id === id);
+        if (ach) {
+          next = {
+            ...next,
+            unlockedAchievementIds: [...next.unlockedAchievementIds, id],
+            money: next.money + ach.rewardMoney,
+          };
+          bonus += ach.rewardMoney;
+          unlockedNames.push(ach.title);
+        }
+      }
+    };
+
+    check('ach_first_mission', next.totalMissionsCompleted >= 1);
+    check('ach_explorer', next.discoveredZoneIds.length >= 4);
+    check('ach_collector', next.ownedBikeIds.length >= 2);
+    check('ach_homeowner', next.ownedHouseIds.length >= 1);
+    check('ach_speed', next.stats.maxSpeedReachedKmh >= 140);
+
+    if (unlockedNames.length > 0) {
+      this.saveData = next;
+      this.onSaveChange(next);
+      this.persistSave(next);
+      this.notify(`Başarım Açıldı: ${unlockedNames[0]} (+${bonus} ₺)`, 'success');
+    }
+  }
+
+  private tick = (): void => {
+    if (this.disposed) return;
+
+    const now = performance.now();
+    const rawDt = (now - this.lastTimeMs) / 1000;
+    this.lastTimeMs = now;
+    const dt = Math.min(Math.max(rawDt, 0.001), 0.05);
+
+    // Silent adaptive DPR scaler for mobile thermal/FPS stability
+    if (!this.isSoftwareGl && this.screen === 'playing' && !this.fpsAdjustedDown) {
+      if (rawDt > 0.042 && rawDt < 0.25) {
+        this.lowFpsAccum += rawDt;
+        if (this.lowFpsAccum > 3.5) {
+          this.fpsAdjustedDown = true;
+          this.renderer.setPixelRatio(1);
+          this.handleResize();
+        }
+      } else {
+        this.lowFpsAccum = Math.max(0, this.lowFpsAccum - rawDt * 0.5);
+      }
+    }
+
+    const { isNight, timeLabel, weatherLabel, weatherGripMult } = this.updateAtmosphere(dt);
+
+    // Traffic light 16s cycle (0..7 NS green, 7..8 yellow, 8..15 EW green, 15..16 yellow)
+    this.trafficLightTimer = (this.trafficLightTimer + dt) % 16;
+    const nsGreen = this.trafficLightTimer < 7;
+    const tlYellow =
+      (this.trafficLightTimer >= 7 && this.trafficLightTimer < 8) || this.trafficLightTimer >= 15;
+    this.world.updateTrafficLights(nsGreen, tlYellow);
+
+    // Title screen cinematic hero orbit around bike & rider
+    if (this.screen === 'title') {
+      this.titleOrbitAngle += dt * 0.22;
+      const cx = this.bikeState.x + Math.sin(this.titleOrbitAngle) * 5.8;
+      const cz = this.bikeState.z + Math.cos(this.titleOrbitAngle) * 5.8;
+      this.camera.position.set(cx, this.bikeState.y + 2.45, cz);
+      this.camera.lookAt(this.bikeState.x, this.bikeState.y + 0.85, this.bikeState.z);
+      this.playerRig.animate(
+        dt,
+        this.playerState.onBike ? 'ride' : 'idle',
+        0,
+        0,
+        0,
+        this.bikeRig.ridePose
+      );
+      this.syncVisualTransforms(dt);
+      this.audio.updateEngine(false, 0, false, 60, 'stock', 0);
+      this.audio.updateAmbient(false, false, 0);
+      this.renderFrame();
+      this.scheduleNextTick();
+      return;
+    }
+
+    // Garage Preview orbit mode (applies Garage Theme lighting vibe)
+    if (this.previewActive) {
+      this.previewOrbitAngle += dt * 0.45;
+      const dist = 2.85;
+      this.camera.position.set(
+        this.bikeState.x + Math.sin(this.previewOrbitAngle) * dist,
+        this.bikeState.y + 1.32,
+        this.bikeState.z + Math.cos(this.previewOrbitAngle) * dist
+      );
+      this.camera.lookAt(this.bikeState.x, this.bikeState.y + 0.65, this.bikeState.z);
+      if (this.saveData.garageTheme === 'modern') {
+        this.sunLight.color.setHex(0xe0f2fe);
+        this.sunLight.intensity = 1.65;
+      } else if (this.saveData.garageTheme === 'industrial') {
+        this.sunLight.color.setHex(0xfdba74);
+        this.sunLight.intensity = 1.5;
+      }
+      this.syncVisualTransforms(dt);
+      this.audio.updateEngine(false, 0, false, 60, 'stock', 0);
+      this.audio.updateAmbient(false, false, 0);
+      this.renderFrame();
+      this.scheduleNextTick();
+      return;
+    }
+
+    // Paused / Modal state
+    if (this.screen !== 'playing') {
+      this.audio.updateEngine(false, 0, false, 60, 'stock', 0);
+      this.audio.updateAmbient(false, false, 0);
+      this.renderFrame();
+      this.scheduleNextTick();
+      return;
+    }
+
+    // --- ACTIVE GAMEPLAY SIMULATION ---
+    this.mergeInputs();
+
+    const bikeId = this.saveData.activeBikeId;
+    const spec = this.getActiveBikeSpec();
+    const mods = this.getActiveBikeMods();
+
+    if (this.input.hornJustPressed) {
+      this.audio.playHorn(spec.bikeClass);
+      this.ai.reactToHorn(this.bikeState.x, this.bikeState.z);
+    }
+    if (this.input.headlightJustPressed) {
+      this.headlightOn = !this.headlightOn;
+      this.audio.playUiClick();
+    }
+    if (this.input.cameraJustPressed) {
+      if (this.playerState.onBike) {
+        this.cameraMode = this.cameraMode === 'third' ? 'first' : 'third';
+        this.cameraManualOffset = 0;
+      } else {
+        this.freeCamYaw = this.playerState.rotY;
+        this.cameraPitch = 0.32;
+      }
+      this.audio.playUiClick();
+    }
+
+    const distToBike = Math.hypot(this.playerState.x - this.bikeState.x, this.playerState.z - this.bikeState.z);
+    const nearBike = !this.playerState.onBike && distToBike < 3.2;
+
+    if (this.input.toggleMountJustPressed) {
+      if (this.playerState.onBike) {
+        if (Math.abs(this.bikeState.speed) < 6.5) {
+          this.dismountBike();
+        } else {
+          this.notify('İnmek için biraz yavaşla!', 'warn');
+        }
+      } else if (nearBike) {
+        this.mountBike();
+      }
+    }
+
+    const activeInteraction = this.findNearestInteraction();
+    if (this.input.interactJustPressed && activeInteraction) {
+      this.handleInteraction(activeInteraction);
+    }
+
+    // Step physics
+    const currentFuel = this.saveData.bikeFuelById[bikeId] ?? 100;
+    const currentHealth = this.saveData.bikeHealthById[bikeId] ?? 100;
+
+    const bikeEvents = stepMotorcyclePhysics(
+      this.bikeState,
+      spec,
+      mods,
+      currentFuel,
+      currentHealth,
+      this.input,
+      this.playerState.onBike,
+      this.world.colliders,
+      this.saveData.settings.steeringSensitivity,
+      dt,
+      weatherGripMult,
+      this.bikeRig.wheelRadius
+    );
+
+    if (this.playerState.onBike) {
+      this.playerState.x = this.bikeState.x;
+      this.playerState.y = this.bikeState.y;
+      this.playerState.z = this.bikeState.z;
+      this.playerState.rotY = this.bikeState.rotY;
+      this.playerRig.animate(
+        dt,
+        'ride',
+        Math.min(1, Math.abs(this.bikeState.speed) / 42),
+        this.bikeState.leanAngle,
+        this.bikeState.wheelieAngle,
+        this.bikeRig.ridePose
+      );
+    } else {
+      const charRes = stepCharacterPhysics(
+        this.playerState,
+        this.input,
+        this.cameraYaw,
+        this.world.colliders,
+        dt
+      );
+      this.playerRig.animate(dt, charRes.animState, charRes.speedFactor, 0, 0);
+      if (charRes.animState === 'walk' || charRes.animState === 'run') {
+        this.audio.playFootstep(charRes.animState === 'run');
+      }
+    }
+
+    // Fuel, Health, Distance, Daily Metrics & Max Speed
+    this.ensureCurrentPeriods();
+    const currentKmh = Math.round(Math.abs(this.bikeState.speed) * 3.6);
+    if (currentKmh > this.saveData.stats.maxSpeedReachedKmh) {
+      const prevMax = this.saveData.stats.maxSpeedReachedKmh;
+      this.saveData.stats.maxSpeedReachedKmh = currentKmh;
+      this.saveDirty = true;
+      if (prevMax < 140 && currentKmh >= 140) {
+        this.checkAchievementsAndEmit();
+      }
+    }
+    if (this.playerState.onBike && this.bikeState.wheelieAngle > 0.16) {
+      this.wheelieAccumSec += dt;
+      if (this.wheelieAccumSec >= 1) {
+        const whole = Math.floor(this.wheelieAccumSec);
+        this.wheelieAccumSec -= whole;
+        this.saveData.stats.totalWheelieSeconds += whole;
+        this.saveData.dailyTasks.progress.wheelie_s =
+          (this.saveData.dailyTasks.progress.wheelie_s ?? 0) + whole;
+        this.saveDirty = true;
+      }
+    }
+    if (bikeEvents.fuelUsed > 0 || bikeEvents.damageTaken > 0 || bikeEvents.distanceDeltaM > 0) {
+      this.saveData.bikeFuelById[bikeId] = Math.max(0, currentFuel - bikeEvents.fuelUsed);
+      this.saveData.bikeHealthById[bikeId] = Math.max(15, currentHealth - bikeEvents.damageTaken);
+      this.saveData.totalDistanceKm += bikeEvents.distanceDeltaM / 1000;
+      this.saveData.dailyTasks.progress.distance_m =
+        (this.saveData.dailyTasks.progress.distance_m ?? 0) + bikeEvents.distanceDeltaM;
+      this.saveDirty = true;
+    }
+
+    if (bikeEvents.crashed) {
+      this.cameraShake = Math.min(0.65, bikeEvents.impactSpeed * 0.025);
+      this.audio.playCrash(Math.min(1, bikeEvents.impactSpeed / 22));
+    }
+
+    // Traffic, Pedestrians & Police
+    this.ai.update(
+      dt,
+      this.bikeState,
+      this.playerState.onBike,
+      isNight,
+      nsGreen,
+      (impactSpeed) => {
+        this.cameraShake = Math.min(0.7, impactSpeed * 0.03);
+        this.audio.playCrash(0.85);
+        this.bikeState.cleanRideAccumM = 0;
+        const hp = this.saveData.bikeHealthById[bikeId] ?? 100;
+        this.saveData.bikeHealthById[bikeId] = Math.max(15, hp - 9);
+        this.saveDirty = true;
+      },
+      () => {
+        const fine = Math.min(this.saveData.money, 250);
+        this.saveData = { ...this.saveData, money: this.saveData.money - fine };
+        this.onSaveChange(this.saveData);
+        this.persistSave(this.saveData);
+        this.bikeState.vx = 0;
+        this.bikeState.vz = 0;
+        this.bikeState.speed = 0;
+        this.notify(`Polis yakaladı! ${fine} ₺ trafik cezası kesildi.`, 'error');
+      }
+    );
+
+    // Discovery Zones & Random Dynamic Events
+    const px = this.playerState.onBike ? this.bikeState.x : this.playerState.x;
+    const pz = this.playerState.onBike ? this.bikeState.z : this.playerState.z;
+
+    for (const zone of DISCOVERY_ZONES) {
+      if (!this.saveData.discoveredZoneIds.includes(zone.id)) {
+        if (Math.hypot(zone.x - px, zone.z - pz) <= zone.radius) {
+          const xpRes = applyXpGain(this.saveData, zone.rewardXp);
+          this.saveData = {
+            ...xpRes.next,
+            money: xpRes.next.money + zone.rewardMoney,
+            discoveredZoneIds: [...xpRes.next.discoveredZoneIds, zone.id],
+          };
+          this.world.syncDiscoveries(this.saveData.discoveredZoneIds);
+          this.onSaveChange(this.saveData);
+          this.persistSave(this.saveData);
+          this.audio.playMissionSuccess();
+          this.notify(
+            `Bölge Keşfedildi: ${zone.name} (+${zone.rewardMoney} ₺ · +${zone.rewardXp} XP)`,
+            'success'
+          );
+          if (xpRes.leveledUp) {
+            this.notify(`Seviye Atladın! Yeni Seviye: ${this.saveData.level}`, 'success');
+          }
+          this.checkAchievementsAndEmit();
+          break;
+        }
+      }
+    }
+
+    // Radar Speed Traps check (rewards clean speed runs, warns/heats excessive city speeding)
+    for (const [tid, cd] of this.speedTrapCooldowns.entries()) {
+      if (cd - dt <= 0) this.speedTrapCooldowns.delete(tid);
+      else this.speedTrapCooldowns.set(tid, cd - dt);
+    }
+    if (this.playerState.onBike && currentKmh >= 75) {
+      for (const trap of SPEED_TRAPS) {
+        if (!this.speedTrapCooldowns.has(trap.id) && Math.hypot(trap.x - px, trap.z - pz) <= trap.radius) {
+          this.speedTrapCooldowns.set(trap.id, 18);
+          if (trap.isHighway) {
+            const bonus = currentKmh >= 150 ? 320 : currentKmh >= 115 ? 200 : 110;
+            const xpRes = applyXpGain({ ...this.saveData, money: this.saveData.money + bonus }, 35);
+            this.saveData = xpRes.next;
+            this.onSaveChange(this.saveData);
+            this.persistSave(this.saveData);
+            this.audio.playCashRegister();
+            this.notify(`${trap.name}: ${currentKmh} km/s! (+${bonus} ₺ · +35 XP)`, 'success');
+          } else if (currentKmh > trap.limitKmh + 25) {
+            this.ai.addWantedHeat(1, px, pz);
+            this.notify(`${trap.name}: ${currentKmh} km/s (Limit ${trap.limitKmh}) — Polis uyarısı!`, 'warn');
+          } else {
+            const bonus = 140;
+            const xpRes = applyXpGain({ ...this.saveData, money: this.saveData.money + bonus }, 25);
+            this.saveData = xpRes.next;
+            this.onSaveChange(this.saveData);
+            this.persistSave(this.saveData);
+            this.audio.playUiClick();
+            this.notify(`${trap.name}: ${currentKmh} km/s temiz geçiş! (+${bonus} ₺)`, 'info');
+          }
+          break;
+        }
+      }
+    }
+
+    if (!this.missions.activeMission) {
+      if (this.dynamicEvent) {
+        this.dynamicEvent = {
+          ...this.dynamicEvent,
+          expiresInSec: Math.max(0, this.dynamicEvent.expiresInSec - dt),
+        };
+        if (this.dynamicEvent.expiresInSec <= 0) {
+          this.dynamicEvent = null;
+          this.dynamicEventCooldown = 70;
+        }
+      } else {
+        this.dynamicEventCooldown -= dt;
+        if (this.dynamicEventCooldown <= 0) {
+          this.dynamicEvent = {
+            title: 'Acil Nöbetçi Sipariş',
+            rewardMoney: 980,
+            expiresInSec: 25,
+            missionId: 'event_eczane_acil',
+          };
+          this.dynamicEventCooldown = 95;
+        }
+      }
+    } else {
+      this.dynamicEvent = null;
+    }
+
+    // Missions Update
+    const missionRes = this.missions.update(
+      dt,
+      px,
+      pz,
+      this.bikeState.cleanRideAccumM,
+      bikeEvents.crashed
+    );
+    if (missionRes.status === 'completed' && missionRes.completedMission) {
+      const m = missionRes.completedMission;
+      const alreadyChain =
+        m.isChain && this.saveData.completedChainMissionIds.includes(m.id);
+      const reward = alreadyChain ? Math.round(m.rewardMoney * 0.4) : m.rewardMoney;
+
+      const nextCompletedChain =
+        m.isChain && !alreadyChain
+          ? [...this.saveData.completedChainMissionIds, m.id]
+          : this.saveData.completedChainMissionIds;
+
+      const xpRes = applyXpGain(this.saveData, m.rewardXp);
+      let updatedSave: SaveData = {
+        ...xpRes.next,
+        money: xpRes.next.money + reward,
+        completedChainMissionIds: nextCompletedChain,
+        totalMissionsCompleted: xpRes.next.totalMissionsCompleted + 1,
+        dailyTasks: {
+          ...xpRes.next.dailyTasks,
+          progress: {
+            ...xpRes.next.dailyTasks.progress,
+            missions: (xpRes.next.dailyTasks.progress.missions ?? 0) + 1,
+          },
+        },
+        weeklyGoal: {
+          ...xpRes.next.weeklyGoal,
+          completedCount: xpRes.next.weeklyGoal.completedCount + 1,
+        },
+        stats: {
+          ...xpRes.next.stats,
+          totalDeliveries:
+            xpRes.next.stats.totalDeliveries + (m.type === 'delivery' ? 1 : 0),
+          totalRacesWon:
+            xpRes.next.stats.totalRacesWon + (m.type === 'race' || m.type === 'timetrial' ? 1 : 0),
+          totalRepairsDone:
+            xpRes.next.stats.totalRepairsDone + (m.type === 'mechanic' || m.type === 'repair_run' ? 1 : 0),
+        },
+      };
+
+      // Best race time tracking
+      let recordSuffix = '';
+      if ((m.type === 'race' || m.type === 'timetrial') && typeof missionRes.elapsedSec === 'number') {
+        const prevBest = updatedSave.bestRaceTimesSec[m.id];
+        const secRounded = Math.round(missionRes.elapsedSec * 10) / 10;
+        if (prevBest === undefined || secRounded < prevBest) {
+          updatedSave = {
+            ...updatedSave,
+            bestRaceTimesSec: { ...updatedSave.bestRaceTimesSec, [m.id]: secRounded },
+          };
+          recordSuffix = ` · Yeni Rekor: ${secRounded}sn!`;
+        }
+      }
+
+      this.saveData = updatedSave;
+      this.onSaveChange(this.saveData);
+      this.persistSave(this.saveData);
+      this.audio.playMissionSuccess();
+      this.notify(
+        `Görev Tamamlandı! +${reward.toLocaleString('tr-TR')} ₺ · +${m.rewardXp} XP${recordSuffix}`,
+        'success'
+      );
+      if (xpRes.leveledUp) {
+        this.notify(`Seviye Atladın! Yeni Seviye: ${this.saveData.level}`, 'success');
+      }
+      this.checkAchievementsAndEmit();
+    } else if (missionRes.status === 'failed' && missionRes.failReason) {
+      this.notify(missionRes.failReason, 'error');
+    }
+
+    // Drift, Dirt Dust & Exhaust Particles
+    this.smokeTimer += dt;
+    if (this.playerState.onBike && this.smokeTimer > 0.05) {
+      this.smokeTimer = 0;
+      if (this.bikeState.isDrifting) {
+        const rearX = this.bikeState.x - Math.sin(this.bikeState.rotY) * 0.7;
+        const rearZ = this.bikeState.z - Math.cos(this.bikeState.rotY) * 0.7;
+        this.spawnSmoke(rearX, this.bikeState.y + 0.14, rearZ, false);
+      } else if (bikeEvents.surfaceType !== 'asphalt' && Math.abs(this.bikeState.speed) > 6.5) {
+        const rearX = this.bikeState.x - Math.sin(this.bikeState.rotY) * 0.75;
+        const rearZ = this.bikeState.z - Math.cos(this.bikeState.rotY) * 0.75;
+        this.spawnSmoke(rearX, this.bikeState.y + 0.14, rearZ, true);
+      } else if (this.input.throttle && Math.abs(this.bikeState.speed) < 6) {
+        const rearX = this.bikeState.x - Math.sin(this.bikeState.rotY) * 0.9;
+        const rearZ = this.bikeState.z - Math.cos(this.bikeState.rotY) * 0.9;
+        this.spawnSmoke(rearX, this.bikeState.y + 0.28, rearZ, true);
+      }
+    }
+    this.updateParticles(dt);
+
+    // Exhaust backfire pop on high-RPM throttle lift or titanium shift
+    if (
+      this.playerState.onBike &&
+      ((this.prevThrottle && !this.input.throttle && bikeEvents.rpmRatio > 0.48) ||
+        (mods.exhaustType === 'titanium' && bikeEvents.gear > this.prevGear && this.input.throttle))
+    ) {
+      this.audio.playBackfire(mods.exhaustType);
+      this.backfireFlash = mods.exhaustType === 'titanium' ? 1.0 : 0.72;
+      const rearX = this.bikeState.x - Math.sin(this.bikeState.rotY) * 0.95;
+      const rearZ = this.bikeState.z - Math.cos(this.bikeState.rotY) * 0.95;
+      this.spawnSmoke(rearX, this.bikeState.y + 0.3, rearZ, true);
+    }
+    this.prevThrottle = this.input.throttle;
+    this.prevGear = bikeEvents.gear;
+    if (this.backfireFlash > 0) {
+      this.backfireFlash = Math.max(0, this.backfireFlash - dt * 6.5);
+    }
+
+    // Update Bike & Character 3D Transforms
+    this.syncVisualTransforms(dt);
+
+    // Update Audio (Engine + Skid + Ambient Street/Wind/Rain)
+    this.audio.updateEngine(
+      this.playerState.onBike,
+      bikeEvents.rpmRatio,
+      this.input.throttle,
+      spec.engineBasePitch,
+      mods.exhaustType,
+      bikeEvents.skidIntensity,
+      spec.bikeClass
+    );
+    this.audio.updateAmbient(
+      true,
+      this.currentWeather === 'rain',
+      this.playerState.onBike ? Math.min(1, Math.abs(this.bikeState.speed) / 48) : 0
+    );
+
+    // Update Camera
+    this.updateCamera(dt);
+
+    // Clear edge-triggered flags
+    this.input.hornJustPressed = false;
+    this.input.interactJustPressed = false;
+    this.input.toggleMountJustPressed = false;
+    this.input.headlightJustPressed = false;
+    this.input.cameraJustPressed = false;
+
+    if (this.notificationTimer > 0) {
+      this.notificationTimer -= dt;
+      if (this.notificationTimer <= 0) this.notification = null;
+    }
+
+    // Periodic synced save (every 3 seconds when dirty)
+    this.saveAccum += dt;
+    if (this.saveAccum > 3) {
+      this.saveAccum = 0;
+      this.flushSaveState(true);
+    }
+
+    // Throttled HUD snapshot to React (~20Hz)
+    this.hudEmitAccum += dt;
+    if (this.hudEmitAccum >= 0.05) {
+      this.hudEmitAccum = 0;
+      this.onHudUpdate({
+        speedKmh: Math.round(Math.abs(this.bikeState.speed) * 3.6),
+        rpmRatio: bikeEvents.rpmRatio,
+        gear: bikeEvents.gear,
+        onBike: this.playerState.onBike,
+        nearBike,
+        fuel: Math.round(this.saveData.bikeFuelById[bikeId] ?? 100),
+        bikeHealth: Math.round(this.saveData.bikeHealthById[bikeId] ?? 100),
+        headlightOn: this.headlightOn,
+        wheelieAngleDeg: Math.round(THREE.MathUtils.radToDeg(this.bikeState.wheelieAngle)),
+        isDrifting: this.bikeState.isDrifting,
+        wantedStars: this.ai.wantedStars,
+        wantedCooldownPct: Math.max(0, Math.min(100, Math.round((this.ai.wantedCooldown / 24) * 100))),
+        money: this.saveData.money,
+        level: this.saveData.level,
+        xp: this.saveData.xp,
+        nextLevelXp: xpForNextLevel(this.saveData.level),
+        cameraMode: this.cameraMode,
+        timeLabel,
+        weatherLabel,
+        interaction: activeInteraction,
+        activeMission: this.missions.activeMission
+          ? {
+              title: this.missions.activeMission.title,
+              objectiveText:
+                this.missions.activeMission.type === 'cleanride'
+                  ? `Kazasız Sürüş: ${Math.round(missionRes.cleanDistanceM)} / ${
+                      this.missions.activeMission.targetDistanceM ?? 450
+                    } m`
+                  : this.missions.activeMission.waypoints[this.missions.stepIndex]?.label ?? 'Hedef',
+              stepIndex: this.missions.stepIndex,
+              totalSteps: Math.max(1, this.missions.activeMission.waypoints.length),
+              timeRemainingSec:
+                this.missions.timeRemainingSec !== null ? Math.ceil(this.missions.timeRemainingSec) : null,
+              distanceToTargetM: Math.round(missionRes.distanceToTargetM),
+              targetPos: this.missions.getTargetPos(),
+              cleanDistanceM: Math.round(missionRes.cleanDistanceM),
+              targetDistanceM: this.missions.activeMission.targetDistanceM ?? 0,
+            }
+          : null,
+        dynamicEvent: this.dynamicEvent ? { ...this.dynamicEvent, expiresInSec: Math.ceil(this.dynamicEvent.expiresInSec) } : null,
+        notification: this.notification,
+        playerPos: { x: px, z: pz, rotY: this.playerState.onBike ? this.bikeState.rotY : this.playerState.rotY },
+        bikePos: { x: this.bikeState.x, z: this.bikeState.z },
+        discoveredZoneIds: this.saveData.discoveredZoneIds,
+      });
+    }
+
+    this.renderFrame();
+    this.scheduleNextTick();
+  };
+
+  private renderFrame(): void {
+    if (this.composer && this.useBloom) {
+      this.composer.render();
+    } else {
+      this.renderer.render(this.scene, this.camera);
+    }
+  }
+
+  private updateParticles(dt: number): void {
+    for (const p of this.smokePool) {
+      if (p.life > 0) {
+        p.life -= dt;
+        if (p.life <= 0) {
+          p.mesh.visible = false;
+        } else {
+          p.mesh.position.x += p.vx * dt;
+          p.mesh.position.y += p.vy * dt;
+          p.mesh.position.z += p.vz * dt;
+          const t = 1 - p.life / p.maxLife;
+          p.mesh.scale.setScalar(0.6 + t * 1.9);
+          (p.mesh.material as THREE.MeshBasicMaterial).opacity = 0.42 * (1 - t);
+        }
+      }
+    }
+  }
+
+  private syncVisualTransforms(dt: number): void {
+    const mods = this.getActiveBikeMods();
+    this.bikeRig.root.position.set(this.bikeState.x, this.bikeState.y, this.bikeState.z);
+    this.bikeRig.root.rotation.y = this.bikeState.rotY;
+
+    this.bikeRig.chassisGroup.position.y = this.bikeState.suspensionOffset;
+    if (this.bikeState.tippedOver) {
+      this.bikeRig.chassisGroup.rotation.z = 1.25;
+      this.bikeRig.chassisGroup.rotation.x = 0;
+    } else {
+      this.bikeRig.chassisGroup.rotation.z = this.bikeState.leanAngle;
+      this.bikeRig.chassisGroup.rotation.x = -this.bikeState.wheelieAngle;
+    }
+
+    this.bikeRig.forkGroup.rotation.y = this.bikeState.steerAngle;
+    this.bikeRig.frontWheel.rotation.x = this.bikeState.wheelSpin;
+    this.bikeRig.rearWheel.rotation.x = this.bikeState.wheelSpin;
+    const beamActive = this.headlightOn && this.playerState.onBike;
+    this.bikeRig.setLights(
+      beamActive,
+      this.input.brake && this.playerState.onBike,
+      mods.headlightType === 'xenon'
+    );
+    this.headlightBeamMesh.visible = beamActive && this.lastIsNight && this.cameraMode !== 'first';
+    this.headlightBeamMat.color.setHex(mods.headlightType === 'xenon' ? 0xbae6fd : 0xfef08a);
+    this.bikeRig.setBackfire(this.backfireFlash);
+
+    if (!this.playerState.onBike) {
+      this.playerRig.root.position.set(this.playerState.x, this.playerState.y, this.playerState.z);
+      this.playerRig.root.rotation.y = this.playerState.rotY;
+    }
+
+    // Pulse world hotspot markers subtly
+    const pulse = 1 + Math.sin(performance.now() * 0.004) * 0.05;
+    for (const hs of this.world.hotspots) {
+      hs.markerMesh.scale.set(pulse, pulse, 1);
+    }
+    void dt;
+  }
+
+  private updateCamera(dt: number): void {
+    if (this.playerState.onBike) {
+      if (this.camDragPointerId === null) {
+        this.camIdleTimer += dt;
+        while (this.cameraManualOffset > Math.PI) this.cameraManualOffset -= Math.PI * 2;
+        while (this.cameraManualOffset < -Math.PI) this.cameraManualOffset += Math.PI * 2;
+        // Gently spring manual orbit back behind the bike only after riding at speed
+        if (
+          Math.abs(this.bikeState.speed) > 5.5 &&
+          this.camIdleTimer > 1.35 &&
+          Math.abs(this.cameraManualOffset) > 0.001
+        ) {
+          this.cameraManualOffset = THREE.MathUtils.damp(this.cameraManualOffset, 0, 1.5, dt);
+        }
+      }
+      const targetYaw = this.bikeState.rotY + this.cameraManualOffset;
+      let yawDiff = targetYaw - this.cameraYaw;
+      while (yawDiff > Math.PI) yawDiff -= Math.PI * 2;
+      while (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
+      const yawFollow = this.camDragPointerId !== null ? 24 : 7.5;
+      this.cameraYaw += yawDiff * (1 - Math.exp(-yawFollow * dt));
+    } else {
+      // On foot: completely decoupled free-look camera (zero feedback-loop spinning)
+      let yawDiff = this.freeCamYaw - this.cameraYaw;
+      while (yawDiff > Math.PI) yawDiff -= Math.PI * 2;
+      while (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
+      const yawFollow = this.camDragPointerId !== null ? 28 : 16;
+      this.cameraYaw += yawDiff * (1 - Math.exp(-yawFollow * dt));
+    }
+
+    if (this.cameraShake > 0) {
+      this.cameraShake = Math.max(0, this.cameraShake - dt * 1.8);
+    }
+
+    if (this.cameraMode === 'first' && this.playerState.onBike) {
+      const headX = this.bikeState.x + Math.sin(this.bikeState.rotY) * 0.15;
+      const headZ = this.bikeState.z + Math.cos(this.bikeState.rotY) * 0.15;
+      const headY = this.bikeState.y + 1.48 + this.bikeState.suspensionOffset;
+      this.camera.position.set(headX, headY, headZ);
+
+      const pitchLookOffset = (0.32 - this.cameraPitch) * 9;
+      _camTarget.set(
+        headX + Math.sin(this.bikeState.rotY + this.cameraManualOffset * 0.7) * 14,
+        headY - 0.35 + pitchLookOffset + this.bikeState.wheelieAngle * 4.5,
+        headZ + Math.cos(this.bikeState.rotY + this.cameraManualOffset * 0.7) * 14
+      );
+      this.camera.lookAt(_camTarget);
+      this.camera.fov = THREE.MathUtils.damp(this.camera.fov, 72, 6, dt);
+      this.camera.updateProjectionMatrix();
+      return;
+    }
+
+    // Third-person chase cam with pitch tilt + multi-step wall/line-of-sight probe
+    const focusX = this.playerState.onBike ? this.bikeState.x : this.playerState.x;
+    const focusY = this.playerState.onBike ? this.bikeState.y + 1.15 : this.playerState.y + 1.35;
+    const focusZ = this.playerState.onBike ? this.bikeState.z : this.playerState.z;
+
+    const speedAbs = Math.abs(this.bikeState.speed);
+    const baseDist = this.playerState.onBike ? 5.1 + Math.min(1.7, speedAbs * 0.04) : 4.0;
+    const camHorizDist = Math.max(2.4, Math.cos(Math.max(0, this.cameraPitch) * 0.6) * baseDist);
+    const camHeight = Math.sin(this.cameraPitch) * baseDist * 1.15 + (this.playerState.onBike ? 0.65 : 0.75);
+
+    const dirX = -Math.sin(this.cameraYaw);
+    const dirZ = -Math.cos(this.cameraYaw);
+    let safeFrac = 1.0;
+
+    // Sample 6 points along ray from player focus to ideal cam so buildings never obstruct view
+    for (let s = 1; s <= 6; s++) {
+      const t = s / 6;
+      const sx = focusX + dirX * camHorizDist * t;
+      const sz = focusZ + dirZ * camHorizDist * t;
+      const sy = focusY + camHeight * t;
+      for (const box of this.world.colliders) {
+        if (
+          sx > box.minX - 0.45 &&
+          sx < box.maxX + 0.45 &&
+          sz > box.minZ - 0.45 &&
+          sz < box.maxZ + 0.45 &&
+          sy < box.maxY + 0.5
+        ) {
+          safeFrac = Math.min(safeFrac, Math.max(0.28, (s - 1) / 6));
+          break;
+        }
+      }
+    }
+
+    const finalX = focusX + dirX * camHorizDist * safeFrac;
+    const finalZ = focusZ + dirZ * camHorizDist * safeFrac;
+    const groundUnderCam = groundHeightAt(finalX, finalZ);
+    const idealY = Math.max(groundUnderCam + 0.55, focusY + camHeight * Math.max(0.5, safeFrac));
+
+    _camDesiredPos.set(
+      finalX + (Math.random() - 0.5) * this.cameraShake,
+      idealY + (Math.random() - 0.5) * this.cameraShake,
+      finalZ + (Math.random() - 0.5) * this.cameraShake
+    );
+
+    const posFollow = this.camDragPointerId !== null ? 22 : 12;
+    const smooth = 1 - Math.exp(-posFollow * dt);
+    this.camera.position.lerp(_camDesiredPos, smooth);
+    _camTarget.set(focusX, focusY, focusZ);
+    this.camera.lookAt(_camTarget);
+
+    const targetFov = this.playerState.onBike ? 60 + Math.min(14, speedAbs * 0.35) : 58;
+    if (Math.abs(this.camera.fov - targetFov) > 0.1) {
+      this.camera.fov = THREE.MathUtils.damp(this.camera.fov, targetFov, 5, dt);
+      this.camera.updateProjectionMatrix();
+    }
+  }
+
+  private scheduleNextTick(): void {
+    if (this.disposed) return;
+    if (this.isSoftwareGl) {
+      this.afterDraw(this.tick);
+    } else {
+      this.frameId = requestAnimationFrame(this.tick);
+    }
+  }
+
+  private afterDraw(cb: () => void): void {
+    const gl = this.renderer.getContext() as WebGL2RenderingContext;
+    if (!gl || typeof gl.fenceSync !== 'function') {
+      this.frameId = window.setTimeout(cb, 80);
+      return;
+    }
+    const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+    const poll = () => {
+      if (this.disposed) return;
+      const state = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
+      if (state === gl.UNSIGNALED) {
+        this.frameId = window.setTimeout(poll, 5);
+      } else {
+        if (sync) gl.deleteSync(sync);
+        this.frameId = window.setTimeout(cb, 80);
+      }
+    };
+    this.frameId = window.setTimeout(poll, 5);
+  }
+
+  public dispose(): void {
+    this.flushSaveState(false);
+    this.disposed = true;
+    cancelAnimationFrame(this.frameId);
+    clearTimeout(this.frameId);
+
+    window.removeEventListener('resize', this.handleResize);
+    window.removeEventListener('keydown', this.handleKeyDown);
+    window.removeEventListener('keyup', this.handleKeyUp);
+    window.removeEventListener('blur', this.handleWindowBlur);
+    window.removeEventListener('pagehide', this.handlePageHide);
+    document.removeEventListener('visibilitychange', this.handleVisibilityChange);
+    window.removeEventListener('pointermove', this.handlePointerMove);
+    window.removeEventListener('pointerup', this.handlePointerUp);
+    window.removeEventListener('pointercancel', this.handlePointerUp);
+    this.renderer.domElement.removeEventListener('pointerdown', this.handlePointerDown);
+    this.renderer.domElement.removeEventListener('webglcontextlost', this.handleContextLost);
+
+    this.audio.dispose();
+    this.ai.dispose();
+    this.missions.dispose();
+    this.playerRig.dispose();
+    this.bikeRig.dispose();
+    if (this.smokePool.length > 0) {
+      this.smokePool[0].mesh.geometry.dispose();
+      for (const p of this.smokePool) {
+        (p.mesh.material as THREE.Material).dispose();
+      }
+    }
+    this.world.dispose();
+    this.rainPoints.geometry.dispose();
+    (this.rainPoints.material as THREE.Material).dispose();
+    this.sunDisc.geometry.dispose();
+    this.sunDiscMat.dispose();
+    this.headlightBeamMesh.geometry.dispose();
+    this.headlightBeamMat.dispose();
+    this.contactTex.dispose();
+    this.composer?.dispose();
+    this.renderer.dispose();
+    if (this.renderer.domElement.parentNode === this.container) {
+      this.container.removeChild(this.renderer.domElement);
+    }
+  }
+}

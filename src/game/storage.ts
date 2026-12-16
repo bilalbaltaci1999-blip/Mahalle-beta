@@ -1,0 +1,412 @@
+import {
+  ACHIEVEMENTS,
+  DEFAULT_BIKE_MODS,
+  DEFAULT_CLOTHING,
+  DEFAULT_HOUSE_DECOR,
+  DEFAULT_SETTINGS,
+  DISCOVERY_ZONES,
+  HOUSES,
+  MISSIONS,
+  MOTORCYCLES,
+  SAVE_STORAGE_KEY,
+  SAVE_VERSION,
+  xpForNextLevel,
+} from './config';
+import { BikeMods, GarageTheme, HouseDecor, SaveData } from './types';
+
+function formatLocalDateKey(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+export function getTodayKey(): string {
+  return formatLocalDateKey(new Date());
+}
+
+export function getYesterdayKey(): string {
+  const d = new Date();
+  d.setDate(d.getDate() - 1);
+  return formatLocalDateKey(d);
+}
+
+export function getWeekKey(): string {
+  const d = new Date();
+  const jan1 = new Date(d.getFullYear(), 0, 1);
+  const days = Math.floor((d.getTime() - jan1.getTime()) / 86400000);
+  const week = Math.ceil((days + jan1.getDay() + 1) / 7);
+  return `${d.getFullYear()}-W${String(week).padStart(2, '0')}`;
+}
+
+export function applyXpGain(save: SaveData, gainXp: number): { next: SaveData; leveledUp: boolean } {
+  const safeGain = Number.isFinite(gainXp) && gainXp > 0 ? Math.round(gainXp) : 0;
+  let xp = save.xp + safeGain;
+  let level = save.level;
+  let leveledUp = false;
+  while (level < 99 && xp >= xpForNextLevel(level)) {
+    xp -= xpForNextLevel(level);
+    level += 1;
+    leveledUp = true;
+  }
+  return {
+    next: { ...save, xp, level },
+    leveledUp,
+  };
+}
+
+export function createInitialSaveData(): SaveData {
+  const starterBike = MOTORCYCLES[0];
+  const bikeModsById: Record<string, BikeMods> = {};
+  const bikeFuelById: Record<string, number> = {};
+  const bikeHealthById: Record<string, number> = {};
+
+  for (const bike of MOTORCYCLES) {
+    bikeModsById[bike.id] = DEFAULT_BIKE_MODS(bike.defaultColor);
+    bikeFuelById[bike.id] = 100;
+    bikeHealthById[bike.id] = 100;
+  }
+
+  return {
+    version: SAVE_VERSION,
+    playerName: 'Kral Sürücü',
+    money: 1500,
+    xp: 0,
+    level: 1,
+    ownedBikeIds: [starterBike.id],
+    activeBikeId: starterBike.id,
+    bikeModsById,
+    bikeFuelById,
+    bikeHealthById,
+    clothing: { ...DEFAULT_CLOTHING },
+    ownedClothingIds: ['jacket_hoodie', 'helmet_none', 'helmet_open'],
+    ownedHouseIds: [],
+    activeHouseId: null,
+    houseDecorById: {},
+    garageTheme: 'classic',
+    ownedGarageThemes: ['classic'],
+    discoveredZoneIds: [],
+    completedChainMissionIds: [],
+    bestRaceTimesSec: {},
+    dailyReward: {
+      lastClaimDate: null,
+      streak: 0,
+    },
+    dailyTasks: {
+      dateKey: getTodayKey(),
+      progress: {},
+      claimedIds: [],
+    },
+    weeklyGoal: {
+      weekKey: getWeekKey(),
+      completedCount: 0,
+      targetCount: 6,
+      claimed: false,
+    },
+    unlockedAchievementIds: [],
+    stats: {
+      totalDeliveries: 0,
+      totalRacesWon: 0,
+      totalRepairsDone: 0,
+      maxSpeedReachedKmh: 0,
+      totalWheelieSeconds: 0,
+    },
+    totalMissionsCompleted: 0,
+    totalDistanceKm: 0,
+    settings: { ...DEFAULT_SETTINGS },
+  };
+}
+
+function clampNumber(val: unknown, min: number, max: number, fallback: number): number {
+  if (typeof val !== 'number' || !Number.isFinite(val)) return fallback;
+  return Math.max(min, Math.min(max, val));
+}
+
+function uniqueValidIds(arr: unknown, validSet?: Set<string>): string[] {
+  if (!Array.isArray(arr)) return [];
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const item of arr) {
+    if (typeof item === 'string' && !seen.has(item) && (!validSet || validSet.has(item))) {
+      seen.add(item);
+      out.push(item);
+    }
+  }
+  return out;
+}
+
+export function validateSaveData(raw: unknown): SaveData {
+  const base = createInitialSaveData();
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return base;
+  const obj = raw as Record<string, unknown>;
+
+  const validBikeIds = new Set(MOTORCYCLES.map((m) => m.id));
+  const validHouseIds = new Set(HOUSES.map((h) => h.id));
+  const validZoneIds = new Set(DISCOVERY_ZONES.map((z) => z.id));
+  const validMissionIds = new Set(MISSIONS.map((m) => m.id));
+  const validAchIds = new Set(ACHIEVEMENTS.map((a) => a.id));
+
+  const ownedBikes = uniqueValidIds(obj.ownedBikeIds, validBikeIds);
+  if (ownedBikes.length === 0) ownedBikes.push(MOTORCYCLES[0].id);
+
+  const activeBikeId =
+    typeof obj.activeBikeId === 'string' && ownedBikes.includes(obj.activeBikeId)
+      ? obj.activeBikeId
+      : ownedBikes[0];
+
+  const bikeModsById = { ...base.bikeModsById };
+  if (obj.bikeModsById && typeof obj.bikeModsById === 'object') {
+    const rawMods = obj.bikeModsById as Record<string, Partial<BikeMods>>;
+    for (const bike of MOTORCYCLES) {
+      const m = rawMods[bike.id];
+      if (m && typeof m === 'object') {
+        bikeModsById[bike.id] = {
+          paintColor: typeof m.paintColor === 'string' ? m.paintColor : bike.defaultColor,
+          seatColor: typeof m.seatColor === 'string' ? m.seatColor : '#1f2937',
+          rimType: m.rimType === 'sport' || m.rimType === 'gold' ? m.rimType : 'classic',
+          rimColor: typeof m.rimColor === 'string' ? m.rimColor : '#cbd5e1',
+          exhaustType: m.exhaustType === 'dual' || m.exhaustType === 'titanium' ? m.exhaustType : 'stock',
+          mirrorType: m.mirrorType === 'sport' || m.mirrorType === 'none' ? m.mirrorType : 'round',
+          headlightType: m.headlightType === 'xenon' ? 'xenon' : 'halogen',
+          decalType: m.decalType === 'racing' || m.decalType === 'flame' ? m.decalType : 'none',
+          engineLevel: Math.round(clampNumber(m.engineLevel, 0, 3, 0)),
+          brakeLevel: Math.round(clampNumber(m.brakeLevel, 0, 3, 0)),
+          suspensionLevel: Math.round(clampNumber(m.suspensionLevel, 0, 3, 0)),
+          tireLevel: Math.round(clampNumber(m.tireLevel, 0, 3, 0)),
+        };
+      }
+    }
+  }
+
+  const bikeFuelById = { ...base.bikeFuelById };
+  if (obj.bikeFuelById && typeof obj.bikeFuelById === 'object') {
+    for (const bike of MOTORCYCLES) {
+      bikeFuelById[bike.id] = clampNumber(
+        (obj.bikeFuelById as Record<string, unknown>)[bike.id],
+        0,
+        100,
+        100
+      );
+    }
+  }
+
+  const bikeHealthById = { ...base.bikeHealthById };
+  if (obj.bikeHealthById && typeof obj.bikeHealthById === 'object') {
+    for (const bike of MOTORCYCLES) {
+      bikeHealthById[bike.id] = clampNumber(
+        (obj.bikeHealthById as Record<string, unknown>)[bike.id],
+        15,
+        100,
+        100
+      );
+    }
+  }
+
+  const rawClothing = (obj.clothing && typeof obj.clothing === 'object'
+    ? obj.clothing
+    : {}) as Partial<SaveData['clothing']>;
+
+  const rawSettings = (obj.settings && typeof obj.settings === 'object'
+    ? obj.settings
+    : {}) as Partial<SaveData['settings']>;
+
+  const today = getTodayKey();
+  const thisWeek = getWeekKey();
+
+  const rawDaily = (obj.dailyTasks && typeof obj.dailyTasks === 'object'
+    ? obj.dailyTasks
+    : {}) as Partial<SaveData['dailyTasks']>;
+  const dailySameDay = rawDaily.dateKey === today;
+  const cleanDailyProgress: Record<string, number> = {};
+  if (dailySameDay && rawDaily.progress && typeof rawDaily.progress === 'object') {
+    for (const [k, v] of Object.entries(rawDaily.progress)) {
+      if (typeof v === 'number' && Number.isFinite(v) && v >= 0) {
+        cleanDailyProgress[k] = v;
+      }
+    }
+  }
+
+  const rawWeekly = (obj.weeklyGoal && typeof obj.weeklyGoal === 'object'
+    ? obj.weeklyGoal
+    : {}) as Partial<SaveData['weeklyGoal']>;
+  const weeklySame = rawWeekly.weekKey === thisWeek;
+
+  const rawStats = (obj.stats && typeof obj.stats === 'object' ? obj.stats : {}) as Partial<SaveData['stats']>;
+
+  const ownedHouseIds = uniqueValidIds(obj.ownedHouseIds, validHouseIds);
+  const activeHouseId =
+    typeof obj.activeHouseId === 'string' && ownedHouseIds.includes(obj.activeHouseId)
+      ? obj.activeHouseId
+      : null;
+
+  const houseDecorById: Record<string, HouseDecor> = {};
+  if (obj.houseDecorById && typeof obj.houseDecorById === 'object') {
+    for (const [k, v] of Object.entries(obj.houseDecorById as Record<string, Partial<HouseDecor>>)) {
+      if (validHouseIds.has(k) && v && typeof v === 'object') {
+        houseDecorById[k] = {
+          wallTint: typeof v.wallTint === 'string' ? v.wallTint : DEFAULT_HOUSE_DECOR.wallTint,
+          gardenLights: Boolean(v.gardenLights),
+          bikeStand: v.bikeStand !== false,
+        };
+      }
+    }
+  }
+
+  const ownedGarageThemes: GarageTheme[] = Array.isArray(obj.ownedGarageThemes)
+    ? Array.from(
+        new Set(
+          obj.ownedGarageThemes.filter(
+            (t): t is GarageTheme => t === 'classic' || t === 'modern' || t === 'industrial'
+          )
+        )
+      )
+    : ['classic'];
+  if (!ownedGarageThemes.includes('classic')) ownedGarageThemes.unshift('classic');
+
+  const garageTheme: GarageTheme =
+    (obj.garageTheme === 'modern' || obj.garageTheme === 'industrial') &&
+    ownedGarageThemes.includes(obj.garageTheme)
+      ? obj.garageTheme
+      : 'classic';
+
+  const bestRaceTimesSec: Record<string, number> = {};
+  if (obj.bestRaceTimesSec && typeof obj.bestRaceTimesSec === 'object') {
+    for (const [k, v] of Object.entries(obj.bestRaceTimesSec as Record<string, unknown>)) {
+      if (validMissionIds.has(k) && typeof v === 'number' && Number.isFinite(v) && v > 0 && v < 9999) {
+        bestRaceTimesSec[k] = v;
+      }
+    }
+  }
+
+  const ownedClothingIds = uniqueValidIds(obj.ownedClothingIds);
+  for (const starterCloth of base.ownedClothingIds) {
+    if (!ownedClothingIds.includes(starterCloth)) ownedClothingIds.unshift(starterCloth);
+  }
+
+  return {
+    version: SAVE_VERSION,
+    playerName:
+      typeof obj.playerName === 'string' && obj.playerName.trim().length > 0
+        ? obj.playerName.trim().slice(0, 18)
+        : base.playerName,
+    money: Math.round(clampNumber(obj.money, 0, 9999999, base.money)),
+    xp: Math.round(clampNumber(obj.xp, 0, 999999, 0)),
+    level: Math.round(clampNumber(obj.level, 1, 99, 1)),
+    ownedBikeIds: ownedBikes,
+    activeBikeId,
+    bikeModsById,
+    bikeFuelById,
+    bikeHealthById,
+    clothing: {
+      jacketStyle:
+        rawClothing.jacketStyle === 'leather' ||
+        rawClothing.jacketStyle === 'vest' ||
+        rawClothing.jacketStyle === 'tshirt'
+          ? rawClothing.jacketStyle
+          : 'hoodie',
+      jacketColor: typeof rawClothing.jacketColor === 'string' ? rawClothing.jacketColor : base.clothing.jacketColor,
+      pantsColor: typeof rawClothing.pantsColor === 'string' ? rawClothing.pantsColor : base.clothing.pantsColor,
+      shoeColor: typeof rawClothing.shoeColor === 'string' ? rawClothing.shoeColor : base.clothing.shoeColor,
+      helmetType:
+        rawClothing.helmetType === 'none' || rawClothing.helmetType === 'full'
+          ? rawClothing.helmetType
+          : 'open',
+      helmetColor: typeof rawClothing.helmetColor === 'string' ? rawClothing.helmetColor : base.clothing.helmetColor,
+      sunglasses: Boolean(rawClothing.sunglasses),
+    },
+    ownedClothingIds: Array.isArray(obj.ownedClothingIds) ? ownedClothingIds : base.ownedClothingIds,
+    ownedHouseIds,
+    activeHouseId,
+    houseDecorById,
+    garageTheme,
+    ownedGarageThemes,
+    discoveredZoneIds: uniqueValidIds(obj.discoveredZoneIds, validZoneIds),
+    completedChainMissionIds: uniqueValidIds(obj.completedChainMissionIds, validMissionIds),
+    bestRaceTimesSec,
+    dailyReward: {
+      lastClaimDate:
+        obj.dailyReward && typeof (obj.dailyReward as { lastClaimDate?: unknown }).lastClaimDate === 'string'
+          ? (obj.dailyReward as { lastClaimDate: string }).lastClaimDate
+          : null,
+      streak: Math.round(
+        clampNumber((obj.dailyReward as { streak?: unknown } | undefined)?.streak, 0, 365, 0)
+      ),
+    },
+    dailyTasks: {
+      dateKey: today,
+      progress: cleanDailyProgress,
+      claimedIds: dailySameDay ? uniqueValidIds(rawDaily.claimedIds) : [],
+    },
+    weeklyGoal: {
+      weekKey: thisWeek,
+      completedCount: weeklySame ? Math.round(clampNumber(rawWeekly.completedCount, 0, 99, 0)) : 0,
+      targetCount: 6,
+      claimed: weeklySame ? Boolean(rawWeekly.claimed) : false,
+    },
+    unlockedAchievementIds: uniqueValidIds(obj.unlockedAchievementIds, validAchIds),
+    stats: {
+      totalDeliveries: Math.round(clampNumber(rawStats.totalDeliveries, 0, 99999, 0)),
+      totalRacesWon: Math.round(clampNumber(rawStats.totalRacesWon, 0, 99999, 0)),
+      totalRepairsDone: Math.round(clampNumber(rawStats.totalRepairsDone, 0, 99999, 0)),
+      maxSpeedReachedKmh: Math.round(clampNumber(rawStats.maxSpeedReachedKmh, 0, 400, 0)),
+      totalWheelieSeconds: Math.round(clampNumber(rawStats.totalWheelieSeconds, 0, 999999, 0)),
+    },
+    totalMissionsCompleted: Math.round(clampNumber(obj.totalMissionsCompleted, 0, 99999, 0)),
+    totalDistanceKm: clampNumber(obj.totalDistanceKm, 0, 999999, 0),
+    settings: {
+      masterVolume: clampNumber(rawSettings.masterVolume, 0, 1, base.settings.masterVolume),
+      sfxVolume: clampNumber(rawSettings.sfxVolume, 0, 1, base.settings.sfxVolume),
+      engineVolume: clampNumber(rawSettings.engineVolume, 0, 1, base.settings.engineVolume),
+      muted: Boolean(rawSettings.muted),
+      trafficDensity:
+        rawSettings.trafficDensity === 'low' || rawSettings.trafficDensity === 'high'
+          ? rawSettings.trafficDensity
+          : 'medium',
+      timeMode:
+        rawSettings.timeMode === 'day' ||
+        rawSettings.timeMode === 'evening' ||
+        rawSettings.timeMode === 'night'
+          ? rawSettings.timeMode
+          : 'auto',
+      weatherMode:
+        rawSettings.weatherMode === 'clear' ||
+        rawSettings.weatherMode === 'cloudy' ||
+        rawSettings.weatherMode === 'rain'
+          ? rawSettings.weatherMode
+          : 'auto',
+      graphicsQuality:
+        rawSettings.graphicsQuality === 'low' || rawSettings.graphicsQuality === 'high'
+          ? rawSettings.graphicsQuality
+          : 'medium',
+      steeringSensitivity: clampNumber(rawSettings.steeringSensitivity, 0.5, 1.8, 1.0),
+    },
+  };
+}
+
+export function loadSaveData(): { data: SaveData; recoveredFromCorrupt: boolean } {
+  try {
+    const raw = localStorage.getItem(SAVE_STORAGE_KEY);
+    if (!raw) {
+      return { data: createInitialSaveData(), recoveredFromCorrupt: false };
+    }
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return { data: createInitialSaveData(), recoveredFromCorrupt: true };
+    }
+    return { data: validateSaveData(parsed), recoveredFromCorrupt: false };
+  } catch {
+    return { data: createInitialSaveData(), recoveredFromCorrupt: true };
+  }
+}
+
+export function writeSaveData(data: SaveData): boolean {
+  try {
+    localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify(data));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function resetSaveData(): SaveData {
+  const fresh = createInitialSaveData();
+  writeSaveData(fresh);
+  return fresh;
+}

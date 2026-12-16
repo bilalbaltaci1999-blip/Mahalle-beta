@@ -1,0 +1,6 @@
+{
+  "name": "MAHALLE KRALİ",
+  "description": "3D Türk mahalle yaşamı, motosiklet fiziği, modifiye, görevler ve açık dünya simülasyonu.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,576 @@
+import { ExhaustType, GameSettings, MotorcycleClass } from './types';
+
+function makeSaturationCurve(amount = 35): Float32Array<ArrayBuffer> {
+  const n = 512;
+  const curve = new Float32Array(n) as Float32Array<ArrayBuffer>;
+  for (let i = 0; i < n; i++) {
+    const x = (i * 2) / n - 1;
+    // Slight asymmetry produces realistic even+odd 4-stroke exhaust harmonics
+    curve[i] = Math.tanh((x + 0.08 * x * x) * (1 + amount * 0.06));
+  }
+  return curve;
+}
+
+export class GameAudioEngine {
+  private ctx: AudioContext | null = null;
+  private masterGain: GainNode | null = null;
+  private sfxGain: GainNode | null = null;
+  private engineGain: GainNode | null = null;
+
+  private oscFundamental: OscillatorNode | null = null;
+  private oscHarmonic: OscillatorNode | null = null;
+  private oscSub: OscillatorNode | null = null;
+  private lfoPulse: OscillatorNode | null = null;
+  private lfoDepth: GainNode | null = null;
+  private pulseGain: GainNode | null = null;
+  private driveShaper: WaveShaperNode | null = null;
+  private exhaustBodyFilter: BiquadFilterNode | null = null;
+  private engineFilter: BiquadFilterNode | null = null;
+  private engineActive = false;
+
+  private noiseBuffer: AudioBuffer | null = null;
+  private skidNoiseNode: AudioBufferSourceNode | null = null;
+  private skidFilter: BiquadFilterNode | null = null;
+  private skidGain: GainNode | null = null;
+
+  private windNoiseNode: AudioBufferSourceNode | null = null;
+  private windFilter: BiquadFilterNode | null = null;
+  private windGain: GainNode | null = null;
+  private rainNoiseNode: AudioBufferSourceNode | null = null;
+  private rainFilter: BiquadFilterNode | null = null;
+  private rainGain: GainNode | null = null;
+
+  private settings: GameSettings;
+  private lastStepTime = 0;
+  private lastBackfireTime = 0;
+
+  constructor(settings: GameSettings) {
+    this.settings = { ...settings };
+  }
+
+  public unlock(): void {
+    if (!this.ctx) {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return;
+      this.ctx = new AudioCtx();
+
+      this.masterGain = this.ctx.createGain();
+      this.sfxGain = this.ctx.createGain();
+      this.engineGain = this.ctx.createGain();
+
+      this.sfxGain.connect(this.masterGain);
+      this.engineGain.connect(this.masterGain);
+      this.masterGain.connect(this.ctx.destination);
+
+      this.noiseBuffer = this.createNoiseBuffer(2);
+      this.setupEngineOscillators();
+      this.setupSkidNoise();
+      this.setupAmbientNoise();
+      this.applySettings(this.settings);
+    }
+    if (this.ctx && this.ctx.state === 'suspended') {
+      void this.ctx.resume();
+    }
+  }
+
+  private createNoiseBuffer(seconds: number): AudioBuffer {
+    const ctx = this.ctx!;
+    const bufferSize = Math.floor(ctx.sampleRate * seconds);
+    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+      data[i] = Math.random() * 2 - 1;
+    }
+    return buffer;
+  }
+
+  private setupEngineOscillators(): void {
+    if (!this.ctx || !this.engineGain) return;
+
+    this.pulseGain = this.ctx.createGain();
+    this.pulseGain.gain.value = 0.85;
+
+    this.driveShaper = this.ctx.createWaveShaper();
+    this.driveShaper.curve = makeSaturationCurve(28);
+    this.driveShaper.oversample = '2x';
+
+    // Resonant exhaust muffler body chamber
+    this.exhaustBodyFilter = this.ctx.createBiquadFilter();
+    this.exhaustBodyFilter.type = 'peaking';
+    this.exhaustBodyFilter.frequency.value = 185;
+    this.exhaustBodyFilter.Q.value = 1.6;
+    this.exhaustBodyFilter.gain.value = 5.5;
+
+    this.engineFilter = this.ctx.createBiquadFilter();
+    this.engineFilter.type = 'lowpass';
+    this.engineFilter.frequency.value = 340;
+    this.engineFilter.Q.value = 2.1;
+
+    this.pulseGain.connect(this.driveShaper);
+    this.driveShaper.connect(this.exhaustBodyFilter);
+    this.exhaustBodyFilter.connect(this.engineFilter);
+    this.engineFilter.connect(this.engineGain);
+
+    // Primary cylinder firing sawtooth
+    this.oscFundamental = this.ctx.createOscillator();
+    this.oscFundamental.type = 'sawtooth';
+    this.oscFundamental.frequency.value = 48;
+
+    // Upper mechanical/valvetrain harmonic
+    this.oscHarmonic = this.ctx.createOscillator();
+    this.oscHarmonic.type = 'square';
+    this.oscHarmonic.frequency.value = 96;
+    const harmGain = this.ctx.createGain();
+    harmGain.gain.value = 0.24;
+
+    // Deep chesty exhaust thump sub-harmonic
+    this.oscSub = this.ctx.createOscillator();
+    this.oscSub.type = 'triangle';
+    this.oscSub.frequency.value = 24;
+    const subGain = this.ctx.createGain();
+    subGain.gain.value = 0.78;
+
+    // Cylinder stroke amplitude modulation ("pat-pat-pat / braap")
+    this.lfoPulse = this.ctx.createOscillator();
+    this.lfoPulse.type = 'sine';
+    this.lfoPulse.frequency.value = 12;
+    this.lfoDepth = this.ctx.createGain();
+    this.lfoDepth.gain.value = 0.16;
+    this.lfoPulse.connect(this.lfoDepth);
+    this.lfoDepth.connect(this.pulseGain.gain);
+
+    this.oscFundamental.connect(this.pulseGain);
+    this.oscHarmonic.connect(harmGain);
+    harmGain.connect(this.pulseGain);
+    this.oscSub.connect(subGain);
+    subGain.connect(this.pulseGain);
+
+    this.oscFundamental.start();
+    this.oscHarmonic.start();
+    this.oscSub.start();
+    this.lfoPulse.start();
+    this.engineGain.gain.value = 0;
+  }
+
+  private setupSkidNoise(): void {
+    if (!this.ctx || !this.sfxGain || !this.noiseBuffer) return;
+
+    this.skidNoiseNode = this.ctx.createBufferSource();
+    this.skidNoiseNode.buffer = this.noiseBuffer;
+    this.skidNoiseNode.loop = true;
+
+    this.skidFilter = this.ctx.createBiquadFilter();
+    this.skidFilter.type = 'bandpass';
+    this.skidFilter.frequency.value = 1350;
+    this.skidFilter.Q.value = 3.2;
+
+    this.skidGain = this.ctx.createGain();
+    this.skidGain.gain.value = 0;
+
+    this.skidNoiseNode.connect(this.skidFilter);
+    this.skidFilter.connect(this.skidGain);
+    this.skidGain.connect(this.sfxGain);
+    this.skidNoiseNode.start();
+  }
+
+  private setupAmbientNoise(): void {
+    if (!this.ctx || !this.sfxGain || !this.noiseBuffer) return;
+
+    // Subtle urban air / riding wind rush
+    this.windNoiseNode = this.ctx.createBufferSource();
+    this.windNoiseNode.buffer = this.noiseBuffer;
+    this.windNoiseNode.loop = true;
+    this.windFilter = this.ctx.createBiquadFilter();
+    this.windFilter.type = 'lowpass';
+    this.windFilter.frequency.value = 280;
+    this.windGain = this.ctx.createGain();
+    this.windGain.gain.value = 0;
+    this.windNoiseNode.connect(this.windFilter);
+    this.windFilter.connect(this.windGain);
+    this.windGain.connect(this.sfxGain);
+    this.windNoiseNode.start();
+
+    // Rain street patter hiss
+    this.rainNoiseNode = this.ctx.createBufferSource();
+    this.rainNoiseNode.buffer = this.noiseBuffer;
+    this.rainNoiseNode.loop = true;
+    this.rainFilter = this.ctx.createBiquadFilter();
+    this.rainFilter.type = 'bandpass';
+    this.rainFilter.frequency.value = 1850;
+    this.rainFilter.Q.value = 0.7;
+    this.rainGain = this.ctx.createGain();
+    this.rainGain.gain.value = 0;
+    this.rainNoiseNode.connect(this.rainFilter);
+    this.rainFilter.connect(this.rainGain);
+    this.rainGain.connect(this.sfxGain);
+    this.rainNoiseNode.start();
+  }
+
+  public updateAmbient(active: boolean, isRaining: boolean, speedRatio: number): void {
+    if (!this.ctx || !this.windGain || !this.windFilter || !this.rainGain) return;
+    const now = this.ctx.currentTime;
+    if (!active) {
+      this.windGain.gain.setTargetAtTime(0, now, 0.12);
+      this.rainGain.gain.setTargetAtTime(0, now, 0.12);
+      return;
+    }
+    const clampedSpeed = Math.max(0, Math.min(1, speedRatio));
+    // Soft city air base + rising wind rush above 50 km/h
+    const windLevel = 0.014 + clampedSpeed * clampedSpeed * 0.085;
+    this.windFilter.frequency.setTargetAtTime(240 + clampedSpeed * 720, now, 0.08);
+    this.windGain.gain.setTargetAtTime(windLevel, now, 0.08);
+    this.rainGain.gain.setTargetAtTime(isRaining ? 0.055 : 0, now, 0.18);
+  }
+
+  public applySettings(settings: GameSettings): void {
+    this.settings = { ...settings };
+    if (!this.ctx || !this.masterGain || !this.sfxGain) return;
+    const now = this.ctx.currentTime;
+    const master = settings.muted ? 0 : settings.masterVolume;
+    this.masterGain.gain.setTargetAtTime(master, now, 0.03);
+    this.sfxGain.gain.setTargetAtTime(settings.sfxVolume, now, 0.03);
+  }
+
+  public updateEngine(
+    running: boolean,
+    rpmRatio: number,
+    throttle: boolean,
+    basePitch: number,
+    exhaust: ExhaustType,
+    skidIntensity: number,
+    bikeClass: MotorcycleClass = 'city'
+  ): void {
+    if (
+      !this.ctx ||
+      !this.engineGain ||
+      !this.oscFundamental ||
+      !this.oscHarmonic ||
+      !this.oscSub ||
+      !this.lfoPulse ||
+      !this.lfoDepth ||
+      !this.engineFilter ||
+      !this.exhaustBodyFilter
+    ) {
+      return;
+    }
+
+    const now = this.ctx.currentTime;
+
+    if (!running) {
+      if (this.engineActive) {
+        this.engineGain.gain.setTargetAtTime(0, now, 0.08);
+        this.engineActive = false;
+      }
+    } else {
+      this.engineActive = true;
+
+      const classMult =
+        bikeClass === 'muscle'
+          ? 0.72
+          : bikeClass === 'starter'
+          ? 0.88
+          : bikeClass === 'scooter'
+          ? 1.18
+          : bikeClass === 'sport'
+          ? 1.24
+          : 1.0;
+
+      const exhaustPitchMult = exhaust === 'titanium' ? 1.14 : exhaust === 'dual' ? 0.88 : 1.0;
+      const clampedRpm = Math.max(0, Math.min(1.05, rpmRatio));
+      const f0 = basePitch * 0.62 * classMult * exhaustPitchMult * (0.68 + clampedRpm * 2.45);
+
+      this.oscFundamental.frequency.setTargetAtTime(f0, now, 0.035);
+      // Sport inline-4 gets brighter 2x harmonic, V-twin muscle gets growling 1.5x fifth
+      const harmRatio = bikeClass === 'muscle' || bikeClass === 'starter' ? 1.5 : 2.0;
+      this.oscHarmonic.frequency.setTargetAtTime(f0 * harmRatio, now, 0.035);
+      this.oscSub.frequency.setTargetAtTime(f0 * 0.5, now, 0.035);
+
+      // Firing stroke cadence slows down into unmistakable thump at idle
+      const pulseRate =
+        (bikeClass === 'starter' ? 9.5 : bikeClass === 'muscle' ? 10.5 : 13.5) + clampedRpm * 26;
+      const pulseDepth =
+        (bikeClass === 'starter' || bikeClass === 'muscle' ? 0.24 : 0.14) *
+        (1.05 - clampedRpm * 0.55);
+      this.lfoPulse.frequency.setTargetAtTime(pulseRate, now, 0.05);
+      this.lfoDepth.gain.setTargetAtTime(pulseDepth, now, 0.05);
+
+      // Muffler resonance EQ
+      const bodyFreq = exhaust === 'dual' ? 135 : exhaust === 'titanium' ? 320 : 195;
+      const bodyBoost = exhaust === 'titanium' ? 8.5 : exhaust === 'dual' ? 7.0 : 4.5;
+      this.exhaustBodyFilter.frequency.setTargetAtTime(bodyFreq, now, 0.06);
+      this.exhaustBodyFilter.gain.setTargetAtTime(bodyBoost, now, 0.06);
+
+      // Dynamic intake/exhaust lowpass opening
+      const baseCutoff = exhaust === 'titanium' ? 540 : exhaust === 'dual' ? 320 : 380;
+      const cutoff = baseCutoff + clampedRpm * (exhaust === 'titanium' ? 1850 : 1250) + (throttle ? 340 : 0);
+      this.engineFilter.frequency.setTargetAtTime(cutoff, now, 0.045);
+
+      const exhaustVolBoost = exhaust === 'titanium' ? 1.24 : exhaust === 'dual' ? 1.15 : 1.0;
+      const targetVol =
+        this.settings.engineVolume *
+        exhaustVolBoost *
+        (0.11 + clampedRpm * 0.16 + (throttle ? 0.075 : 0));
+      this.engineGain.gain.setTargetAtTime(Math.min(0.45, targetVol), now, 0.045);
+    }
+
+    if (this.skidGain) {
+      const skidVol = running ? Math.min(0.24, skidIntensity * 0.24) : 0;
+      this.skidGain.gain.setTargetAtTime(skidVol, now, 0.04);
+    }
+  }
+
+  public playBackfire(exhaust: ExhaustType): void {
+    if (!this.ctx || !this.sfxGain || !this.noiseBuffer) return;
+    const now = this.ctx.currentTime;
+    if (now - this.lastBackfireTime < 0.28) return;
+    this.lastBackfireTime = now;
+
+    const pops = exhaust === 'titanium' ? 2 : 1;
+    for (let i = 0; i < pops; i++) {
+      const t = now + i * (0.065 + Math.random() * 0.04);
+      // Noise crackle burst
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(exhaust === 'titanium' ? 620 : 380, t);
+      bp.frequency.exponentialRampToValueAtTime(110, t + 0.11);
+      bp.Q.value = 1.4;
+
+      const ng = this.ctx.createGain();
+      const level = exhaust === 'titanium' ? 0.28 : exhaust === 'dual' ? 0.22 : 0.14;
+      ng.gain.setValueAtTime(0.001, t);
+      ng.gain.linearRampToValueAtTime(level, t + 0.008);
+      ng.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+
+      src.connect(bp);
+      bp.connect(ng);
+      ng.connect(this.sfxGain);
+      src.start(t);
+      src.stop(t + 0.13);
+
+      // Low exhaust combustion thump
+      const thump = this.ctx.createOscillator();
+      const tg = this.ctx.createGain();
+      thump.type = 'sine';
+      thump.frequency.setValueAtTime(115, t);
+      thump.frequency.exponentialRampToValueAtTime(36, t + 0.09);
+      tg.gain.setValueAtTime(level * 0.85, t);
+      tg.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
+      thump.connect(tg);
+      tg.connect(this.sfxGain);
+      thump.start(t);
+      thump.stop(t + 0.11);
+    }
+  }
+
+  public playStarter(): void {
+    if (!this.ctx || !this.sfxGain) return;
+    const now = this.ctx.currentTime;
+
+    // 2 rhythmic starter cranks + engine catch bark
+    [0, 0.14].forEach((offset) => {
+      if (!this.ctx || !this.sfxGain) return;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(155, now + offset);
+      osc.frequency.exponentialRampToValueAtTime(220, now + offset + 0.08);
+      g.gain.setValueAtTime(0.001, now + offset);
+      g.gain.linearRampToValueAtTime(0.11, now + offset + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.11);
+      osc.connect(g);
+      g.connect(this.sfxGain);
+      osc.start(now + offset);
+      osc.stop(now + offset + 0.12);
+    });
+
+    // Catch rev bark
+    const rev = this.ctx.createOscillator();
+    const rf = this.ctx.createBiquadFilter();
+    const rg = this.ctx.createGain();
+    rev.type = 'sawtooth';
+    rev.frequency.setValueAtTime(62, now + 0.27);
+    rev.frequency.exponentialRampToValueAtTime(125, now + 0.38);
+    rev.frequency.exponentialRampToValueAtTime(58, now + 0.62);
+    rf.type = 'lowpass';
+    rf.frequency.value = 650;
+    rg.gain.setValueAtTime(0.001, now + 0.27);
+    rg.gain.linearRampToValueAtTime(0.2, now + 0.33);
+    rg.gain.exponentialRampToValueAtTime(0.001, now + 0.64);
+    rev.connect(rf);
+    rf.connect(rg);
+    rg.connect(this.sfxGain);
+    rev.start(now + 0.27);
+    rev.stop(now + 0.65);
+  }
+
+  public playHorn(bikeClass: MotorcycleClass = 'city'): void {
+    if (!this.ctx || !this.sfxGain) return;
+    const now = this.ctx.currentTime;
+
+    // Authentic Fiamm-style dual-tone Turkish street horn ("bip-biiip!")
+    const isScooterOrStarter = bikeClass === 'scooter' || bikeClass === 'starter';
+    const fLow = isScooterOrStarter ? 430 : 385;
+    const fHigh = isScooterOrStarter ? 540 : 485;
+
+    const hornShaper = this.ctx.createWaveShaper();
+    hornShaper.curve = makeSaturationCurve(22);
+
+    const hornFilter = this.ctx.createBiquadFilter();
+    hornFilter.type = 'bandpass';
+    hornFilter.frequency.value = isScooterOrStarter ? 1050 : 880;
+    hornFilter.Q.value = 1.1;
+
+    hornShaper.connect(hornFilter);
+    hornFilter.connect(this.sfxGain);
+
+    const pulses = [
+      { start: 0, dur: 0.085 },
+      { start: 0.135, dur: 0.21 },
+    ];
+
+    pulses.forEach(({ start, dur }) => {
+      if (!this.ctx) return;
+      const t0 = now + start;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.001, t0);
+      g.gain.linearRampToValueAtTime(0.28, t0 + 0.014);
+      g.gain.setValueAtTime(0.26, t0 + dur - 0.025);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+      g.connect(hornShaper);
+
+      const o1 = this.ctx.createOscillator();
+      o1.type = 'sawtooth';
+      o1.frequency.setValueAtTime(fLow * 0.96, t0);
+      o1.frequency.exponentialRampToValueAtTime(fLow, t0 + 0.02);
+
+      const o2 = this.ctx.createOscillator();
+      o2.type = 'square';
+      o2.frequency.setValueAtTime(fHigh * 0.96, t0);
+      o2.frequency.exponentialRampToValueAtTime(fHigh, t0 + 0.02);
+
+      const o2Gain = this.ctx.createGain();
+      o2Gain.gain.value = 0.55;
+
+      o1.connect(g);
+      o2.connect(o2Gain);
+      o2Gain.connect(g);
+
+      o1.start(t0);
+      o2.start(t0);
+      o1.stop(t0 + dur + 0.01);
+      o2.stop(t0 + dur + 0.01);
+    });
+  }
+
+  public playCrash(intensity = 0.7): void {
+    if (!this.ctx || !this.sfxGain) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(125, now);
+    osc.frequency.exponentialRampToValueAtTime(34, now + 0.24);
+    g.gain.setValueAtTime(Math.min(0.4, 0.16 + intensity * 0.24), now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+    osc.connect(g);
+    g.connect(this.sfxGain);
+    osc.start(now);
+    osc.stop(now + 0.26);
+  }
+
+  public playFootstep(sprinting: boolean): void {
+    if (!this.ctx || !this.sfxGain) return;
+    const now = this.ctx.currentTime;
+    const interval = sprinting ? 0.26 : 0.4;
+    if (now - this.lastStepTime < interval) return;
+    this.lastStepTime = now;
+
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(95 + Math.random() * 20, now);
+    osc.frequency.exponentialRampToValueAtTime(45, now + 0.06);
+    g.gain.setValueAtTime(0.08, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+    osc.connect(g);
+    g.connect(this.sfxGain);
+    osc.start(now);
+    osc.stop(now + 0.075);
+  }
+
+  public playUiClick(): void {
+    if (!this.ctx || !this.sfxGain) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(640, now);
+    osc.frequency.exponentialRampToValueAtTime(420, now + 0.05);
+    g.gain.setValueAtTime(0.11, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+    osc.connect(g);
+    g.connect(this.sfxGain);
+    osc.start(now);
+    osc.stop(now + 0.06);
+  }
+
+  public playMissionSuccess(): void {
+    if (!this.ctx || !this.sfxGain) return;
+    const now = this.ctx.currentTime;
+    const notes = [523.25, 659.25, 783.99, 1046.5];
+    notes.forEach((freq, i) => {
+      if (!this.ctx || !this.sfxGain) return;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'triangle';
+      const t = now + i * 0.09;
+      osc.frequency.setValueAtTime(freq, t);
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.16, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+      osc.connect(g);
+      g.connect(this.sfxGain);
+      osc.start(t);
+      osc.stop(t + 0.26);
+    });
+  }
+
+  public playCashRegister(): void {
+    if (!this.ctx || !this.sfxGain) return;
+    const now = this.ctx.currentTime;
+    [880, 1318.5].forEach((freq, i) => {
+      if (!this.ctx || !this.sfxGain) return;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'sine';
+      const t = now + i * 0.07;
+      osc.frequency.setValueAtTime(freq, t);
+      g.gain.setValueAtTime(0.14, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
+      osc.connect(g);
+      g.connect(this.sfxGain);
+      osc.start(t);
+      osc.stop(t + 0.21);
+    });
+  }
+
+  public dispose(): void {
+    try {
+      this.oscFundamental?.stop();
+      this.oscHarmonic?.stop();
+      this.oscSub?.stop();
+      this.lfoPulse?.stop();
+      this.skidNoiseNode?.stop();
+      this.windNoiseNode?.stop();
+      this.rainNoiseNode?.stop();
+      void this.ctx?.close();
+    } catch {
+      // Ignore audio cleanup errors
+    }
+    this.ctx = null;
+  }
+}

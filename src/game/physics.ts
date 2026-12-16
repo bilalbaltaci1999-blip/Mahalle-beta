@@ -1,0 +1,538 @@
+import { AABB, BikeMods, InputState, MotorcycleSpec } from './types';
+import { WORLD_HALF_SIZE } from './config';
+import { getSurfaceType, groundHeightAt } from './world';
+
+export interface PlayerPhysicsState {
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  rotY: number;
+  grounded: boolean;
+  onBike: boolean;
+  fallTimer: number;
+}
+
+export interface BikePhysicsState {
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vz: number;
+  vy: number;
+  rotY: number;
+  speed: number; // signed forward speed m/s
+  steerAngle: number;
+  leanAngle: number;
+  wheelieAngle: number; // radians, 0..0.75
+  wheelieVel: number;
+  suspensionOffset: number;
+  suspensionVel: number;
+  wheelSpin: number;
+  isDrifting: boolean;
+  driftIntensity: number;
+  grounded: boolean;
+  tippedOver: boolean;
+  tipTimer: number;
+  cleanRideAccumM: number;
+}
+
+export interface PhysicsStepEvents {
+  crashed: boolean;
+  impactSpeed: number;
+  damageTaken: number;
+  fuelUsed: number;
+  distanceDeltaM: number;
+  skidIntensity: number;
+  rpmRatio: number;
+  gear: number;
+  surfaceType: 'asphalt' | 'dirt' | 'offroad';
+}
+
+export function resolveCircleAABB(
+  x: number,
+  z: number,
+  radius: number,
+  colliders: AABB[]
+): { x: number; z: number; hit: boolean; nx: number; nz: number } {
+  let outX = Number.isFinite(x) ? x : 0;
+  let outZ = Number.isFinite(z) ? z : -14;
+  let hit = false;
+  let hitNx = 0;
+  let hitNz = 0;
+
+  for (let i = 0; i < colliders.length; i++) {
+    const box = colliders[i];
+    const closestX = Math.max(box.minX, Math.min(outX, box.maxX));
+    const closestZ = Math.max(box.minZ, Math.min(outZ, box.maxZ));
+    const dx = outX - closestX;
+    const dz = outZ - closestZ;
+    const distSq = dx * dx + dz * dz;
+
+    if (distSq < radius * radius) {
+      hit = true;
+      const dist = Math.sqrt(distSq);
+      if (dist > 0.0001) {
+        const push = radius - dist;
+        const nx = dx / dist;
+        const nz = dz / dist;
+        outX += nx * push;
+        outZ += nz * push;
+        hitNx = nx;
+        hitNz = nz;
+      } else {
+        // Inside box center fallback: push out nearest edge
+        const dLeft = Math.abs(outX - box.minX);
+        const dRight = Math.abs(box.maxX - outX);
+        const dTop = Math.abs(outZ - box.minZ);
+        const dBot = Math.abs(box.maxZ - outZ);
+        const m = Math.min(dLeft, dRight, dTop, dBot);
+        if (m === dLeft) {
+          outX = box.minX - radius;
+          hitNx = -1;
+        } else if (m === dRight) {
+          outX = box.maxX + radius;
+          hitNx = 1;
+        } else if (m === dTop) {
+          outZ = box.minZ - radius;
+          hitNz = -1;
+        } else {
+          outZ = box.maxZ + radius;
+          hitNz = 1;
+        }
+      }
+    }
+  }
+
+  // Clamp within playable bounds (south ends at coastal promenade wall)
+  const limit = WORLD_HALF_SIZE - 4;
+  const southLimit = 147.0;
+  if (outX < -limit) {
+    outX = -limit;
+    hit = true;
+    hitNx = 1;
+  } else if (outX > limit) {
+    outX = limit;
+    hit = true;
+    hitNx = -1;
+  }
+  if (outZ < -limit) {
+    outZ = -limit;
+    hit = true;
+    hitNz = 1;
+  } else if (outZ > southLimit) {
+    outZ = southLimit;
+    hit = true;
+    hitNz = -1;
+  }
+
+  return { x: outX, z: outZ, hit, nx: hitNx, nz: hitNz };
+}
+
+const SAFE_ROAD_NODES: Array<{ x: number; z: number; rotY: number }> = [
+  { x: 0, z: -14, rotY: 0 },
+  { x: 0, z: 18, rotY: 0 },
+  { x: -24, z: 0, rotY: Math.PI / 2 },
+  { x: 24, z: 0, rotY: -Math.PI / 2 },
+  { x: 0, z: -48, rotY: Math.PI / 2 },
+  { x: 0, z: 48, rotY: Math.PI / 2 },
+  { x: -48, z: 0, rotY: 0 },
+  { x: 48, z: 0, rotY: 0 },
+  { x: 0, z: -112, rotY: Math.PI / 2 },
+  { x: 0, z: 126, rotY: Math.PI / 2 },
+  { x: -112, z: 0, rotY: 0 },
+  { x: 112, z: 0, rotY: 0 },
+  { x: 112, z: 112, rotY: 0 },
+  { x: 112, z: -112, rotY: Math.PI },
+  { x: -112, z: 112, rotY: 0 },
+  { x: -112, z: -112, rotY: Math.PI },
+  { x: -146, z: -60, rotY: 0 },
+  { x: 145, z: 0, rotY: Math.PI / 2 },
+];
+
+export function findNearestSafeRoadPos(
+  x: number,
+  z: number,
+  colliders: AABB[]
+): { x: number; z: number; y: number; rotY: number } {
+  const safeX = Number.isFinite(x) ? x : 0;
+  const safeZ = Number.isFinite(z) ? z : -14;
+  let best = SAFE_ROAD_NODES[0];
+  let bestDist = Infinity;
+  for (const node of SAFE_ROAD_NODES) {
+    const d = Math.hypot(node.x - safeX, node.z - safeZ);
+    if (d < bestDist) {
+      bestDist = d;
+      best = node;
+    }
+  }
+  const resolved = resolveCircleAABB(best.x, best.z, 0.85, colliders);
+  return {
+    x: resolved.x,
+    z: resolved.z,
+    y: groundHeightAt(resolved.x, resolved.z),
+    rotY: best.rotY,
+  };
+}
+
+export function stepCharacterPhysics(
+  player: PlayerPhysicsState,
+  input: InputState,
+  cameraYaw: number,
+  colliders: AABB[],
+  dt: number
+): { animState: 'idle' | 'walk' | 'run' | 'jump' | 'fall'; speedFactor: number } {
+  if (player.fallTimer > 0) {
+    player.fallTimer = Math.max(0, player.fallTimer - dt);
+    return { animState: 'fall', speedFactor: 0 };
+  }
+
+  const mag = Math.hypot(input.moveX, input.moveY);
+  const sprinting = input.sprint && mag > 0.2;
+  const maxWalkSpeed = sprinting ? 7.8 : 4.8;
+
+  if (mag > 0.05) {
+    // Camera-relative movement: camera forward XZ is (sin(cameraYaw), cos(cameraYaw))
+    const fwdX = Math.sin(cameraYaw);
+    const fwdZ = Math.cos(cameraYaw);
+    const rightX = -Math.cos(cameraYaw);
+    const rightZ = Math.sin(cameraYaw);
+
+    const wishX = rightX * input.moveX + fwdX * input.moveY;
+    const wishZ = rightZ * input.moveX + fwdZ * input.moveY;
+    const wishLen = Math.hypot(wishX, wishZ) || 1;
+    const nx = wishX / wishLen;
+    const nz = wishZ / wishLen;
+
+    const targetSpeed = maxWalkSpeed * Math.min(1, mag);
+    player.vx += (nx * targetSpeed - player.vx) * Math.min(1, dt * 15);
+    player.vz += (nz * targetSpeed - player.vz) * Math.min(1, dt * 15);
+
+    const desiredYaw = Math.atan2(nx, nz);
+    let diff = desiredYaw - player.rotY;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    player.rotY += diff * Math.min(1, dt * 14);
+  } else {
+    player.vx *= Math.max(0, 1 - dt * 16);
+    player.vz *= Math.max(0, 1 - dt * 16);
+  }
+
+  if (input.jump && player.grounded) {
+    player.vy = 6.2;
+    player.grounded = false;
+  }
+
+  player.vy -= 18 * dt;
+  player.x += player.vx * dt;
+  player.z += player.vz * dt;
+  player.y += player.vy * dt;
+
+  const col = resolveCircleAABB(player.x, player.z, 0.42, colliders);
+  player.x = col.x;
+  player.z = col.z;
+
+  const gh = groundHeightAt(player.x, player.z);
+  if (!Number.isFinite(player.y) || player.y <= gh) {
+    player.y = gh;
+    player.vy = 0;
+    player.grounded = true;
+  } else {
+    player.grounded = false;
+  }
+
+  const horizSpeed = Math.hypot(player.vx, player.vz);
+  if (!player.grounded) return { animState: 'jump', speedFactor: 1 };
+  if (horizSpeed > 0.4) {
+    return {
+      animState: sprinting ? 'run' : 'walk',
+      speedFactor: horizSpeed / maxWalkSpeed,
+    };
+  }
+  return { animState: 'idle', speedFactor: 0 };
+}
+
+export function stepMotorcyclePhysics(
+  bike: BikePhysicsState,
+  spec: MotorcycleSpec,
+  mods: BikeMods,
+  fuel: number,
+  health: number,
+  input: InputState,
+  playerOnBike: boolean,
+  colliders: AABB[],
+  sensitivity: number,
+  dt: number,
+  weatherGripMult = 1.0,
+  wheelRadius = 0.3
+): PhysicsStepEvents {
+  const initialSurface = getSurfaceType(bike.x, bike.z);
+  const events: PhysicsStepEvents = {
+    crashed: false,
+    impactSpeed: 0,
+    damageTaken: 0,
+    fuelUsed: 0,
+    distanceDeltaM: 0,
+    skidIntensity: 0,
+    rpmRatio: 0.15,
+    gear: 1,
+    surfaceType: initialSurface,
+  };
+
+  // Below-world or NaN recovery safeguard
+  if (!Number.isFinite(bike.x) || !Number.isFinite(bike.z) || !Number.isFinite(bike.y) || bike.y < -2.5) {
+    const safe = findNearestSafeRoadPos(bike.x, bike.z, colliders);
+    bike.x = safe.x;
+    bike.y = safe.y;
+    bike.z = safe.z;
+    bike.vx = 0;
+    bike.vy = 0;
+    bike.vz = 0;
+    bike.speed = 0;
+  }
+
+  // Recovery from tip-over
+  if (bike.tippedOver) {
+    bike.tipTimer -= dt;
+    bike.vx *= Math.max(0, 1 - dt * 6);
+    bike.vz *= Math.max(0, 1 - dt * 6);
+    if (bike.tipTimer <= 0) {
+      bike.tippedOver = false;
+      bike.leanAngle = 0;
+      bike.wheelieAngle = 0;
+    }
+    return events;
+  }
+
+  // Upgrade multipliers from Modifiye
+  const engineMult = 1 + mods.engineLevel * 0.12;
+  const brakeMult = 1 + mods.brakeLevel * 0.15;
+  const suspMult = 1 + mods.suspensionLevel * 0.14;
+  const tireMult = 1 + mods.tireLevel * 0.1;
+
+  // Health & fuel penalties (gentle, never frustratingly bricked)
+  const healthFactor = health < 25 ? 0.65 : 1.0;
+  const fuelFactor = fuel <= 0.1 ? 0.35 : 1.0; // Limp mode if out of fuel so player can reach Mahalle Petrol
+
+  const maxFwdSpeed = (spec.maxSpeedKmh / 3.6) * engineMult * healthFactor * fuelFactor;
+  const accel = spec.acceleration * engineMult * healthFactor * fuelFactor;
+  const brakeForce = spec.braking * brakeMult;
+
+  const surface = getSurfaceType(bike.x, bike.z);
+  events.surfaceType = surface;
+  const surfaceMult = surface === 'asphalt' ? 1.0 : surface === 'dirt' ? 0.84 : 0.72;
+  const surfaceGrip = surfaceMult * spec.grip * tireMult * weatherGripMult;
+
+  const fwdX = Math.sin(bike.rotY);
+  const fwdZ = Math.cos(bike.rotY);
+  const rightX = -Math.cos(bike.rotY);
+  const rightZ = Math.sin(bike.rotY);
+
+  // Current decomposed velocities
+  let fwdVel = bike.vx * fwdX + bike.vz * fwdZ;
+  let latVel = bike.vx * rightX + bike.vz * rightZ;
+
+  if (playerOnBike) {
+    if (input.throttle) {
+      // Torque boost at low speed
+      const launchBoost = Math.abs(fwdVel) < 8 ? 1.25 : 1.0;
+      fwdVel += accel * launchBoost * dt;
+      events.fuelUsed = dt * 0.32;
+    } else if (input.brake) {
+      if (fwdVel > 1.0) {
+        fwdVel -= brakeForce * dt;
+      } else {
+        // Reverse maneuver
+        fwdVel = Math.max(-5.5, fwdVel - 8.5 * dt);
+      }
+    } else {
+      // Engine braking + rolling drag
+      fwdVel *= Math.max(0, 1 - dt * 0.85);
+    }
+
+    // Gentle off-road top-speed drag while keeping rural exploration smooth
+    const surfaceSpeedCap = surface === 'offroad' ? maxFwdSpeed * 0.82 : surface === 'dirt' ? maxFwdSpeed * 0.92 : maxFwdSpeed;
+    fwdVel = Math.max(-6, Math.min(surfaceSpeedCap, fwdVel));
+
+    // Speed-dependent progressive steering (agile neighborhood turns, planted highway stability)
+    const rawX = Math.abs(input.moveX) > 0.04 ? input.moveX : 0;
+    const shapedX = Math.sign(rawX) * Math.pow(Math.abs(rawX), 1.15);
+    const speedAbs = Math.abs(fwdVel);
+    const highSpeedLockScale = 1 - Math.min(0.55, Math.max(0, (speedAbs - 18) / 42));
+    const maxSteer = 0.56 * highSpeedLockScale;
+    const steerInput = -shapedX * sensitivity;
+    const targetSteer = Math.max(-maxSteer, Math.min(maxSteer, steerInput * maxSteer));
+    bike.steerAngle += (targetSteer - bike.steerAngle) * Math.min(1, dt * 16);
+
+    const speedRatio = Math.min(1, speedAbs / 12);
+    const reverseSign = fwdVel >= -0.2 ? 1 : -1;
+    const driftTurnMult = input.drift && speedAbs > 6 ? 1.4 : 1.0;
+    const yawRate =
+      bike.steerAngle * spec.handling * (0.72 + speedRatio * 0.55) * driftTurnMult * reverseSign;
+
+    if (speedAbs > 0.15) {
+      bike.rotY += yawRate * dt;
+    } else if (Math.abs(bike.steerAngle) > 0.12 && (input.throttle || input.brake)) {
+      bike.rotY += bike.steerAngle * spec.handling * 0.42 * (input.brake ? -1 : 1) * dt;
+    }
+
+    // Drift / Controlled Slide physics
+    const wantsDrift = input.drift && Math.abs(fwdVel) > 6.5 && Math.abs(bike.steerAngle) > 0.08;
+    bike.isDrifting = wantsDrift;
+    const latGrip = wantsDrift ? 2.4 * surfaceGrip : 9.8 * surfaceGrip;
+    latVel *= Math.max(0, 1 - latGrip * dt);
+    if (wantsDrift) {
+      // Kick out rear slightly during drift
+      latVel -= bike.steerAngle * Math.abs(fwdVel) * 0.35 * dt;
+      fwdVel *= Math.max(0, 1 - dt * 0.35);
+    }
+
+    // Wheelie (Tek Teker) physics
+    if (input.wheelie && fwdVel > 4.5 && bike.grounded) {
+      const torque = (spec.acceleration / 14) * (1 - bike.wheelieAngle / 0.75);
+      bike.wheelieVel += torque * 3.8 * dt;
+    } else {
+      // Gravity & balance spring returns front wheel smoothly
+      bike.wheelieVel -= (bike.wheelieAngle * 14 + bike.wheelieVel * 5.2) * dt;
+    }
+    bike.wheelieAngle += bike.wheelieVel * dt;
+    if (bike.wheelieAngle < 0) {
+      bike.wheelieAngle = 0;
+      bike.wheelieVel = 0;
+    }
+    if (bike.wheelieAngle > 0.76) {
+      // Over-pitched! Soft scrape cap so player can hold awesome wheelies without annoying instant fails
+      bike.wheelieAngle = 0.76;
+      bike.wheelieVel = -0.35;
+    }
+
+    // Lean angle into turns
+    const targetLean =
+      Math.abs(fwdVel) > 1.2
+        ? -bike.steerAngle * Math.min(1, Math.abs(fwdVel) / 18) * (wantsDrift ? 1.15 : 0.88)
+        : 0;
+    bike.leanAngle += (targetLean - bike.leanAngle) * Math.min(1, dt * 10);
+
+    events.skidIntensity = wantsDrift
+      ? Math.min(1, Math.abs(latVel) / 6 + 0.35)
+      : input.brake && fwdVel > 10
+      ? 0.55
+      : Math.min(1, Math.max(0, (Math.abs(latVel) - 3.2) / 6));
+  } else {
+    // Parked / Coasting
+    fwdVel *= Math.max(0, 1 - dt * 3.2);
+    latVel *= Math.max(0, 1 - dt * 10);
+    bike.steerAngle += (0 - bike.steerAngle) * Math.min(1, dt * 8);
+    bike.leanAngle += (0 - bike.leanAngle) * Math.min(1, dt * 8);
+    bike.wheelieAngle = Math.max(0, bike.wheelieAngle - dt * 2.5);
+    bike.isDrifting = false;
+  }
+
+  // Reconstruct world velocity using updated heading
+  const nFwdX = Math.sin(bike.rotY);
+  const nFwdZ = Math.cos(bike.rotY);
+  const nRightX = -Math.cos(bike.rotY);
+  const nRightZ = Math.sin(bike.rotY);
+
+  bike.vx = nFwdX * fwdVel + nRightX * latVel;
+  bike.vz = nFwdZ * fwdVel + nRightZ * latVel;
+  bike.speed = fwdVel;
+
+  // Integrate position with velocity-based swept sub-stepping (prevents wall tunneling at 200+ km/h)
+  const prevX = bike.x;
+  const prevZ = bike.z;
+  const totalDisp = Math.hypot(bike.vx * dt, bike.vz * dt);
+  const substeps = Math.max(1, Math.min(6, Math.ceil(totalDisp / 0.45)));
+  const subDt = dt / substeps;
+  let maxImpactThisStep = 0;
+
+  for (let step = 0; step < substeps; step++) {
+    bike.x += bike.vx * subDt;
+    bike.z += bike.vz * subDt;
+
+    const col = resolveCircleAABB(bike.x, bike.z, 0.72, colliders);
+    if (col.hit) {
+      bike.x = col.x;
+      bike.z = col.z;
+      const vn = bike.vx * col.nx + bike.vz * col.nz;
+      if (vn < 0) {
+        const impact = -vn;
+        if (impact > maxImpactThisStep) maxImpactThisStep = impact;
+        bike.vx -= (1 + 0.25) * vn * col.nx;
+        bike.vz -= (1 + 0.25) * vn * col.nz;
+        bike.vx *= 0.78;
+        bike.vz *= 0.78;
+      }
+    }
+  }
+
+  if (maxImpactThisStep > 7.5 && playerOnBike) {
+    events.crashed = true;
+    events.impactSpeed = maxImpactThisStep;
+    events.damageTaken = Math.min(18, (maxImpactThisStep - 6.5) * 1.35);
+    bike.cleanRideAccumM = 0;
+    if (maxImpactThisStep > 24) {
+      bike.tippedOver = true;
+      bike.tipTimer = 1.1;
+    }
+  }
+
+  // Terrain height & suspension reaction (ramps & speed bumps!)
+  const prevGroundH = groundHeightAt(prevX, prevZ);
+  const gh = groundHeightAt(bike.x, bike.z);
+  const slopeUp = gh - prevGroundH;
+
+  if (bike.grounded && slopeUp > 0.04 && Math.abs(fwdVel) > 5) {
+    // Launch off ramp or pop over speed bump
+    bike.vy = Math.max(bike.vy, (slopeUp / Math.max(0.008, dt)) * 0.55);
+    bike.suspensionOffset -= Math.min(0.14, slopeUp * 0.7);
+  }
+
+  bike.vy -= 19.5 * dt;
+  bike.y += bike.vy * dt;
+
+  if (bike.y <= gh) {
+    const landingImpact = -bike.vy;
+    if (!bike.grounded && landingImpact > 2.5) {
+      bike.suspensionVel -= landingImpact * 0.45;
+    }
+    bike.y = gh;
+    bike.vy = 0;
+    bike.grounded = true;
+  } else {
+    bike.grounded = false;
+  }
+
+  // Spring-damper suspension
+  const k = 95 * spec.suspensionStiffness * suspMult;
+  const c = 14;
+  const suspForce = -k * bike.suspensionOffset - c * bike.suspensionVel;
+  bike.suspensionVel += suspForce * dt;
+  bike.suspensionOffset += bike.suspensionVel * dt;
+  bike.suspensionOffset = Math.max(-0.14, Math.min(0.14, bike.suspensionOffset));
+
+  // Wheel rotation scaled accurately by tire radius
+  bike.wheelSpin += (fwdVel / Math.max(0.22, wheelRadius)) * dt;
+
+  // Distance & RPM telemetry
+  const moved = Math.hypot(bike.x - prevX, bike.z - prevZ);
+  events.distanceDeltaM = moved;
+  if (playerOnBike && !events.crashed) {
+    bike.cleanRideAccumM += moved;
+  }
+
+  const absSpeed = Math.abs(fwdVel);
+  const speedNorm = Math.min(1, absSpeed / Math.max(1, maxFwdSpeed));
+  const gear = Math.min(5, Math.max(1, Math.ceil(speedNorm * 5) || 1));
+  const gearMin = (gear - 1) / 5;
+  const gearMax = gear / 5;
+  const inGear = (speedNorm - gearMin) / Math.max(0.01, gearMax - gearMin);
+  events.gear = gear;
+  events.rpmRatio = playerOnBike
+    ? Math.max(0.16, Math.min(0.98, 0.22 + inGear * 0.72 + (input.throttle ? 0.08 : 0)))
+    : 0;
+
+  return events;
+}

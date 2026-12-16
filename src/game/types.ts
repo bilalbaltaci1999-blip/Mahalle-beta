@@ -1,0 +1,280 @@
+export type GameScreen =
+  | 'title'
+  | 'playing'
+  | 'paused'
+  | 'garage'
+  | 'shop'
+  | 'clothes'
+  | 'houses'
+  | 'missions'
+  | 'progression'
+  | 'settings';
+
+export type MotorcycleClass = 'starter' | 'scooter' | 'city' | 'muscle' | 'sport';
+
+export type ExhaustType = 'stock' | 'dual' | 'titanium';
+export type RimType = 'classic' | 'sport' | 'gold';
+export type HeadlightType = 'halogen' | 'xenon';
+export type MirrorType = 'round' | 'sport' | 'none';
+export type DecalType = 'none' | 'racing' | 'flame';
+
+export interface BikeMods {
+  paintColor: string;
+  seatColor: string;
+  rimType: RimType;
+  rimColor: string;
+  exhaustType: ExhaustType;
+  mirrorType: MirrorType;
+  headlightType: HeadlightType;
+  decalType: DecalType;
+  engineLevel: number; // 0..3
+  brakeLevel: number; // 0..3
+  suspensionLevel: number; // 0..3
+  tireLevel: number; // 0..3
+}
+
+export interface MotorcycleSpec {
+  id: string;
+  name: string;
+  subtitle: string;
+  bikeClass: MotorcycleClass;
+  price: number;
+  maxSpeedKmh: number;
+  acceleration: number;
+  braking: number;
+  handling: number;
+  weight: number;
+  grip: number;
+  suspensionStiffness: number;
+  engineBasePitch: number;
+  defaultColor: string;
+}
+
+export interface ClothingConfig {
+  jacketStyle: 'hoodie' | 'leather' | 'vest' | 'tshirt';
+  jacketColor: string;
+  pantsColor: string;
+  shoeColor: string;
+  helmetType: 'none' | 'open' | 'full';
+  helmetColor: string;
+  sunglasses: boolean;
+}
+
+export interface HouseDecor {
+  wallTint: string;
+  gardenLights: boolean;
+  bikeStand: boolean;
+}
+
+export interface HouseSpec {
+  id: string;
+  name: string;
+  description: string;
+  price: number;
+  requiredLevel: number;
+  position: { x: number; z: number };
+  spawnPos: { x: number; z: number; rotY: number };
+  garagePos: { x: number; z: number };
+}
+
+export type TimeOfDayMode = 'auto' | 'day' | 'evening' | 'night';
+export type WeatherMode = 'auto' | 'clear' | 'cloudy' | 'rain';
+export type GraphicsQuality = 'low' | 'medium' | 'high';
+export type GarageTheme = 'classic' | 'modern' | 'industrial';
+
+export interface GameSettings {
+  masterVolume: number;
+  sfxVolume: number;
+  engineVolume: number;
+  muted: boolean;
+  trafficDensity: 'low' | 'medium' | 'high';
+  timeMode: TimeOfDayMode;
+  weatherMode: WeatherMode;
+  graphicsQuality: GraphicsQuality;
+  steeringSensitivity: number;
+}
+
+export interface MissionObjective {
+  id: string;
+  title: string;
+  description: string;
+  giver: string;
+  type: 'delivery' | 'timetrial' | 'cleanride' | 'repair_run' | 'race' | 'mechanic';
+  rewardMoney: number;
+  rewardXp: number;
+  isChain: boolean;
+  chainOrder?: number;
+  timeLimitSec?: number;
+  targetDistanceM?: number;
+  waypoints: Array<{ x: number; z: number; label: string }>;
+}
+
+export interface DiscoveryZone {
+  id: string;
+  name: string;
+  description: string;
+  x: number;
+  z: number;
+  radius: number;
+  rewardMoney: number;
+  rewardXp: number;
+}
+
+export interface SpeedTrapZone {
+  id: string;
+  name: string;
+  x: number;
+  z: number;
+  radius: number;
+  limitKmh: number;
+  isHighway: boolean;
+}
+
+export interface DailyTaskSpec {
+  id: string;
+  title: string;
+  target: number;
+  unit: string;
+  rewardMoney: number;
+  rewardXp: number;
+  metric: 'missions' | 'distance_m' | 'wheelie_s' | 'repairs';
+}
+
+export interface AchievementSpec {
+  id: string;
+  title: string;
+  description: string;
+  rewardMoney: number;
+}
+
+export interface PlayerStats {
+  totalDeliveries: number;
+  totalRacesWon: number;
+  totalRepairsDone: number;
+  maxSpeedReachedKmh: number;
+  totalWheelieSeconds: number;
+}
+
+export interface SaveData {
+  version: number;
+  playerName: string;
+  money: number;
+  xp: number;
+  level: number;
+  ownedBikeIds: string[];
+  activeBikeId: string;
+  bikeModsById: Record<string, BikeMods>;
+  bikeFuelById: Record<string, number>; // 0..100
+  bikeHealthById: Record<string, number>; // 0..100
+  clothing: ClothingConfig;
+  ownedClothingIds: string[];
+  ownedHouseIds: string[];
+  activeHouseId: string | null;
+  houseDecorById: Record<string, HouseDecor>;
+  garageTheme: GarageTheme;
+  ownedGarageThemes: GarageTheme[];
+  discoveredZoneIds: string[];
+  completedChainMissionIds: string[];
+  bestRaceTimesSec: Record<string, number>;
+  dailyReward: {
+    lastClaimDate: string | null;
+    streak: number;
+  };
+  dailyTasks: {
+    dateKey: string;
+    progress: Record<string, number>;
+    claimedIds: string[];
+  };
+  weeklyGoal: {
+    weekKey: string;
+    completedCount: number;
+    targetCount: number;
+    claimed: boolean;
+  };
+  unlockedAchievementIds: string[];
+  stats: PlayerStats;
+  totalMissionsCompleted: number;
+  totalDistanceKm: number;
+  settings: GameSettings;
+}
+
+export type CameraMode = 'third' | 'first';
+
+export interface InteractionPrompt {
+  id: string;
+  type: 'garage' | 'fuel' | 'repair' | 'clothes' | 'house' | 'business_job' | 'mechanic_job' | 'bike' | 'tea_garden';
+  title: string;
+  subtitle: string;
+  actionLabel: string;
+  houseId?: string;
+  jobId?: string;
+}
+
+export interface HudSnapshot {
+  speedKmh: number;
+  rpmRatio: number;
+  gear: number;
+  onBike: boolean;
+  nearBike: boolean;
+  fuel: number;
+  bikeHealth: number;
+  headlightOn: boolean;
+  wheelieAngleDeg: number;
+  isDrifting: boolean;
+  wantedStars: number;
+  wantedCooldownPct: number;
+  money: number;
+  level: number;
+  xp: number;
+  nextLevelXp: number;
+  cameraMode: CameraMode;
+  timeLabel: string;
+  weatherLabel: string;
+  interaction: InteractionPrompt | null;
+  activeMission: {
+    title: string;
+    objectiveText: string;
+    stepIndex: number;
+    totalSteps: number;
+    timeRemainingSec: number | null;
+    distanceToTargetM: number;
+    targetPos: { x: number; z: number } | null;
+    cleanDistanceM: number;
+    targetDistanceM: number;
+  } | null;
+  dynamicEvent: {
+    title: string;
+    rewardMoney: number;
+    expiresInSec: number;
+    missionId: string;
+  } | null;
+  notification: { text: string; tone: 'info' | 'success' | 'warn' | 'error'; id: number } | null;
+  playerPos: { x: number; z: number; rotY: number };
+  bikePos: { x: number; z: number };
+  discoveredZoneIds: string[];
+}
+
+export interface InputState {
+  moveX: number; // -1..1 (joystick/steering)
+  moveY: number; // -1..1 (joystick Y for walking)
+  throttle: boolean;
+  brake: boolean;
+  drift: boolean;
+  wheelie: boolean;
+  jump: boolean;
+  sprint: boolean;
+  hornJustPressed: boolean;
+  interactJustPressed: boolean;
+  toggleMountJustPressed: boolean;
+  headlightJustPressed: boolean;
+  cameraJustPressed: boolean;
+}
+
+export interface AABB {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+  maxY: number;
+  tag?: string;
+}
