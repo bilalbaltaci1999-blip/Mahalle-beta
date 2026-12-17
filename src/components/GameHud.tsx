@@ -10,12 +10,15 @@ import {
   MapPin,
   Award,
   Zap,
+  Bird,
+  Crown,
 } from 'lucide-react';
 import { DISCOVERY_ZONES, HOUSES } from '../game/config';
 import { GameScreen, HudSnapshot } from '../game/types';
 
 interface GameHudProps {
   hud: HudSnapshot;
+  founderMode?: boolean;
   onOpenMenu: (screen: GameScreen) => void;
   onCancelMission: () => void;
   onAcceptDynamicEvent: (missionId: string) => void;
@@ -42,6 +45,7 @@ const RADAR_POIS: RadarPoi[] = [
   { id: 'poi_fuel', x: -22, z: 30.5, color: '#facc15', label: 'P' },
   { id: 'poi_fuel_east', x: 124, z: 14, color: '#facc15', label: 'P' },
   { id: 'poi_clothes', x: -9.5, z: -33, color: '#60a5fa', label: 'M' },
+  { id: 'poi_petshop', x: 39.8, z: -36, color: '#ec4899', label: 'PŞ' },
   { id: 'poi_bakkal', x: -24, z: -17.5, color: '#22c55e', label: 'B' },
   { id: 'poi_kahve', x: 24, z: -19.5, color: '#22c55e', label: 'K' },
   { id: 'poi_tea', x: 58, z: 133, color: '#f87171', label: 'Ç' },
@@ -82,6 +86,7 @@ function clampToRadarEdge(wx: number, wz: number, px: number, pz: number, inset 
 
 export const GameHud: React.FC<GameHudProps> = ({
   hud,
+  founderMode = false,
   onOpenMenu,
   onCancelMission,
   onAcceptDynamicEvent,
@@ -118,6 +123,15 @@ export const GameHud: React.FC<GameHudProps> = ({
             <span className="font-mono-num text-[11px] sm:text-xs text-slate-200">{hud.timeLabel}</span>
             <span className="hidden min-[400px]:inline text-slate-600" aria-hidden="true">·</span>
             <span className="hidden min-[400px]:inline text-[11px] sm:text-xs text-sky-300">{hud.weatherLabel}</span>
+            {founderMode && (
+              <>
+                <span className="text-slate-600" aria-hidden="true">·</span>
+                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-300">
+                  <Crown className="h-3 w-3" />
+                  <span className="hidden sm:inline">KURUCU</span>
+                </span>
+              </>
+            )}
             {hud.wantedStars > 0 && (
               <>
                 <span className="text-slate-600" aria-hidden="true">·</span>
@@ -325,8 +339,8 @@ export const GameHud: React.FC<GameHudProps> = ({
           </div>
         </div>
 
-        {/* Top-Right: Responsive Quick Menu Strip (3x2 grid on narrow portrait, 1 row on landscape/tablet) */}
-        <div className="pointer-events-auto grid grid-cols-3 sm:flex items-center gap-1 sm:gap-1.5 shrink-0">
+        {/* Top-Right: Responsive Quick Menu Strip */}
+        <div className="pointer-events-auto grid grid-cols-4 sm:flex items-center gap-1 sm:gap-1.5 shrink-0">
           <button
             type="button"
             onClick={() => onOpenMenu('progression')}
@@ -346,6 +360,16 @@ export const GameHud: React.FC<GameHudProps> = ({
           >
             <Briefcase className="h-4 w-4 text-emerald-400" />
             <span className="hidden md:inline">Görevler</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onOpenMenu('petshop')}
+            title="Pet Shop & Kuşlar"
+            aria-label="Pet Shop"
+            className="flex h-9 w-9 sm:h-10 sm:w-auto items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-slate-950/88 sm:px-2.5 text-xs font-medium text-slate-200 hover:bg-slate-900 whitespace-nowrap"
+          >
+            <Bird className="h-4 w-4 text-pink-400" />
+            <span className="hidden lg:inline">Kuşçu</span>
           </button>
           <button
             type="button"

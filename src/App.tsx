@@ -2,12 +2,29 @@ import { useEffect, useRef, useState } from 'react';
 import { GameHud } from './components/GameHud';
 import { GarageModal } from './components/GarageModal';
 import { MobileControls } from './components/MobileControls';
-import { OfflineIndicator } from './components/PWAInstallBanner';
+import {
+  ChangelogModal,
+  OfflineIndicator,
+  useChangelogModal,
+} from './components/PWAInstallBanner';
 import { ProgressionModal } from './components/ProgressionModal';
-import { ClothesModal, HousesModal, MissionsModal, SettingsModal } from './components/ShopModals';
+import {
+  ClothesModal,
+  HousesModal,
+  MissionsModal,
+  PetShopModal,
+  SettingsModal,
+} from './components/ShopModals';
 import { SplashScreen } from './components/SplashScreen';
 import { TitleMenu } from './components/TitleMenu';
-import { DAILY_TASKS, HOUSES, xpForNextLevel } from './game/config';
+import {
+  BIRD_FEED_PACK_COUNT,
+  DAILY_TASKS,
+  HOUSES,
+  MAX_BIRDS_PER_COOP,
+  MOTORCYCLES,
+  xpForNextLevel,
+} from './game/config';
 import { GameEngine } from './game/GameEngine';
 import {
   applyXpGain,
@@ -81,6 +98,7 @@ export default function App() {
   const [modalOrigin, setModalOrigin] = useState<'title' | 'playing'>('playing');
   const [garageInitialTab, setGarageInitialTab] = useState<'bikes' | 'mod'>('bikes');
   const [progressionInitialTab, setProgressionInitialTab] = useState<'daily' | 'profile' | 'themes'>('daily');
+  const { changelogOpen, openChangelog, dismissChangelog } = useChangelogModal();
 
   const applySaveFromEngine = (nextSave: SaveData) => {
     saveDataRef.current = nextSave;
@@ -182,6 +200,29 @@ export default function App() {
     setScreen(next);
   };
 
+  const handleToggleFounderMode = () => {
+    const latest = getLatestSave();
+    const nextVal = !latest.founderMode;
+    engineRef.current?.audio.playCashRegister();
+    commitSave((s) => ({ ...s, founderMode: nextVal }));
+    engineRef.current?.notify(
+      nextVal
+        ? 'Kurucu Modu açıldı! Tüm motosikletler, modifiye, evler ve kuşlar 0 ₺.'
+        : 'Kurucu Modu kapatıldı.',
+      nextVal ? 'success' : 'info'
+    );
+  };
+
+  const handleUnlockAllFounderBikes = () => {
+    const latest = getLatestSave();
+    if (!latest.founderMode) return;
+    engineRef.current?.audio.playCashRegister();
+    commitSave((s) => ({
+      ...s,
+      ownedBikeIds: MOTORCYCLES.map((b) => b.id),
+    }));
+  };
+
   const handleSelectBike = (bikeId: string) => {
     const latest = getLatestSave();
     if (!latest.ownedBikeIds.includes(bikeId)) return;
@@ -190,11 +231,12 @@ export default function App() {
 
   const handleBuyBike = (bikeId: string, price: number): boolean => {
     const latest = getLatestSave();
-    if (latest.money < price || latest.ownedBikeIds.includes(bikeId)) return false;
+    const cost = latest.founderMode ? 0 : price;
+    if (latest.money < cost || latest.ownedBikeIds.includes(bikeId)) return false;
     engineRef.current?.audio.playCashRegister();
     commitSave((s) => ({
       ...s,
-      money: s.money - price,
+      money: s.money - cost,
       ownedBikeIds: [...s.ownedBikeIds, bikeId],
       activeBikeId: bikeId,
     }));
@@ -203,11 +245,12 @@ export default function App() {
 
   const handleApplyMods = (bikeId: string, newMods: BikeMods, cost: number): boolean => {
     const latest = getLatestSave();
-    if (latest.money < cost) return false;
+    const effectiveCost = latest.founderMode ? 0 : cost;
+    if (latest.money < effectiveCost) return false;
     engineRef.current?.audio.playCashRegister();
     commitSave((s) => ({
       ...s,
-      money: s.money - cost,
+      money: s.money - effectiveCost,
       bikeModsById: { ...s.bikeModsById, [bikeId]: newMods },
     }));
     return true;
@@ -219,7 +262,8 @@ export default function App() {
     unlockedIds?: string[]
   ): boolean => {
     const latest = getLatestSave();
-    if (latest.money < cost) return false;
+    const effectiveCost = latest.founderMode ? 0 : cost;
+    if (latest.money < effectiveCost) return false;
     engineRef.current?.audio.playCashRegister();
     commitSave((s) => {
       const mergedOwned = [...s.ownedClothingIds];
@@ -230,7 +274,7 @@ export default function App() {
       }
       return {
         ...s,
-        money: s.money - cost,
+        money: s.money - effectiveCost,
         clothing: cfg,
         ownedClothingIds: mergedOwned,
       };
@@ -241,12 +285,14 @@ export default function App() {
   const handleBuyHouse = (houseId: string, price: number): boolean => {
     const latest = getLatestSave();
     const house = HOUSES.find((h) => h.id === houseId);
-    if (!house || latest.level < house.requiredLevel) return false;
-    if (latest.money < price || latest.ownedHouseIds.includes(houseId)) return false;
+    if (!house) return false;
+    if (!latest.founderMode && latest.level < house.requiredLevel) return false;
+    const effectiveCost = latest.founderMode ? 0 : price;
+    if (latest.money < effectiveCost || latest.ownedHouseIds.includes(houseId)) return false;
     engineRef.current?.audio.playCashRegister();
     commitSave((s) => ({
       ...s,
-      money: s.money - price,
+      money: s.money - effectiveCost,
       ownedHouseIds: [...s.ownedHouseIds, houseId],
       activeHouseId: houseId,
     }));
@@ -261,22 +307,98 @@ export default function App() {
     setScreen('playing');
   };
 
+  const handleGoToHouseRoof = (houseId: string) => {
+    const house = HOUSES.find((h) => h.id === houseId);
+    if (!house) return;
+    commitSave((s) => ({ ...s, activeHouseId: houseId }));
+    engineRef.current?.goToHouseRoof(houseId);
+    setScreen('playing');
+  };
+
   const handleUpdateHouseDecor = (
     houseId: string,
     decor: HouseDecor,
     cost: number
   ): boolean => {
     const latest = getLatestSave();
-    if (latest.money < cost) return false;
+    const effectiveCost = latest.founderMode ? 0 : cost;
+    if (latest.money < effectiveCost) return false;
     engineRef.current?.audio.playCashRegister();
     commitSave((s) => ({
       ...s,
-      money: s.money - cost,
+      money: s.money - effectiveCost,
       houseDecorById: {
         ...s.houseDecorById,
         [houseId]: decor,
       },
     }));
+    return true;
+  };
+
+  const handleBuyBirdFeed = (price: number): boolean => {
+    const latest = getLatestSave();
+    const effectiveCost = latest.founderMode ? 0 : price;
+    if (latest.money < effectiveCost) return false;
+    engineRef.current?.audio.playCashRegister();
+    commitSave((s) => ({
+      ...s,
+      money: s.money - effectiveCost,
+      birdFeedCount: s.birdFeedCount + BIRD_FEED_PACK_COUNT,
+    }));
+    return true;
+  };
+
+  const handleBuildCoop = (houseId: string, price: number): boolean => {
+    const latest = getLatestSave();
+    if (!latest.ownedHouseIds.includes(houseId)) return false;
+    const existing = latest.houseCoopById[houseId];
+    if (existing?.built) return false;
+    const effectiveCost = latest.founderMode ? 0 : price;
+    if (latest.money < effectiveCost) return false;
+    engineRef.current?.audio.playCashRegister();
+    commitSave((s) => ({
+      ...s,
+      money: s.money - effectiveCost,
+      houseCoopById: {
+        ...s.houseCoopById,
+        [houseId]: {
+          built: true,
+          birds: existing?.birds ?? ['taklaci_mavi'],
+          lastFedAt: existing?.lastFedAt ?? 0,
+          totalFedCount: existing?.totalFedCount ?? 0,
+        },
+      },
+    }));
+    return true;
+  };
+
+  const handleBuyBird = (houseId: string, birdId: string, price: number): boolean => {
+    const latest = getLatestSave();
+    const coop = latest.houseCoopById[houseId];
+    if (!coop?.built || coop.birds.length >= MAX_BIRDS_PER_COOP) return false;
+    const effectiveCost = latest.founderMode ? 0 : price;
+    if (latest.money < effectiveCost) return false;
+    engineRef.current?.audio.playBirdChirp();
+    engineRef.current?.audio.playCashRegister();
+    commitSave((s) => {
+      const current = s.houseCoopById[houseId] ?? {
+        built: true,
+        birds: [],
+        lastFedAt: 0,
+        totalFedCount: 0,
+      };
+      return {
+        ...s,
+        money: s.money - effectiveCost,
+        houseCoopById: {
+          ...s.houseCoopById,
+          [houseId]: {
+            ...current,
+            birds: [...current.birds, birdId],
+          },
+        },
+      };
+    });
     return true;
   };
 
@@ -364,11 +486,12 @@ export default function App() {
       commitSave((s) => ({ ...s, garageTheme: themeId }));
       return true;
     }
-    if (latest.money < price) return false;
+    const effectiveCost = latest.founderMode ? 0 : price;
+    if (latest.money < effectiveCost) return false;
     engineRef.current?.audio.playCashRegister();
     commitSave((s) => ({
       ...s,
-      money: s.money - price,
+      money: s.money - effectiveCost,
       ownedGarageThemes: [...s.ownedGarageThemes, themeId],
       garageTheme: themeId,
     }));
@@ -439,6 +562,8 @@ export default function App() {
           onOpenGarage={(tab) => openModalFrom('title', 'garage', { garageTab: tab })}
           onOpenClothes={() => openModalFrom('title', 'clothes')}
           onOpenHouses={() => openModalFrom('title', 'houses')}
+          onOpenPetShop={() => openModalFrom('title', 'petshop')}
+          onOpenChangelog={openChangelog}
           onOpenMissions={() => openModalFrom('title', 'missions')}
           onOpenProgression={(tab = 'daily') =>
             openModalFrom('title', 'progression', { progressionTab: tab })
@@ -453,6 +578,7 @@ export default function App() {
         <>
           <GameHud
             hud={hud}
+            founderMode={saveData.founderMode}
             onOpenMenu={(next) => openModalFrom('playing', next)}
             onCancelMission={() => engineRef.current?.cancelMission()}
             onAcceptDynamicEvent={(missionId) => engineRef.current?.startMission(missionId)}
@@ -507,6 +633,13 @@ export default function App() {
                 className="w-full min-h-[42px] rounded-xl border border-white/10 bg-slate-900 font-semibold text-slate-100 text-sm hover:bg-slate-800"
               >
                 Garaj & Modifiye
+              </button>
+              <button
+                type="button"
+                onClick={() => openModalFrom('playing', 'petshop')}
+                className="w-full min-h-[42px] rounded-xl border border-white/10 bg-slate-900 font-semibold text-slate-100 text-sm hover:bg-slate-800"
+              >
+                Pet Shop & Kuşçu
               </button>
               <button
                 type="button"
@@ -566,6 +699,8 @@ export default function App() {
           onZoomGarage={(delta) => engineRef.current?.zoomGarage(delta)}
           onSetGaragePreset={(preset) => engineRef.current?.setGaragePreset(preset)}
           onToggleGarageAutoRotate={() => engineRef.current?.toggleGarageAutoRotate() ?? false}
+          onToggleFounderMode={handleToggleFounderMode}
+          onUnlockAllFounderBikes={handleUnlockAllFounderBikes}
         />
       )}
 
@@ -589,7 +724,20 @@ export default function App() {
           onClose={() => setScreen(modalOrigin)}
           onBuyHouse={handleBuyHouse}
           onGoToHouse={handleGoToHouse}
+          onGoToRoof={handleGoToHouseRoof}
           onUpdateHouseDecor={handleUpdateHouseDecor}
+        />
+      )}
+
+      {/* PET SHOP MODAL */}
+      {screen === 'petshop' && (
+        <PetShopModal
+          saveData={saveData}
+          onClose={() => setScreen(modalOrigin)}
+          onBuyFeedPack={handleBuyBirdFeed}
+          onBuildCoop={handleBuildCoop}
+          onBuyBird={handleBuyBird}
+          onGoToRoof={handleGoToHouseRoof}
         />
       )}
 
@@ -610,10 +758,16 @@ export default function App() {
       {screen === 'settings' && (
         <SettingsModal
           settings={saveData.settings}
+          founderMode={saveData.founderMode}
+          onToggleFounderMode={handleToggleFounderMode}
           onClose={() => setScreen(modalOrigin)}
           onChange={handleSettingsChange}
           onResetSave={handleResetSave}
         />
+      )}
+
+      {!showSplash && (
+        <ChangelogModal open={changelogOpen} onClose={dismissChangelog} />
       )}
 
       <OfflineIndicator />

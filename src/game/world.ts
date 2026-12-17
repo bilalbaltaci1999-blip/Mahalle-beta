@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { DISCOVERY_ZONES, HOUSES, ROAD_WIDTH, SPEED_TRAPS } from './config';
+import { DISCOVERY_ZONES, HOUSES, MAX_BIRDS_PER_COOP, PET_BIRDS, ROAD_WIDTH, SPEED_TRAPS } from './config';
+import { WalkableRoofZone } from './physics';
 import {
   createAsphaltBumpTexture,
   createAsphaltTexture,
@@ -13,12 +14,13 @@ import {
   createSidewalkTexture,
   createSkyGradientTexture,
 } from './textures';
-import { AABB, HouseDecor, InteractionPrompt } from './types';
+import { AABB, HouseCoopState, HouseDecor, InteractionPrompt } from './types';
 
 export interface WorldHotspot {
   id: string;
   x: number;
   z: number;
+  y?: number;
   radius: number;
   prompt: InteractionPrompt;
   markerMesh: THREE.Mesh;
@@ -27,10 +29,12 @@ export interface WorldHotspot {
 export interface NeighborhoodWorld {
   group: THREE.Group;
   colliders: AABB[];
+  roofZones: WalkableRoofZone[];
   hotspots: WorldHotspot[];
   lampLights: THREE.PointLight[];
   lampEmissives: THREE.MeshStandardMaterial[];
   roadMaterial: THREE.MeshStandardMaterial;
+  roadMaterialNS: THREE.MeshStandardMaterial;
   trafficLoops: Array<Array<{ x: number; z: number }>>;
   pedestrianLoops: Array<Array<{ x: number; z: number }>>;
   updateTrafficLights: (nsGreen: boolean, yellow: boolean) => void;
@@ -43,6 +47,9 @@ export interface NeighborhoodWorld {
   ) => void;
   syncDiscoveries: (discoveredIds: string[]) => void;
   applyHouseDecor: (houseId: string, decor: HouseDecor) => void;
+  setHouseCoopVisuals: (houseId: string, coop: HouseCoopState | undefined, owned: boolean) => void;
+  updateRooftopBirds: (dt: number) => void;
+  pulseFeedFlock: (houseId: string) => void;
   dispose: () => void;
 }
 
@@ -132,11 +139,11 @@ export function getSurfaceType(x: number, z: number): 'asphalt' | 'dirt' | 'offr
     return 'asphalt';
   }
 
-  // Eastern countryside dirt road loop
+  // Eastern countryside dirt road loop (trimmed cleanly to x >= 118 so it never overlaps East Ring asphalt at x=112)
   const onEastDirtSpur = Math.abs(z) < 4.8 && x >= 118 && x <= 172;
   const onEastDirtNS = Math.abs(x - 166) < 4.8 && z >= -72 && z <= 48;
-  const onEastDirtNorth = Math.abs(z + 68) < 4.8 && x >= 112 && x <= 172;
-  const onEastDirtSouth = Math.abs(z - 44) < 4.8 && x >= 112 && x <= 172;
+  const onEastDirtNorth = Math.abs(z + 68) < 4.8 && x >= 118 && x <= 172;
+  const onEastDirtSouth = Math.abs(z - 44) < 4.8 && x >= 118 && x <= 172;
   if (onEastDirtSpur || onEastDirtNS || onEastDirtNorth || onEastDirtSouth) {
     return 'dirt';
   }
@@ -148,6 +155,43 @@ export function isOnRoad(x: number, z: number): boolean {
   return getSurfaceType(x, z) === 'asphalt';
 }
 
+function scalePlaneUVs(geo: THREE.PlaneGeometry, w: number, d: number, tileMeters: number): THREE.PlaneGeometry {
+  const uv = geo.attributes.uv;
+  const uRep = Math.max(0.25, w / tileMeters);
+  const vRep = Math.max(0.25, d / tileMeters);
+  for (let i = 0; i < uv.count; i++) {
+    uv.setXY(i, uv.getX(i) * uRep, uv.getY(i) * vRep);
+  }
+  uv.needsUpdate = true;
+  return geo;
+}
+
+function scaleBoxUVsWorld(
+  geo: THREE.BoxGeometry,
+  w: number,
+  h: number,
+  d: number,
+  tileMeters: number
+): THREE.BoxGeometry {
+  const uv = geo.attributes.uv;
+  const norm = geo.attributes.normal;
+  for (let i = 0; i < uv.count; i++) {
+    const nx = Math.abs(norm.getX(i));
+    const ny = Math.abs(norm.getY(i));
+    const u = uv.getX(i);
+    const v = uv.getY(i);
+    if (ny > 0.5) {
+      uv.setXY(i, (u * w) / tileMeters, (v * d) / tileMeters);
+    } else if (nx > 0.5) {
+      uv.setXY(i, (u * d) / tileMeters, (v * h) / tileMeters);
+    } else {
+      uv.setXY(i, (u * w) / tileMeters, (v * h) / tileMeters);
+    }
+  }
+  uv.needsUpdate = true;
+  return geo;
+}
+
 export function buildNeighborhoodWorld(
   maxAnisotropy: number,
   graphicsQuality: 'low' | 'medium' | 'high',
@@ -155,6 +199,7 @@ export function buildNeighborhoodWorld(
 ): NeighborhoodWorld {
   const group = new THREE.Group();
   const colliders: AABB[] = [];
+  const roofZones: WalkableRoofZone[] = [];
   const hotspots: WorldHotspot[] = [];
   const lampLights: THREE.PointLight[] = [];
   const lampEmissives: THREE.MeshStandardMaterial[] = [];
@@ -165,14 +210,17 @@ export function buildNeighborhoodWorld(
     return item;
   };
 
-  // Textures + PBR Bump Maps
+  // Textures + PBR Bump Maps (all 1:1 base tile; scaled per mesh in world meters!)
   const asphaltTex = track(createAsphaltTexture(maxAnisotropy));
-  asphaltTex.repeat.set(18, 18);
+  asphaltTex.repeat.set(1, 1);
   const asphaltBump = track(createAsphaltBumpTexture(maxAnisotropy));
+  asphaltBump.repeat.set(1, 1);
   const dirtTex = track(createDirtRoadTexture(maxAnisotropy));
-  dirtTex.repeat.set(10, 10);
+  dirtTex.repeat.set(1, 1);
   const sidewalkTex = track(createSidewalkTexture(maxAnisotropy));
+  sidewalkTex.repeat.set(1, 1);
   const sidewalkBump = track(createSidewalkBumpTexture(maxAnisotropy));
+  sidewalkBump.repeat.set(1, 1);
   const facadeBump = track(createFacadeBumpTexture(maxAnisotropy));
   const grassTex = track(createGrassTexture(maxAnisotropy));
   grassTex.repeat.set(42, 42);
@@ -217,20 +265,25 @@ export function buildNeighborhoodWorld(
   }
   group.add(cloudGroup);
 
-  // Base terrain plane (640m x 640m with outer Anatolian hills north/east/west)
-  const terrainGeo = track(new THREE.PlaneGeometry(640, 640, 72, 72));
+  // Base terrain plane (640m x 640m) cleanly depressed below roads (y=-0.055) and dipping under coastal sea (z>=148)
+  const terrainGeo = track(new THREE.PlaneGeometry(640, 640, 80, 80));
   terrainGeo.rotateX(-Math.PI / 2);
   const posAttr = terrainGeo.attributes.position;
   for (let i = 0; i < posAttr.count; i++) {
     const vx = posAttr.getX(i);
     const vz = posAttr.getZ(i);
-    if (vz < 146) {
+    let vy = -0.055;
+    if (vz >= 148) {
+      // Drop terrain smoothly below seabed so grass never clips through coastal waves
+      vy = -0.055 - Math.min(1.4, (vz - 148) * 0.25);
+    } else if (vz < 146) {
       const edge = Math.max(Math.abs(vx), Math.max(0, -vz)) - 196;
       if (edge > 0) {
         const hill = Math.min(22, Math.pow(edge * 0.075, 1.45) * 2.2);
-        posAttr.setY(i, hill);
+        vy += hill;
       }
     }
+    posAttr.setY(i, vy);
   }
   terrainGeo.computeVertexNormals();
   const terrainMat = track(new THREE.MeshStandardMaterial({ map: grassTex, roughness: 0.94, metalness: 0.0 }));
@@ -238,7 +291,7 @@ export function buildNeighborhoodWorld(
   terrainMesh.receiveShadow = true;
   group.add(terrainMesh);
 
-  // Southern Coastal Sea Horizon (z > 148) with animated wave swells & shoreline foam
+  // Southern Coastal Sea Horizon (z > 148) seated cleanly below seawall at y = -0.14
   const seaUniforms = {
     uSeaTime: { value: 0 },
     uNight: { value: 0 },
@@ -264,7 +317,7 @@ export function buildNeighborhoodWorld(
         '#include <begin_vertex>',
         `#include <begin_vertex>
         vSeaLocal = position.xy;
-        transformed.z += sin(position.x * 0.12 + uSeaTime * 1.45) * 0.09 + cos(position.y * 0.25 - uSeaTime * 1.15) * 0.06;`
+        transformed.z += sin(position.x * 0.12 + uSeaTime * 1.45) * 0.07 + cos(position.y * 0.25 - uSeaTime * 1.15) * 0.05;`
       );
     shader.fragmentShader = shader.fragmentShader
       .replace(
@@ -288,25 +341,28 @@ export function buildNeighborhoodWorld(
   };
   const seaMesh = new THREE.Mesh(track(new THREE.PlaneGeometry(640, 175, 48, 20)), seaMat);
   seaMesh.rotation.x = -Math.PI / 2;
-  seaMesh.position.set(0, 0.04, 236);
+  seaMesh.position.set(0, -0.14, 236);
   group.add(seaMesh);
 
-  // Sidewalk blocks (raised +0.04m above ground) with granite curb border
+  // Sidewalk blocks (top at y = +0.085m) with granite curb border & meter-accurate UVs
   const sidewalkMat = track(
     new THREE.MeshStandardMaterial({
       map: sidewalkTex,
       bumpMap: sidewalkBump,
-      bumpScale: 0.032,
+      bumpScale: 0.03,
       roughness: 0.84,
     })
   );
   const curbMat = track(new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.72 }));
   const addBlockPad = (cx: number, cz: number, w: number, d: number) => {
-    const curb = new THREE.Mesh(track(new THREE.BoxGeometry(w + 0.34, 0.06, d + 0.34)), curbMat);
-    curb.position.set(cx, 0.03, cz);
+    const curbGeo = track(new THREE.BoxGeometry(w + 0.4, 0.1, d + 0.4));
+    const curb = new THREE.Mesh(curbGeo, curbMat);
+    curb.position.set(cx, 0.015, cz); // top at 0.065
     curb.receiveShadow = true;
-    const pad = new THREE.Mesh(track(new THREE.BoxGeometry(w, 0.085, d)), sidewalkMat);
-    pad.position.set(cx, 0.042, cz);
+
+    const padGeo = track(scaleBoxUVsWorld(new THREE.BoxGeometry(w, 0.12, d), w, 0.12, d, 5.2));
+    const pad = new THREE.Mesh(padGeo, sidewalkMat);
+    pad.position.set(cx, 0.025, cz); // top at 0.085, bottom -0.035 (anchored into terrain)
     pad.receiveShadow = true;
     group.add(curb, pad);
   };
@@ -317,75 +373,105 @@ export function buildNeighborhoodWorld(
   addBlockPad(-24.5, 24.5, 36, 36);
   addBlockPad(24.5, 24.5, 36, 36);
 
-  // Inner outer pads
-  addBlockPad(-64, -64, 24, 24);
-  addBlockPad(64, -64, 24, 24);
-  addBlockPad(64, 64, 24, 24);
-  addBlockPad(-68, 66, 26, 24);
+  // Residential corner pads (cleanly separated from roads & SW Stunt Ramp!)
+  addBlockPad(-64, -62, 24, 20);
+  addBlockPad(64, -62, 24, 20);
+  addBlockPad(64, 62, 24, 20);
+  addBlockPad(-86, 62, 22, 20); // ev_cati (totally clear of ramp at x=-68)
+  addBlockPad(86, 104, 22, 20); // ev_sahil (clear of z=119 road and x=106 ring)
 
   // Outer District Sidewalk Plazas: North Commercial, South Coastal Kordon, West Industrial
   addBlockPad(0, -135, 196, 26);
   addBlockPad(0, 141, 278, 16);
   addBlockPad(-146, 24, 44, 42);
 
-  // Coastal safety stone wall along z=148.5 (keeps bikes out of water)
+  // Coastal safety stone wall & promenade footing along z=148.5 (keeps bikes out of water & covers sea edge cleanly)
   const coastalWallMat = track(new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.82 }));
+  const seaWallFooting = new THREE.Mesh(track(new THREE.BoxGeometry(282, 0.36, 2.2)), curbMat);
+  seaWallFooting.position.set(0, -0.05, 148.8);
+  seaWallFooting.receiveShadow = true;
   const seaWall = new THREE.Mesh(track(new THREE.BoxGeometry(282, 1.15, 1.2)), coastalWallMat);
   seaWall.position.set(0, 0.58, 148.5);
   seaWall.castShadow = true;
   seaWall.receiveShadow = true;
-  group.add(seaWall);
+  group.add(seaWallFooting, seaWall);
   colliders.push({ minX: -141, maxX: 141, minZ: 147.8, maxZ: 149.2, maxY: 1.2, tag: 'seawall' });
 
-  // Asphalt Road Network (y = 0.025m to prevent any Z-fighting)
+  // Asphalt Road Network (layered cleanly with real-meter UVs so intersections never shimmer)
   const roadMat = track(
     new THREE.MeshStandardMaterial({
       map: asphaltTex,
       bumpMap: asphaltBump,
-      bumpScale: 0.024,
+      bumpScale: 0.022,
       roughness: 0.82,
       metalness: 0.05,
     })
   );
-  const addRoad = (cx: number, cz: number, w: number, d: number) => {
-    const mesh = new THREE.Mesh(track(new THREE.PlaneGeometry(w, d)), roadMat);
+  const roadMatNS = track(roadMat.clone());
+  roadMatNS.polygonOffset = true;
+  roadMatNS.polygonOffsetFactor = -1;
+  roadMatNS.polygonOffsetUnits = -1;
+
+  const addRoad = (cx: number, cz: number, w: number, d: number, layer: 'ew' | 'ns' | 'pad' = 'ew') => {
+    const geo = track(scalePlaneUVs(new THREE.PlaneGeometry(w, d), w, d, 7.5));
+    const mesh = new THREE.Mesh(geo, layer === 'ns' ? roadMatNS : roadMat);
     mesh.rotation.x = -Math.PI / 2;
-    mesh.position.set(cx, 0.025, cz);
+    mesh.position.set(cx, layer === 'ns' ? 0.016 : layer === 'pad' ? 0.012 : 0.008, cz);
     mesh.receiveShadow = true;
     group.add(mesh);
   };
 
   // Main cross avenues + inner ring
-  addRoad(0, 6, ROAD_WIDTH, 256); // z=-122..134
-  addRoad(-20, 0, 284, ROAD_WIDTH); // x=-162..122
-  addRoad(-48, 0, 10, 106);
-  addRoad(48, 0, 10, 106);
-  addRoad(0, -48, 106, 10);
-  addRoad(0, 48, 106, 10);
+  addRoad(0, 6, ROAD_WIDTH, 256, 'ns'); // z=-122..134
+  addRoad(-20, 0, 284, ROAD_WIDTH, 'ew'); // x=-162..122
+  addRoad(-48, 0, 10, 106, 'ns');
+  addRoad(48, 0, 10, 106, 'ns');
+  addRoad(0, -48, 106, 10, 'ew');
+  addRoad(0, 48, 106, 10, 'ew');
 
   // Outer Boulevard Ring (North Commercial, South Coastal Highway, West Industrial, East Ring)
-  addRoad(0, -112, 260, 12);
-  addRoad(0, 126, 276, 14);
-  addRoad(-112, 7, 12, 252);
-  addRoad(112, 7, 12, 252);
+  addRoad(0, -112, 260, 12, 'ew');
+  addRoad(0, 126, 276, 14, 'ew');
+  addRoad(-112, 7, 12, 252, 'ns');
+  addRoad(112, 7, 12, 252, 'ns');
 
   // Western Training Park Asphalt Pad + Industrial Connector
-  addRoad(-146, -72, 56, 48);
-  addRoad(-134, 22, 42, 12);
+  addRoad(-146, -72, 56, 48, 'pad');
+  addRoad(-134, 22, 42, 12, 'ew');
 
-  // Eastern Countryside Dirt Road Loop (Doğu Kırsal Yolu)
+  // Eastern Countryside Dirt Road Loop (cleanly joins x=118 East Ring edge)
   const dirtMat = track(new THREE.MeshStandardMaterial({ map: dirtTex, roughness: 0.94, metalness: 0.0 }));
-  const addDirtRoad = (cx: number, cz: number, w: number, d: number) => {
-    const mesh = new THREE.Mesh(track(new THREE.PlaneGeometry(w, d)), dirtMat);
+  const dirtMatNS = track(dirtMat.clone());
+  dirtMatNS.polygonOffset = true;
+  dirtMatNS.polygonOffsetFactor = -1;
+  dirtMatNS.polygonOffsetUnits = -1;
+
+  const addDirtRoad = (cx: number, cz: number, w: number, d: number, isNS = false) => {
+    const geo = track(scalePlaneUVs(new THREE.PlaneGeometry(w, d), w, d, 8.0));
+    const mesh = new THREE.Mesh(geo, isNS ? dirtMatNS : dirtMat);
     mesh.rotation.x = -Math.PI / 2;
-    mesh.position.set(cx, 0.022, cz);
+    mesh.position.set(cx, isNS ? 0.005 : 0.002, cz);
     mesh.receiveShadow = true;
     group.add(mesh);
   };
-  addDirtRoad(145, 0, 54, 9.2);
-  addDirtRoad(166, -12, 9.2, 122);
-  addDirtRoad(142, -68, 60, 9.2);
-  addDirtRoad(142, 44, 60, 9.2);
+  addDirtRoad(145, 0, 54, 9.2, false);
+  addDirtRoad(166, -12, 9.2, 122, true);
+  addDirtRoad(145, -68, 54, 9.2, false);
+  addDirtRoad(145, 44, 54, 9.2, false);
+
+  // Realistic street storm drains / cast-iron manhole covers along avenues
+  const manholeGeo = track(new THREE.CylinderGeometry(0.42, 0.42, 0.016, 14));
+  const manholeMat = track(new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.55, metalness: 0.65 }));
+  const manholeCoords: Array<[number, number]> = [
+    [-3.2, -26], [3.2, 26], [-28, -3.2], [28, 3.2],
+    [-48, -24], [48, 24], [0, -82], [0, 82], [-72, 126], [72, 126],
+  ];
+  for (const [mx, mz] of manholeCoords) {
+    const mh = new THREE.Mesh(manholeGeo, manholeMat);
+    mh.position.set(mx, 0.018, mz);
+    mh.receiveShadow = true;
+    group.add(mh);
+  }
 
   // Road markings (center dashed lines + crosswalks)
   const lineMat = track(
@@ -393,8 +479,8 @@ export function buildNeighborhoodWorld(
       color: 0xf8fafc,
       roughness: 0.6,
       polygonOffset: true,
-      polygonOffsetFactor: -1,
-      polygonOffsetUnits: -1,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
     })
   );
   const yellowLineMat = track(
@@ -402,8 +488,8 @@ export function buildNeighborhoodWorld(
       color: 0xfacc15,
       roughness: 0.55,
       polygonOffset: true,
-      polygonOffsetFactor: -1,
-      polygonOffsetUnits: -1,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
     })
   );
 
@@ -412,13 +498,13 @@ export function buildNeighborhoodWorld(
     if (Math.abs(i) < 7 || Math.abs(Math.abs(i) - 48) < 6 || Math.abs(i + 112) < 7 || Math.abs(i - 126) < 8) continue;
     const dashZ = new THREE.Mesh(track(new THREE.PlaneGeometry(0.22, 2.8)), yellowLineMat);
     dashZ.rotation.x = -Math.PI / 2;
-    dashZ.position.set(0, 0.04, i);
+    dashZ.position.set(0, 0.032, i);
     group.add(dashZ);
 
     if (Math.abs(i) <= 106) {
       const dashX = new THREE.Mesh(track(new THREE.PlaneGeometry(2.8, 0.22)), yellowLineMat);
       dashX.rotation.x = -Math.PI / 2;
-      dashX.position.set(i, 0.04, 0);
+      dashX.position.set(i, 0.032, 0);
       group.add(dashX);
     }
   }
@@ -427,7 +513,7 @@ export function buildNeighborhoodWorld(
     if (Math.abs(x) < 7 || Math.abs(Math.abs(x) - 112) < 7) continue;
     const cDash = new THREE.Mesh(track(new THREE.PlaneGeometry(3.4, 0.24)), lineMat);
     cDash.rotation.x = -Math.PI / 2;
-    cDash.position.set(x, 0.04, 126);
+    cDash.position.set(x, 0.032, 126);
     group.add(cDash);
   }
 
@@ -439,7 +525,7 @@ export function buildNeighborhoodWorld(
         lineMat
       );
       stripe.rotation.x = -Math.PI / 2;
-      stripe.position.set(horizontal ? cx + s : cx, 0.042, horizontal ? cz : cz + s);
+      stripe.position.set(horizontal ? cx + s : cx, 0.034, horizontal ? cz : cz + s);
       group.add(stripe);
     }
   };
@@ -462,19 +548,22 @@ export function buildNeighborhoodWorld(
     } else {
       bumpMesh.rotation.z = Math.PI / 2;
     }
-    bumpMesh.position.set(b.x, 0.02, b.z);
+    bumpMesh.position.set(b.x, 0.015, b.z);
     group.add(bumpMesh);
   }
 
-  // Inner Stunt ramp in SW empty lot
-  const rampGeo = track(new THREE.BoxGeometry(8, 0.4, 12));
+  // Inner Stunt ramp in SW empty lot with clean grounded apron
   const rampMat = track(new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.7 }));
+  const rampApron = new THREE.Mesh(track(new THREE.BoxGeometry(8.6, 0.08, 12.6)), curbMat);
+  rampApron.position.set(-68, -0.02, 68);
+  rampApron.receiveShadow = true;
+  const rampGeo = track(new THREE.BoxGeometry(8, 0.4, 12));
   const ramp = new THREE.Mesh(rampGeo, rampMat);
   ramp.position.set(-68, 0.9, 68);
   ramp.rotation.x = -Math.atan2(2.1, 12);
   ramp.castShadow = true;
   ramp.receiveShadow = true;
-  group.add(ramp);
+  group.add(rampApron, ramp);
 
   // 2nd Big Stunt Ramp & Training Slalom Cones in Western Training Park (-152, -74)
   const bigRamp = new THREE.Mesh(track(new THREE.BoxGeometry(9, 0.45, 16)), rampMat);
@@ -729,6 +818,16 @@ export function buildNeighborhoodWorld(
     colorHex: '#cbd5e1',
     balconySide: 'west',
   });
+  addBuilding({
+    x: 34,
+    z: -36,
+    w: 8.5,
+    d: 8.0,
+    h: 6.5,
+    colorHex: '#fce7f3',
+    sign: { title: 'MAHALLE PET SHOP', subtitle: 'KÜMES · GÜVERCİN · YEM', bg: '#be185d', fg: '#fef08a', face: 'east' },
+    tag: 'petshop',
+  });
 
   // --- SW BLOCK: Usta Tamirci & Garaj, Mahalle Petrol ---
   addBuilding({
@@ -813,22 +912,45 @@ export function buildNeighborhoodWorld(
   group.add(parkFountain);
   colliders.push({ minX: 25, maxX: 31, minZ: 29, maxZ: 35, maxY: 1.5 });
 
-  // --- 3 PURCHASABLE HOUSES (from config.ts) + Decoratable 3D Yards ---
-  const houseColors = ['#fef3c7', '#e0f2fe', '#ede9fe'];
+  // --- 6 PURCHASABLE HOUSES (Walkable Flat Rooftops + 3D Coops + Animated Pigeons) ---
+  const houseColors = ['#fef3c7', '#fde68a', '#e0f2fe', '#fed7aa', '#ede9fe', '#dbeafe'];
+  const birdBeakMat = track(new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.5 }));
+  const woodCoopMat = track(new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.85 }));
+  const wireMeshMat = track(new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5, metalness: 0.55 }));
+  const feedGrainMat = track(new THREE.MeshStandardMaterial({ color: 0xfde047, roughness: 0.9 }));
+
+  interface BirdSlotRig {
+    root: THREE.Group;
+    head: THREE.Group;
+    wingL: THREE.Mesh;
+    wingR: THREE.Mesh;
+    bodyMat: THREE.MeshStandardMaterial;
+    wingMat: THREE.MeshStandardMaterial;
+    neckMat: THREE.MeshStandardMaterial;
+    tailMat: THREE.MeshStandardMaterial;
+    homeX: number;
+    homeZ: number;
+    phase: number;
+  }
+
   const houseVisuals: Record<
     string,
     {
       bodyMesh: THREE.Mesh;
       lanternGroup: THREE.Group;
       standMesh: THREE.Mesh;
+      coopGroup: THREE.Group;
+      birdSlots: BirdSlotRig[];
+      feedPulseTimer: number;
     }
   > = {};
 
   HOUSES.forEach((hSpec, idx) => {
-    const bodyMat = track(getFacadeMat(houseColors[idx], true).clone());
+    const bodyMat = track(getFacadeMat(houseColors[idx % houseColors.length], true).clone());
     const hbGroup = new THREE.Group();
     hbGroup.position.set(hSpec.position.x, 0.08, hSpec.position.z);
-    const hHeight = idx === 2 ? 12 : 6.2;
+    const hHeight = hSpec.roofHeight;
+
     const hBody = new THREE.Mesh(track(new THREE.BoxGeometry(12, hHeight, 10)), bodyMat);
     hBody.position.y = hHeight * 0.5;
     hBody.castShadow = true;
@@ -839,17 +961,40 @@ export function buildNeighborhoodWorld(
     hPlinth.position.y = 0.225;
     hbGroup.add(hPlinth);
 
-    if (idx === 2) {
-      const parapet = new THREE.Mesh(track(new THREE.BoxGeometry(12.2, 0.45, 10.2)), concreteMat);
-      parapet.position.y = hHeight + 0.22;
-      hbGroup.add(parapet);
-    } else {
-      const roof = new THREE.Mesh(track(new THREE.ConeGeometry(12 * 0.74, 2.6, 4)), roofMat);
-      roof.position.y = hHeight + 1.3;
-      roof.rotation.y = Math.PI / 4;
-      roof.castShadow = true;
-      hbGroup.add(roof);
-    }
+    // Walkable concrete rooftop terrace slab + low safety parapet walls on 4 sides
+    const roofDeck = new THREE.Mesh(track(new THREE.BoxGeometry(11.8, 0.14, 9.8)), concreteMat);
+    roofDeck.position.y = hHeight - 0.07;
+    roofDeck.receiveShadow = true;
+    hbGroup.add(roofDeck);
+
+    const parapetSideLR = track(new THREE.BoxGeometry(0.28, 0.48, 10.0));
+    const parapetSideFB = track(new THREE.BoxGeometry(12.0, 0.48, 0.28));
+    const pLeft = new THREE.Mesh(parapetSideLR, concreteMat);
+    pLeft.position.set(-5.86, hHeight + 0.24, 0);
+    const pRight = new THREE.Mesh(parapetSideLR, concreteMat);
+    pRight.position.set(5.86, hHeight + 0.24, 0);
+    const pFront = new THREE.Mesh(parapetSideFB, concreteMat);
+    pFront.position.set(0, hHeight + 0.24, 4.86);
+    const pBack = new THREE.Mesh(parapetSideFB, concreteMat);
+    pBack.position.set(0, hHeight + 0.24, -4.86);
+    hbGroup.add(pLeft, pRight, pFront, pBack);
+
+    // Rooftop access hatch ("Çatı Kapağı") at (-3.6, hHeight, -2.6)
+    const hatchBase = new THREE.Mesh(track(new THREE.BoxGeometry(1.5, 0.35, 1.5)), darkMetalMat);
+    hatchBase.position.set(-3.6, hHeight + 0.17, -2.6);
+    const hatchLid = new THREE.Mesh(track(new THREE.BoxGeometry(1.55, 0.1, 1.55)), woodCoopMat);
+    hatchLid.position.set(-3.6, hHeight + 0.56, -3.22);
+    hatchLid.rotation.x = -0.85;
+    hbGroup.add(hatchBase, hatchLid);
+
+    // Register walkable rooftop height zone for stepCharacterPhysics
+    roofZones.push({
+      minX: hSpec.position.x - 5.5,
+      maxX: hSpec.position.x + 5.5,
+      minZ: hSpec.position.z - 4.5,
+      maxZ: hSpec.position.z + 4.5,
+      y: hHeight + 0.08,
+    });
 
     const signTex = track(
       createShopSignTexture(
@@ -864,7 +1009,7 @@ export function buildNeighborhoodWorld(
       track(new THREE.BoxGeometry(7.2, 1.35, 0.18)),
       track(new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.4 }))
     );
-    const faceSouth = hSpec.position.z < 0;
+    const faceSouth = hSpec.spawnPos.z > hSpec.position.z;
     signBoard.position.set(0, 3.6, faceSouth ? 5.15 : -5.15);
     if (!faceSouth) signBoard.rotation.y = Math.PI;
     hbGroup.add(signBoard);
@@ -896,7 +1041,99 @@ export function buildNeighborhoodWorld(
     );
     hbGroup.add(standMesh);
 
+    // --- 3D Rooftop Wooden Pigeon Coop ("Güvercin Kümesi") & 8 Pooled Animated Pigeons ---
+    const coopGroup = new THREE.Group();
+    coopGroup.position.set(2.2, hHeight, -1.6);
+    coopGroup.visible = false;
+
+    const coopBox = new THREE.Mesh(track(new THREE.BoxGeometry(3.2, 1.55, 2.1)), woodCoopMat);
+    coopBox.position.y = 0.85;
+    coopBox.castShadow = true;
+    const coopRoof = new THREE.Mesh(track(new THREE.BoxGeometry(3.55, 0.18, 2.45)), roofMat);
+    coopRoof.position.y = 1.72;
+    coopRoof.rotation.x = 0.12;
+    coopRoof.castShadow = true;
+    const coopFrontDoor = new THREE.Mesh(track(new THREE.BoxGeometry(1.15, 1.05, 0.08)), wireMeshMat);
+    coopFrontDoor.position.set(-0.65, 0.65, 1.06);
+    const coopPerch = new THREE.Mesh(track(new THREE.CylinderGeometry(0.04, 0.04, 2.2, 8)), woodCoopMat);
+    coopPerch.rotation.z = Math.PI / 2;
+    coopPerch.position.set(0.4, 0.85, 1.25);
+
+    // Feeding tray right in front of coop
+    const feedTray = new THREE.Mesh(track(new THREE.BoxGeometry(1.2, 0.1, 0.65)), concreteMat);
+    feedTray.position.set(0, 0.05, 2.2);
+    const feedGrain = new THREE.Mesh(track(new THREE.BoxGeometry(1.0, 0.06, 0.45)), feedGrainMat);
+    feedGrain.position.set(0, 0.11, 2.2);
+
+    coopGroup.add(coopBox, coopRoof, coopFrontDoor, coopPerch, feedTray, feedGrain);
+
+    // Build 8 pooled pigeon rigs per coop
+    const birdSlots: BirdSlotRig[] = [];
+    const birdBodyGeo = track(new THREE.SphereGeometry(0.14, 10, 8));
+    const birdNeckGeo = track(new THREE.SphereGeometry(0.09, 8, 8));
+    const birdHeadGeo = track(new THREE.SphereGeometry(0.075, 8, 8));
+    const birdBeakGeo = track(new THREE.ConeGeometry(0.025, 0.07, 6));
+    const birdWingGeo = track(new THREE.BoxGeometry(0.04, 0.11, 0.22));
+    const birdTailGeo = track(new THREE.BoxGeometry(0.12, 0.03, 0.16));
+
+    for (let b = 0; b < MAX_BIRDS_PER_COOP; b++) {
+      const bRoot = new THREE.Group();
+      const bodyMat = track(new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.75 }));
+      const wingMat = track(new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.78 }));
+      const neckMat = track(new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.6 }));
+      const tailMat = track(new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.8 }));
+
+      const body = new THREE.Mesh(birdBodyGeo, bodyMat);
+      body.scale.set(0.85, 0.85, 1.35);
+      body.position.y = 0.18;
+      body.castShadow = true;
+
+      const tail = new THREE.Mesh(birdTailGeo, tailMat);
+      tail.position.set(0, 0.16, -0.2);
+      tail.rotation.x = 0.28;
+
+      const wingL = new THREE.Mesh(birdWingGeo, wingMat);
+      wingL.position.set(-0.12, 0.2, -0.02);
+      const wingR = new THREE.Mesh(birdWingGeo, wingMat);
+      wingR.position.set(0.12, 0.2, -0.02);
+
+      const headGroup = new THREE.Group();
+      headGroup.position.set(0, 0.28, 0.13);
+      const neck = new THREE.Mesh(birdNeckGeo, neckMat);
+      neck.position.set(0, -0.02, -0.02);
+      const headMesh = new THREE.Mesh(birdHeadGeo, bodyMat);
+      headMesh.position.set(0, 0.05, 0.02);
+      const beak = new THREE.Mesh(birdBeakGeo, birdBeakMat);
+      beak.rotation.x = Math.PI / 2;
+      beak.position.set(0, 0.04, 0.1);
+      headGroup.add(neck, headMesh, beak);
+
+      bRoot.add(body, tail, wingL, wingR, headGroup);
+
+      const homeX = ((b % 4) - 1.5) * 0.75;
+      const homeZ = b < 2 ? 1.25 : 2.15 + Math.floor((b - 2) / 3) * 0.95;
+      bRoot.position.set(homeX, b < 2 ? 0.84 : 0, homeZ);
+      bRoot.visible = false;
+      coopGroup.add(bRoot);
+
+      birdSlots.push({
+        root: bRoot,
+        head: headGroup,
+        wingL,
+        wingR,
+        bodyMat,
+        wingMat,
+        neckMat,
+        tailMat,
+        homeX,
+        homeZ,
+        phase: b * 0.95 + idx * 0.7,
+      });
+    }
+
+    hbGroup.add(coopGroup);
     group.add(hbGroup);
+
     colliders.push({
       minX: hSpec.position.x - 6,
       maxX: hSpec.position.x + 6,
@@ -906,7 +1143,14 @@ export function buildNeighborhoodWorld(
       tag: hSpec.id,
     });
 
-    houseVisuals[hSpec.id] = { bodyMesh: hBody, lanternGroup, standMesh };
+    houseVisuals[hSpec.id] = {
+      bodyMesh: hBody,
+      lanternGroup,
+      standMesh,
+      coopGroup,
+      birdSlots,
+      feedPulseTimer: 0,
+    };
   });
 
   // Outer perimeter residential apartments for dense neighborhood atmosphere
@@ -1277,14 +1521,15 @@ export function buildNeighborhoodWorld(
   canopies.computeBoundingSphere();
   group.add(trunks, canopies);
 
-  // --- INTERACTION HOTSPOTS (Visible 3D Ground Rings) ---
+  // --- INTERACTION HOTSPOTS (Visible 3D Ground & Rooftop Rings) ---
   const addHotspot = (
     id: string,
     x: number,
     z: number,
     radius: number,
     color: number,
-    prompt: InteractionPrompt
+    prompt: InteractionPrompt,
+    y = 0.1
   ) => {
     const ringGeo = track(new THREE.RingGeometry(radius * 0.72, radius * 0.92, 28));
     const ringMat = track(
@@ -1297,9 +1542,9 @@ export function buildNeighborhoodWorld(
     );
     const markerMesh = new THREE.Mesh(ringGeo, ringMat);
     markerMesh.rotation.x = -Math.PI / 2;
-    markerMesh.position.set(x, 0.1, z);
+    markerMesh.position.set(x, y, z);
     group.add(markerMesh);
-    hotspots.push({ id, x, z, radius, prompt, markerMesh });
+    hotspots.push({ id, x, z, y, radius, prompt, markerMesh });
   };
 
   addHotspot('hotspot_garage', -28, 12.5, 2.4, 0xf97316, {
@@ -1329,6 +1574,13 @@ export function buildNeighborhoodWorld(
     title: 'Moda Tekstil',
     subtitle: 'Kıyafet, kask ve görünümünü değiştir',
     actionLabel: 'Mağazaya Gir',
+  });
+  addHotspot('hotspot_petshop', 39.8, -36, 2.3, 0xec4899, {
+    id: 'hotspot_petshop',
+    type: 'petshop',
+    title: 'Mahalle Pet Shop',
+    subtitle: 'Çatı kümesi, güvercin ve kuş yemi al',
+    actionLabel: 'Pet Shop Aç',
   });
   addHotspot('hotspot_bakkal_job', -24, -17.5, 2.1, 0x22c55e, {
     id: 'hotspot_bakkal_job',
@@ -1375,15 +1627,54 @@ export function buildNeighborhoodWorld(
     actionLabel: 'Çay & Simit Al',
   });
 
+  const roofFeedHotspots = new Map<string, WorldHotspot>();
   HOUSES.forEach((h) => {
     addHotspot(`hotspot_${h.id}`, h.spawnPos.x, h.spawnPos.z, 2.3, 0x14b8a6, {
       id: `hotspot_${h.id}`,
       type: 'house',
       title: h.name,
-      subtitle: `${h.price.toLocaleString('tr-TR')} ₺ · Ev & Özel Garaj`,
+      subtitle: `${h.price.toLocaleString('tr-TR')} ₺ · Ev, Çatı Kümesi & Garaj`,
       actionLabel: 'Evi İncele',
       houseId: h.id,
     });
+
+    const roofY = h.roofHeight + 0.14;
+    addHotspot(
+      `hotspot_feed_${h.id}`,
+      h.position.x + 2.0,
+      h.position.z + 0.8,
+      2.3,
+      0xf59e0b,
+      {
+        id: `hotspot_feed_${h.id}`,
+        type: 'feed_birds',
+        title: `${h.name} · Çatı Kümesi`,
+        subtitle: 'Güvercinlere yem ver ve ödül kazan',
+        actionLabel: 'Kuşları Besle',
+        houseId: h.id,
+      },
+      roofY
+    );
+    const feedHs = hotspots[hotspots.length - 1];
+    feedHs.markerMesh.visible = false;
+    roofFeedHotspots.set(h.id, feedHs);
+
+    addHotspot(
+      `hotspot_exit_${h.id}`,
+      h.position.x - 3.6,
+      h.position.z - 2.6,
+      1.95,
+      0x38bdf8,
+      {
+        id: `hotspot_exit_${h.id}`,
+        type: 'roof_exit',
+        title: 'Çatı Kapağı (Aşağı İn)',
+        subtitle: 'Evin önüne ve motosikletinin yanına dön',
+        actionLabel: 'Aşağı İn',
+        houseId: h.id,
+      },
+      roofY
+    );
   });
 
   // --- 3D TRAFFIC LIGHTS AT CENTRAL INTERSECTION ---
@@ -1489,6 +1780,72 @@ export function buildNeighborhoodWorld(
     hv.standMesh.visible = decor.bikeStand;
   };
 
+  const setHouseCoopVisuals = (houseId: string, coop: HouseCoopState | undefined, owned: boolean) => {
+    const hv = houseVisuals[houseId];
+    if (!hv) return;
+    const built = Boolean(owned && coop?.built);
+    hv.coopGroup.visible = built;
+    const feedHs = roofFeedHotspots.get(houseId);
+    if (feedHs) {
+      feedHs.markerMesh.visible = built;
+    }
+
+    const birdIds = built && coop ? coop.birds : [];
+    hv.birdSlots.forEach((slot, idx) => {
+      const speciesId = birdIds[idx];
+      const spec = speciesId ? PET_BIRDS.find((b) => b.id === speciesId) : undefined;
+      if (spec) {
+        slot.root.visible = true;
+        slot.bodyMat.color.set(spec.bodyColor);
+        slot.wingMat.color.set(spec.wingColor);
+        slot.neckMat.color.set(spec.neckColor);
+        slot.tailMat.color.set(spec.tailColor);
+      } else {
+        slot.root.visible = false;
+      }
+    });
+  };
+
+  const pulseFeedFlock = (houseId: string) => {
+    const hv = houseVisuals[houseId];
+    if (hv) hv.feedPulseTimer = 4.0;
+  };
+
+  let birdAnimTime = 0;
+  const updateRooftopBirds = (dt: number) => {
+    birdAnimTime += dt;
+    for (const hv of Object.values(houseVisuals)) {
+      if (!hv.coopGroup.visible) continue;
+      if (hv.feedPulseTimer > 0) hv.feedPulseTimer = Math.max(0, hv.feedPulseTimer - dt);
+      const excited = hv.feedPulseTimer > 0;
+      for (let i = 0; i < hv.birdSlots.length; i++) {
+        const s = hv.birdSlots[i];
+        if (!s.root.visible) continue;
+        const t = birdAnimTime + s.phase;
+        if (i < 2) {
+          // Perched birds bobbing gently on coop bar
+          s.head.rotation.x = Math.sin(t * 2.4) * 0.22;
+          s.wingL.rotation.z = excited ? Math.abs(Math.sin(t * 14)) * 0.9 : 0.08;
+          s.wingR.rotation.z = -(excited ? Math.abs(Math.sin(t * 14)) * 0.9 : 0.08);
+          s.root.rotation.y = Math.sin(t * 0.6) * 0.35;
+        } else {
+          // Roaming / pecking around feeder tray
+          const targetX = excited ? (i - 4.5) * 0.22 : s.homeX + Math.sin(t * 0.65) * 0.55;
+          const targetZ = excited ? 2.15 + Math.cos(t * 2.2) * 0.22 : s.homeZ + Math.cos(t * 0.5) * 0.4;
+          s.root.position.x = THREE.MathUtils.lerp(s.root.position.x, targetX, Math.min(1, dt * 3.5));
+          s.root.position.z = THREE.MathUtils.lerp(s.root.position.z, targetZ, Math.min(1, dt * 3.5));
+          s.root.rotation.y = Math.atan2(targetX - s.root.position.x, targetZ - s.root.position.z) || Math.sin(t) * 0.8;
+          const hop = excited ? Math.abs(Math.sin(t * 7.5)) * 0.14 : Math.max(0, Math.sin(t * 3.0) - 0.75) * 0.18;
+          s.root.position.y = hop;
+          s.head.rotation.x = excited ? 0.55 + Math.sin(t * 11) * 0.35 : Math.max(0, Math.sin(t * 4.2)) * 0.5;
+          const flap = excited || hop > 0.02 ? Math.abs(Math.sin(t * 16)) * 0.85 : 0.05;
+          s.wingL.rotation.z = flap;
+          s.wingR.rotation.z = -flap;
+        }
+      }
+    }
+  };
+
   // --- TRAFFIC & PEDESTRIAN WAYPOINTS (Inner + Outer Boulevard Loops) ---
   const trafficLoops: Array<Array<{ x: number; z: number }>> = [
     [
@@ -1577,16 +1934,21 @@ export function buildNeighborhoodWorld(
   return {
     group,
     colliders,
+    roofZones,
     hotspots,
     lampLights,
     lampEmissives,
     roadMaterial: roadMat,
+    roadMaterialNS: roadMatNS,
     trafficLoops,
     pedestrianLoops,
     updateTrafficLights,
     updateAtmosphereVisuals,
     syncDiscoveries,
     applyHouseDecor,
+    setHouseCoopVisuals,
+    updateRooftopBirds,
+    pulseFeedFlock,
     dispose: () => {
       for (const d of disposables) d.dispose();
     },

@@ -14,7 +14,11 @@ import {
   Award,
   Flag,
   X,
+  Bird,
+  Crown,
+  Sparkles,
 } from 'lucide-react';
+import { APP_VERSION } from '../game/changelog';
 import { HOUSES, MOTORCYCLES, xpForNextLevel } from '../game/config';
 import { SaveData } from '../game/types';
 import { usePWAInstall } from './PWAInstallBanner';
@@ -27,6 +31,8 @@ interface TitleMenuProps {
   onOpenGarage: (tab: 'bikes' | 'mod') => void;
   onOpenClothes: () => void;
   onOpenHouses: () => void;
+  onOpenPetShop: () => void;
+  onOpenChangelog: () => void;
   onOpenMissions: () => void;
   onOpenProgression: (tab?: 'daily' | 'profile' | 'themes') => void;
   onOpenSettings: () => void;
@@ -41,6 +47,8 @@ export const TitleMenu: React.FC<TitleMenuProps> = ({
   onOpenGarage,
   onOpenClothes,
   onOpenHouses,
+  onOpenPetShop,
+  onOpenChangelog,
   onOpenMissions,
   onOpenProgression,
   onOpenSettings,
@@ -309,30 +317,58 @@ export const TitleMenu: React.FC<TitleMenuProps> = ({
               <div className="mt-0.5 text-[11px] font-medium text-slate-400 truncate max-w-[180px] mx-auto">
                 {saveData.playerName} · {activeBike.name}
               </div>
+              {saveData.founderMode && (
+                <div className="mt-2 inline-flex items-center gap-1 rounded-md border border-amber-400/50 bg-amber-500/15 px-2 py-0.5 text-[10px] font-extrabold text-amber-300">
+                  <Crown className="h-3 w-3" /> KURUCU MODU AKTİF
+                </div>
+              )}
             </div>
           </div>
         </div>
 
-        {/* BOTTOM ROW: Subtle Version Left + 3 Compact Action Tiles Right */}
+        {/* BOTTOM ROW: Subtle Version Left + Compact Action Tiles Right */}
         <div className="flex flex-wrap items-end justify-between gap-3 pt-1">
-          <div className="text-[11px] font-medium text-slate-300/80">
-            sürüm 1.0 · StorexDev
+          <div className="flex items-center gap-2 text-[11px] font-medium text-slate-300/80">
+            <span>sürüm {APP_VERSION} · StorexDev</span>
+            {saveData.founderMode && (
+              <span className="inline-flex items-center gap-1 text-amber-300 font-bold">
+                <Crown className="h-3 w-3" /> Kurucu
+              </span>
+            )}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={onOpenHouses}
-              className="flex h-[58px] w-[68px] flex-col items-center justify-center gap-1 rounded-xl border border-white/12 bg-slate-900/90 text-white shadow-lg hover:bg-slate-800 active:scale-95 transition-all"
+              className="flex h-[58px] w-[64px] flex-col items-center justify-center gap-1 rounded-xl border border-white/12 bg-slate-900/90 text-white shadow-lg hover:bg-slate-800 active:scale-95 transition-all"
             >
-              <Home className="h-5 w-5 text-slate-100" />
+              <Home className="h-5 w-5 text-teal-400" />
               <span className="text-[11px] font-semibold text-slate-200 leading-none">Evler</span>
             </button>
 
             <button
               type="button"
+              onClick={onOpenPetShop}
+              className="flex h-[58px] w-[64px] flex-col items-center justify-center gap-1 rounded-xl border border-white/12 bg-slate-900/90 text-white shadow-lg hover:bg-slate-800 active:scale-95 transition-all"
+            >
+              <Bird className="h-5 w-5 text-pink-400" />
+              <span className="text-[11px] font-semibold text-slate-200 leading-none">Kuşçu</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onOpenChangelog}
+              className="flex h-[58px] w-[64px] flex-col items-center justify-center gap-1 rounded-xl border border-amber-400/25 bg-slate-900/90 text-white shadow-lg hover:bg-slate-800 active:scale-95 transition-all"
+            >
+              <Sparkles className="h-5 w-5 text-amber-300" />
+              <span className="text-[11px] font-semibold text-amber-200 leading-none">Yenilik</span>
+            </button>
+
+            <button
+              type="button"
               onClick={onToggleMute}
-              className="flex h-[58px] w-[68px] flex-col items-center justify-center gap-1 rounded-xl border border-white/12 bg-slate-900/90 text-white shadow-lg hover:bg-slate-800 active:scale-95 transition-all"
+              className="flex h-[58px] w-[64px] flex-col items-center justify-center gap-1 rounded-xl border border-white/12 bg-slate-900/90 text-white shadow-lg hover:bg-slate-800 active:scale-95 transition-all"
             >
               {saveData.settings.muted ? (
                 <VolumeX className="h-5 w-5 text-rose-400" />
@@ -347,7 +383,7 @@ export const TitleMenu: React.FC<TitleMenuProps> = ({
             <button
               type="button"
               onClick={handleInstallOrControls}
-              className="flex h-[58px] w-[68px] flex-col items-center justify-center gap-1 rounded-xl border border-white/12 bg-slate-900/90 text-white shadow-lg hover:bg-slate-800 active:scale-95 transition-all"
+              className="flex h-[58px] w-[64px] flex-col items-center justify-center gap-1 rounded-xl border border-white/12 bg-slate-900/90 text-white shadow-lg hover:bg-slate-800 active:scale-95 transition-all"
             >
               {!isInstalled && isInstallable ? (
                 <>

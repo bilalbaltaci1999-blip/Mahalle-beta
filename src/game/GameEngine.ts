@@ -10,6 +10,7 @@ import {
   ACHIEVEMENTS,
   DEFAULT_HOUSE_DECOR,
   DISCOVERY_ZONES,
+  HOUSES,
   MOTORCYCLES,
   SPEED_TRAPS,
   xpForNextLevel,
@@ -240,7 +241,7 @@ export class GameEngine {
     this.camera = new THREE.PerspectiveCamera(
       62,
       (container.clientWidth || window.innerWidth) / Math.max(1, container.clientHeight || window.innerHeight),
-      0.15,
+      0.35,
       640
     );
 
@@ -593,6 +594,13 @@ export class GameEngine {
   };
 
   private cloneSave(s: SaveData): SaveData {
+    const clonedCoops: SaveData['houseCoopById'] = {};
+    for (const [hid, coop] of Object.entries(s.houseCoopById ?? {})) {
+      clonedCoops[hid] = {
+        ...coop,
+        birds: [...coop.birds],
+      };
+    }
     return {
       ...s,
       ownedBikeIds: [...s.ownedBikeIds],
@@ -603,6 +611,7 @@ export class GameEngine {
       ownedClothingIds: [...s.ownedClothingIds],
       ownedHouseIds: [...s.ownedHouseIds],
       houseDecorById: { ...s.houseDecorById },
+      houseCoopById: clonedCoops,
       ownedGarageThemes: [...s.ownedGarageThemes],
       discoveredZoneIds: [...s.discoveredZoneIds],
       completedChainMissionIds: [...s.completedChainMissionIds],
@@ -748,9 +757,13 @@ export class GameEngine {
   }
 
   private syncAllHouseDecors(save: SaveData): void {
-    for (const houseId of save.ownedHouseIds) {
-      const decor = save.houseDecorById[houseId] ?? DEFAULT_HOUSE_DECOR;
-      this.world.applyHouseDecor(houseId, decor);
+    for (const house of HOUSES) {
+      const owned = save.ownedHouseIds.includes(house.id);
+      if (owned) {
+        const decor = save.houseDecorById[house.id] ?? DEFAULT_HOUSE_DECOR;
+        this.world.applyHouseDecor(house.id, decor);
+      }
+      this.world.setHouseCoopVisuals(house.id, save.houseCoopById[house.id], owned);
     }
   }
 
@@ -867,6 +880,58 @@ export class GameEngine {
       this.mountBike();
     }
     this.notify('Evine ışınlandın.', 'success');
+  }
+
+  public goToHouseRoof(houseId: string): void {
+    const h = HOUSES.find((item) => item.id === houseId);
+    if (!h) return;
+    if (this.playerState.onBike) {
+      this.bikeState.x = h.spawnPos.x;
+      this.bikeState.z = h.spawnPos.z;
+      this.bikeState.y = groundHeightAt(h.spawnPos.x, h.spawnPos.z);
+      this.bikeState.vx = 0;
+      this.bikeState.vz = 0;
+      this.bikeState.speed = 0;
+      this.bikeState.rotY = h.spawnPos.rotY;
+      this.dismountBike();
+    }
+    this.playerState.x = h.position.x - 1.4;
+    this.playerState.z = h.position.z + 2.0;
+    this.playerState.y = h.roofHeight + 0.08;
+    this.playerState.vx = 0;
+    this.playerState.vy = 0;
+    this.playerState.vz = 0;
+    this.playerState.grounded = true;
+    this.playerState.rotY = Math.PI * 0.25;
+    this.playerRig.root.position.set(this.playerState.x, this.playerState.y, this.playerState.z);
+    this.cameraManualOffset = 0;
+    this.freeCamYaw = this.playerState.rotY;
+    this.cameraYaw = this.playerState.rotY;
+    this.audio.playUiClick();
+    this.notify(`${h.name} çatısına çıktın! Kuşlarına yem verebilirsin.`, 'info');
+  }
+
+  public exitHouseRoof(houseId?: string): void {
+    const h =
+      (houseId ? HOUSES.find((item) => item.id === houseId) : undefined) ??
+      HOUSES.slice().sort(
+        (a, b) =>
+          Math.hypot(a.position.x - this.playerState.x, a.position.z - this.playerState.z) -
+          Math.hypot(b.position.x - this.playerState.x, b.position.z - this.playerState.z)
+      )[0];
+    if (!h) return;
+    this.playerState.x = h.spawnPos.x;
+    this.playerState.z = h.spawnPos.z;
+    this.playerState.y = groundHeightAt(h.spawnPos.x, h.spawnPos.z);
+    this.playerState.vx = 0;
+    this.playerState.vy = 0;
+    this.playerState.vz = 0;
+    this.playerState.grounded = true;
+    this.playerRig.root.position.set(this.playerState.x, this.playerState.y, this.playerState.z);
+    this.freeCamYaw = h.spawnPos.rotY;
+    this.cameraYaw = h.spawnPos.rotY;
+    this.audio.playUiClick();
+    this.notify('Çatıdan aşağı indin.', 'info');
   }
 
   public notify(text: string, tone: 'info' | 'success' | 'warn' | 'error' = 'info'): void {
@@ -1091,8 +1156,10 @@ export class GameEngine {
     this.sunLight.intensity = THREE.MathUtils.lerp(1.45, 0.32, nightFactor) * weatherSunScale;
     this.hemiLight.intensity = THREE.MathUtils.lerp(0.75, 0.28, nightFactor);
 
-    // Wet asphalt sheen when raining
-    this.world.roadMaterial.roughness = this.currentWeather === 'rain' ? 0.34 : 0.82;
+    // Wet asphalt sheen when raining (synced across EW + NS asphalt layers)
+    const roadRoughness = this.currentWeather === 'rain' ? 0.34 : 0.82;
+    this.world.roadMaterial.roughness = roadRoughness;
+    this.world.roadMaterialNS.roughness = roadRoughness;
     this.rainPoints.visible = this.currentWeather === 'rain';
     if (this.rainPoints.visible) {
       this.rainPoints.position.set(this.bikeState.x, 0, this.bikeState.z);
@@ -1146,9 +1213,12 @@ export class GameEngine {
 
   private findNearestInteraction(): InteractionPrompt | null {
     const px = this.playerState.onBike ? this.bikeState.x : this.playerState.x;
+    const py = this.playerState.onBike ? this.bikeState.y : this.playerState.y;
     const pz = this.playerState.onBike ? this.bikeState.z : this.playerState.z;
 
     for (const hs of this.world.hotspots) {
+      if (!hs.markerMesh.visible) continue;
+      if (Math.abs((hs.y ?? 0.1) - py) > 2.2) continue;
       if (Math.hypot(hs.x - px, hs.z - pz) <= hs.radius) {
         return hs.prompt;
       }
@@ -1162,6 +1232,64 @@ export class GameEngine {
       this.onScreenRequest('garage');
     } else if (prompt.type === 'clothes') {
       this.onScreenRequest('clothes');
+    } else if (prompt.type === 'petshop') {
+      this.onScreenRequest('petshop');
+    } else if (prompt.type === 'roof_exit') {
+      this.exitHouseRoof(prompt.houseId);
+    } else if (prompt.type === 'feed_birds' && prompt.houseId) {
+      const houseId = prompt.houseId;
+      const coop = this.saveData.houseCoopById[houseId];
+      if (!coop?.built) {
+        this.notify('Bu evin çatısında henüz kümes yok. Pet Shop’tan kurabilirsin.', 'warn');
+        return;
+      }
+      if (coop.birds.length === 0) {
+        this.notify('Kümeste henüz kuş yok! Mahalle Pet Shop’tan güvercin alabilirsin.', 'warn');
+        return;
+      }
+      const now = Date.now();
+      const waitSec = Math.ceil((coop.lastFedAt + 45000 - now) / 1000);
+      if (waitSec > 0 && !this.saveData.founderMode) {
+        this.notify(`Kuşlar tok! ${waitSec} sn sonra tekrar yem verebilirsin.`, 'info');
+        return;
+      }
+      if (!this.saveData.founderMode && this.saveData.birdFeedCount <= 0) {
+        this.notify('Kuş yemin bitti! Mahalle Pet Shop’tan yem paketi almalısın.', 'error');
+        return;
+      }
+      const moneyBonus = 65 + coop.birds.length * 45;
+      const xpBonus = 25 + coop.birds.length * 8;
+      const updatedCoop = {
+        ...coop,
+        lastFedAt: now,
+        totalFedCount: coop.totalFedCount + 1,
+      };
+      const xpRes = applyXpGain(
+        {
+          ...this.saveData,
+          money: this.saveData.money + moneyBonus,
+          birdFeedCount: this.saveData.founderMode
+            ? this.saveData.birdFeedCount
+            : Math.max(0, this.saveData.birdFeedCount - 1),
+          houseCoopById: {
+            ...this.saveData.houseCoopById,
+            [houseId]: updatedCoop,
+          },
+        },
+        xpBonus
+      );
+      this.saveData = xpRes.next;
+      this.world.pulseFeedFlock(houseId);
+      this.onSaveChange(this.saveData);
+      this.persistSave(this.saveData);
+      this.audio.playBirdChirp();
+      this.notify(
+        `${coop.birds.length} güvercin beslendi! +${moneyBonus} ₺ · +${xpBonus} XP`,
+        'success'
+      );
+      if (xpRes.leveledUp) {
+        this.notify(`Seviye Atladın! Yeni Seviye: ${this.saveData.level}`, 'success');
+      }
     } else if (prompt.type === 'business_job') {
       this.onScreenRequest('missions');
     } else if (prompt.type === 'mechanic_job' && prompt.jobId) {
@@ -1175,19 +1303,20 @@ export class GameEngine {
         this.notify('Depon zaten dolu!', 'info');
         return;
       }
-      if (this.saveData.money < 120) {
+      const fuelPrice = this.saveData.founderMode ? 0 : 120;
+      if (this.saveData.money < fuelPrice) {
         this.notify('Yetersiz bakiye! Yakıt için 120 ₺ gerekli.', 'error');
         return;
       }
       this.saveData = {
         ...this.saveData,
-        money: this.saveData.money - 120,
+        money: this.saveData.money - fuelPrice,
         bikeFuelById: { ...this.saveData.bikeFuelById, [bikeId]: 100 },
       };
       this.onSaveChange(this.saveData);
       this.persistSave(this.saveData);
       this.audio.playCashRegister();
-      this.notify('Depo tamamen dolduruldu! (-120 ₺)', 'success');
+      this.notify(fuelPrice === 0 ? 'Depo Kurucu Modu ile dolduruldu!' : 'Depo tamamen dolduruldu! (-120 ₺)', 'success');
     } else if (prompt.type === 'repair') {
       const bikeId = this.saveData.activeBikeId;
       const hp = this.saveData.bikeHealthById[bikeId] ?? 100;
@@ -1195,29 +1324,34 @@ export class GameEngine {
         this.notify('Motosikletin durumu zaten mükemmel!', 'info');
         return;
       }
-      if (this.saveData.money < 150) {
+      const repairPrice = this.saveData.founderMode ? 0 : 150;
+      if (this.saveData.money < repairPrice) {
         this.notify('Yetersiz bakiye! Tamir için 150 ₺ gerekli.', 'error');
         return;
       }
       this.saveData = {
         ...this.saveData,
-        money: this.saveData.money - 150,
+        money: this.saveData.money - repairPrice,
         bikeHealthById: { ...this.saveData.bikeHealthById, [bikeId]: 100 },
         stats: { ...this.saveData.stats, totalRepairsDone: this.saveData.stats.totalRepairsDone + 1 },
       };
       this.onSaveChange(this.saveData);
       this.persistSave(this.saveData);
       this.audio.playCashRegister();
-      this.notify('Usta motoru sıfır gibi tamir etti! (-150 ₺)', 'success');
+      this.notify(
+        repairPrice === 0 ? 'Usta motoru Kurucu Modu ile tamir etti!' : 'Usta motoru sıfır gibi tamir etti! (-150 ₺)',
+        'success'
+      );
     } else if (prompt.type === 'tea_garden') {
-      if (this.saveData.money < 40) {
+      const teaPrice = this.saveData.founderMode ? 0 : 40;
+      if (this.saveData.money < teaPrice) {
         this.notify('Yetersiz bakiye! Çay & Simit için 40 ₺ gerekli.', 'error');
         return;
       }
       const xpRes = applyXpGain(
         {
           ...this.saveData,
-          money: this.saveData.money - 40,
+          money: this.saveData.money - teaPrice,
         },
         45
       );
@@ -1439,13 +1573,17 @@ export class GameEngine {
         this.input,
         this.cameraYaw,
         this.world.colliders,
-        dt
+        dt,
+        this.world.roofZones
       );
       this.playerRig.animate(dt, charRes.animState, charRes.speedFactor, 0, 0);
       if (charRes.animState === 'walk' || charRes.animState === 'run') {
         this.audio.playFootstep(charRes.animState === 'run');
       }
     }
+
+    // Animate rooftop pigeons
+    this.world.updateRooftopBirds(dt);
 
     // Fuel, Health, Distance, Daily Metrics & Max Speed
     this.ensureCurrentPeriods();
@@ -1874,11 +2012,14 @@ export class GameEngine {
 
     this.bikeRig.chassisGroup.position.y = this.bikeState.suspensionOffset;
     if (this.bikeState.tippedOver) {
+      this.bikeRig.wheeliePivot.rotation.x = 0;
       this.bikeRig.chassisGroup.rotation.z = 1.25;
       this.bikeRig.chassisGroup.rotation.x = 0;
     } else {
+      // Pivot wheelie strictly around rear axle so rear tire never sinks below road
+      this.bikeRig.wheeliePivot.rotation.x = -this.bikeState.wheelieAngle;
       this.bikeRig.chassisGroup.rotation.z = this.bikeState.leanAngle;
-      this.bikeRig.chassisGroup.rotation.x = this.bikeState.pitchAngle - this.bikeState.wheelieAngle;
+      this.bikeRig.chassisGroup.rotation.x = this.bikeState.pitchAngle;
     }
 
     this.bikeRig.updateSuspension(this.bikeState.frontComp, this.bikeState.rearComp);
@@ -1998,6 +2139,7 @@ export class GameEngine {
       const sz = focusZ + dirZ * camHorizDist * t;
       const sy = focusY + camHeight * t;
       for (const box of this.world.colliders) {
+        if (focusY - 1.2 >= box.maxY) continue;
         if (
           sx > box.minX - 0.45 &&
           sx < box.maxX + 0.45 &&

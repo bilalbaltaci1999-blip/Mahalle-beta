@@ -6,13 +6,15 @@ import {
   DEFAULT_SETTINGS,
   DISCOVERY_ZONES,
   HOUSES,
+  MAX_BIRDS_PER_COOP,
   MISSIONS,
   MOTORCYCLES,
+  PET_BIRDS,
   SAVE_STORAGE_KEY,
   SAVE_VERSION,
   xpForNextLevel,
 } from './config';
-import { BikeMods, GarageTheme, HouseDecor, SaveData } from './types';
+import { BikeMods, GarageTheme, HouseCoopState, HouseDecor, SaveData } from './types';
 
 function formatLocalDateKey(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -80,6 +82,8 @@ export function createInitialSaveData(): SaveData {
     ownedHouseIds: [],
     activeHouseId: null,
     houseDecorById: {},
+    houseCoopById: {},
+    birdFeedCount: 2,
     garageTheme: 'classic',
     ownedGarageThemes: ['classic'],
     discoveredZoneIds: [],
@@ -110,6 +114,7 @@ export function createInitialSaveData(): SaveData {
     },
     totalMissionsCompleted: 0,
     totalDistanceKm: 0,
+    founderMode: false,
     settings: { ...DEFAULT_SETTINGS },
   };
 }
@@ -151,6 +156,7 @@ export function validateSaveData(raw: unknown): SaveData {
 
   const validBikeIds = new Set<string>(MOTORCYCLES.map((m) => m.id));
   const validHouseIds = new Set(HOUSES.map((h) => h.id));
+  const validBirdIds = new Set(PET_BIRDS.map((b) => b.id));
   const validZoneIds = new Set(DISCOVERY_ZONES.map((z) => z.id));
   const validMissionIds = new Set(MISSIONS.map((m) => m.id));
   const validAchIds = new Set(ACHIEVEMENTS.map((a) => a.id));
@@ -279,6 +285,28 @@ export function validateSaveData(raw: unknown): SaveData {
     }
   }
 
+  const houseCoopById: Record<string, HouseCoopState> = {};
+  if (obj.houseCoopById && typeof obj.houseCoopById === 'object') {
+    for (const [k, v] of Object.entries(obj.houseCoopById as Record<string, Partial<HouseCoopState>>)) {
+      if (validHouseIds.has(k) && v && typeof v === 'object') {
+        const cleanBirds = Array.isArray(v.birds)
+          ? v.birds
+              .filter((id): id is string => typeof id === 'string' && validBirdIds.has(id))
+              .slice(0, MAX_BIRDS_PER_COOP)
+          : [];
+        houseCoopById[k] = {
+          built: Boolean(v.built),
+          birds: cleanBirds,
+          lastFedAt:
+            typeof v.lastFedAt === 'number' && Number.isFinite(v.lastFedAt) && v.lastFedAt >= 0
+              ? v.lastFedAt
+              : 0,
+          totalFedCount: Math.round(clampNumber(v.totalFedCount, 0, 999999, 0)),
+        };
+      }
+    }
+  }
+
   const ownedGarageThemes: GarageTheme[] = Array.isArray(obj.ownedGarageThemes)
     ? Array.from(
         new Set(
@@ -345,6 +373,8 @@ export function validateSaveData(raw: unknown): SaveData {
     ownedHouseIds,
     activeHouseId,
     houseDecorById,
+    houseCoopById,
+    birdFeedCount: Math.round(clampNumber(obj.birdFeedCount, 0, 999, base.birdFeedCount)),
     garageTheme,
     ownedGarageThemes,
     discoveredZoneIds: uniqueValidIds(obj.discoveredZoneIds, validZoneIds),
@@ -380,6 +410,7 @@ export function validateSaveData(raw: unknown): SaveData {
     },
     totalMissionsCompleted: Math.round(clampNumber(obj.totalMissionsCompleted, 0, 99999, 0)),
     totalDistanceKm: clampNumber(obj.totalDistanceKm, 0, 999999, 0),
+    founderMode: Boolean(obj.founderMode),
     settings: {
       masterVolume: clampNumber(rawSettings.masterVolume, 0, 1, base.settings.masterVolume),
       sfxVolume: clampNumber(rawSettings.sfxVolume, 0, 1, base.settings.sfxVolume),

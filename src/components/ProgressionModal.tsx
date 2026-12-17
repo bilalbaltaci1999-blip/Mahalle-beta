@@ -447,6 +447,7 @@ export const ProgressionModal: React.FC<ProgressionModalProps> = ({
                 {GARAGE_THEMES.map((theme) => {
                   const owned = saveData.ownedGarageThemes.includes(theme.id);
                   const active = saveData.garageTheme === theme.id;
+                  const effectivePrice = saveData.founderMode ? 0 : theme.price;
                   return (
                     <div
                       key={theme.id}
@@ -476,14 +477,14 @@ export const ProgressionModal: React.FC<ProgressionModalProps> = ({
                       ) : (
                         <button
                           type="button"
-                          disabled={saveData.money < theme.price}
+                          disabled={!saveData.founderMode && saveData.money < effectivePrice}
                           onClick={() => {
-                            const ok = onSelectOrBuyGarageTheme(theme.id, theme.price);
+                            const ok = onSelectOrBuyGarageTheme(theme.id, effectivePrice);
                             setMsg(ok ? `${theme.name} satın alındı!` : 'Yetersiz bakiye!');
                           }}
                           className="rounded-xl bg-amber-500 hover:bg-amber-400 disabled:bg-slate-800 disabled:text-slate-500 px-3.5 py-2 font-bold text-slate-950 shrink-0"
                         >
-                          Satın Al ({theme.price} ₺)
+                          {effectivePrice === 0 ? 'Ücretsiz Al (Kurucu)' : `Satın Al (${effectivePrice} ₺)`}
                         </button>
                       )}
                     </div>

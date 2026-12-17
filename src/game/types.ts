@@ -6,6 +6,7 @@ export type GameScreen =
   | 'shop'
   | 'clothes'
   | 'houses'
+  | 'petshop'
   | 'missions'
   | 'progression'
   | 'settings';
@@ -83,12 +84,31 @@ export interface HouseDecor {
   bikeStand: boolean;
 }
 
+export interface BirdSpeciesSpec {
+  id: string;
+  name: string;
+  subtitle: string;
+  price: number;
+  bodyColor: string;
+  wingColor: string;
+  neckColor: string;
+  tailColor: string;
+}
+
+export interface HouseCoopState {
+  built: boolean;
+  birds: string[]; // BirdSpeciesSpec['id'][]
+  lastFedAt: number; // timestamp ms
+  totalFedCount: number;
+}
+
 export interface HouseSpec {
   id: string;
   name: string;
   description: string;
   price: number;
   requiredLevel: number;
+  roofHeight: number;
   position: { x: number; z: number };
   spawnPos: { x: number; z: number; rotY: number };
   garagePos: { x: number; z: number };
@@ -193,6 +213,8 @@ export interface SaveData {
   ownedHouseIds: string[];
   activeHouseId: string | null;
   houseDecorById: Record<string, HouseDecor>;
+  houseCoopById: Record<string, HouseCoopState>;
+  birdFeedCount: number;
   garageTheme: GarageTheme;
   ownedGarageThemes: GarageTheme[];
   discoveredZoneIds: string[];
@@ -217,6 +239,7 @@ export interface SaveData {
   stats: PlayerStats;
   totalMissionsCompleted: number;
   totalDistanceKm: number;
+  founderMode: boolean;
   settings: GameSettings;
 }
 
@@ -224,7 +247,19 @@ export type CameraMode = 'third' | 'first';
 
 export interface InteractionPrompt {
   id: string;
-  type: 'garage' | 'fuel' | 'repair' | 'clothes' | 'house' | 'business_job' | 'mechanic_job' | 'bike' | 'tea_garden';
+  type:
+    | 'garage'
+    | 'fuel'
+    | 'repair'
+    | 'clothes'
+    | 'house'
+    | 'petshop'
+    | 'feed_birds'
+    | 'roof_exit'
+    | 'business_job'
+    | 'mechanic_job'
+    | 'bike'
+    | 'tea_garden';
   title: string;
   subtitle: string;
   actionLabel: string;

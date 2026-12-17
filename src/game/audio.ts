@@ -635,6 +635,32 @@ export class GameAudioEngine {
     }
   }
 
+  public playBirdChirp(): void {
+    if (!this.ctx || !this.sfxGain || this.ctx.state === 'closed') return;
+    try {
+      const now = this.ctx.currentTime;
+      const notes = [1480, 1860, 1620, 2120];
+      notes.forEach((freq, i) => {
+        if (!this.ctx || !this.sfxGain) return;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'sine';
+        const t = now + i * 0.085;
+        osc.frequency.setValueAtTime(freq, t);
+        osc.frequency.exponentialRampToValueAtTime(freq * 1.18, t + 0.045);
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.linearRampToValueAtTime(0.11, t + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.075);
+        osc.connect(g);
+        g.connect(this.sfxGain);
+        osc.start(t);
+        osc.stop(t + 0.08);
+      });
+    } catch {
+      // Ignore WebAudio scheduling errors
+    }
+  }
+
   public dispose(): void {
     try {
       this.oscFundamental?.stop();

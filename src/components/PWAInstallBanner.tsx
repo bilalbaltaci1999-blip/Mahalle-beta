@@ -1,5 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { Download, Share, X, WifiOff } from 'lucide-react';
+import { Download, Share, X, WifiOff, Sparkles, CheckCircle2 } from 'lucide-react';
+import {
+  APP_VERSION,
+  CHANGELOG_RELEASES,
+  CHANGELOG_STORAGE_KEY,
+} from '../game/changelog';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -58,6 +63,105 @@ export function usePWAInstall() {
     install,
   };
 }
+
+export function useChangelogModal() {
+  const [open, setOpen] = useState<boolean>(() => {
+    try {
+      const seen = localStorage.getItem(CHANGELOG_STORAGE_KEY);
+      const justUpdated = localStorage.getItem('mahalle_krali_just_updated') === '1';
+      if (justUpdated) {
+        localStorage.removeItem('mahalle_krali_just_updated');
+        return true;
+      }
+      return seen !== APP_VERSION;
+    } catch {
+      return false;
+    }
+  });
+
+  const dismiss = () => {
+    setOpen(false);
+    try {
+      localStorage.setItem(CHANGELOG_STORAGE_KEY, APP_VERSION);
+      localStorage.removeItem('mahalle_krali_just_updated');
+    } catch {
+      // Ignore storage error
+    }
+  };
+
+  return {
+    changelogOpen: open,
+    openChangelog: () => setOpen(true),
+    dismissChangelog: dismiss,
+  };
+}
+
+export const ChangelogModal: React.FC<{ open: boolean; onClose: () => void }> = ({
+  open,
+  onClose,
+}) => {
+  if (!open) return null;
+  const latest = CHANGELOG_RELEASES[0];
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/82 p-4">
+      <div className="w-full max-w-lg max-h-[86vh] flex flex-col rounded-2xl border border-amber-400/35 bg-slate-950 shadow-2xl overflow-hidden">
+        <div className="flex items-center justify-between border-b border-white/10 bg-gradient-to-r from-amber-500/15 via-slate-900 to-slate-950 px-5 py-4">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500/20 text-amber-400">
+              <Sparkles className="h-5 w-5" />
+            </span>
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="font-display text-xl sm:text-2xl font-extrabold tracking-wide text-white">
+                  NELER EKLENDİ?
+                </h2>
+                <span className="rounded-md bg-emerald-500/20 border border-emerald-400/35 px-2 py-0.5 font-mono-num text-[11px] font-bold text-emerald-300">
+                  v{latest.version}
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-400">{latest.title}</p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Kapat"
+            className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/15 bg-slate-900 text-slate-200 hover:bg-slate-800"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="overflow-y-auto p-5 space-y-2.5">
+          {latest.highlights.map((item) => (
+            <div
+              key={item.category}
+              className="flex items-start gap-3 rounded-xl border border-white/10 bg-slate-900/70 p-3"
+            >
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
+              <div>
+                <div className="text-xs font-bold text-amber-300">{item.category}</div>
+                <p className="mt-0.5 text-xs leading-relaxed text-slate-200">{item.text}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="border-t border-white/10 p-4 bg-slate-900/40">
+          <button
+            type="button"
+            onClick={onClose}
+            className="w-full min-h-[44px] rounded-xl bg-amber-500 hover:bg-amber-400 text-sm font-extrabold text-slate-950 transition-colors"
+          >
+            Harika, Oyuna Geç!
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
 
 export const PWAInstallButton: React.FC = () => {
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();

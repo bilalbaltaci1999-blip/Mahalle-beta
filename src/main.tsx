@@ -6,8 +6,34 @@ import './index.css';
 
 if ('serviceWorker' in navigator) {
   try {
-    registerSW({
+    const hadController = Boolean(navigator.serviceWorker.controller);
+    let refreshing = false;
+
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController || refreshing) return;
+      refreshing = true;
+      try {
+        localStorage.setItem('mahalle_krali_just_updated', '1');
+      } catch {
+        // Ignore storage error
+      }
+      window.location.reload();
+    });
+
+    const updateSW = registerSW({
       immediate: true,
+      onRegisteredSW(_swUrl, registration) {
+        if (!registration) return;
+        const checkUpdate = () => {
+          registration.update().catch(() => {});
+        };
+        window.setInterval(checkUpdate, 60 * 1000);
+        window.addEventListener('focus', checkUpdate);
+        window.addEventListener('online', checkUpdate);
+      },
+      onNeedRefresh() {
+        void updateSW(true);
+      },
       onRegisterError(err) {
         console.warn('[PWA] Service worker kayıt uyarısı:', err);
       },

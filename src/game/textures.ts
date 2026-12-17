@@ -40,13 +40,13 @@ export function createAsphaltTexture(maxAnisotropy: number): THREE.CanvasTexture
   ctx.fillStyle = '#292e36';
   ctx.fillRect(0, 0, S, S);
 
-  // Subtle weathered tonal patches
-  for (let i = 0; i < 42; i++) {
+  // Subtle weathered tonal patches (tile-safe, without distracting dual dark tracks across intersections)
+  for (let i = 0; i < 48; i++) {
     const x = hash2(i * 3, 11) * S;
     const y = hash2(i * 3 + 1, 11) * S;
-    const r = 24 + hash2(i * 3 + 2, 11) * 56;
+    const r = 20 + hash2(i * 3 + 2, 11) * 52;
     const g = ctx.createRadialGradient(x, y, 2, x, y, r);
-    g.addColorStop(0, i % 2 === 0 ? 'rgba(18,22,28,0.22)' : 'rgba(65,72,84,0.14)');
+    g.addColorStop(0, i % 2 === 0 ? 'rgba(18,22,28,0.22)' : 'rgba(68,75,86,0.16)');
     g.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = g;
     ctx.beginPath();
@@ -55,17 +55,17 @@ export function createAsphaltTexture(maxAnisotropy: number): THREE.CanvasTexture
   }
 
   // Fine mineral aggregate stone flecks
-  for (let i = 0; i < 12000; i++) {
+  for (let i = 0; i < 14000; i++) {
     const x = hash2(i * 2, 23) * S;
     const y = hash2(i * 2 + 1, 23) * S;
-    const v = 28 + Math.floor(hash2(i, 47) * 44);
+    const v = 30 + Math.floor(hash2(i, 47) * 46);
     ctx.fillStyle = `rgb(${v},${v + 2},${v + 6})`;
     ctx.fillRect(x, y, i % 6 === 0 ? 2 : 1.4, i % 6 === 0 ? 2 : 1.4);
   }
 
-  // Hairline tar cracks
-  ctx.strokeStyle = 'rgba(12, 15, 20, 0.55)';
-  ctx.lineWidth = 1.4;
+  // Hairline tar cracks & bitumen repairs
+  ctx.strokeStyle = 'rgba(10, 13, 18, 0.55)';
+  ctx.lineWidth = 1.5;
   for (let c = 0; c < 6; c++) {
     let cx = hash2(c, 81) * S;
     let cy = hash2(c + 10, 81) * S;
@@ -78,11 +78,6 @@ export function createAsphaltTexture(maxAnisotropy: number): THREE.CanvasTexture
     }
     ctx.stroke();
   }
-
-  // Polished tire wear lanes
-  ctx.fillStyle = 'rgba(16, 19, 24, 0.22)';
-  ctx.fillRect(78, 0, 74, S);
-  ctx.fillRect(360, 0, 74, S);
 
   return finalizeTexture(canvas, maxAnisotropy, 1, 1, true);
 }
@@ -151,7 +146,7 @@ export function createSidewalkTexture(maxAnisotropy: number): THREE.CanvasTextur
     ctx.fillRect(hash2(i, 55) * S, hash2(i + 5, 55) * S, 2, 2);
   }
 
-  return finalizeTexture(canvas, maxAnisotropy, 8, 8, true);
+  return finalizeTexture(canvas, maxAnisotropy, 1, 1, true);
 }
 
 export function createSidewalkBumpTexture(maxAnisotropy: number): THREE.CanvasTexture {
@@ -173,7 +168,7 @@ export function createSidewalkBumpTexture(maxAnisotropy: number): THREE.CanvasTe
       ctx.fillRect(x + 1.5, y + 1.5, w - 3, h - 3);
     }
   }
-  return finalizeTexture(canvas, maxAnisotropy, 8, 8, false);
+  return finalizeTexture(canvas, maxAnisotropy, 1, 1, false);
 }
 
 export function createGrassTexture(maxAnisotropy: number): THREE.CanvasTexture {
@@ -187,12 +182,19 @@ export function createGrassTexture(maxAnisotropy: number): THREE.CanvasTexture {
   ctx.fillRect(0, 0, S, S);
 
   // Mediterranean dry soil & lush grass patches
-  for (let i = 0; i < 65; i++) {
+  for (let i = 0; i < 85; i++) {
     const x = hash2(i * 3, 61) * S;
     const y = hash2(i * 3 + 1, 61) * S;
     const r = 18 + hash2(i * 3 + 2, 61) * 48;
     const g = ctx.createRadialGradient(x, y, 2, x, y, r);
-    g.addColorStop(0, i % 3 === 0 ? 'rgba(118, 128, 64, 0.28)' : 'rgba(54, 96, 40, 0.3)');
+    g.addColorStop(
+      0,
+      i % 4 === 0
+        ? 'rgba(130, 114, 72, 0.34)'
+        : i % 3 === 0
+        ? 'rgba(118, 128, 64, 0.28)'
+        : 'rgba(54, 96, 40, 0.32)'
+    );
     g.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = g;
     ctx.beginPath();
@@ -200,15 +202,23 @@ export function createGrassTexture(maxAnisotropy: number): THREE.CanvasTexture {
     ctx.fill();
   }
 
-  for (let i = 0; i < 8500; i++) {
+  for (let i = 0; i < 11000; i++) {
     const x = hash2(i * 2, 71) * S;
     const y = hash2(i * 2 + 1, 71) * S;
-    const gVal = 82 + Math.floor(hash2(i, 73) * 62);
+    const gVal = 78 + Math.floor(hash2(i, 73) * 66);
     ctx.fillStyle = `rgb(${Math.floor(gVal * 0.62)}, ${gVal}, ${Math.floor(gVal * 0.42)})`;
-    ctx.fillRect(x, y, 1.8, 4.2);
+    ctx.fillRect(x, y, 1.8, 4.4);
   }
 
-  return finalizeTexture(canvas, maxAnisotropy, 24, 24, true);
+  // Subtle scattered pebbles & clover specks
+  for (let i = 0; i < 450; i++) {
+    const x = hash2(i * 2, 177) * S;
+    const y = hash2(i * 2 + 1, 177) * S;
+    ctx.fillStyle = i % 5 === 0 ? 'rgba(254, 240, 138, 0.35)' : 'rgba(148, 140, 124, 0.32)';
+    ctx.fillRect(x, y, 2.2, 2.2);
+  }
+
+  return finalizeTexture(canvas, maxAnisotropy, 36, 36, true);
 }
 
 export function createFacadeTexture(

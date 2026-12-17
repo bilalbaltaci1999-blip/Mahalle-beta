@@ -56,11 +56,20 @@ export interface PhysicsStepEvents {
   surfaceType: 'asphalt' | 'dirt' | 'offroad';
 }
 
+export interface WalkableRoofZone {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+  y: number;
+}
+
 export function resolveCircleAABB(
   x: number,
   z: number,
   radius: number,
-  colliders: AABB[]
+  colliders: AABB[],
+  entityY?: number
 ): { x: number; z: number; hit: boolean; nx: number; nz: number } {
   let outX = Number.isFinite(x) ? x : 0;
   let outZ = Number.isFinite(z) ? z : -14;
@@ -70,6 +79,9 @@ export function resolveCircleAABB(
 
   for (let i = 0; i < colliders.length; i++) {
     const box = colliders[i];
+    if (typeof entityY === 'number' && entityY >= box.maxY - 0.35) {
+      continue;
+    }
     const closestX = Math.max(box.minX, Math.min(outX, box.maxX));
     const closestZ = Math.max(box.minZ, Math.min(outZ, box.maxZ));
     const dx = outX - closestX;
@@ -187,7 +199,8 @@ export function stepCharacterPhysics(
   input: InputState,
   cameraYaw: number,
   colliders: AABB[],
-  dt: number
+  dt: number,
+  roofZones: WalkableRoofZone[] = []
 ): { animState: 'idle' | 'walk' | 'run' | 'jump' | 'fall'; speedFactor: number } {
   if (player.fallTimer > 0) {
     player.fallTimer = Math.max(0, player.fallTimer - dt);
@@ -235,11 +248,23 @@ export function stepCharacterPhysics(
   player.z += player.vz * dt;
   player.y += player.vy * dt;
 
-  const col = resolveCircleAABB(player.x, player.z, 0.42, colliders);
+  const col = resolveCircleAABB(player.x, player.z, 0.42, colliders, player.y);
   player.x = col.x;
   player.z = col.z;
 
-  const gh = groundHeightAt(player.x, player.z);
+  let gh = groundHeightAt(player.x, player.z);
+  for (let i = 0; i < roofZones.length; i++) {
+    const rz = roofZones[i];
+    if (
+      player.x >= rz.minX &&
+      player.x <= rz.maxX &&
+      player.z >= rz.minZ &&
+      player.z <= rz.maxZ &&
+      player.y >= rz.y - 0.55
+    ) {
+      gh = Math.max(gh, rz.y);
+    }
+  }
   if (!Number.isFinite(player.y) || player.y <= gh) {
     player.y = gh;
     player.vy = 0;
@@ -408,10 +433,19 @@ export function stepMotorcyclePhysics(
       fwdVel *= Math.max(0, 1 - dt * 0.35);
     }
 
-    // Wheelie (Tek Teker) physics
-    if (input.wheelie && fwdVel > 4.5 && bike.grounded) {
-      const torque = (spec.acceleration / 14) * (1 - bike.wheelieAngle / 0.75);
-      bike.wheelieVel += torque * 3.8 * dt;
+    // Wheelie (Tek Teker) physics: hold wheelie + throttle to lift & sustain unlimited high wheelie
+    if (input.wheelie && !input.brake && bike.grounded) {
+      if (input.throttle && fwdVel >= -0.25) {
+        const targetAngle = 1.24; // ~71 deg crisp vertical balance point
+        const liftGain = 1.45 + Math.min(1.5, spec.acceleration / 16);
+        const angleErr = targetAngle - bike.wheelieAngle;
+        bike.wheelieVel += (angleErr * 7.5 * liftGain - bike.wheelieVel * 5.2) * dt;
+      } else if (fwdVel > 1.0 && bike.wheelieAngle > 0.08) {
+        // Holding wheelie button while briefly coasting settles gently
+        bike.wheelieVel -= (0.65 + bike.wheelieVel * 3.8) * dt;
+      } else {
+        bike.wheelieVel -= (bike.wheelieAngle * 10 + bike.wheelieVel * 4.8) * dt;
+      }
     } else {
       // Gravity & balance spring returns front wheel smoothly
       bike.wheelieVel -= (bike.wheelieAngle * 14 + bike.wheelieVel * 5.2) * dt;
@@ -421,10 +455,9 @@ export function stepMotorcyclePhysics(
       bike.wheelieAngle = 0;
       bike.wheelieVel = 0;
     }
-    if (bike.wheelieAngle > 0.76) {
-      // Over-pitched! Soft scrape cap so player can hold awesome wheelies without annoying instant fails
-      bike.wheelieAngle = 0.76;
-      bike.wheelieVel = -0.35;
+    if (bike.wheelieAngle > 1.32) {
+      bike.wheelieAngle = 1.32;
+      if (bike.wheelieVel > 0) bike.wheelieVel = 0;
     }
 
     // Lean angle into turns

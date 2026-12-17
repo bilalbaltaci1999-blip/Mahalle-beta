@@ -1,6 +1,7 @@
 import {
   AchievementSpec,
   BikeMods,
+  BirdSpeciesSpec,
   ClothingConfig,
   DailyTaskSpec,
   DiscoveryZone,
@@ -216,6 +217,14 @@ export const RIM_COLORS = [
   { name: 'Kırmızı Şerit', hex: '#ef4444', price: 300 },
 ];
 
+export const SEAT_COLORS = [
+  { name: 'Siyah Deri', hex: '#1f2937', price: 0 },
+  { name: 'Konyak Kahve', hex: '#78350f', price: 180 },
+  { name: 'Bordo Süet', hex: '#7f1d1d', price: 220 },
+  { name: 'Krem Retro', hex: '#d6d3d1', price: 240 },
+  { name: 'Yarış Turuncusu', hex: '#c2410c', price: 260 },
+];
+
 export const GARAGE_THEMES: Array<{ id: GarageTheme; name: string; price: number; desc: string }> = [
   { id: 'classic', name: 'Mahalle Atölyesi', price: 0, desc: 'Sıcak gün ışığı ve standart zemin' },
   { id: 'modern', name: 'Modern Showroom', price: 1200, desc: 'Temiz stüdyo ışıkları ve sergi atmosferi' },
@@ -288,32 +297,136 @@ export const HOUSES: HouseSpec[] = [
   {
     id: 'ev_kose',
     name: 'Köşe Müstakil Ev',
-    description: 'Avlulu, garaj kapılı sıcak mahalle evi. Başlangıç için ideal.',
+    description: 'Avlulu, düz teras çatılı sıcak mahalle evi. Kuş kümesi kurulumuna hazır.',
     price: 6500,
     requiredLevel: 1,
+    roofHeight: 6.4,
     position: { x: -58, z: -56 },
     spawnPos: { x: -50, z: -42, rotY: 0 },
     garagePos: { x: -58, z: -43 },
   },
   {
+    id: 'ev_cati',
+    name: 'Güvercinli Avlu Evi',
+    description: 'Güneybatı güneş alan geniş çatı terası ve sakin avlu girişi.',
+    price: 9500,
+    requiredLevel: 2,
+    roofHeight: 6.4,
+    position: { x: -86, z: 58 },
+    spawnPos: { x: -86, z: 45, rotY: 0 },
+    garagePos: { x: -78, z: 46 },
+  },
+  {
     id: 'ev_bahce',
     name: 'Çınarlı Bahçeli Villa',
-    description: 'Park manzaralı iki katlı müstakil konak ve özel park alanı.',
+    description: 'Park manzaralı iki katlı müstakil konak, ferah teras ve özel park alanı.',
     price: 14000,
     requiredLevel: 3,
+    roofHeight: 7.4,
     position: { x: 60, z: -58 },
     spawnPos: { x: 52, z: -42, rotY: Math.PI },
     garagePos: { x: 60, z: -43 },
   },
   {
+    id: 'ev_kirsal',
+    name: 'Zeytinlik Çiftlik Evi',
+    description: 'Doğu kırsalında doğayla iç içe ferah çatı ve geniş kuş uçurma alanı.',
+    price: 17500,
+    requiredLevel: 4,
+    roofHeight: 6.0,
+    position: { x: 140, z: -50 },
+    spawnPos: { x: 140, z: -61, rotY: 0 },
+    garagePos: { x: 132, z: -57 },
+  },
+  {
     id: 'ev_teras',
     name: 'Cadde Üstü Teras Daire',
-    description: 'Ana cadde üzerinde prestijli konum ve kapalı motor garajı.',
+    description: 'Ana cadde üzerinde prestijli konum, yüksek seyir terası ve kapalı garaj.',
     price: 22000,
     requiredLevel: 5,
+    roofHeight: 8.6,
     position: { x: 62, z: 58 },
     spawnPos: { x: 48, z: 44, rotY: -Math.PI / 2 },
     garagePos: { x: 56, z: 44 },
+  },
+  {
+    id: 'ev_sahil',
+    name: 'Sahil Manzaralı Konak',
+    description: 'Sahil bulvarına bakan geniş panoramik teras ve VIP güvercinlik alanı.',
+    price: 27500,
+    requiredLevel: 6,
+    roofHeight: 9.0,
+    position: { x: 86, z: 104 },
+    spawnPos: { x: 86, z: 117, rotY: Math.PI },
+    garagePos: { x: 78, z: 113 },
+  },
+];
+
+export const COOP_PRICE = 1600;
+export const BIRD_FEED_PACK_PRICE = 120;
+export const BIRD_FEED_PACK_COUNT = 5;
+export const MAX_BIRDS_PER_COOP = 8;
+
+export const PET_BIRDS: BirdSpeciesSpec[] = [
+  {
+    id: 'taklaci_mavi',
+    name: 'Mavi Taklacı Güvercin',
+    subtitle: 'Çatıların klasik gök mavi oyun kuşu.',
+    price: 380,
+    bodyColor: '#94a3b8',
+    wingColor: '#475569',
+    neckColor: '#38bdf8',
+    tailColor: '#1e293b',
+  },
+  {
+    id: 'bango_siyah',
+    name: 'Siyah Kanat Bango',
+    subtitle: 'Kısa gagalı, bembeyaz gövdeli şık süs kuşu.',
+    price: 460,
+    bodyColor: '#f8fafc',
+    wingColor: '#18181b',
+    neckColor: '#e2e8f0',
+    tailColor: '#18181b',
+  },
+  {
+    id: 'bursa_beyaz',
+    name: 'Beyaz Bursa Oynarı',
+    subtitle: 'Yüksek uçuşlu bembeyaz mahalle efsanesi.',
+    price: 540,
+    bodyColor: '#ffffff',
+    wingColor: '#f1f5f9',
+    neckColor: '#cbd5e1',
+    tailColor: '#e2e8f0',
+  },
+  {
+    id: 'posta_gok',
+    name: 'Çakmaklı Posta Güvercini',
+    subtitle: 'Uzun mesafe dayanıklı hızlı sürü lideri.',
+    price: 620,
+    bodyColor: '#64748b',
+    wingColor: '#334155',
+    neckColor: '#10b981',
+    tailColor: '#0f172a',
+  },
+  {
+    id: 'hunkari_sari',
+    name: 'Sarı Hünkâri',
+    subtitle: 'Nadir altın-krem tüylü gösterişli ırk.',
+    price: 780,
+    bodyColor: '#fef3c7',
+    wingColor: '#d97706',
+    neckColor: '#f59e0b',
+    tailColor: '#b45309',
+  },
+  {
+    id: 'selanik_kirmizi',
+    name: 'Kızıl Selanik Dönek',
+    subtitle: 'Kızıl kestane kanatlarıyla çatıların yıldızı.',
+    price: 890,
+    bodyColor: '#f5f5f4',
+    wingColor: '#991b1b',
+    neckColor: '#b91c1c',
+    tailColor: '#7f1d1d',
   },
 ];
 

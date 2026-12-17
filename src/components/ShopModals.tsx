@@ -1,6 +1,17 @@
 import React, { useState } from 'react';
-import { X, Check, Home, MapPin } from 'lucide-react';
-import { CLOTHING_CATALOG, DEFAULT_HOUSE_DECOR, HOUSES, HOUSE_WALL_TINTS, MISSIONS } from '../game/config';
+import { X, Check, Home, MapPin, Bird, Crown, ArrowUpRight, Wheat } from 'lucide-react';
+import {
+  BIRD_FEED_PACK_COUNT,
+  BIRD_FEED_PACK_PRICE,
+  CLOTHING_CATALOG,
+  COOP_PRICE,
+  DEFAULT_HOUSE_DECOR,
+  HOUSES,
+  HOUSE_WALL_TINTS,
+  MAX_BIRDS_PER_COOP,
+  MISSIONS,
+  PET_BIRDS,
+} from '../game/config';
 import { ClothingConfig, GameSettings, HouseDecor, SaveData } from '../game/types';
 
 interface BaseModalProps {
@@ -61,8 +72,10 @@ export const ClothesModal: React.FC<{
   const jacketOwned = saveData.ownedClothingIds.includes(selectedJacket.id);
   const helmetOwned = saveData.ownedClothingIds.includes(selectedHelmet.id);
 
-  const totalCost =
+  const isFounder = Boolean(saveData.founderMode);
+  const rawCost =
     (jacketOwned ? 0 : selectedJacket.price) + (helmetOwned ? 0 : selectedHelmet.price);
+  const totalCost = isFounder ? 0 : rawCost;
 
   return (
     <ModalFrame title="MODA TEKSTİL · KIYAFET & KASK" money={saveData.money} onClose={onClose}>
@@ -205,21 +218,29 @@ export const ClothesModal: React.FC<{
         <div className="flex justify-end border-t border-white/10 pt-3">
           <button
             type="button"
-            disabled={saveData.money < totalCost}
+            disabled={!isFounder && saveData.money < totalCost}
             onClick={() => {
               const unlockedIds: string[] = [];
               if (!jacketOwned) unlockedIds.push(selectedJacket.id);
               if (!helmetOwned) unlockedIds.push(selectedHelmet.id);
               const ok = onSaveClothing(draft, totalCost, unlockedIds);
               if (ok) {
-                setMsg('Görünümün kaydedildi ve karakterine uygulandı!');
+                setMsg(
+                  isFounder && rawCost > 0
+                    ? 'Görünümün Kurucu Modu ile ücretsiz kaydedildi!'
+                    : 'Görünümün kaydedildi ve karakterine uygulandı!'
+                );
               } else {
                 setMsg('Yetersiz bakiye!');
               }
             }}
             className="min-h-[42px] rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-800 disabled:text-slate-500 px-5 py-2 text-xs font-bold text-white"
           >
-            {totalCost === 0 ? 'Kıyafeti Giy ve Kaydet' : `Satın Al ve Giy (${totalCost} ₺)`}
+            {totalCost === 0
+              ? isFounder && rawCost > 0
+                ? 'Ücretsiz Al ve Giy (Kurucu)'
+                : 'Kıyafeti Giy ve Kaydet'
+              : `Satın Al ve Giy (${totalCost} ₺)`}
           </button>
         </div>
       </div>
@@ -232,13 +253,15 @@ export const HousesModal: React.FC<{
   onClose: () => void;
   onBuyHouse: (houseId: string, price: number) => boolean;
   onGoToHouse: (houseId: string) => void;
+  onGoToRoof: (houseId: string) => void;
   onUpdateHouseDecor: (houseId: string, decor: HouseDecor, cost: number) => boolean;
-}> = ({ saveData, onClose, onBuyHouse, onGoToHouse, onUpdateHouseDecor }) => {
+}> = ({ saveData, onClose, onBuyHouse, onGoToHouse, onGoToRoof, onUpdateHouseDecor }) => {
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
+  const isFounder = Boolean(saveData.founderMode);
 
   return (
-    <ModalFrame title="MAHALLE EMLAK · EVLER & DEKORASYON" money={saveData.money} onClose={onClose}>
+    <ModalFrame title="MAHALLE EMLAK · EVLER & ÇATILAR" money={saveData.money} onClose={onClose}>
       <div className="space-y-3">
         {msg && (
           <div className="rounded-xl border border-amber-400/40 bg-slate-900 px-3.5 py-2 text-xs text-amber-300">
@@ -247,8 +270,13 @@ export const HousesModal: React.FC<{
         )}
         {HOUSES.map((house) => {
           const owned = saveData.ownedHouseIds.includes(house.id);
-          const levelLocked = saveData.level < house.requiredLevel;
+          const levelLocked = !isFounder && saveData.level < house.requiredLevel;
           const decor = saveData.houseDecorById[house.id] ?? DEFAULT_HOUSE_DECOR;
+          const coop = saveData.houseCoopById[house.id];
+          const housePrice = isFounder ? 0 : house.price;
+          const tintCost = isFounder ? 0 : 150;
+          const lightsCost = isFounder ? 0 : 250;
+          const standCost = isFounder ? 0 : 200;
 
           return (
             <div
@@ -257,32 +285,53 @@ export const HousesModal: React.FC<{
             >
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <Home className="h-4 w-4 text-teal-400" />
                     <h3 className="text-sm font-bold text-white">{house.name}</h3>
                     <span className="text-slate-500" aria-hidden="true">·</span>
                     <span className="font-mono-num text-[11px] text-slate-300">
                       Sv.{house.requiredLevel}+
                     </span>
+                    {coop?.built && (
+                      <span className="inline-flex items-center gap-1 rounded-md bg-pink-500/15 border border-pink-400/30 px-2 py-0.5 text-[10px] font-semibold text-pink-300">
+                        <Bird className="h-3 w-3" /> Kümes ({coop.birds.length}/{MAX_BIRDS_PER_COOP})
+                      </span>
+                    )}
                   </div>
                   <p className="mt-1 text-xs text-slate-400">{house.description}</p>
                   <div className="mt-1.5 font-mono-num text-xs font-semibold text-amber-400">
-                    {owned ? 'Tapusu Sende' : `${house.price.toLocaleString('tr-TR')} ₺`}
+                    {owned
+                      ? 'Tapusu Sende'
+                      : isFounder
+                      ? '0 ₺ · Kurucu Modu'
+                      : `${house.price.toLocaleString('tr-TR')} ₺`}
                   </div>
                 </div>
 
-                <div className="shrink-0">
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
                   {owned ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onGoToHouse(house.id);
-                        onClose();
-                      }}
-                      className="min-h-[40px] rounded-xl bg-teal-600 hover:bg-teal-500 px-4 py-2 text-xs font-bold text-white whitespace-nowrap"
-                    >
-                      Eve Git
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onGoToHouse(house.id);
+                          onClose();
+                        }}
+                        className="min-h-[40px] rounded-xl bg-teal-600 hover:bg-teal-500 px-3.5 py-2 text-xs font-bold text-white whitespace-nowrap"
+                      >
+                        Eve Git
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onGoToRoof(house.id);
+                          onClose();
+                        }}
+                        className="min-h-[40px] inline-flex items-center gap-1 rounded-xl border border-amber-400/40 bg-amber-500/15 hover:bg-amber-500/25 px-3 py-2 text-xs font-bold text-amber-300 whitespace-nowrap"
+                      >
+                        <ArrowUpRight className="h-3.5 w-3.5" /> Çatıya Çık
+                      </button>
+                    </>
                   ) : levelLocked ? (
                     <span className="inline-flex min-h-[40px] items-center rounded-xl border border-white/10 bg-slate-900 px-3.5 py-2 text-xs font-semibold text-slate-400 whitespace-nowrap">
                       Seviye {house.requiredLevel} Gerekli
@@ -292,7 +341,7 @@ export const HousesModal: React.FC<{
                       <button
                         type="button"
                         onClick={() => {
-                          const ok = onBuyHouse(house.id, house.price);
+                          const ok = onBuyHouse(house.id, housePrice);
                           if (ok) {
                             setConfirmId(null);
                             setMsg(`${house.name} artık senin!`);
@@ -315,11 +364,18 @@ export const HousesModal: React.FC<{
                   ) : (
                     <button
                       type="button"
-                      disabled={saveData.money < house.price}
-                      onClick={() => setConfirmId(house.id)}
+                      disabled={!isFounder && saveData.money < housePrice}
+                      onClick={() => {
+                        if (isFounder) {
+                          const ok = onBuyHouse(house.id, 0);
+                          if (ok) setMsg(`${house.name} Kurucu Modu ile tapuna geçti!`);
+                          return;
+                        }
+                        setConfirmId(house.id);
+                      }}
                       className="min-h-[40px] rounded-xl bg-amber-500 hover:bg-amber-400 disabled:bg-slate-800 disabled:text-slate-500 px-4 py-2 text-xs font-bold text-slate-950 whitespace-nowrap"
                     >
-                      Evi Satın Al
+                      {isFounder ? 'Ücretsiz Al (Kurucu)' : 'Evi Satın Al'}
                     </button>
                   )}
                 </div>
@@ -328,7 +384,9 @@ export const HousesModal: React.FC<{
               {owned && (
                 <div className="border-t border-white/10 pt-3 flex flex-wrap items-center justify-between gap-3 text-xs">
                   <div className="flex items-center gap-2">
-                    <span className="text-slate-400">Dış Cephe (150 ₺):</span>
+                    <span className="text-slate-400">
+                      Dış Cephe ({tintCost === 0 ? '0 ₺' : '150 ₺'}):
+                    </span>
                     {HOUSE_WALL_TINTS.map((tint) => (
                       <button
                         key={tint.hex}
@@ -339,7 +397,7 @@ export const HousesModal: React.FC<{
                           const ok = onUpdateHouseDecor(
                             house.id,
                             { ...decor, wallTint: tint.hex },
-                            150
+                            tintCost
                           );
                           setMsg(ok ? `${house.name} cephesi boyandı.` : 'Yetersiz bakiye!');
                         }}
@@ -355,7 +413,7 @@ export const HousesModal: React.FC<{
                     <button
                       type="button"
                       onClick={() => {
-                        const cost = decor.gardenLights ? 0 : 250;
+                        const cost = decor.gardenLights ? 0 : lightsCost;
                         const ok = onUpdateHouseDecor(
                           house.id,
                           { ...decor, gardenLights: !decor.gardenLights },
@@ -369,13 +427,13 @@ export const HousesModal: React.FC<{
                           : 'border-white/15 text-slate-300'
                       }`}
                     >
-                      Bahçe Işıkları: {decor.gardenLights ? 'Açık' : 'Aç (250 ₺)'}
+                      Bahçe Işıkları: {decor.gardenLights ? 'Açık' : `Aç (${lightsCost} ₺)`}
                     </button>
 
                     <button
                       type="button"
                       onClick={() => {
-                        const cost = decor.bikeStand ? 0 : 200;
+                        const cost = decor.bikeStand ? 0 : standCost;
                         const ok = onUpdateHouseDecor(
                           house.id,
                           { ...decor, bikeStand: !decor.bikeStand },
@@ -389,7 +447,7 @@ export const HousesModal: React.FC<{
                           : 'border-white/15 text-slate-300'
                       }`}
                     >
-                      Park Alanı: {decor.bikeStand ? 'Var' : 'Ekle (200 ₺)'}
+                      Park Alanı: {decor.bikeStand ? 'Var' : `Ekle (${standCost} ₺)`}
                     </button>
                   </div>
                 </div>
@@ -397,6 +455,229 @@ export const HousesModal: React.FC<{
             </div>
           );
         })}
+      </div>
+    </ModalFrame>
+  );
+};
+
+export const PetShopModal: React.FC<{
+  saveData: SaveData;
+  onClose: () => void;
+  onBuyFeedPack: (price: number) => boolean;
+  onBuildCoop: (houseId: string, price: number) => boolean;
+  onBuyBird: (houseId: string, birdId: string, price: number) => boolean;
+  onGoToRoof: (houseId: string) => void;
+}> = ({ saveData, onClose, onBuyFeedPack, onBuildCoop, onBuyBird, onGoToRoof }) => {
+  const ownedHouses = HOUSES.filter((h) => saveData.ownedHouseIds.includes(h.id));
+  const [selectedHouseId, setSelectedHouseId] = useState<string>(
+    ownedHouses.find((h) => h.id === saveData.activeHouseId)?.id ?? ownedHouses[0]?.id ?? ''
+  );
+  const [msg, setMsg] = useState<string | null>(null);
+  const isFounder = Boolean(saveData.founderMode);
+  const feedPrice = isFounder ? 0 : BIRD_FEED_PACK_PRICE;
+  const coopPrice = isFounder ? 0 : COOP_PRICE;
+
+  const activeHouse = ownedHouses.find((h) => h.id === selectedHouseId) ?? ownedHouses[0] ?? null;
+  const activeCoop = activeHouse ? saveData.houseCoopById[activeHouse.id] : undefined;
+  const birds = activeCoop?.birds ?? [];
+
+  return (
+    <ModalFrame title="MAHALLE PET SHOP · KÜMES & KUŞLAR" money={saveData.money} onClose={onClose}>
+      <div className="space-y-4">
+        {msg && (
+          <div className="rounded-xl border border-amber-400/40 bg-slate-900 px-3.5 py-2 text-xs text-amber-300">
+            {msg}
+          </div>
+        )}
+
+        {/* Bird Feed Bar */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-emerald-500/25 bg-emerald-950/20 p-3.5">
+          <div className="flex items-center gap-3">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/20 text-amber-300">
+              <Wheat className="h-5 w-5" />
+            </span>
+            <div>
+              <div className="text-xs font-bold text-white">
+                Güvercin Yemi Stoğu:{' '}
+                <span className="font-mono-num text-amber-300">{saveData.birdFeedCount} Porsiyon</span>
+              </div>
+              <div className="text-[11px] text-slate-400">
+                Evlerin çatısındaki kümeslerde kuşlarını besleyip para ve XP kazanabilirsin.
+              </div>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            disabled={!isFounder && saveData.money < feedPrice}
+            onClick={() => {
+              const ok = onBuyFeedPack(feedPrice);
+              setMsg(
+                ok
+                  ? `+${BIRD_FEED_PACK_COUNT} porsiyon güvercin yemi eklendi!`
+                  : 'Yem almak için yeterli bakiyen yok!'
+              );
+            }}
+            className="min-h-[40px] shrink-0 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-800 disabled:text-slate-500 px-4 py-2 text-xs font-bold text-white whitespace-nowrap"
+          >
+            +{BIRD_FEED_PACK_COUNT} Yem Al ({feedPrice === 0 ? '0 ₺' : `${feedPrice} ₺`})
+          </button>
+        </div>
+
+        {/* House Selector & Coop Setup */}
+        {ownedHouses.length === 0 ? (
+          <div className="rounded-xl border border-white/10 bg-slate-900/70 p-5 text-center space-y-2">
+            <Bird className="mx-auto h-7 w-7 text-pink-400" />
+            <div className="text-sm font-bold text-white">Henüz Bir Evin Yok</div>
+            <p className="text-xs text-slate-400 max-w-md mx-auto">
+              Çatı kümesi kurup güvercin beslemek için önce <strong>Mahalle Emlak (Evler)</strong> menüsünden
+              kendine ait bir ev satın almalısın.
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            <div>
+              <div className="text-xs font-semibold text-slate-300 mb-2">Kümes Kurulacak Evin</div>
+              <div className="flex flex-wrap gap-2">
+                {ownedHouses.map((h) => {
+                  const hc = saveData.houseCoopById[h.id];
+                  const selected = activeHouse?.id === h.id;
+                  return (
+                    <button
+                      key={h.id}
+                      type="button"
+                      onClick={() => setSelectedHouseId(h.id)}
+                      className={`rounded-xl border px-3 py-2 text-left text-xs transition-colors ${
+                        selected
+                          ? 'border-amber-400 bg-amber-500/15 text-white'
+                          : 'border-white/10 bg-slate-900/60 text-slate-300 hover:bg-slate-800'
+                      }`}
+                    >
+                      <div className="font-bold">{h.name}</div>
+                      <div className="text-[10px] text-slate-400">
+                        {hc?.built
+                          ? `Kümes Hazır · ${hc.birds.length}/${MAX_BIRDS_PER_COOP} Kuş`
+                          : 'Henüz Kümes Yok'}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {activeHouse && !activeCoop?.built && (
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-amber-400/35 bg-slate-900/80 p-4">
+                <div>
+                  <div className="text-sm font-bold text-white">
+                    {activeHouse.name} · Çatı Kuş Kümesi Kur
+                  </div>
+                  <p className="mt-0.5 text-xs text-slate-400">
+                    Çatı terasına ahşap güvercinlik, suluk ve yemlik kurulur. En fazla {MAX_BIRDS_PER_COOP} kuş barındırır.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={!isFounder && saveData.money < coopPrice}
+                  onClick={() => {
+                    const ok = onBuildCoop(activeHouse.id, coopPrice);
+                    setMsg(
+                      ok
+                        ? `${activeHouse.name} çatısına ahşap kümes kuruldu!`
+                        : 'Kümes kurmak için yeterli bakiyen yok!'
+                    );
+                  }}
+                  className="min-h-[42px] shrink-0 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:bg-slate-800 disabled:text-slate-500 px-4 py-2 text-xs font-bold text-slate-950 whitespace-nowrap"
+                >
+                  Kümes Kur ({coopPrice === 0 ? '0 ₺' : `${coopPrice.toLocaleString('tr-TR')} ₺`})
+                </button>
+              </div>
+            )}
+
+            {activeHouse && activeCoop?.built && (
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-slate-900/70 px-3.5 py-2.5">
+                  <div className="text-xs">
+                    <span className="font-bold text-white">{activeHouse.name} Kümesi</span>
+                    <span className="ml-2 font-mono-num text-pink-300">
+                      {birds.length} / {MAX_BIRDS_PER_COOP} Güvercin
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onGoToRoof(activeHouse.id);
+                      onClose();
+                    }}
+                    className="min-h-[36px] inline-flex items-center gap-1.5 rounded-xl bg-teal-600 hover:bg-teal-500 px-3.5 py-1.5 text-xs font-bold text-white whitespace-nowrap"
+                  >
+                    <ArrowUpRight className="h-3.5 w-3.5" /> Çatıya Çık & Yem Ver
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {PET_BIRDS.map((bird) => {
+                    const countInCoop = birds.filter((b) => b === bird.id).length;
+                    const price = isFounder ? 0 : bird.price;
+                    const coopFull = birds.length >= MAX_BIRDS_PER_COOP;
+                    return (
+                      <div
+                        key={bird.id}
+                        className="flex flex-col justify-between gap-2.5 rounded-xl border border-white/10 bg-slate-900/60 p-3"
+                      >
+                        <div className="flex items-start gap-2.5">
+                          <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-slate-950">
+                            <span
+                              className="h-5 w-5 rounded-full border border-white/40"
+                              style={{
+                                background: `linear-gradient(135deg, ${bird.bodyColor} 50%, ${bird.wingColor} 50%)`,
+                              }}
+                            />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5">
+                              <h4 className="text-xs font-bold text-white truncate">{bird.name}</h4>
+                              {countInCoop > 0 && (
+                                <span className="font-mono-num text-[10px] font-bold text-emerald-400">
+                                  x{countInCoop}
+                                </span>
+                              )}
+                            </div>
+                            <p className="mt-0.5 text-[11px] text-slate-400 leading-snug">
+                              {bird.subtitle}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between pt-1 border-t border-white/10">
+                          <span className="font-mono-num text-xs font-bold text-amber-400">
+                            {price === 0 ? '0 ₺ · Kurucu' : `${price.toLocaleString('tr-TR')} ₺`}
+                          </span>
+                          <button
+                            type="button"
+                            disabled={coopFull || (!isFounder && saveData.money < price)}
+                            onClick={() => {
+                              const ok = onBuyBird(activeHouse.id, bird.id, price);
+                              setMsg(
+                                ok
+                                  ? `${bird.name} çatı kümesine eklendi!`
+                                  : coopFull
+                                  ? 'Kümes kapasitesi dolu!'
+                                  : 'Yetersiz bakiye!'
+                              );
+                            }}
+                            className="min-h-[34px] rounded-lg bg-pink-600 hover:bg-pink-500 disabled:bg-slate-800 disabled:text-slate-500 px-3 py-1 text-[11px] font-bold text-white whitespace-nowrap"
+                          >
+                            {coopFull ? 'Kümes Dolu' : 'Kümese Ekle'}
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </ModalFrame>
   );
@@ -488,10 +769,12 @@ type SettingsTab = 'audio' | 'ride' | 'world';
 
 export const SettingsModal: React.FC<{
   settings: GameSettings;
+  founderMode: boolean;
+  onToggleFounderMode: () => void;
   onClose: () => void;
   onChange: (next: GameSettings) => void;
   onResetSave: () => void;
-}> = ({ settings, onClose, onChange, onResetSave }) => {
+}> = ({ settings, founderMode, onToggleFounderMode, onClose, onChange, onResetSave }) => {
   const [tab, setTab] = useState<SettingsTab>('ride');
   const [confirmReset, setConfirmReset] = useState(false);
 
@@ -589,6 +872,46 @@ export const SettingsModal: React.FC<{
   return (
     <ModalFrame title="AYARLAR" onClose={onClose}>
       <div className="space-y-4">
+        {/* Founder Mode Special Card (StorexDev) */}
+        <button
+          type="button"
+          onClick={onToggleFounderMode}
+          className={`flex w-full items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left transition-colors ${
+            founderMode
+              ? 'border-amber-400 bg-amber-500/15'
+              : 'border-white/12 bg-slate-900/80 hover:bg-slate-800/80'
+          }`}
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <span
+              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+                founderMode ? 'bg-amber-400 text-slate-950' : 'bg-slate-800 text-amber-300'
+              }`}
+            >
+              <Crown className="h-5 w-5" />
+            </span>
+            <div className="min-w-0">
+              <div className="text-xs sm:text-sm font-bold text-white">
+                Kurucu Modu (StorexDev Özel)
+              </div>
+              <div className="text-[11px] text-slate-300">
+                Aktifken tüm motosikletler, modifiye parçaları, evler ve Pet Shop ürünleri 0 ₺ olur.
+              </div>
+            </div>
+          </div>
+          <span
+            className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
+              founderMode ? 'bg-amber-400' : 'bg-slate-700'
+            }`}
+          >
+            <span
+              className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                founderMode ? 'translate-x-6' : 'translate-x-1'
+              }`}
+            />
+          </span>
+        </button>
+
         <div className="grid grid-cols-3 gap-2 rounded-xl border border-white/10 bg-slate-900/70 p-1">
           {[
             { id: 'ride' as const, label: 'Sürüş & Süspansiyon' },
