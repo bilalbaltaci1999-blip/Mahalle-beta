@@ -1,4 +1,4 @@
-export const APP_VERSION = '2.2.0';
+export const APP_VERSION = '2.3.0';
 export const CHANGELOG_STORAGE_KEY = 'mahalle_krali_seen_version';
 
 export interface ChangelogRelease {
@@ -13,8 +13,27 @@ export interface ChangelogRelease {
 
 export const CHANGELOG_RELEASES: ChangelogRelease[] = [
   {
-    version: '2.2.0',
+    version: '2.3.0',
     dateLabel: 'Yeni Güncelleme',
+    title: 'Gerçekçi Kokpit (1. Şahıs) & Motor Dış Tasarım Yenilemesi',
+    highlights: [
+      {
+        category: 'Kokpit & 1. Şahıs Kamera',
+        text: 'Birinci şahıs kamera açısı kask hizasına indirildi; yüksek çözünürlüklü TFT/analog gösterge paneli, gidon, manetler, fren hidrolik kabı, kontak anahtarı, yansımalı aynalar ve ön cam içi kaplama sorunsuz görünüyor.',
+      },
+      {
+        category: 'Şasi, Motor & Arka Maşa',
+        text: 'Sele altı boşluklar kapatıldı; motor bloğu, radyatör, kıvrımlı egzoz boruları ve susturucu bağlantıları, alüminyum arka maşa, zincir koruması ve merkezlenmiş arka amortisör eklendi.',
+      },
+      {
+        category: 'Dokunmatik Arayüz',
+        text: 'Yatay telefon ekranlarında alttaki klavye kısayol yazısının pedalların üstüne binme hatası giderildi.',
+      },
+    ],
+  },
+  {
+    version: '2.2.0',
+    dateLabel: 'Önceki Sürüm',
     title: 'Çatı Kuşçuluğu, Eksiksiz Motorlar & Sınırsız Tek Teker',
     highlights: [
       {

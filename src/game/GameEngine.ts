@@ -2045,6 +2045,10 @@ export class GameEngine {
       this.mountBlendTimer = Math.max(0, this.mountBlendTimer - dt);
     }
 
+    this.playerRig.root.visible = this.previewActive
+      ? true
+      : !(this.playerState.onBike && this.cameraMode === 'first');
+
     if (this.playerState.onBike) {
       this.playerRig.root.position.x = THREE.MathUtils.damp(this.playerRig.root.position.x, 0, 18, dt);
       this.playerRig.root.position.y = THREE.MathUtils.damp(this.playerRig.root.position.y, 0, 18, dt);
@@ -2101,22 +2105,36 @@ export class GameEngine {
     }
 
     if (this.cameraMode === 'first' && this.playerState.onBike) {
-      const headX = this.bikeState.x + Math.sin(this.bikeState.rotY) * 0.15;
-      const headZ = this.bikeState.z + Math.cos(this.bikeState.rotY) * 0.15;
-      const headY = this.bikeState.y + 1.48 + this.bikeState.suspensionOffset;
-      this.camera.position.set(headX, headY, headZ);
+      this.bikeRig.root.updateMatrixWorld(true);
 
+      const eyeY = this.bikeRig.forkGroup.position.y + 0.4;
+      const eyeZ = this.bikeRig.riderSeatAnchor.position.z + 0.14;
+      _camDesiredPos.set(0, eyeY, eyeZ);
+      this.bikeRig.chassisGroup.localToWorld(_camDesiredPos);
+      this.camera.position.copy(_camDesiredPos);
+
+      const lookYaw = this.cameraManualOffset * 0.85;
       const pitchLookOffset = (0.32 - this.cameraPitch) * 9;
       _camTarget.set(
-        headX + Math.sin(this.bikeState.rotY + this.cameraManualOffset * 0.7) * 14,
-        headY - 0.35 + pitchLookOffset + this.bikeState.wheelieAngle * 4.5,
-        headZ + Math.cos(this.bikeState.rotY + this.cameraManualOffset * 0.7) * 14
+        Math.sin(lookYaw) * 14,
+        eyeY - 2.1 + pitchLookOffset,
+        eyeZ + Math.cos(lookYaw) * 14
+      );
+      this.bikeRig.chassisGroup.localToWorld(_camTarget);
+
+      const bank = this.bikeState.tippedOver ? 0 : this.bikeState.leanAngle * 0.25;
+      this.camera.up.set(
+        Math.cos(this.bikeState.rotY) * Math.sin(-bank),
+        Math.cos(bank),
+        -Math.sin(this.bikeState.rotY) * Math.sin(-bank)
       );
       this.camera.lookAt(_camTarget);
-      this.camera.fov = THREE.MathUtils.damp(this.camera.fov, 72, 6, dt);
+      this.camera.fov = THREE.MathUtils.damp(this.camera.fov, 76, 6, dt);
       this.camera.updateProjectionMatrix();
       return;
     }
+
+    this.camera.up.set(0, 1, 0);
 
     // Third-person chase cam with pitch tilt + multi-step wall/line-of-sight probe
     const focusX = this.playerState.onBike ? this.bikeState.x : this.playerState.x;
