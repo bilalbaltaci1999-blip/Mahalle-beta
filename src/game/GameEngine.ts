@@ -15,7 +15,7 @@ import {
   SPEED_TRAPS,
   xpForNextLevel,
 } from './config';
-import { GarageShowroom } from './garageShowroom';
+import { GarageShowroom, GarageStageBounds } from './garageShowroom';
 import { MissionManager } from './missions';
 import { buildCharacterModel, buildMotorcycleModel, CharacterRig, MotorcycleRig } from './models';
 import {
@@ -816,6 +816,10 @@ export class GameEngine {
   public toggleGarageAutoRotate(): boolean {
     this.audio.playUiClick();
     return this.garageShowroom ? this.garageShowroom.toggleAutoRotate() : false;
+  }
+
+  public setGarageStageBounds(bounds: GarageStageBounds): void {
+    this.garageShowroom?.setStageBounds(bounds);
   }
 
   public endBikePreview(): void {

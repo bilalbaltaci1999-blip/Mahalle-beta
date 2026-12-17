@@ -3392,13 +3392,6 @@ export function buildMotorcycleModel(
   const rightExhaust = buildExhaustSide(1);
   const leftExhaust = buildExhaustSide(-1);
 
-  // Side Kickstand (Yan Ayak)
-  const kickstand = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.008, 0.22, 8), matteBlackMat);
-  kickstand.position.set(-0.145, 0.12, -0.08);
-  kickstand.rotation.z = 0.28;
-  kickstand.rotation.x = -0.35;
-  chassisGroup.add(kickstand);
-
   // Contoured Rear LED Taillight, Integrated V-Strut Fender Eliminator, Blinkers & TR Plate
   const tailLightY = isSmallScooter ? wheelR + 0.355 : isMaxiScooter ? wheelR + 0.39 : isYbr ? wheelR + 0.43 : wheelR + 0.485;
   const tailLightZ = isSmallScooter ? -0.655 : isMaxiScooter ? -0.765 : isYbr ? rearZ - 0.175 : -0.765;

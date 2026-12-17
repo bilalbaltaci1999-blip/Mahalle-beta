@@ -699,6 +699,7 @@ export default function App() {
           onZoomGarage={(delta) => engineRef.current?.zoomGarage(delta)}
           onSetGaragePreset={(preset) => engineRef.current?.setGaragePreset(preset)}
           onToggleGarageAutoRotate={() => engineRef.current?.toggleGarageAutoRotate() ?? false}
+          onSetGarageStageBounds={(bounds) => engineRef.current?.setGarageStageBounds(bounds)}
           onToggleFounderMode={handleToggleFounderMode}
           onUnlockAllFounderBikes={handleUnlockAllFounderBikes}
         />

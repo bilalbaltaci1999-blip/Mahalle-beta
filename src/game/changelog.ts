@@ -1,4 +1,4 @@
-export const APP_VERSION = '2.3.0';
+export const APP_VERSION = '2.3.1';
 export const CHANGELOG_STORAGE_KEY = 'mahalle_krali_seen_version';
 
 export interface ChangelogRelease {
@@ -12,6 +12,21 @@ export interface ChangelogRelease {
 }
 
 export const CHANGELOG_RELEASES: ChangelogRelease[] = [
+  {
+    version: '2.3.1',
+    dateLabel: 'Yeni Güncelleme',
+    title: 'Garaj Düzeni & Arka Kuyruk / Alt Şasi İyileştirmesi',
+    highlights: [
+      {
+        category: 'Garaj & Galeri Görünümü',
+        text: 'Garaj arayüzü yan/alt panel düzenine geçirildi; seçili motosiklet baştan sona engelsiz şekilde sahnenin ortasında görünür hale getirildi ve tüm motor kartları çakışmasız düzenlendi.',
+      },
+      {
+        category: 'Arka Kuyruk & Alt Şasi',
+        text: 'Motorun altında sarkan yan ayaklık kaldırıldı; arka maşa, zincir, arka çamurluk, entegre LED stop, plaka tutucu ve egzoz hatları yeniden düzenlendi.',
+      },
+    ],
+  },
   {
     version: '2.3.0',
     dateLabel: 'Yeni Güncelleme',

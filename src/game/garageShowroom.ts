@@ -13,14 +13,21 @@ interface PadTransform {
   rotY: number;
 }
 
+export interface GarageStageBounds {
+  centerXRatio: number;
+  centerYRatio: number;
+  widthRatio: number;
+  heightRatio: number;
+}
+
 const OUTER_PADS: PadTransform[] = [
-  { x: -5.4, z: 1.5, rotY: 1.15 },
-  { x: -5.1, z: -2.0, rotY: 0.85 },
-  { x: -3.1, z: -4.6, rotY: 0.48 },
-  { x: 0.0, z: -5.3, rotY: 0.0 },
-  { x: 3.1, z: -4.6, rotY: -0.48 },
-  { x: 5.1, z: -2.0, rotY: -0.85 },
-  { x: 5.4, z: 1.5, rotY: -1.15 },
+  { x: -7.4, z: -3.2, rotY: 0.78 },
+  { x: -5.1, z: -4.8, rotY: 0.52 },
+  { x: -2.6, z: -5.8, rotY: 0.25 },
+  { x: 0.0, z: -6.1, rotY: 0.0 },
+  { x: 2.6, z: -5.8, rotY: -0.25 },
+  { x: 5.1, z: -4.8, rotY: -0.52 },
+  { x: 7.4, z: -3.2, rotY: -0.78 },
 ];
 
 function createShowroomFloorTexture(): THREE.CanvasTexture {
@@ -156,12 +163,19 @@ export class GarageShowroom {
   // Camera orbit state
   private yaw = 0.62;
   private targetYaw = 0.62;
-  private pitch = 0.24;
-  private targetPitch = 0.24;
+  private pitch = 0.2;
+  private targetPitch = 0.2;
   private distance = 2.95;
   private targetDistance = 2.95;
 
-  private readonly lookTarget = new THREE.Vector3(0, 0.72, 0);
+  private readonly lookTarget = new THREE.Vector3(0, 0.62, 0);
+  private stageBounds: GarageStageBounds = {
+    centerXRatio: 0.5,
+    centerYRatio: 0.48,
+    widthRatio: 0.9,
+    heightRatio: 0.65,
+  };
+  private lastOffsetKey = '';
 
   constructor(
     renderer: THREE.WebGLRenderer,
@@ -231,9 +245,9 @@ export class GarageShowroom {
       roughness: 0.25,
     });
 
-    const roomW = 19;
-    const roomD = 17;
-    const roomH = 4.8;
+    const roomW = 22;
+    const roomD = 19;
+    const roomH = 4.9;
 
     // Floor
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(roomW, roomD), this.floorMat);
@@ -631,23 +645,32 @@ export class GarageShowroom {
     this.targetDistance = THREE.MathUtils.clamp(this.targetDistance + delta, 1.95, 4.35);
   }
 
+  public setStageBounds(bounds: GarageStageBounds): void {
+    this.stageBounds = {
+      centerXRatio: THREE.MathUtils.clamp(bounds.centerXRatio, 0.15, 0.85),
+      centerYRatio: THREE.MathUtils.clamp(bounds.centerYRatio, 0.15, 0.85),
+      widthRatio: THREE.MathUtils.clamp(bounds.widthRatio, 0.22, 1),
+      heightRatio: THREE.MathUtils.clamp(bounds.heightRatio, 0.22, 1),
+    };
+  }
+
   public setPreset(preset: GarageCameraPreset): void {
     if (preset === 'three_quarter') {
       this.targetYaw = 0.62;
-      this.targetPitch = 0.24;
+      this.targetPitch = 0.2;
       this.targetDistance = 2.95;
     } else if (preset === 'front') {
       this.targetYaw = 0.05;
-      this.targetPitch = 0.16;
+      this.targetPitch = 0.15;
       this.targetDistance = 2.65;
     } else if (preset === 'side') {
       this.targetYaw = Math.PI / 2;
-      this.targetPitch = 0.14;
-      this.targetDistance = 2.85;
+      this.targetPitch = 0.12;
+      this.targetDistance = 2.9;
     } else {
       // rear
       this.targetYaw = Math.PI - 0.18;
-      this.targetPitch = 0.22;
+      this.targetPitch = 0.2;
       this.targetDistance = 2.75;
     }
   }
@@ -659,8 +682,22 @@ export class GarageShowroom {
 
   public update(dt: number, aspect: number): void {
     const safeAspect = Math.max(0.42, aspect);
-    if (Math.abs(this.camera.aspect - safeAspect) > 0.005) {
+    const fullH = 1000;
+    const fullW = Math.round(fullH * safeAspect);
+    const stageCx = this.stageBounds.centerXRatio * fullW;
+    const stageCy = this.stageBounds.centerYRatio * fullH;
+    const offsetX = fullW * 0.5 - stageCx;
+    const offsetY = fullH * 0.5 - stageCy;
+    const offsetKey = `${fullW}:${Math.round(offsetX)}:${Math.round(offsetY)}`;
+
+    if (Math.abs(this.camera.aspect - safeAspect) > 0.005 || this.lastOffsetKey !== offsetKey) {
+      this.lastOffsetKey = offsetKey;
       this.camera.aspect = safeAspect;
+      if (Math.abs(offsetX) > 2 || Math.abs(offsetY) > 2) {
+        this.camera.setViewOffset(fullW, fullH, offsetX, offsetY, fullW, fullH);
+      } else {
+        this.camera.clearViewOffset();
+      }
       this.camera.updateProjectionMatrix();
     }
 
@@ -672,14 +709,23 @@ export class GarageShowroom {
     this.pitch = THREE.MathUtils.damp(this.pitch, this.targetPitch, 9, dt);
     this.distance = THREE.MathUtils.damp(this.distance, this.targetDistance, 9, dt);
 
-    // Pull back gently on portrait mobile viewports so handlebars/tires never crop at edges
-    const portraitBoost = safeAspect < 0.98 ? THREE.MathUtils.clamp(0.98 / safeAspect, 1.0, 1.48) : 1.0;
-    const effDist = this.distance * portraitBoost;
+    // Auto-fit entire hero motorcycle + pedestal cleanly inside the unobstructed stage rect
+    const halfTan = Math.tan(THREE.MathUtils.degToRad(this.camera.fov * 0.5));
+    const stageWidthUnits = Math.max(0.24, this.stageBounds.widthRatio * safeAspect);
+    const stageHeightUnits = Math.max(0.24, this.stageBounds.heightRatio);
+    const minDistForHeight = 1.62 / (2 * halfTan * stageHeightUnits);
+    const minDistForWidth = 2.65 / (2 * halfTan * stageWidthUnits);
+    const fitScale = THREE.MathUtils.clamp(
+      Math.max(minDistForHeight, minDistForWidth) / 2.95,
+      1.0,
+      2.35
+    );
+    const effDist = this.distance * fitScale;
 
     const horiz = Math.cos(this.pitch) * effDist;
-    const camY = Math.max(0.42, this.lookTarget.y + Math.sin(this.pitch) * effDist);
-    const camX = THREE.MathUtils.clamp(Math.sin(this.yaw) * horiz, -8.2, 8.2);
-    const camZ = THREE.MathUtils.clamp(Math.cos(this.yaw) * horiz, -7.2, 7.2);
+    const camY = THREE.MathUtils.clamp(this.lookTarget.y + Math.sin(this.pitch) * effDist, 0.42, 4.35);
+    const camX = THREE.MathUtils.clamp(Math.sin(this.yaw) * horiz, -9.6, 9.6);
+    const camZ = THREE.MathUtils.clamp(Math.cos(this.yaw) * horiz, -8.2, 8.2);
 
     this.camera.position.set(camX, camY, camZ);
     this.camera.lookAt(this.lookTarget);
