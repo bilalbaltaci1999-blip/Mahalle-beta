@@ -98,7 +98,8 @@ export default function App() {
   const [modalOrigin, setModalOrigin] = useState<'title' | 'playing'>('playing');
   const [garageInitialTab, setGarageInitialTab] = useState<'bikes' | 'mod'>('bikes');
   const [progressionInitialTab, setProgressionInitialTab] = useState<'daily' | 'profile' | 'themes'>('daily');
-  const { changelogOpen, openChangelog, dismissChangelog } = useChangelogModal();
+  const { changelogOpen, pendingUpdate, openChangelog, dismissChangelog, applyPendingUpdate } =
+    useChangelogModal();
 
   const applySaveFromEngine = (nextSave: SaveData) => {
     saveDataRef.current = nextSave;
@@ -139,10 +140,11 @@ export default function App() {
     };
   }, [initialLoad.data]);
 
-  // Sync screen changes to GameEngine
+  // Sync screen changes to GameEngine (safely pause gameplay while update alert panel is displayed)
   useEffect(() => {
-    engineRef.current?.setScreen(screen);
-  }, [screen]);
+    const pauseForUpdate = changelogOpen && !showSplash && screen === 'playing';
+    engineRef.current?.setScreen(pauseForUpdate ? 'paused' : screen);
+  }, [screen, changelogOpen, showSplash]);
 
   // Enter / Space starts game from Title Screen (after opening splash)
   useEffect(() => {
@@ -768,7 +770,12 @@ export default function App() {
       )}
 
       {!showSplash && (
-        <ChangelogModal open={changelogOpen} onClose={dismissChangelog} />
+        <ChangelogModal
+          open={changelogOpen}
+          pendingUpdate={pendingUpdate}
+          onApplyUpdate={applyPendingUpdate}
+          onClose={dismissChangelog}
+        />
       )}
 
       <OfflineIndicator />

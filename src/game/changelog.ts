@@ -1,4 +1,4 @@
-export const APP_VERSION = '2.3.1';
+export const APP_VERSION = '2.3.2';
 export const CHANGELOG_STORAGE_KEY = 'mahalle_krali_seen_version';
 
 export interface ChangelogRelease {
@@ -12,6 +12,29 @@ export interface ChangelogRelease {
 }
 
 export const CHANGELOG_RELEASES: ChangelogRelease[] = [
+  {
+    version: '2.3.2',
+    dateLabel: 'Yeni Güncelleme',
+    title: 'Elcikleri Tutan Eller, Canlı Kokpit Paneli & 60 FPS Akıcılık',
+    highlights: [
+      {
+        category: 'Elcikleri Tutan Eller',
+        text: 'Birinci şahıs kokpit kamerasında karakterin eldivenli elleri gaz ve fren elciklerini kavrar, gaz verdikçe bilek döner ve fren sıkılır. Üçüncü şahısta da kollar direksiyonla birlikte elciklere tam oturur.',
+      },
+      {
+        category: 'Canlı Kokpit Paneli & Grafikler',
+        text: 'Motosiklet üzerindeki 3D gösterge ekranı artık gerçek hız, devir çubukları, vites, yakıt seviyesi, far ve sinyal ikazlarını anlık olarak canlı gösterir.',
+      },
+      {
+        category: 'Kasma Giderildi (60 FPS)',
+        text: 'Sokak lambası ışık shaderları, yaya gölgeleri, güneş gölge frustumu ve mobil piksel ölçeklemesi optimize edilerek oyundaki kasma tamamen azaltıldı.',
+      },
+      {
+        category: 'Anlık Güncelleme Uyarısı',
+        text: 'Oyundayken yeni bir sürüm yayınlandığında oyun güvenle duraklatılır ve bu güncelleme uyarı paneli otomatik olarak karşına çıkar.',
+      },
+    ],
+  },
   {
     version: '2.3.1',
     dateLabel: 'Yeni Güncelleme',

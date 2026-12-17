@@ -53,6 +53,9 @@ const _nightSky = new THREE.Color(0x0f172a);
 const _daySunColor = new THREE.Color(0xfffbeb);
 const _eveSunColor = new THREE.Color(0xfdba74);
 const _nightSunColor = new THREE.Color(0x64748b);
+const _weatherSkyTint = new THREE.Color(0x475569);
+const _gripWorldL = new THREE.Vector3();
+const _gripWorldR = new THREE.Vector3();
 
 interface SmokeParticle {
   mesh: THREE.Mesh;
@@ -69,6 +72,7 @@ export class GameEngine {
   private scene: THREE.Scene;
   private camera: THREE.PerspectiveCamera;
   private isSoftwareGl: boolean;
+  private isMobile: boolean;
   private frameId = 0;
   private disposed = false;
   private contextLost = false;
@@ -148,6 +152,7 @@ export class GameEngine {
   private smokeTimer = 0;
   private prevThrottle = false;
   private prevGear = 1;
+  private lastRpmRatio = 0;
   private backfireFlash = 0;
 
   private rainPoints: THREE.Points;
@@ -174,6 +179,7 @@ export class GameEngine {
   private speedTrapCooldowns = new Map<string, number>();
   private lowFpsAccum = 0;
   private fpsAdjustedDown = false;
+  private shadowDisabledByFps = false;
 
   constructor(
     container: HTMLElement,
@@ -190,6 +196,10 @@ export class GameEngine {
     this.onScreenRequest = callbacks.onScreenRequest;
     this.onSaveChange = callbacks.onSaveChange;
     this.audio = new GameAudioEngine(initialSave.settings);
+
+    this.isMobile =
+      /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) ||
+      (navigator.maxTouchPoints > 1 && window.innerWidth < 1200);
 
     // Detect software WebGL cleanly
     this.isSoftwareGl = (() => {
@@ -213,13 +223,13 @@ export class GameEngine {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.08;
-    const maxDpr = initialSave.settings.graphicsQuality === 'high' ? 2 : 1.5;
+    const maxDpr = this.getTargetMaxDpr(initialSave.settings.graphicsQuality);
     this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, maxDpr));
     const initW = Math.max(1, container.clientWidth || window.innerWidth);
     const initH = Math.max(1, container.clientHeight || window.innerHeight);
     this.renderer.setSize(initW, initH);
     this.renderer.shadowMap.enabled = !this.isSoftwareGl && initialSave.settings.graphicsQuality !== 'low';
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
 
     this.renderer.domElement.style.touchAction = 'none';
     container.appendChild(this.renderer.domElement);
@@ -252,11 +262,11 @@ export class GameEngine {
     this.sunLight = new THREE.DirectionalLight(0xfffbeb, 1.48);
     this.sunLight.position.set(48, 72, 34);
     this.sunLight.castShadow = this.renderer.shadowMap.enabled;
-    const shadowRes = initialSave.settings.graphicsQuality === 'high' ? 2048 : 1024;
+    const shadowRes = !this.isMobile && initialSave.settings.graphicsQuality === 'high' ? 1024 : 768;
     this.sunLight.shadow.mapSize.set(shadowRes, shadowRes);
-    this.sunLight.shadow.camera.near = 5;
-    this.sunLight.shadow.camera.far = 190;
-    const d = 58;
+    this.sunLight.shadow.camera.near = 8;
+    this.sunLight.shadow.camera.far = 155;
+    const d = 42;
     this.sunLight.shadow.camera.left = -d;
     this.sunLight.shadow.camera.right = d;
     this.sunLight.shadow.camera.top = d;
@@ -293,9 +303,9 @@ export class GameEngine {
     this.headlightBeamMesh.rotation.x = 0.08;
     this.headlightBeamMesh.visible = false;
 
-    // Optional GPU-only selective bloom for high graphics mode (never on software WebGL or low/medium mobile)
-    this.useBloom = !this.isSoftwareGl && initialSave.settings.graphicsQuality === 'high';
-    if (!this.isSoftwareGl) {
+    // Optional desktop GPU-only selective bloom for high graphics mode (never on mobile or software WebGL)
+    this.useBloom = !this.isSoftwareGl && !this.isMobile && initialSave.settings.graphicsQuality === 'high';
+    if (!this.isSoftwareGl && !this.isMobile) {
       try {
         const w = Math.max(1, container.clientWidth || window.innerWidth);
         const h = Math.max(1, container.clientHeight || window.innerHeight);
@@ -430,6 +440,12 @@ export class GameEngine {
     this.bindEvents();
     this.lastTimeMs = performance.now();
     this.tick();
+  }
+
+  private getTargetMaxDpr(quality: 'low' | 'medium' | 'high'): number {
+    if (quality === 'low') return 1;
+    if (quality === 'medium') return this.isMobile ? 1.15 : 1.35;
+    return this.isMobile ? 1.35 : 1.75;
   }
 
   private getActiveBikeSpec() {
@@ -718,12 +734,13 @@ export class GameEngine {
     this.audio.applySettings(next.settings);
 
     if (prevQuality !== next.settings.graphicsQuality) {
-      this.useBloom = !this.isSoftwareGl && next.settings.graphicsQuality === 'high';
-      const maxDpr = next.settings.graphicsQuality === 'high' ? 2 : 1.5;
+      this.useBloom = !this.isSoftwareGl && !this.isMobile && next.settings.graphicsQuality === 'high';
+      const maxDpr = this.getTargetMaxDpr(next.settings.graphicsQuality);
       if (!this.isSoftwareGl && !this.fpsAdjustedDown) {
         this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
       }
-      this.renderer.shadowMap.enabled = !this.isSoftwareGl && next.settings.graphicsQuality !== 'low';
+      this.renderer.shadowMap.enabled =
+        !this.isSoftwareGl && !this.shadowDisabledByFps && next.settings.graphicsQuality !== 'low';
       this.sunLight.castShadow = this.renderer.shadowMap.enabled;
       this.handleResize();
     }
@@ -1146,7 +1163,7 @@ export class GameEngine {
 
     _skyColor.copy(_daySky).lerp(_eveSky, eveningFactor).lerp(_nightSky, nightFactor);
     if (this.currentWeather !== 'clear') {
-      _skyColor.lerp(new THREE.Color(0x475569), this.currentWeather === 'rain' ? 0.55 : 0.35);
+      _skyColor.lerp(_weatherSkyTint, this.currentWeather === 'rain' ? 0.55 : 0.35);
     }
     _fogColor.copy(_skyColor);
     (this.scene.background as THREE.Color).copy(_skyColor);
@@ -1179,8 +1196,11 @@ export class GameEngine {
     const sunAngle = (this.timeOfDay - 0.25) * Math.PI * 2;
     const sunY = Math.max(12, Math.sin(sunAngle) * 75);
     const sunX = Math.cos(sunAngle) * 65;
-    this.sunLight.position.set(this.bikeState.x + sunX, sunY, this.bikeState.z + 30);
-    this.sunLight.target.position.set(this.bikeState.x, 0, this.bikeState.z);
+    // Texel-snap directional shadow frustum to reduce shadow shimmer and improve GPU cache locality
+    const snapX = Math.round(this.bikeState.x / 1.5) * 1.5;
+    const snapZ = Math.round(this.bikeState.z / 1.5) * 1.5;
+    this.sunLight.position.set(snapX + sunX, sunY, snapZ + 30);
+    this.sunLight.target.position.set(snapX, 0, snapZ);
 
     // Opposite cool rim light & celestial Sun/Moon sphere
     this.rimLight.position.set(this.bikeState.x - sunX * 0.7, 34, this.bikeState.z - 36);
@@ -1200,7 +1220,7 @@ export class GameEngine {
     const lampOn = nightFactor > 0.35 || eveningFactor > 0.45 || this.currentWeather === 'rain';
     this.lastIsNight = lampOn;
     for (const l of this.world.lampLights) {
-      l.intensity = lampOn ? 14 : 0;
+      l.intensity = lampOn ? 16 : 0;
     }
     for (const em of this.world.lampEmissives) {
       em.emissiveIntensity = lampOn ? 2.2 : 0;
@@ -1415,17 +1435,23 @@ export class GameEngine {
     this.lastTimeMs = now;
     const dt = Math.min(Math.max(rawDt, 0.001), 0.05);
 
-    // Silent adaptive DPR scaler for mobile thermal/FPS stability
-    if (!this.isSoftwareGl && this.screen === 'playing' && !this.fpsAdjustedDown) {
-      if (rawDt > 0.042 && rawDt < 0.25) {
+    // Two-stage adaptive scaler for mobile/GPU thermal & 60 FPS smoothness
+    if (!this.isSoftwareGl && this.screen === 'playing') {
+      if (rawDt > 0.036 && rawDt < 0.25) {
         this.lowFpsAccum += rawDt;
-        if (this.lowFpsAccum > 3.5) {
+        if (!this.fpsAdjustedDown && this.lowFpsAccum > 1.2) {
           this.fpsAdjustedDown = true;
+          this.useBloom = false;
           this.renderer.setPixelRatio(1);
           this.handleResize();
+          this.lowFpsAccum = 0;
+        } else if (this.fpsAdjustedDown && !this.shadowDisabledByFps && this.lowFpsAccum > 1.6) {
+          this.shadowDisabledByFps = true;
+          this.renderer.shadowMap.enabled = false;
+          this.sunLight.castShadow = false;
         }
       } else {
-        this.lowFpsAccum = Math.max(0, this.lowFpsAccum - rawDt * 0.5);
+        this.lowFpsAccum = Math.max(0, this.lowFpsAccum - rawDt * 0.6);
       }
     }
 
@@ -1586,8 +1612,13 @@ export class GameEngine {
       }
     }
 
-    // Animate rooftop pigeons
-    this.world.updateRooftopBirds(dt);
+    // Animate rooftop pigeons only when player owns at least one coop
+    for (const hid of this.saveData.ownedHouseIds) {
+      if (this.saveData.houseCoopById[hid]?.built) {
+        this.world.updateRooftopBirds(dt);
+        break;
+      }
+    }
 
     // Fuel, Health, Distance, Daily Metrics & Max Speed
     this.ensureCurrentPeriods();
@@ -1850,6 +1881,7 @@ export class GameEngine {
     }
     this.prevThrottle = this.input.throttle;
     this.prevGear = bikeEvents.gear;
+    this.lastRpmRatio = bikeEvents.rpmRatio;
     if (this.backfireFlash > 0) {
       this.backfireFlash = Math.max(0, this.backfireFlash - dt * 6.5);
     }
@@ -2037,13 +2069,33 @@ export class GameEngine {
       mods.headlightType === 'xenon'
     );
     const signalLit = this.playerState.onBike && this.turnSignal !== 'off' && this.signalBlinkTimer < 0.36;
-    this.bikeRig.setSignals(
-      this.turnSignal === 'left' && signalLit,
-      this.turnSignal === 'right' && signalLit
-    );
+    const leftSignalLit = this.turnSignal === 'left' && signalLit;
+    const rightSignalLit = this.turnSignal === 'right' && signalLit;
+    this.bikeRig.setSignals(leftSignalLit, rightSignalLit);
     this.headlightBeamMesh.visible = beamActive && this.lastIsNight && this.cameraMode !== 'first';
     this.headlightBeamMat.color.setHex(mods.headlightType === 'xenon' ? 0xbae6fd : 0xfef08a);
     this.bikeRig.setBackfire(this.backfireFlash);
+
+    const showCockpitHands =
+      this.playerState.onBike && this.cameraMode === 'first' && !this.previewActive;
+    this.bikeRig.setCockpitHands(
+      showCockpitHands,
+      this.input.throttle,
+      this.input.brake,
+      this.saveData.clothing
+    );
+
+    const liveSpeedKmh = Math.abs(this.bikeState.speed) * 3.6;
+    const liveFuelPct = this.saveData.bikeFuelById[this.saveData.activeBikeId] ?? 100;
+    this.bikeRig.updateDashboard(
+      liveSpeedKmh,
+      this.playerState.onBike ? this.lastRpmRatio : 0,
+      this.playerState.onBike ? this.prevGear : 0,
+      liveFuelPct,
+      beamActive,
+      leftSignalLit,
+      rightSignalLit
+    );
 
     if (this.mountBlendTimer > 0) {
       this.mountBlendTimer = Math.max(0, this.mountBlendTimer - dt);
@@ -2058,6 +2110,12 @@ export class GameEngine {
       this.playerRig.root.position.y = THREE.MathUtils.damp(this.playerRig.root.position.y, 0, 18, dt);
       this.playerRig.root.position.z = THREE.MathUtils.damp(this.playerRig.root.position.z, 0, 18, dt);
       this.playerRig.root.rotation.z = THREE.MathUtils.damp(this.playerRig.root.rotation.z, 0, 18, dt);
+      if (this.cameraMode !== 'first' || this.previewActive) {
+        this.bikeRig.root.updateMatrixWorld(true);
+        this.bikeRig.leftGripAnchor.getWorldPosition(_gripWorldL);
+        this.bikeRig.rightGripAnchor.getWorldPosition(_gripWorldR);
+        this.playerRig.aimArmsToGrips(_gripWorldL, _gripWorldR);
+      }
     } else {
       const followRate = this.mountBlendTimer > 0 ? 16 : 60;
       this.playerRig.root.position.x = THREE.MathUtils.damp(this.playerRig.root.position.x, this.playerState.x, followRate, dt);

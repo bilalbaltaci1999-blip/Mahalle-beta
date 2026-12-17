@@ -27,17 +27,28 @@ if ('serviceWorker' in navigator) {
         const checkUpdate = () => {
           registration.update().catch(() => {});
         };
-        window.setInterval(checkUpdate, 60 * 1000);
+        window.setInterval(checkUpdate, 30 * 1000);
         window.addEventListener('focus', checkUpdate);
         window.addEventListener('online', checkUpdate);
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible') checkUpdate();
+        });
       },
       onNeedRefresh() {
-        void updateSW(true);
+        const win = window as unknown as {
+          __applyMahalleUpdate?: () => Promise<void>;
+          __mahalleUpdatePending?: boolean;
+        };
+        win.__mahalleUpdatePending = true;
+        win.__applyMahalleUpdate = () => updateSW(true);
+        window.dispatchEvent(new CustomEvent('mahalle:update-available'));
       },
       onRegisterError(err) {
         console.warn('[PWA] Service worker kayıt uyarısı:', err);
       },
     });
+    (window as unknown as { __applyMahalleUpdate?: () => Promise<void> }).__applyMahalleUpdate = () =>
+      updateSW(true);
   } catch {
     // Ignore unsupported service worker registration environments
   }

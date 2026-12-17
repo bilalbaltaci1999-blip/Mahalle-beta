@@ -69,7 +69,8 @@ export class MahalleAIManager {
           jacketColor: jacketPalette[i % jacketPalette.length],
           pantsColor: pantsPalette[i % pantsPalette.length],
         },
-        this.contactTex
+        this.contactTex,
+        true
       );
       rig.root.position.set(wp.x, 0.08, wp.z);
       this.root.add(rig.root);

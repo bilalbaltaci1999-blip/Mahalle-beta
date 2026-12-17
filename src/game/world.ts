@@ -16,6 +16,8 @@ import {
 } from './textures';
 import { AABB, HouseCoopState, HouseDecor, InteractionPrompt } from './types';
 
+const _whiteTint = new THREE.Color(0xffffff);
+
 export interface WorldHotspot {
   id: string;
   x: number;
@@ -392,7 +394,6 @@ export function buildNeighborhoodWorld(
   seaWallFooting.receiveShadow = true;
   const seaWall = new THREE.Mesh(track(new THREE.BoxGeometry(282, 1.15, 1.2)), coastalWallMat);
   seaWall.position.set(0, 0.58, 148.5);
-  seaWall.castShadow = true;
   seaWall.receiveShadow = true;
   group.add(seaWallFooting, seaWall);
   colliders.push({ minX: -141, maxX: 141, minZ: 147.8, maxZ: 149.2, maxY: 1.2, tag: 'seawall' });
@@ -607,13 +608,12 @@ export function buildNeighborhoodWorld(
   const concreteMat = track(new THREE.MeshStandardMaterial({ color: 0xd1d5db, roughness: 0.88 }));
   const darkMetalMat = track(new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45, metalness: 0.65 }));
   const storeGlassMat = track(
-    new THREE.MeshPhysicalMaterial({
+    new THREE.MeshStandardMaterial({
       color: 0x1e293b,
       emissive: 0xfde68a,
       emissiveIntensity: 0.2,
-      roughness: 0.12,
-      metalness: 0.4,
-      clearcoat: 0.9,
+      roughness: 0.14,
+      metalness: 0.5,
     })
   );
 
@@ -693,7 +693,6 @@ export function buildNeighborhoodWorld(
           balc.rotation.y = Math.PI / 2;
           balc.position.set(-opts.w * 0.5 - 0.5, y, 0);
         }
-        balc.castShadow = true;
         bGroup.add(balc);
       }
     }
@@ -1438,7 +1437,19 @@ export function buildNeighborhoodWorld(
     [119, -40, Math.PI],
   ];
 
-  lampPositions.forEach(([lx, lz, lrot], idx) => {
+  const lampPoolGeo = track(new THREE.CircleGeometry(3.4, 14));
+  const lampPoolMat = track(
+    new THREE.MeshBasicMaterial({
+      color: 0xfef08a,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    })
+  );
+  const lampCoords: Array<{ x: number; z: number }> = [];
+
+  lampPositions.forEach(([lx, lz, lrot]) => {
     const lg = new THREE.Group();
     lg.position.set(lx, 0.08, lz);
     lg.rotation.y = lrot;
@@ -1456,14 +1467,23 @@ export function buildNeighborhoodWorld(
     lg.add(pole, arm, bulb);
     group.add(lg);
 
-    const maxLamps = graphicsQuality === 'low' ? 3 : graphicsQuality === 'medium' ? 6 : 10;
-    if (idx < maxLamps) {
-      const pLight = new THREE.PointLight(0xffd27d, 0, 26, 1.8);
-      pLight.position.set(lx + Math.cos(lrot) * 0.9, 4.8, lz - Math.sin(lrot) * 0.9);
-      group.add(pLight);
-      lampLights.push(pLight);
-    }
+    const bx = lx + Math.cos(lrot) * 0.9;
+    const bz = lz - Math.sin(lrot) * 0.9;
+    lampCoords.push({ x: bx, z: bz });
+
+    const poolMesh = new THREE.Mesh(lampPoolGeo, lampPoolMat);
+    poolMesh.rotation.x = -Math.PI / 2;
+    poolMesh.position.set(bx, 0.045, bz);
+    group.add(poolMesh);
   });
+
+  // Single pooled nearest streetlamp PointLight (saves 6-10 full-scene shader light loops per pixel!)
+  const nearestLampLight = graphicsQuality !== 'low' ? new THREE.PointLight(0xffd27d, 0, 28, 1.65) : null;
+  if (nearestLampLight) {
+    nearestLampLight.position.set(-7.5, 4.8, -14);
+    group.add(nearestLampLight);
+    lampLights.push(nearestLampLight);
+  }
 
   // --- INSTANCED TREES (Neighborhood, Olive Countryside & Perimeter Forest) ---
   const treePositions: Array<[number, number]> = [
@@ -1923,10 +1943,27 @@ export function buildNeighborhoodWorld(
     storeGlassMat.emissiveIntensity = 0.12 + nightFactor * 1.15;
 
     skyDome.position.set(playerX, 0, playerZ);
-    skyDomeMat.color.copy(skyColor).lerp(new THREE.Color(0xffffff), Math.max(0.15, 0.72 * (1 - nightFactor)));
+    skyDomeMat.color.copy(skyColor).lerp(_whiteTint, Math.max(0.15, 0.72 * (1 - nightFactor)));
     cloudGroup.position.set(playerX, 0, playerZ);
     cloudGroup.rotation.y += dt * 0.008;
     cloudMat.opacity = Math.max(0.08, 0.52 * (1 - nightFactor * 0.8));
+
+    lampPoolMat.opacity = nightFactor > 0.25 ? Math.min(0.18, nightFactor * 0.22) : 0;
+    if (nearestLampLight && nearestLampLight.intensity > 0.05 && lampCoords.length > 0) {
+      let bestDistSq = Infinity;
+      let best = lampCoords[0];
+      for (let i = 0; i < lampCoords.length; i++) {
+        const lc = lampCoords[i];
+        const dx = lc.x - playerX;
+        const dz = lc.z - playerZ;
+        const dSq = dx * dx + dz * dz;
+        if (dSq < bestDistSq) {
+          bestDistSq = dSq;
+          best = lc;
+        }
+      }
+      nearestLampLight.position.set(best.x, 4.8, best.z);
+    }
   };
 
   void contactTex;
