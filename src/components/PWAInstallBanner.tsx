@@ -11,8 +11,25 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
 }
 
+let sharedDeferredPrompt: BeforeInstallPromptEvent | null = null;
+const promptSubscribers = new Set<() => void>();
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('beforeinstallprompt', (e: Event) => {
+    e.preventDefault();
+    sharedDeferredPrompt = e as BeforeInstallPromptEvent;
+    promptSubscribers.forEach((cb) => cb());
+  });
+  window.addEventListener('appinstalled', () => {
+    sharedDeferredPrompt = null;
+    promptSubscribers.forEach((cb) => cb());
+  });
+}
+
 export function usePWAInstall() {
-  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(
+    () => sharedDeferredPrompt
+  );
   const [isInstalled, setIsInstalled] = useState(false);
   const [isIOS, setIsIOS] = useState(false);
 
@@ -25,32 +42,40 @@ export function usePWAInstall() {
     const ua = window.navigator.userAgent.toLowerCase();
     setIsIOS(/iphone|ipad|ipod/.test(ua));
 
-    const handleBeforeInstallPrompt = (e: Event) => {
-      e.preventDefault();
-      setDeferredPrompt(e as BeforeInstallPromptEvent);
+    const syncPrompt = () => {
+      setDeferredPrompt(sharedDeferredPrompt);
+      const standaloneNow =
+        window.matchMedia('(display-mode: standalone)').matches ||
+        (window.navigator as unknown as { standalone?: boolean }).standalone === true;
+      if (standaloneNow) setIsInstalled(true);
     };
 
     const handleAppInstalled = () => {
+      sharedDeferredPrompt = null;
       setIsInstalled(true);
       setDeferredPrompt(null);
     };
 
-    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+    promptSubscribers.add(syncPrompt);
     window.addEventListener('appinstalled', handleAppInstalled);
+    syncPrompt();
 
     return () => {
-      window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+      promptSubscribers.delete(syncPrompt);
       window.removeEventListener('appinstalled', handleAppInstalled);
     };
   }, []);
 
   const install = async () => {
-    if (!deferredPrompt) return false;
-    await deferredPrompt.prompt();
-    const { outcome } = await deferredPrompt.userChoice;
+    const targetPrompt = deferredPrompt ?? sharedDeferredPrompt;
+    if (!targetPrompt) return false;
+    await targetPrompt.prompt();
+    const { outcome } = await targetPrompt.userChoice;
     if (outcome === 'accepted') {
+      sharedDeferredPrompt = null;
       setIsInstalled(true);
       setDeferredPrompt(null);
+      promptSubscribers.forEach((cb) => cb());
       return true;
     }
     return false;

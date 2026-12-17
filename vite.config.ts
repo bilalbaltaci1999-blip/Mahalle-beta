@@ -15,6 +15,7 @@ export default defineConfig(() => {
         includeAssets: ['apple-touch-icon.png', 'icon.svg'],
         manifest: {
           id: '/',
+          lang: 'tr',
           name: 'MAHALLE KRALİ',
           short_name: 'MahalleKralı',
           description: '3D Türk mahalle yaşamı, motosiklet fiziği, modifiye, görevler ve açık dünya simülasyonu.',

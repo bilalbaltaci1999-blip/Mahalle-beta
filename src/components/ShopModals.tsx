@@ -13,6 +13,7 @@ import {
   PET_BIRDS,
 } from '../game/config';
 import { ClothingConfig, GameSettings, HouseDecor, SaveData } from '../game/types';
+import { PWAInstallButton } from './PWAInstallBanner';
 
 interface BaseModalProps {
   title: string;
@@ -911,6 +912,8 @@ export const SettingsModal: React.FC<{
             />
           </span>
         </button>
+
+        <PWAInstallButton />
 
         <div className="grid grid-cols-3 gap-2 rounded-xl border border-white/10 bg-slate-900/70 p-1">
           {[
