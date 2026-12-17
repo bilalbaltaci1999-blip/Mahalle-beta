@@ -1,12 +1,12 @@
-import React, { useEffect, useState } from 'react';
-import { X, Check, Wrench, Bike } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { X, Check, Wrench, Bike, RotateCw, ZoomIn, ZoomOut } from 'lucide-react';
 import {
   DEFAULT_BIKE_MODS,
   MOTORCYCLES,
   PAINT_PALETTE,
   RIM_COLORS,
 } from '../game/config';
-import { BikeMods, SaveData } from '../game/types';
+import { BikeMods, GarageCameraPreset, SaveData } from '../game/types';
 
 interface GarageModalProps {
   saveData: SaveData;
@@ -17,7 +17,18 @@ interface GarageModalProps {
   onSelectBike: (bikeId: string) => void;
   onBuyBike: (bikeId: string, price: number) => boolean;
   onApplyModsPurchase: (bikeId: string, newMods: BikeMods, cost: number) => boolean;
+  onOrbitGarage: (dx: number, dy: number) => void;
+  onZoomGarage: (delta: number) => void;
+  onSetGaragePreset: (preset: GarageCameraPreset) => void;
+  onToggleGarageAutoRotate: () => boolean;
 }
+
+const CAMERA_PRESETS: Array<{ id: GarageCameraPreset; label: string }> = [
+  { id: 'three_quarter', label: '3/4' },
+  { id: 'front', label: 'Ön' },
+  { id: 'side', label: 'Yan' },
+  { id: 'rear', label: 'Arka' },
+];
 
 export const GarageModal: React.FC<GarageModalProps> = ({
   saveData,
@@ -28,11 +39,21 @@ export const GarageModal: React.FC<GarageModalProps> = ({
   onSelectBike,
   onBuyBike,
   onApplyModsPurchase,
+  onOrbitGarage,
+  onZoomGarage,
+  onSetGaragePreset,
+  onToggleGarageAutoRotate,
 }) => {
   const [tab, setTab] = useState<'bikes' | 'mod'>(initialTab);
   const [selectedBikeId, setSelectedBikeId] = useState(saveData.activeBikeId);
   const [confirmBikeId, setConfirmBikeId] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [activePreset, setActivePreset] = useState<GarageCameraPreset>('three_quarter');
+  const [autoRotate, setAutoRotate] = useState(false);
+
+  // Orbit & pinch gesture state for center 3D showroom viewport
+  const activePointers = useRef<Map<number, { x: number; y: number }>>(new Map());
+  const prevPinchDist = useRef<number | null>(null);
 
   const savedMods =
     saveData.bikeModsById[selectedBikeId] ??
@@ -91,26 +112,81 @@ export const GarageModal: React.FC<GarageModalProps> = ({
   const isOwned = saveData.ownedBikeIds.includes(selectedBikeId);
   const selectedSpec = MOTORCYCLES.find((b) => b.id === selectedBikeId) ?? MOTORCYCLES[0];
 
+  const handleViewportPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore
+    }
+    activePointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (activePointers.current.size === 2) {
+      const pts = Array.from(activePointers.current.values());
+      prevPinchDist.current = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+    }
+  };
+
+  const handleViewportPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const prev = activePointers.current.get(e.pointerId);
+    if (!prev) return;
+    const dx = e.clientX - prev.x;
+    const dy = e.clientY - prev.y;
+    activePointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (activePointers.current.size === 2) {
+      const pts = Array.from(activePointers.current.values());
+      const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      if (prevPinchDist.current !== null) {
+        const delta = prevPinchDist.current - dist;
+        onZoomGarage(delta * 0.008);
+      }
+      prevPinchDist.current = dist;
+    } else if (activePointers.current.size === 1) {
+      onOrbitGarage(dx, dy);
+    }
+  };
+
+  const handleViewportPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    activePointers.current.delete(e.pointerId);
+    if (activePointers.current.size < 2) {
+      prevPinchDist.current = null;
+    }
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      // Ignore
+    }
+  };
+
+  const statBars = [
+    { label: 'Azami Hız', value: `${selectedSpec.maxSpeedKmh} km/s`, pct: Math.min(100, Math.round((selectedSpec.maxSpeedKmh / 250) * 100)), color: 'bg-amber-400' },
+    { label: 'İvme', value: selectedSpec.acceleration.toFixed(1), pct: Math.min(100, Math.round((selectedSpec.acceleration / 34) * 100)), color: 'bg-emerald-400' },
+    { label: 'Fren', value: String(selectedSpec.braking), pct: Math.min(100, Math.round((selectedSpec.braking / 44) * 100)), color: 'bg-rose-400' },
+    { label: 'Yol Tutuş', value: selectedSpec.grip.toFixed(2), pct: Math.min(100, Math.round((selectedSpec.grip / 1.22) * 100)), color: 'bg-sky-400' },
+  ];
+
   return (
-    <div className="pointer-events-none fixed inset-0 z-30 flex flex-col justify-between p-3 sm:p-5">
-      {/* Top Header Strip (leaves center 3D motorcycle clear!) */}
-      <div className="pointer-events-auto flex items-center justify-between gap-4 rounded-2xl border border-white/12 bg-slate-950/92 px-4 py-3">
-        <div className="flex items-center gap-3 min-w-0">
-          <h2 className="font-display text-xl sm:text-2xl font-bold tracking-wide text-white whitespace-nowrap">
-            USTA GARAJ & BAYİ
+    <div className="pointer-events-none fixed inset-0 z-30 flex flex-col justify-between p-2.5 sm:p-4 safe-top safe-bottom">
+      {/* Top Header Strip */}
+      <div className="pointer-events-auto flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/12 bg-slate-950/92 px-3.5 py-2.5 sm:px-4 sm:py-3">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <h2 className="font-display text-lg sm:text-2xl font-bold tracking-wide text-white whitespace-nowrap">
+            USTA GARAJ & GALERİ
           </h2>
           <span className="text-slate-600 hidden sm:inline" aria-hidden="true">·</span>
-          <span className="font-mono-num text-sm font-bold text-emerald-400 whitespace-nowrap">
+          <span className="font-mono-num text-xs sm:text-sm font-bold text-emerald-400 whitespace-nowrap">
             {saveData.money.toLocaleString('tr-TR')} ₺
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2">
           <div className="flex items-center rounded-xl bg-slate-900 p-1 border border-white/10">
             <button
               type="button"
               onClick={() => setTab('bikes')}
-              className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+              className={`flex items-center gap-1.5 rounded-lg px-2.5 sm:px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
                 tab === 'bikes' ? 'bg-amber-500 text-slate-950' : 'text-slate-300 hover:text-white'
               }`}
             >
@@ -125,7 +201,7 @@ export const GarageModal: React.FC<GarageModalProps> = ({
                 }
                 setTab('mod');
               }}
-              className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+              className={`flex items-center gap-1.5 rounded-lg px-2.5 sm:px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
                 tab === 'mod' ? 'bg-amber-500 text-slate-950' : 'text-slate-300 hover:text-white'
               }`}
             >
@@ -144,17 +220,101 @@ export const GarageModal: React.FC<GarageModalProps> = ({
         </div>
       </div>
 
-      {statusMsg && (
-        <div className="pointer-events-auto self-center rounded-xl border border-amber-400/40 bg-slate-950/95 px-4 py-2 text-xs font-medium text-amber-300">
-          {statusMsg}
-        </div>
-      )}
+      {/* Center Unobstructed 3D Showroom Orbit Stage */}
+      <div
+        className="pointer-events-auto touch-none-zone relative flex-1 flex flex-col justify-between py-2 select-none cursor-grab active:cursor-grabbing"
+        onPointerDown={handleViewportPointerDown}
+        onPointerMove={handleViewportPointerMove}
+        onPointerUp={handleViewportPointerUp}
+        onPointerCancel={handleViewportPointerUp}
+        onWheel={(e) => {
+          onZoomGarage(e.deltaY * 0.0022);
+        }}
+      >
+        {/* Top-of-Stage Compact Camera Controls */}
+        <div
+          className="flex flex-wrap items-center justify-between gap-2 px-1"
+          onPointerDown={(e) => e.stopPropagation()}
+        >
+          <div className="rounded-xl border border-white/10 bg-slate-950/80 px-3 py-1.5">
+            <div className="flex items-center gap-2">
+              <span className="text-xs sm:text-sm font-bold text-white whitespace-nowrap">
+                {selectedSpec.name}
+              </span>
+              <span className="text-[11px] font-semibold text-amber-400 whitespace-nowrap">
+                {selectedSpec.displacementLabel} · {selectedSpec.classLabel}
+              </span>
+            </div>
+            <div className="text-[10px] text-slate-400">
+              Döndürmek için sürükle · Yakınlaştırmak için kaydır
+            </div>
+          </div>
 
-      {/* Bottom Dock Panel (unobstructed 3D center showcase above!) */}
-      <div className="pointer-events-auto w-full max-w-4xl self-center rounded-2xl border border-white/12 bg-slate-950/92 p-4 max-h-[46vh] overflow-y-auto">
+          <div className="flex items-center gap-1 rounded-xl border border-white/12 bg-slate-950/85 p-1">
+            {CAMERA_PRESETS.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => {
+                  setActivePreset(p.id);
+                  onSetGaragePreset(p.id);
+                }}
+                className={`rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors whitespace-nowrap ${
+                  activePreset === p.id
+                    ? 'bg-sky-500/25 text-sky-300 border border-sky-400/40'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                {p.label}
+              </button>
+            ))}
+            <span className="mx-0.5 h-4 w-px bg-white/15" aria-hidden="true" />
+            <button
+              type="button"
+              aria-label="Yakınlaştır"
+              onClick={() => onZoomGarage(-0.35)}
+              className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-200 hover:bg-slate-800"
+            >
+              <ZoomIn className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              aria-label="Uzaklaştır"
+              onClick={() => onZoomGarage(0.35)}
+              className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-200 hover:bg-slate-800"
+            >
+              <ZoomOut className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              aria-label="Otomatik Döndür"
+              onClick={() => {
+                const next = onToggleGarageAutoRotate();
+                setAutoRotate(next);
+              }}
+              className={`flex h-7 items-center gap-1 rounded-lg px-2 text-[11px] font-semibold transition-colors ${
+                autoRotate ? 'bg-amber-500 text-slate-950' : 'text-slate-300 hover:bg-slate-800'
+              }`}
+            >
+              <RotateCw className="h-3 w-3" />
+              <span className="hidden sm:inline">Döndür</span>
+            </button>
+          </div>
+        </div>
+
+        {statusMsg && (
+          <div className="self-center rounded-xl border border-amber-400/40 bg-slate-950/95 px-4 py-1.5 text-xs font-medium text-amber-300">
+            {statusMsg}
+          </div>
+        )}
+      </div>
+
+      {/* Bottom Dock Panel */}
+      <div className="pointer-events-auto w-full max-w-5xl self-center rounded-2xl border border-white/12 bg-slate-950/92 p-3 sm:p-4 max-h-[44vh] overflow-y-auto">
         {tab === 'bikes' ? (
           <div className="flex flex-col gap-3">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+            {/* Horizontal snap scroll on mobile, clean 4x2 grid on tablet/desktop */}
+            <div className="flex sm:grid sm:grid-cols-4 gap-2 overflow-x-auto pb-1 sm:pb-0">
               {MOTORCYCLES.map((bike) => {
                 const owned = saveData.ownedBikeIds.includes(bike.id);
                 const active = saveData.activeBikeId === bike.id;
@@ -168,15 +328,24 @@ export const GarageModal: React.FC<GarageModalProps> = ({
                       setConfirmBikeId(null);
                       setStatusMsg(null);
                     }}
-                    className={`flex flex-col justify-between rounded-xl border p-3 text-left transition-colors ${
+                    className={`min-w-[168px] sm:min-w-0 shrink-0 flex flex-col justify-between rounded-xl border p-2.5 text-left transition-colors ${
                       selected
                         ? 'border-amber-400 bg-slate-900'
                         : 'border-white/10 bg-slate-900/50 hover:bg-slate-900'
                     }`}
                   >
                     <div>
-                      <div className="text-sm font-bold text-white truncate">{bike.name}</div>
-                      <div className="mt-0.5 text-[11px] text-slate-400 line-clamp-1">{bike.subtitle}</div>
+                      <div className="flex items-center justify-between gap-1.5">
+                        <span className="text-xs sm:text-sm font-bold text-white truncate">
+                          {bike.name}
+                        </span>
+                        <span className="text-[10px] font-mono-num text-slate-400 shrink-0">
+                          {bike.displacementLabel}
+                        </span>
+                      </div>
+                      <div className="mt-0.5 text-[11px] text-slate-400 truncate">
+                        {bike.classLabel} · {bike.weight} kg
+                      </div>
                     </div>
                     <div className="mt-2 flex items-center justify-between text-xs font-mono-num">
                       <span className="text-slate-300">{bike.maxSpeedKmh} km/s</span>
@@ -195,19 +364,34 @@ export const GarageModal: React.FC<GarageModalProps> = ({
               })}
             </div>
 
-            {/* Selected Bike Spec + Action Row */}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-3">
-              <div className="flex flex-wrap items-center gap-4 text-xs text-slate-300 font-mono-num">
-                <span>Hız: <strong className="text-white">{selectedSpec.maxSpeedKmh} km/s</strong></span>
-                <span>İvme: <strong className="text-white">{selectedSpec.acceleration}</strong></span>
-                <span>Fren: <strong className="text-white">{selectedSpec.braking}</strong></span>
-                <span>Ağırlık: <strong className="text-white">{selectedSpec.weight} kg</strong></span>
+            {/* Selected Bike Detailed Specs + Action Row */}
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-t border-white/10 pt-3">
+              <div className="flex-1 space-y-2">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                  {statBars.map((st) => (
+                    <div key={st.label} className="space-y-1">
+                      <div className="flex items-center justify-between text-[11px]">
+                        <span className="text-slate-400">{st.label}</span>
+                        <span className="font-mono-num font-semibold text-white">{st.value}</span>
+                      </div>
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+                        <div
+                          className={`h-full rounded-full ${st.color}`}
+                          style={{ width: `${st.pct}%` }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <p className="text-[10px] text-slate-500">
+                  * 3D modeller sınıflarına uygun temsilî tasarımlardır; performans değerleri dengeli sürüş için ayarlanmıştır.
+                </p>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center justify-end gap-2 shrink-0">
                 {isOwned ? (
                   saveData.activeBikeId === selectedBikeId ? (
-                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400 px-3 py-2">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400 px-3 py-2 whitespace-nowrap">
                       <Check className="h-4 w-4" /> Seçili Motosiklet
                     </span>
                   ) : (
@@ -305,18 +489,31 @@ export const GarageModal: React.FC<GarageModalProps> = ({
                   </div>
 
                   <div>
-                    <div className="text-xs font-semibold text-slate-300 mb-1">Jant Rengi</div>
-                    <select
-                      value={draftMods.rimColor}
-                      onChange={(e) => updateDraft({ rimColor: e.target.value })}
-                      className="w-full rounded-lg border border-white/15 bg-slate-900 px-2.5 py-2 text-xs text-white"
-                    >
-                      {RIM_COLORS.map((rc) => (
-                        <option key={rc.hex} value={rc.hex}>
-                          {rc.name} ({rc.price} ₺)
-                        </option>
-                      ))}
-                    </select>
+                    <div className="text-xs font-semibold text-slate-300 mb-1">Jant Tipi & Rengi</div>
+                    <div className="flex gap-1.5">
+                      <select
+                        value={draftMods.rimType}
+                        onChange={(e) =>
+                          updateDraft({ rimType: e.target.value as BikeMods['rimType'] })
+                        }
+                        className="w-1/2 rounded-lg border border-white/15 bg-slate-900 px-2 py-2 text-xs text-white"
+                      >
+                        <option value="classic">Klasik</option>
+                        <option value="sport">Spor (350₺)</option>
+                        <option value="gold">Altın (350₺)</option>
+                      </select>
+                      <select
+                        value={draftMods.rimColor}
+                        onChange={(e) => updateDraft({ rimColor: e.target.value })}
+                        className="w-1/2 rounded-lg border border-white/15 bg-slate-900 px-2 py-2 text-xs text-white"
+                      >
+                        {RIM_COLORS.map((rc) => (
+                          <option key={rc.hex} value={rc.hex}>
+                            {rc.name} ({rc.price}₺)
+                          </option>
+                        ))}
+                      </select>
+                    </div>
                   </div>
 
                   <div>

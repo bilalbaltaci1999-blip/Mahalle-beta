@@ -37,6 +37,7 @@ const INITIAL_HUD: HudSnapshot = {
   fuel: 100,
   bikeHealth: 100,
   headlightOn: true,
+  turnSignal: 'off',
   wheelieAngleDeg: 0,
   isDrifting: false,
   wantedStars: 0,
@@ -460,6 +461,7 @@ export default function App() {
             onBike={hud.onBike}
             nearBike={hud.nearBike}
             headlightOn={hud.headlightOn}
+            turnSignal={hud.turnSignal}
             hasInteraction={Boolean(hud.interaction)}
             interactionLabel={hud.interaction?.actionLabel ?? 'Etkileşim'}
             steeringControlStyle={saveData.settings.steeringControlStyle}
@@ -560,6 +562,10 @@ export default function App() {
           onSelectBike={handleSelectBike}
           onBuyBike={handleBuyBike}
           onApplyModsPurchase={handleApplyMods}
+          onOrbitGarage={(dx, dy) => engineRef.current?.dragGarageCamera(dx, dy)}
+          onZoomGarage={(delta) => engineRef.current?.zoomGarage(delta)}
+          onSetGaragePreset={(preset) => engineRef.current?.setGaragePreset(preset)}
+          onToggleGarageAutoRotate={() => engineRef.current?.toggleGarageAutoRotate() ?? false}
         />
       )}
 

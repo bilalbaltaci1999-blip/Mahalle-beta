@@ -14,6 +14,7 @@ import {
   SPEED_TRAPS,
   xpForNextLevel,
 } from './config';
+import { GarageShowroom } from './garageShowroom';
 import { MissionManager } from './missions';
 import { buildCharacterModel, buildMotorcycleModel, CharacterRig, MotorcycleRig } from './models';
 import {
@@ -31,10 +32,12 @@ import {
   CameraMode,
   ClothingConfig,
   GameScreen,
+  GarageCameraPreset,
   HudSnapshot,
   InputState,
   InteractionPrompt,
   SaveData,
+  TurnSignalState,
 } from './types';
 import { buildNeighborhoodWorld, groundHeightAt, NeighborhoodWorld } from './world';
 
@@ -104,12 +107,18 @@ export class GameEngine {
   private camIdleTimer = 0;
   private cameraShake = 0;
   private headlightOn = true;
+  private turnSignal: TurnSignalState = 'off';
+  private signalBlinkTimer = 0;
+  private signalPrevLit = false;
+  private signalPeakSteer = 0;
+  private mountBlendTimer = 0;
   private timeOfDay = 0.38; // 0..1 (0.25=morning, 0.5=noon, 0.75=evening, 0/1=night)
   private saveErrorWarned = false;
 
   private playerRig: CharacterRig;
   private bikeRig: MotorcycleRig;
   private currentBikeMeshId: string;
+  private garageShowroom: GarageShowroom | null = null;
 
   private playerState: PlayerPhysicsState;
   private bikeState: BikePhysicsState;
@@ -128,6 +137,8 @@ export class GameEngine {
     toggleMountJustPressed: false,
     headlightJustPressed: false,
     cameraJustPressed: false,
+    signalLeftJustPressed: false,
+    signalRightJustPressed: false,
   };
   private keys = new Set<string>();
   private touchInput: Partial<InputState> = {};
@@ -149,7 +160,6 @@ export class GameEngine {
   private wheelieAccumSec = 0;
 
   private previewActive = false;
-  private previewOrbitAngle = 0.6;
   private titleOrbitAngle = 0.4;
 
   private notification: HudSnapshot['notification'] = null;
@@ -367,7 +377,7 @@ export class GameEngine {
     this.currentBikeMeshId = spec.id;
 
     this.playerRig = buildCharacterModel(initialSave.clothing, this.contactTex);
-    this.bikeRig = buildMotorcycleModel(spec.bikeClass, mods, this.contactTex, !this.isSoftwareGl);
+    this.bikeRig = buildMotorcycleModel(spec.bikeClass, mods, this.contactTex, !this.isSoftwareGl, spec.id);
     this.scene.add(this.bikeRig.root);
     this.bikeRig.forkGroup.add(this.headlightBeamMesh);
     this.bikeRig.riderSeatAnchor.add(this.playerRig.root);
@@ -528,6 +538,8 @@ export class GameEngine {
       if (code === 'KeyF') this.input.toggleMountJustPressed = true;
       if (code === 'KeyL') this.input.headlightJustPressed = true;
       if (code === 'KeyC') this.input.cameraJustPressed = true;
+      if (code === 'KeyZ') this.input.signalLeftJustPressed = true;
+      if (code === 'KeyX') this.input.signalRightJustPressed = true;
       if (code === 'KeyR' && this.screen === 'playing') this.rescuePlayer();
       if (code === 'Escape' && this.screen === 'playing') {
         this.onScreenRequest('paused');
@@ -660,13 +672,17 @@ export class GameEngine {
     Object.assign(this.touchInput, partial);
   }
 
-  public triggerMobileAction(action: 'horn' | 'interact' | 'mount' | 'headlight' | 'camera'): void {
+  public triggerMobileAction(
+    action: 'horn' | 'interact' | 'mount' | 'headlight' | 'camera' | 'signal_left' | 'signal_right'
+  ): void {
     this.audio.unlock();
     if (action === 'horn') this.input.hornJustPressed = true;
     else if (action === 'interact') this.input.interactJustPressed = true;
     else if (action === 'mount') this.input.toggleMountJustPressed = true;
     else if (action === 'headlight') this.input.headlightJustPressed = true;
     else if (action === 'camera') this.input.cameraJustPressed = true;
+    else if (action === 'signal_left') this.input.signalLeftJustPressed = true;
+    else if (action === 'signal_right') this.input.signalRightJustPressed = true;
   }
 
   public setScreen(screen: GameScreen): void {
@@ -687,6 +703,7 @@ export class GameEngine {
     const prevDensity = this.saveData.settings.trafficDensity;
     const prevQuality = this.saveData.settings.graphicsQuality;
     const prevBikeId = this.saveData.activeBikeId;
+    const prevTheme = this.saveData.garageTheme;
     this.saveData = this.cloneSave(next);
     this.saveDirty = false;
     this.audio.applySettings(next.settings);
@@ -709,6 +726,10 @@ export class GameEngine {
     this.playerRig.updateClothing(next.clothing);
     this.world.syncDiscoveries(next.discoveredZoneIds);
     this.syncAllHouseDecors(next);
+
+    if (this.garageShowroom && prevTheme !== next.garageTheme) {
+      this.garageShowroom.applyTheme(next.garageTheme);
+    }
 
     if (prevBikeId !== next.activeBikeId) {
       this.rebuildActiveBikeMesh(next.activeBikeId, this.getActiveBikeMods());
@@ -739,22 +760,58 @@ export class GameEngine {
 
   public startBikePreview(bikeId: string, mods: BikeMods): void {
     this.previewActive = true;
-    this.playerRig.root.visible = false;
-    this.rebuildActiveBikeMesh(bikeId, mods);
-    this.bikeRig.applyMods(mods);
+    const aspect =
+      (this.container.clientWidth || window.innerWidth) /
+      Math.max(1, this.container.clientHeight || window.innerHeight);
+
+    if (!this.garageShowroom) {
+      this.garageShowroom = new GarageShowroom(
+        this.renderer,
+        this.isSoftwareGl,
+        this.contactTex,
+        aspect,
+        this.saveData,
+        bikeId,
+        mods
+      );
+    } else {
+      this.garageShowroom.setHeroBike(bikeId, mods, this.saveData);
+    }
   }
 
   public updateBikePreviewMods(bikeId: string, mods: BikeMods): void {
-    if (this.currentBikeMeshId !== bikeId) {
-      this.rebuildActiveBikeMesh(bikeId, mods);
+    if (this.garageShowroom) {
+      this.garageShowroom.setHeroBike(bikeId, mods, this.saveData);
     } else {
-      this.bikeRig.applyMods(mods);
+      this.startBikePreview(bikeId, mods);
     }
+  }
+
+  public dragGarageCamera(dx: number, dy: number): void {
+    this.garageShowroom?.dragOrbit(dx, dy);
+  }
+
+  public zoomGarage(delta: number): void {
+    this.garageShowroom?.zoomBy(delta);
+  }
+
+  public setGaragePreset(preset: GarageCameraPreset): void {
+    this.audio.playUiClick();
+    this.garageShowroom?.setPreset(preset);
+  }
+
+  public toggleGarageAutoRotate(): boolean {
+    this.audio.playUiClick();
+    return this.garageShowroom ? this.garageShowroom.toggleAutoRotate() : false;
   }
 
   public endBikePreview(): void {
     this.previewActive = false;
-    this.playerRig.root.visible = true;
+    if (this.garageShowroom) {
+      this.garageShowroom.dispose();
+      this.garageShowroom = null;
+    }
+    this.playerRig.root.visible = this.playerState.onBike || true;
     const spec = this.getActiveBikeSpec();
     this.rebuildActiveBikeMesh(spec.id, this.getActiveBikeMods());
   }
@@ -768,7 +825,7 @@ export class GameEngine {
       this.scene.remove(this.bikeRig.root);
       this.bikeRig.dispose();
 
-      this.bikeRig = buildMotorcycleModel(spec.bikeClass, mods, this.contactTex, !this.isSoftwareGl);
+      this.bikeRig = buildMotorcycleModel(spec.bikeClass, mods, this.contactTex, !this.isSoftwareGl, spec.id);
       this.scene.add(this.bikeRig.root);
       this.bikeRig.forkGroup.add(this.headlightBeamMesh);
       if (wasOnBike) {
@@ -887,8 +944,10 @@ export class GameEngine {
     this.playerState.onBike = true;
     this.scene.remove(this.playerRig.root);
     this.bikeRig.riderSeatAnchor.add(this.playerRig.root);
-    this.playerRig.root.position.set(0, 0, 0);
-    this.playerRig.root.rotation.set(0, 0, 0);
+    // Start slightly offset beside seat and smoothly settle onto saddle in syncVisualTransforms
+    this.playerRig.root.position.set(-0.34, 0.08, 0);
+    this.playerRig.root.rotation.set(0, 0, 0.14);
+    this.mountBlendTimer = 0.24;
     let diff = this.cameraYaw - this.bikeState.rotY;
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
@@ -899,6 +958,9 @@ export class GameEngine {
 
   private dismountBike(): void {
     this.playerState.onBike = false;
+    this.turnSignal = 'off';
+    this.signalBlinkTimer = 0;
+    this.signalPrevLit = false;
     this.bikeRig.riderSeatAnchor.remove(this.playerRig.root);
     this.scene.add(this.playerRig.root);
     const sideX = -Math.cos(this.bikeState.rotY) * 1.15;
@@ -919,6 +981,8 @@ export class GameEngine {
     this.playerState.vy = 0;
     this.playerState.vz = 0;
     this.playerState.rotY = this.bikeState.rotY;
+    this.playerRig.root.position.set(this.bikeState.x, this.bikeState.y + 0.06, this.bikeState.z);
+    this.mountBlendTimer = 0.22;
     this.freeCamYaw = this.cameraYaw;
     this.cameraManualOffset = 0;
   }
@@ -1259,24 +1323,9 @@ export class GameEngine {
       return;
     }
 
-    // Garage Preview orbit mode (applies Garage Theme lighting vibe)
-    if (this.previewActive) {
-      this.previewOrbitAngle += dt * 0.45;
-      const dist = 2.85;
-      this.camera.position.set(
-        this.bikeState.x + Math.sin(this.previewOrbitAngle) * dist,
-        this.bikeState.y + 1.32,
-        this.bikeState.z + Math.cos(this.previewOrbitAngle) * dist
-      );
-      this.camera.lookAt(this.bikeState.x, this.bikeState.y + 0.65, this.bikeState.z);
-      if (this.saveData.garageTheme === 'modern') {
-        this.sunLight.color.setHex(0xe0f2fe);
-        this.sunLight.intensity = 1.65;
-      } else if (this.saveData.garageTheme === 'industrial') {
-        this.sunLight.color.setHex(0xfdba74);
-        this.sunLight.intensity = 1.5;
-      }
-      this.syncVisualTransforms(dt);
+    // Garage Showroom 3D Stage mode
+    if (this.previewActive && this.garageShowroom) {
+      this.garageShowroom.update(dt, this.camera.aspect);
       this.audio.updateEngine(false, 0, false, 60, 'stock', 0);
       this.audio.updateAmbient(false, false, 0);
       this.renderFrame();
@@ -1307,6 +1356,18 @@ export class GameEngine {
     if (this.input.headlightJustPressed) {
       this.headlightOn = !this.headlightOn;
       this.audio.playUiClick();
+    }
+    if (this.input.signalLeftJustPressed && this.playerState.onBike) {
+      this.turnSignal = this.turnSignal === 'left' ? 'off' : 'left';
+      this.signalBlinkTimer = 0;
+      this.signalPrevLit = false;
+      this.signalPeakSteer = 0;
+    }
+    if (this.input.signalRightJustPressed && this.playerState.onBike) {
+      this.turnSignal = this.turnSignal === 'right' ? 'off' : 'right';
+      this.signalBlinkTimer = 0;
+      this.signalPrevLit = false;
+      this.signalPeakSteer = 0;
     }
     if (this.input.cameraJustPressed) {
       if (this.playerState.onBike) {
@@ -1651,6 +1712,28 @@ export class GameEngine {
       this.backfireFlash = Math.max(0, this.backfireFlash - dt * 6.5);
     }
 
+    // Turn signal blink cycle (2 Hz flash + auto-cancel after finishing a turn)
+    if (this.playerState.onBike && this.turnSignal !== 'off') {
+      const expectedSign = this.turnSignal === 'left' ? 1 : -1;
+      const directedSteer = this.bikeState.steerAngle * expectedSign;
+      if (directedSteer > 0.22 && Math.abs(this.bikeState.speed) > 2.5) {
+        this.signalPeakSteer = Math.max(this.signalPeakSteer, directedSteer);
+      } else if (this.signalPeakSteer > 0.22 && Math.abs(this.bikeState.steerAngle) < 0.05) {
+        this.turnSignal = 'off';
+        this.signalPeakSteer = 0;
+      }
+    }
+    if (this.turnSignal !== 'off' && this.playerState.onBike) {
+      this.signalBlinkTimer = (this.signalBlinkTimer + dt) % 0.72;
+      const lit = this.signalBlinkTimer < 0.36;
+      if (lit !== this.signalPrevLit) {
+        this.signalPrevLit = lit;
+        this.audio.playSignalTick(lit);
+      }
+    } else {
+      this.signalPrevLit = false;
+    }
+
     // Update Bike & Character 3D Transforms
     this.syncVisualTransforms(dt);
 
@@ -1679,6 +1762,8 @@ export class GameEngine {
     this.input.toggleMountJustPressed = false;
     this.input.headlightJustPressed = false;
     this.input.cameraJustPressed = false;
+    this.input.signalLeftJustPressed = false;
+    this.input.signalRightJustPressed = false;
 
     if (this.notificationTimer > 0) {
       this.notificationTimer -= dt;
@@ -1705,6 +1790,7 @@ export class GameEngine {
         fuel: Math.round(this.saveData.bikeFuelById[bikeId] ?? 100),
         bikeHealth: Math.round(this.saveData.bikeHealthById[bikeId] ?? 100),
         headlightOn: this.headlightOn,
+        turnSignal: this.turnSignal,
         wheelieAngleDeg: Math.round(THREE.MathUtils.radToDeg(this.bikeState.wheelieAngle)),
         isDrifting: this.bikeState.isDrifting,
         wantedStars: this.ai.wantedStars,
@@ -1751,7 +1837,9 @@ export class GameEngine {
   private renderFrame(): void {
     if (this.contextLost) return;
     try {
-      if (this.composer && this.useBloom) {
+      if (this.previewActive && this.garageShowroom) {
+        this.renderer.render(this.garageShowroom.scene, this.garageShowroom.camera);
+      } else if (this.composer && this.useBloom) {
         this.composer.render();
       } else {
         this.renderer.render(this.scene, this.camera);
@@ -1803,13 +1891,31 @@ export class GameEngine {
       this.input.brake && this.playerState.onBike,
       mods.headlightType === 'xenon'
     );
+    const signalLit = this.playerState.onBike && this.turnSignal !== 'off' && this.signalBlinkTimer < 0.36;
+    this.bikeRig.setSignals(
+      this.turnSignal === 'left' && signalLit,
+      this.turnSignal === 'right' && signalLit
+    );
     this.headlightBeamMesh.visible = beamActive && this.lastIsNight && this.cameraMode !== 'first';
     this.headlightBeamMat.color.setHex(mods.headlightType === 'xenon' ? 0xbae6fd : 0xfef08a);
     this.bikeRig.setBackfire(this.backfireFlash);
 
-    if (!this.playerState.onBike) {
-      this.playerRig.root.position.set(this.playerState.x, this.playerState.y, this.playerState.z);
+    if (this.mountBlendTimer > 0) {
+      this.mountBlendTimer = Math.max(0, this.mountBlendTimer - dt);
+    }
+
+    if (this.playerState.onBike) {
+      this.playerRig.root.position.x = THREE.MathUtils.damp(this.playerRig.root.position.x, 0, 18, dt);
+      this.playerRig.root.position.y = THREE.MathUtils.damp(this.playerRig.root.position.y, 0, 18, dt);
+      this.playerRig.root.position.z = THREE.MathUtils.damp(this.playerRig.root.position.z, 0, 18, dt);
+      this.playerRig.root.rotation.z = THREE.MathUtils.damp(this.playerRig.root.rotation.z, 0, 18, dt);
+    } else {
+      const followRate = this.mountBlendTimer > 0 ? 16 : 60;
+      this.playerRig.root.position.x = THREE.MathUtils.damp(this.playerRig.root.position.x, this.playerState.x, followRate, dt);
+      this.playerRig.root.position.y = THREE.MathUtils.damp(this.playerRig.root.position.y, this.playerState.y, followRate, dt);
+      this.playerRig.root.position.z = THREE.MathUtils.damp(this.playerRig.root.position.z, this.playerState.z, followRate, dt);
       this.playerRig.root.rotation.y = this.playerState.rotY;
+      this.playerRig.root.rotation.z = THREE.MathUtils.damp(this.playerRig.root.rotation.z, 0, 18, dt);
     }
 
     // Pulse world hotspot markers subtly
@@ -1817,7 +1923,6 @@ export class GameEngine {
     for (const hs of this.world.hotspots) {
       hs.markerMesh.scale.set(pulse, pulse, 1);
     }
-    void dt;
   }
 
   private updateCamera(dt: number): void {
@@ -1991,6 +2096,8 @@ export class GameEngine {
     this.audio.dispose();
     this.ai.dispose();
     this.missions.dispose();
+    this.garageShowroom?.dispose();
+    this.garageShowroom = null;
     this.playerRig.dispose();
     this.bikeRig.dispose();
     if (this.smokePool.length > 0) {

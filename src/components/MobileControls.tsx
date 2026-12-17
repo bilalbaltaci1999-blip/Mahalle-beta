@@ -6,17 +6,20 @@ import {
   Volume2,
   Zap,
 } from 'lucide-react';
-import { InputState, SteeringControlStyle } from '../game/types';
+import { InputState, SteeringControlStyle, TurnSignalState } from '../game/types';
 
 interface MobileControlsProps {
   onBike: boolean;
   nearBike: boolean;
   headlightOn: boolean;
+  turnSignal: TurnSignalState;
   hasInteraction: boolean;
   interactionLabel: string;
   steeringControlStyle?: SteeringControlStyle;
   onTouchInput: (partial: Partial<InputState>) => void;
-  onAction: (action: 'horn' | 'interact' | 'mount' | 'headlight' | 'camera') => void;
+  onAction: (
+    action: 'horn' | 'interact' | 'mount' | 'headlight' | 'camera' | 'signal_left' | 'signal_right'
+  ) => void;
 }
 
 /* Custom crisp icons matching classic mobile motorcycle control layout */
@@ -81,6 +84,7 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
   onBike,
   nearBike,
   headlightOn,
+  turnSignal,
   hasInteraction,
   interactionLabel,
   steeringControlStyle = 'buttons',
@@ -274,6 +278,40 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
 
         {onBike ? (
           <div className="flex flex-col items-end gap-2">
+            {/* Turn Signal Row */}
+            <div className="flex items-center gap-1.5 pr-1">
+              <button
+                type="button"
+                onClick={() => onAction('signal_left')}
+                aria-label="Sol Sinyal"
+                title="Sol Sinyal"
+                className={`flex h-9 w-10 items-center justify-center rounded-full border text-xs font-bold active:scale-95 transition-transform ${
+                  turnSignal === 'left'
+                    ? 'border-amber-400 bg-amber-500/35 text-amber-200 animate-pulse'
+                    : 'border-white/30 bg-slate-950/45 text-white/80'
+                }`}
+              >
+                <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden="true">
+                  <path d="M15 5l-7 7 7 7V5z" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                onClick={() => onAction('signal_right')}
+                aria-label="Sağ Sinyal"
+                title="Sağ Sinyal"
+                className={`flex h-9 w-10 items-center justify-center rounded-full border text-xs font-bold active:scale-95 transition-transform ${
+                  turnSignal === 'right'
+                    ? 'border-amber-400 bg-amber-500/35 text-amber-200 animate-pulse'
+                    : 'border-white/30 bg-slate-950/45 text-white/80'
+                }`}
+              >
+                <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden="true">
+                  <path d="M9 5l7 7-7 7V5z" />
+                </svg>
+              </button>
+            </div>
+
             {/* Upper Row: Camera, Horn, Dismount, Headlight */}
             <div className="flex items-center gap-2 pr-1">
               <button

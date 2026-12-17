@@ -284,6 +284,8 @@ export class GameAudioEngine {
           ? 0.88
           : bikeClass === 'scooter'
           ? 1.18
+          : bikeClass === 'naked'
+          ? 0.94
           : bikeClass === 'sport'
           ? 1.24
           : 1.0;
@@ -294,16 +296,32 @@ export class GameAudioEngine {
       const f0 = Math.max(18, safeBasePitch * 0.62 * classMult * exhaustPitchMult * (0.68 + clampedRpm * 2.45));
 
       this.oscFundamental.frequency.setTargetAtTime(f0, now, 0.035);
-      // Sport inline-4 gets brighter 2x harmonic, V-twin muscle gets growling 1.5x fifth
-      const harmRatio = bikeClass === 'muscle' || bikeClass === 'starter' ? 1.5 : 2.0;
+      // Sport inline-4 gets brighter 2x harmonic, naked gets punchy 1.65x, muscle gets growling 1.5x fifth
+      const harmRatio =
+        bikeClass === 'muscle' || bikeClass === 'starter'
+          ? 1.5
+          : bikeClass === 'naked'
+          ? 1.65
+          : 2.0;
       this.oscHarmonic.frequency.setTargetAtTime(f0 * harmRatio, now, 0.035);
       this.oscSub.frequency.setTargetAtTime(Math.max(12, f0 * 0.5), now, 0.035);
 
       // Firing stroke cadence slows down into unmistakable thump at idle
       const pulseRate =
-        (bikeClass === 'starter' ? 9.5 : bikeClass === 'muscle' ? 10.5 : 13.5) + clampedRpm * 26;
+        (bikeClass === 'starter'
+          ? 9.5
+          : bikeClass === 'muscle'
+          ? 10.5
+          : bikeClass === 'naked'
+          ? 11.2
+          : 13.5) +
+        clampedRpm * 26;
       const pulseDepth =
-        (bikeClass === 'starter' || bikeClass === 'muscle' ? 0.24 : 0.14) *
+        (bikeClass === 'starter' || bikeClass === 'muscle'
+          ? 0.24
+          : bikeClass === 'naked'
+          ? 0.19
+          : 0.14) *
         (1.05 - clampedRpm * 0.55);
       this.lfoPulse.frequency.setTargetAtTime(pulseRate, now, 0.05);
       this.lfoDepth.gain.setTargetAtTime(pulseDepth, now, 0.05);
@@ -428,8 +446,8 @@ export class GameAudioEngine {
     try {
       const now = this.ctx.currentTime;
       const isScooterOrStarter = bikeClass === 'scooter' || bikeClass === 'starter';
-      const fLow = isScooterOrStarter ? 430 : 385;
-      const fHigh = isScooterOrStarter ? 540 : 485;
+      const fLow = isScooterOrStarter ? 430 : bikeClass === 'naked' ? 395 : 385;
+      const fHigh = isScooterOrStarter ? 540 : bikeClass === 'naked' ? 495 : 485;
 
       const hornShaper = this.ctx.createWaveShaper();
       hornShaper.curve = makeSaturationCurve(22);
@@ -544,6 +562,26 @@ export class GameAudioEngine {
       g.connect(this.sfxGain);
       osc.start(now);
       osc.stop(now + 0.06);
+    } catch {
+      // Ignore WebAudio scheduling errors
+    }
+  }
+
+  public playSignalTick(lit: boolean): void {
+    if (!this.ctx || !this.sfxGain || this.ctx.state !== 'running') return;
+    try {
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(lit ? 1180 : 860, now);
+      osc.frequency.exponentialRampToValueAtTime(lit ? 740 : 520, now + 0.024);
+      g.gain.setValueAtTime(0.055, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.026);
+      osc.connect(g);
+      g.connect(this.sfxGain);
+      osc.start(now);
+      osc.stop(now + 0.03);
     } catch {
       // Ignore WebAudio scheduling errors
     }

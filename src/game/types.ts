@@ -10,7 +10,20 @@ export type GameScreen =
   | 'progression'
   | 'settings';
 
-export type MotorcycleClass = 'starter' | 'scooter' | 'city' | 'muscle' | 'sport';
+export type BikeModelId =
+  | 'mondial_50_znu'
+  | 'kuba_blueberry_50'
+  | 'yamaha_ybr_125'
+  | 'honda_pcx_125'
+  | 'yamaha_nmax_155'
+  | 'yamaha_r25'
+  | 'ktm_duke_390'
+  | 'bmw_s1000rr';
+
+export type MotorcycleClass = 'starter' | 'scooter' | 'city' | 'naked' | 'muscle' | 'sport';
+
+export type TurnSignalState = 'off' | 'left' | 'right';
+export type GarageCameraPreset = 'three_quarter' | 'front' | 'side' | 'rear';
 
 export type ExhaustType = 'stock' | 'dual' | 'titanium';
 export type RimType = 'classic' | 'sport' | 'gold';
@@ -34,9 +47,11 @@ export interface BikeMods {
 }
 
 export interface MotorcycleSpec {
-  id: string;
+  id: BikeModelId;
   name: string;
   subtitle: string;
+  classLabel: string;
+  displacementLabel: string;
   bikeClass: MotorcycleClass;
   price: number;
   maxSpeedKmh: number;
@@ -46,6 +61,8 @@ export interface MotorcycleSpec {
   weight: number;
   grip: number;
   suspensionStiffness: number;
+  throttleResponse: number;
+  stability: number;
   engineBasePitch: number;
   defaultColor: string;
 }
@@ -224,6 +241,7 @@ export interface HudSnapshot {
   fuel: number;
   bikeHealth: number;
   headlightOn: boolean;
+  turnSignal: TurnSignalState;
   wheelieAngleDeg: number;
   isDrifting: boolean;
   wantedStars: number;
@@ -273,6 +291,8 @@ export interface InputState {
   toggleMountJustPressed: boolean;
   headlightJustPressed: boolean;
   cameraJustPressed: boolean;
+  signalLeftJustPressed: boolean;
+  signalRightJustPressed: boolean;
 }
 
 export interface AABB {

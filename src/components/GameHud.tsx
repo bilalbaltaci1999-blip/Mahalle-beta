@@ -422,11 +422,29 @@ export const GameHud: React.FC<GameHudProps> = ({
               </div>
             )}
 
-            <div className="flex items-baseline gap-1">
-              <span className="font-mono-num text-3xl sm:text-4xl font-extrabold leading-none text-white">
-                {hud.speedKmh}
+            <div className="flex items-center gap-3">
+              <span
+                aria-label="Sol Sinyal Göstergesi"
+                className={`text-sm font-bold transition-opacity ${
+                  hud.turnSignal === 'left' ? 'text-amber-400 animate-pulse opacity-100' : 'text-slate-500/30 opacity-40'
+                }`}
+              >
+                ◄
               </span>
-              <span className="text-xs font-semibold text-slate-200/90">km/sa</span>
+              <div className="flex items-baseline gap-1">
+                <span className="font-mono-num text-3xl sm:text-4xl font-extrabold leading-none text-white">
+                  {hud.speedKmh}
+                </span>
+                <span className="text-xs font-semibold text-slate-200/90">km/sa</span>
+              </div>
+              <span
+                aria-label="Sağ Sinyal Göstergesi"
+                className={`text-sm font-bold transition-opacity ${
+                  hud.turnSignal === 'right' ? 'text-amber-400 animate-pulse opacity-100' : 'text-slate-500/30 opacity-40'
+                }`}
+              >
+                ►
+              </span>
             </div>
 
             <div className="flex items-center gap-1.5">
@@ -444,7 +462,7 @@ export const GameHud: React.FC<GameHudProps> = ({
         )}
 
         <p className="hidden md:block text-[11px] text-slate-300/75 bg-slate-950/60 px-3 py-1 rounded-lg">
-          WASD Sürüş · Space Drift/Zıpla · Shift Tek Teker · F Bin/İn · E Etkileşim · H Korna · L Far · C Kamera · R Kurtar
+          WASD Sürüş · Space Drift/Zıpla · Shift Tek Teker · Z/X Sinyal · F Bin/İn · E Etkileşim · H Korna · L Far · C Kamera · R Kurtar
         </p>
       </div>
     </div>

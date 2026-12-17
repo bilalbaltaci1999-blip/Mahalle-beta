@@ -132,30 +132,54 @@ function uniqueValidIds(arr: unknown, validSet?: Set<string>): string[] {
   return out;
 }
 
+const LEGACY_BIKE_ID_MAP: Record<string, string> = {
+  kuba_50: 'mondial_50_znu',
+  marti_125: 'honda_pcx_125',
+  bora_250: 'ktm_duke_390',
+  atak_600: 'yamaha_r25',
+  sahin_1000: 'bmw_s1000rr',
+};
+
+function mapBikeId(id: string): string {
+  return LEGACY_BIKE_ID_MAP[id] ?? id;
+}
+
 export function validateSaveData(raw: unknown): SaveData {
   const base = createInitialSaveData();
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return base;
   const obj = raw as Record<string, unknown>;
 
-  const validBikeIds = new Set(MOTORCYCLES.map((m) => m.id));
+  const validBikeIds = new Set<string>(MOTORCYCLES.map((m) => m.id));
   const validHouseIds = new Set(HOUSES.map((h) => h.id));
   const validZoneIds = new Set(DISCOVERY_ZONES.map((z) => z.id));
   const validMissionIds = new Set(MISSIONS.map((m) => m.id));
   const validAchIds = new Set(ACHIEVEMENTS.map((a) => a.id));
 
-  const ownedBikes = uniqueValidIds(obj.ownedBikeIds, validBikeIds);
+  const mappedOwnedInput = Array.isArray(obj.ownedBikeIds)
+    ? obj.ownedBikeIds.map((id) => (typeof id === 'string' ? mapBikeId(id) : id))
+    : [];
+  const ownedBikes = uniqueValidIds(mappedOwnedInput, validBikeIds);
   if (ownedBikes.length === 0) ownedBikes.push(MOTORCYCLES[0].id);
 
+  const mappedActiveBike =
+    typeof obj.activeBikeId === 'string' ? mapBikeId(obj.activeBikeId) : '';
   const activeBikeId =
-    typeof obj.activeBikeId === 'string' && ownedBikes.includes(obj.activeBikeId)
-      ? obj.activeBikeId
+    mappedActiveBike && ownedBikes.includes(mappedActiveBike)
+      ? mappedActiveBike
       : ownedBikes[0];
 
   const bikeModsById = { ...base.bikeModsById };
   if (obj.bikeModsById && typeof obj.bikeModsById === 'object') {
     const rawMods = obj.bikeModsById as Record<string, Partial<BikeMods>>;
+    const remappedMods: Record<string, Partial<BikeMods>> = {};
+    for (const [k, v] of Object.entries(rawMods)) {
+      const targetId = mapBikeId(k);
+      if (!remappedMods[targetId] || k === targetId) {
+        remappedMods[targetId] = v;
+      }
+    }
     for (const bike of MOTORCYCLES) {
-      const m = rawMods[bike.id];
+      const m = remappedMods[bike.id];
       if (m && typeof m === 'object') {
         bikeModsById[bike.id] = {
           paintColor: typeof m.paintColor === 'string' ? m.paintColor : bike.defaultColor,
@@ -177,25 +201,31 @@ export function validateSaveData(raw: unknown): SaveData {
 
   const bikeFuelById = { ...base.bikeFuelById };
   if (obj.bikeFuelById && typeof obj.bikeFuelById === 'object') {
+    const rawFuel = obj.bikeFuelById as Record<string, unknown>;
+    const remappedFuel: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(rawFuel)) {
+      const targetId = mapBikeId(k);
+      if (remappedFuel[targetId] === undefined || k === targetId) {
+        remappedFuel[targetId] = v;
+      }
+    }
     for (const bike of MOTORCYCLES) {
-      bikeFuelById[bike.id] = clampNumber(
-        (obj.bikeFuelById as Record<string, unknown>)[bike.id],
-        0,
-        100,
-        100
-      );
+      bikeFuelById[bike.id] = clampNumber(remappedFuel[bike.id], 0, 100, 100);
     }
   }
 
   const bikeHealthById = { ...base.bikeHealthById };
   if (obj.bikeHealthById && typeof obj.bikeHealthById === 'object') {
+    const rawHealth = obj.bikeHealthById as Record<string, unknown>;
+    const remappedHealth: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(rawHealth)) {
+      const targetId = mapBikeId(k);
+      if (remappedHealth[targetId] === undefined || k === targetId) {
+        remappedHealth[targetId] = v;
+      }
+    }
     for (const bike of MOTORCYCLES) {
-      bikeHealthById[bike.id] = clampNumber(
-        (obj.bikeHealthById as Record<string, unknown>)[bike.id],
-        15,
-        100,
-        100
-      );
+      bikeHealthById[bike.id] = clampNumber(remappedHealth[bike.id], 15, 100, 100);
     }
   }
 

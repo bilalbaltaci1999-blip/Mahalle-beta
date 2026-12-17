@@ -318,6 +318,11 @@ export function stepMotorcyclePhysics(
   const suspMult = 1 + mods.suspensionLevel * 0.14;
   const tireMult = 1 + mods.tireLevel * 0.1;
 
+  // Weight, throttle crispness & chassis stability from bike spec
+  const weightRatio = Math.max(0.6, Math.min(1.6, spec.weight / 135));
+  const throttleResp = Number.isFinite(spec.throttleResponse) ? spec.throttleResponse : 1.0;
+  const stabilityFactor = Number.isFinite(spec.stability) ? spec.stability : 1.0;
+
   // Health & fuel penalties (gentle, never frustratingly bricked)
   const healthFactor = health < 25 ? 0.65 : 1.0;
   const fuelFactor = fuel <= 0.1 ? 0.35 : 1.0; // Limp mode if out of fuel so player can reach Mahalle Petrol
@@ -342,20 +347,27 @@ export function stepMotorcyclePhysics(
 
   if (playerOnBike) {
     if (input.throttle) {
-      // Torque boost at low speed
-      const launchBoost = Math.abs(fwdVel) < 8 ? 1.25 : 1.0;
-      fwdVel += accel * launchBoost * dt;
-      events.fuelUsed = dt * 0.32;
+      // Torque boost at low speed shaped by model throttleResponse & weight
+      const launchBoost = Math.abs(fwdVel) < 8 ? 1.15 + throttleResp * 0.14 : 1.0;
+      const respScale = 0.72 + throttleResp * 0.28;
+      fwdVel += accel * launchBoost * respScale * dt;
+      events.fuelUsed = dt * (0.24 + weightRatio * 0.08);
     } else if (input.brake) {
-      if (fwdVel > 1.0) {
-        fwdVel -= brakeForce * dt;
+      if (fwdVel > 0.6) {
+        // Weight-scaled deceleration curve
+        const effBrake = brakeForce * (1.06 - (weightRatio - 1) * 0.12);
+        fwdVel = Math.max(0, fwdVel - effBrake * dt);
       } else {
-        // Reverse maneuver
-        fwdVel = Math.max(-5.5, fwdVel - 8.5 * dt);
+        // Reverse maneuver (heavier bikes back up slightly slower)
+        const revSpeed = Math.max(-5.5, -4.6 - (1 / weightRatio) * 0.8);
+        fwdVel = Math.max(revSpeed, fwdVel - (7.8 / Math.sqrt(weightRatio)) * dt);
       }
     } else {
       // Engine braking + rolling drag
-      fwdVel *= Math.max(0, 1 - dt * 0.85);
+      fwdVel *= Math.max(0, 1 - dt * (0.78 + weightRatio * 0.14));
+      if (Math.abs(fwdVel) < 0.22 && bike.grounded) {
+        fwdVel = 0;
+      }
     }
 
     // Gentle off-road top-speed drag while keeping rural exploration smooth
@@ -366,15 +378,16 @@ export function stepMotorcyclePhysics(
     const rawX = Math.abs(input.moveX) > 0.04 ? input.moveX : 0;
     const shapedX = Math.sign(rawX) * Math.pow(Math.abs(rawX), 1.15);
     const speedAbs = Math.abs(fwdVel);
-    const highSpeedLockScale = 1 - Math.min(0.55, Math.max(0, (speedAbs - 18) / 42));
-    const maxSteer = 0.56 * highSpeedLockScale;
+    const highSpeedLockScale = 1 - Math.min(0.58, Math.max(0, (speedAbs - 16) / (38 + stabilityFactor * 8)));
+    const maxSteer = (0.58 / Math.pow(weightRatio, 0.08)) * highSpeedLockScale;
     const steerInput = -shapedX * sensitivity;
     const targetSteer = Math.max(-maxSteer, Math.min(maxSteer, steerInput * maxSteer));
-    bike.steerAngle += (targetSteer - bike.steerAngle) * Math.min(1, dt * 16);
+    const steerSpeed = 14 + (1 / weightRatio) * 2.5;
+    bike.steerAngle += (targetSteer - bike.steerAngle) * Math.min(1, dt * steerSpeed);
 
     const speedRatio = Math.min(1, speedAbs / 12);
     const reverseSign = fwdVel >= -0.2 ? 1 : -1;
-    const driftTurnMult = input.drift && speedAbs > 6 ? 1.4 : 1.0;
+    const driftTurnMult = input.drift && speedAbs > 6 ? 1.38 : 1.0;
     const yawRate =
       bike.steerAngle * spec.handling * (0.72 + speedRatio * 0.55) * driftTurnMult * reverseSign;
 
@@ -387,7 +400,7 @@ export function stepMotorcyclePhysics(
     // Drift / Controlled Slide physics
     const wantsDrift = input.drift && Math.abs(fwdVel) > 6.5 && Math.abs(bike.steerAngle) > 0.08;
     bike.isDrifting = wantsDrift;
-    const latGrip = wantsDrift ? 2.4 * surfaceGrip : 9.8 * surfaceGrip;
+    const latGrip = wantsDrift ? 2.4 * surfaceGrip : 9.8 * surfaceGrip * stabilityFactor;
     latVel *= Math.max(0, 1 - latGrip * dt);
     if (wantsDrift) {
       // Kick out rear slightly during drift
@@ -419,7 +432,7 @@ export function stepMotorcyclePhysics(
       Math.abs(fwdVel) > 1.2
         ? -bike.steerAngle * Math.min(1, Math.abs(fwdVel) / 18) * (wantsDrift ? 1.15 : 0.88)
         : 0;
-    bike.leanAngle += (targetLean - bike.leanAngle) * Math.min(1, dt * 10);
+    bike.leanAngle += (targetLean - bike.leanAngle) * Math.min(1, dt * (8.5 + stabilityFactor * 2.0));
 
     events.skidIntensity = wantsDrift
       ? Math.min(1, Math.abs(latVel) / 6 + 0.35)
@@ -428,12 +441,27 @@ export function stepMotorcyclePhysics(
       : Math.min(1, Math.max(0, (Math.abs(latVel) - 3.2) / 6));
   } else {
     // Parked / Coasting
-    fwdVel *= Math.max(0, 1 - dt * 3.2);
-    latVel *= Math.max(0, 1 - dt * 10);
+    fwdVel *= Math.max(0, 1 - dt * 3.6);
+    latVel *= Math.max(0, 1 - dt * 11);
+    if (bike.grounded && Math.hypot(fwdVel, latVel) < 0.25) {
+      fwdVel = 0;
+      latVel = 0;
+    }
     bike.steerAngle += (0 - bike.steerAngle) * Math.min(1, dt * 8);
     bike.leanAngle += (0 - bike.leanAngle) * Math.min(1, dt * 8);
     bike.wheelieAngle = Math.max(0, bike.wheelieAngle - dt * 2.5);
     bike.isDrifting = false;
+  }
+
+  // Anti-creep stationary lock when no drive input and grounded
+  if (
+    bike.grounded &&
+    (!playerOnBike || (!input.throttle && !input.brake)) &&
+    Math.abs(fwdVel) < 0.18 &&
+    Math.abs(latVel) < 0.18
+  ) {
+    fwdVel = 0;
+    latVel = 0;
   }
 
   // Reconstruct world velocity using updated heading
@@ -450,7 +478,7 @@ export function stepMotorcyclePhysics(
   const prevX = bike.x;
   const prevZ = bike.z;
   const totalDisp = Math.hypot(bike.vx * dt, bike.vz * dt);
-  const substeps = Math.max(1, Math.min(6, Math.ceil(totalDisp / 0.45)));
+  const substeps = totalDisp < 0.0001 ? 1 : Math.max(1, Math.min(6, Math.ceil(totalDisp / 0.45)));
   const subDt = dt / substeps;
   let maxImpactThisStep = 0;
 
@@ -496,8 +524,9 @@ export function stepMotorcyclePhysics(
     suspensionMode === 'soft' ? 0.76 : suspensionMode === 'sport' ? 1.28 : 1.0;
 
   if (bike.grounded && slopeUp > 0.035 && Math.abs(fwdVel) > 4.5) {
-    // Launch off ramp or pop over speed bump / curb
-    bike.vy = Math.max(bike.vy, (slopeUp / Math.max(0.008, dt)) * 0.55);
+    // Launch off ramp or pop over speed bump / curb (capped so small curbs never fling unrealistically)
+    const launchVy = Math.min(9.2, (slopeUp / Math.max(0.008, dt)) * 0.52);
+    bike.vy = Math.max(bike.vy, launchVy);
     const bumpKick = Math.min(0.065, slopeUp * 0.45);
     bike.frontCompVel += bumpKick * 12;
     bike.rearCompVel += bumpKick * 9;
@@ -510,9 +539,10 @@ export function stepMotorcyclePhysics(
   if (bike.y <= gh) {
     const landingImpact = -bike.vy;
     if (!bike.grounded && landingImpact > 2.2) {
-      bike.suspensionVel -= landingImpact * 0.42;
-      bike.frontCompVel += landingImpact * 0.34;
-      bike.rearCompVel += landingImpact * 0.38;
+      const impactScale = 0.85 + weightRatio * 0.18;
+      bike.suspensionVel -= landingImpact * 0.42 * impactScale;
+      bike.frontCompVel += landingImpact * 0.34 * impactScale;
+      bike.rearCompVel += landingImpact * 0.38 * impactScale;
     }
     bike.y = gh;
     bike.vy = 0;
@@ -527,8 +557,11 @@ export function stepMotorcyclePhysics(
   const isAccelFwd = playerOnBike && input.throttle && bike.grounded && absFwd < maxFwdSpeed * 0.96;
 
   // Dynamic weight transfer targets
-  const brakeDiveTarget = isBrakingFwd ? Math.min(0.068, (fwdVel / 22) * 0.062) : 0;
-  const accelSquatTarget = isAccelFwd ? Math.min(0.052, (1 - absFwd / Math.max(12, maxFwdSpeed)) * 0.048 + 0.012) : 0;
+  const transferWeightScale = 0.84 + weightRatio * 0.16;
+  const brakeDiveTarget = isBrakingFwd ? Math.min(0.072, (fwdVel / 22) * 0.062 * transferWeightScale) : 0;
+  const accelSquatTarget = isAccelFwd
+    ? Math.min(0.056, ((1 - absFwd / Math.max(12, maxFwdSpeed)) * 0.048 + 0.012) * transferWeightScale)
+    : 0;
   const wheelieRearSquat = bike.wheelieAngle > 0.04 ? Math.min(0.058, bike.wheelieAngle * 0.085) : 0;
   const wheelieFrontExtend = bike.wheelieAngle > 0.04 ? -Math.min(0.035, bike.wheelieAngle * 0.05) : 0;
 
@@ -549,9 +582,9 @@ export function stepMotorcyclePhysics(
   const rearTarget = accelSquatTarget + wheelieRearSquat - brakeDiveTarget * 0.32 + rearRipple;
 
   const kFront = 110 * spec.suspensionStiffness * suspMult * suspModeStiffness;
-  const cFront = 15.5 * suspModeDamping;
+  const cFront = 15.5 * suspModeDamping * (0.9 + weightRatio * 0.1);
   const kRear = 98 * spec.suspensionStiffness * suspMult * suspModeStiffness;
-  const cRear = 14.2 * suspModeDamping;
+  const cRear = 14.2 * suspModeDamping * (0.9 + weightRatio * 0.1);
 
   const fForce = -kFront * (bike.frontComp - frontTarget) - cFront * bike.frontCompVel;
   bike.frontCompVel += fForce * dt;
