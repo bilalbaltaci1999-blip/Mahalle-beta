@@ -4,13 +4,31 @@ import App from './App.tsx';
 import {ErrorBoundary} from './components/ErrorBoundary.tsx';
 import './index.css';
 
+interface MahalleWindow extends Window {
+  __applyMahalleUpdate?: () => Promise<void>;
+  __checkMahalleUpdate?: () => Promise<boolean>;
+  __mahalleUpdatePending?: boolean;
+}
+
 if ('serviceWorker' in navigator) {
   try {
+    const win = window as unknown as MahalleWindow;
     const hadController = Boolean(navigator.serviceWorker.controller);
     let refreshing = false;
+    let userInitiatedUpdate = false;
+
+    const notifyPendingUpdate = () => {
+      win.__mahalleUpdatePending = true;
+      window.dispatchEvent(new CustomEvent('mahalle:update-available'));
+    };
 
     navigator.serviceWorker.addEventListener('controllerchange', () => {
       if (!hadController || refreshing) return;
+      // Never unexpectedly kick active players out mid-session if SW switched without explicit user action
+      if (!userInitiatedUpdate) {
+        notifyPendingUpdate();
+        return;
+      }
       refreshing = true;
       try {
         localStorage.setItem('mahalle_krali_just_updated', '1');
@@ -24,31 +42,57 @@ if ('serviceWorker' in navigator) {
       immediate: true,
       onRegisteredSW(_swUrl, registration) {
         if (!registration) return;
-        const checkUpdate = () => {
-          registration.update().catch(() => {});
+
+        if (registration.waiting) {
+          notifyPendingUpdate();
+        }
+
+        const checkUpdate = async () => {
+          try {
+            await registration.update();
+            if (registration.waiting) {
+              notifyPendingUpdate();
+              return true;
+            }
+            return Boolean(win.__mahalleUpdatePending);
+          } catch {
+            return false;
+          }
         };
-        window.setInterval(checkUpdate, 30 * 1000);
-        window.addEventListener('focus', checkUpdate);
-        window.addEventListener('online', checkUpdate);
+
+        win.__checkMahalleUpdate = checkUpdate;
+
+        window.setInterval(() => {
+          void checkUpdate();
+        }, 25 * 1000);
+        window.addEventListener('focus', () => {
+          void checkUpdate();
+        });
+        window.addEventListener('online', () => {
+          void checkUpdate();
+        });
         document.addEventListener('visibilitychange', () => {
-          if (document.visibilityState === 'visible') checkUpdate();
+          if (document.visibilityState === 'visible') {
+            void checkUpdate();
+          }
         });
       },
       onNeedRefresh() {
-        const win = window as unknown as {
-          __applyMahalleUpdate?: () => Promise<void>;
-          __mahalleUpdatePending?: boolean;
+        win.__applyMahalleUpdate = async () => {
+          userInitiatedUpdate = true;
+          await updateSW(true);
         };
-        win.__mahalleUpdatePending = true;
-        win.__applyMahalleUpdate = () => updateSW(true);
-        window.dispatchEvent(new CustomEvent('mahalle:update-available'));
+        notifyPendingUpdate();
       },
       onRegisterError(err) {
         console.warn('[PWA] Service worker kayıt uyarısı:', err);
       },
     });
-    (window as unknown as { __applyMahalleUpdate?: () => Promise<void> }).__applyMahalleUpdate = () =>
-      updateSW(true);
+
+    win.__applyMahalleUpdate = async () => {
+      userInitiatedUpdate = true;
+      await updateSW(true);
+    };
   } catch {
     // Ignore unsupported service worker registration environments
   }

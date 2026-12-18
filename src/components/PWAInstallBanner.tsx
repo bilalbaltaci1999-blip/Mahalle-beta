@@ -1,16 +1,41 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { Download, Share, X, WifiOff, Sparkles, CheckCircle2, RefreshCw } from 'lucide-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  Download,
+  Share,
+  X,
+  WifiOff,
+  Sparkles,
+  CheckCircle2,
+  RefreshCw,
+  ShieldCheck,
+  History,
+  Layers,
+  Wrench,
+  Zap,
+  ArrowRight,
+  Clock,
+} from 'lucide-react';
 import {
   APP_VERSION,
   CHANGELOG_RELEASES,
   CHANGELOG_STORAGE_KEY,
   ChangelogRelease,
+  ChangelogTag,
+  PREVIOUS_VERSION_STORAGE_KEY,
 } from '../game/changelog';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
 }
+
+interface MahalleWindow extends Window {
+  __applyMahalleUpdate?: () => Promise<void>;
+  __checkMahalleUpdate?: () => Promise<boolean>;
+  __mahalleUpdatePending?: boolean;
+}
+
+export type UpdateCheckResult = 'update_found' | 'up_to_date' | 'offline' | 'error';
 
 let sharedDeferredPrompt: BeforeInstallPromptEvent | null = null;
 const promptSubscribers = new Set<() => void>();
@@ -90,9 +115,32 @@ export function usePWAInstall() {
   };
 }
 
-export function useChangelogModal() {
+export function useChangelogModal(options?: { onBeforeAutoRouteUpdate?: () => void }) {
+  const onBeforeAutoRouteRef = useRef(options?.onBeforeAutoRouteUpdate);
+  onBeforeAutoRouteRef.current = options?.onBeforeAutoRouteUpdate;
+
+  const [previousVersion, setPreviousVersion] = useState<string | null>(() => {
+    try {
+      const storedPrev = localStorage.getItem(PREVIOUS_VERSION_STORAGE_KEY);
+      if (storedPrev && storedPrev !== APP_VERSION) return storedPrev;
+      const seen = localStorage.getItem(CHANGELOG_STORAGE_KEY);
+      if (seen && seen !== APP_VERSION) return seen;
+      return null;
+    } catch {
+      return null;
+    }
+  });
+
+  const [justUpdated, setJustUpdated] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('mahalle_krali_just_updated') === '1';
+    } catch {
+      return false;
+    }
+  });
+
   const [pendingUpdate, setPendingUpdate] = useState<ChangelogRelease | null>(() => {
-    const win = typeof window !== 'undefined' ? (window as unknown as { __mahalleUpdatePending?: boolean }) : null;
+    const win = typeof window !== 'undefined' ? (window as unknown as MahalleWindow) : null;
     if (win?.__mahalleUpdatePending) {
       return {
         ...CHANGELOG_RELEASES[0],
@@ -104,11 +152,11 @@ export function useChangelogModal() {
 
   const [open, setOpen] = useState<boolean>(() => {
     try {
-      const win = window as unknown as { __mahalleUpdatePending?: boolean };
+      const win = window as unknown as MahalleWindow;
       if (win.__mahalleUpdatePending) return true;
       const seen = localStorage.getItem(CHANGELOG_STORAGE_KEY);
-      const justUpdated = localStorage.getItem('mahalle_krali_just_updated') === '1';
-      if (justUpdated) {
+      const updatedFlag = localStorage.getItem('mahalle_krali_just_updated') === '1';
+      if (updatedFlag) {
         localStorage.removeItem('mahalle_krali_just_updated');
         return true;
       }
@@ -118,51 +166,102 @@ export function useChangelogModal() {
     }
   });
 
-  const checkRemoteVersion = useCallback(async (forceOpenIfSame = false) => {
-    if (typeof navigator !== 'undefined' && !navigator.onLine) return;
-    try {
-      const res = await fetch(`/version.json?t=${Date.now()}`, { cache: 'no-store' });
-      if (!res.ok) return;
-      const data = (await res.json()) as Partial<ChangelogRelease>;
-      if (data && typeof data.version === 'string' && data.version !== APP_VERSION) {
-        const release: ChangelogRelease = {
-          version: data.version,
-          dateLabel: data.dateLabel ?? 'Yeni Güncelleme Hazır',
-          title: data.title ?? 'Yeni Sürüm Yayınlandı',
-          highlights:
-            Array.isArray(data.highlights) && data.highlights.length > 0
-              ? data.highlights
-              : CHANGELOG_RELEASES[0].highlights,
-        };
-        setPendingUpdate(release);
-        setOpen(true);
-      } else if (forceOpenIfSame) {
-        setPendingUpdate((prev) => prev ?? CHANGELOG_RELEASES[0]);
-        setOpen(true);
+  const [isCheckingUpdate, setIsCheckingUpdate] = useState(false);
+  const [lastCheckResult, setLastCheckResult] = useState<UpdateCheckResult | null>(null);
+  const [lastCheckedAt, setLastCheckedAt] = useState<string | null>(null);
+  const notifiedVersionRef = useRef<string | null>(null);
+
+  const checkRemoteVersion = useCallback(
+    async (forceOpenOnSw = false, manual = false): Promise<UpdateCheckResult> => {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        if (manual) setLastCheckResult('offline');
+        return 'offline';
       }
-    } catch {
-      if (forceOpenIfSame) {
-        setPendingUpdate((prev) => prev ?? CHANGELOG_RELEASES[0]);
-        setOpen(true);
+      if (manual) setIsCheckingUpdate(true);
+
+      try {
+        const win = window as unknown as MahalleWindow;
+        if (typeof win.__checkMahalleUpdate === 'function') {
+          await win.__checkMahalleUpdate();
+        }
+
+        const res = await fetch(`/version.json?t=${Date.now()}`, { cache: 'no-store' });
+        const nowLabel = new Date().toLocaleTimeString('tr-TR', {
+          hour: '2-digit',
+          minute: '2-digit',
+        });
+        setLastCheckedAt(nowLabel);
+
+        if (!res.ok) {
+          if (manual) setLastCheckResult('error');
+          return 'error';
+        }
+
+        const data = (await res.json()) as Partial<ChangelogRelease>;
+        if (data && typeof data.version === 'string' && data.version !== APP_VERSION) {
+          const release: ChangelogRelease = {
+            version: data.version,
+            dateLabel: data.dateLabel ?? 'Canlı Güncelleme Hazır',
+            title: data.title ?? 'Yeni Sürüm Yayınlandı',
+            summary: data.summary ?? CHANGELOG_RELEASES[0].summary,
+            highlights:
+              Array.isArray(data.highlights) && data.highlights.length > 0
+                ? data.highlights
+                : CHANGELOG_RELEASES[0].highlights,
+          };
+          setPendingUpdate(release);
+          setLastCheckResult('update_found');
+
+          if (manual || notifiedVersionRef.current !== release.version) {
+            notifiedVersionRef.current = release.version;
+            onBeforeAutoRouteRef.current?.();
+            setOpen(true);
+          }
+          return 'update_found';
+        }
+
+        if (forceOpenOnSw || win.__mahalleUpdatePending) {
+          const swRelease: ChangelogRelease = {
+            ...CHANGELOG_RELEASES[0],
+            dateLabel: 'Canlı Güncelleme Hazır',
+          };
+          setPendingUpdate((prev) => prev ?? swRelease);
+          setLastCheckResult('update_found');
+          if (manual || notifiedVersionRef.current !== 'sw_pending') {
+            notifiedVersionRef.current = 'sw_pending';
+            onBeforeAutoRouteRef.current?.();
+            setOpen(true);
+          }
+          return 'update_found';
+        }
+
+        if (manual) setLastCheckResult('up_to_date');
+        return 'up_to_date';
+      } catch {
+        if (manual) setLastCheckResult('error');
+        return 'error';
+      } finally {
+        if (manual) setIsCheckingUpdate(false);
       }
-    }
-  }, []);
+    },
+    []
+  );
 
   useEffect(() => {
     const onSwUpdate = () => {
-      void checkRemoteVersion(true);
+      void checkRemoteVersion(true, false);
     };
     const onVisible = () => {
       if (document.visibilityState === 'visible') {
-        void checkRemoteVersion(false);
+        void checkRemoteVersion(false, false);
       }
     };
     const onFocusOrOnline = () => {
-      void checkRemoteVersion(false);
+      void checkRemoteVersion(false, false);
     };
 
-    const bootTimer = window.setTimeout(() => void checkRemoteVersion(false), 4500);
-    const interval = window.setInterval(() => void checkRemoteVersion(false), 35 * 1000);
+    const bootTimer = window.setTimeout(() => void checkRemoteVersion(false, false), 4000);
+    const interval = window.setInterval(() => void checkRemoteVersion(false, false), 30 * 1000);
     window.addEventListener('mahalle:update-available', onSwUpdate);
     window.addEventListener('focus', onFocusOrOnline);
     window.addEventListener('online', onFocusOrOnline);
@@ -180,28 +279,35 @@ export function useChangelogModal() {
 
   const dismiss = () => {
     setOpen(false);
+    setJustUpdated(false);
     try {
       localStorage.setItem(CHANGELOG_STORAGE_KEY, APP_VERSION);
       localStorage.removeItem('mahalle_krali_just_updated');
+      localStorage.removeItem(PREVIOUS_VERSION_STORAGE_KEY);
     } catch {
       // Ignore storage error
     }
+    setPreviousVersion(null);
   };
 
   const applyPendingUpdate = async () => {
+    onBeforeAutoRouteRef.current?.();
     try {
       localStorage.setItem('mahalle_krali_just_updated', '1');
+      localStorage.setItem(PREVIOUS_VERSION_STORAGE_KEY, APP_VERSION);
     } catch {
       // Ignore storage error
     }
-    const win = window as unknown as { __applyMahalleUpdate?: () => Promise<void> };
+
+    const win = window as unknown as MahalleWindow;
     if (typeof win.__applyMahalleUpdate === 'function') {
       try {
         await win.__applyMahalleUpdate();
       } catch {
-        // Fallback to manual reload
+        // Fallback below
       }
     }
+
     if ('serviceWorker' in navigator) {
       try {
         const reg = await navigator.serviceWorker.getRegistration();
@@ -210,142 +316,395 @@ export function useChangelogModal() {
         // Ignore
       }
     }
-    window.location.reload();
+
+    window.setTimeout(() => {
+      window.location.reload();
+    }, 650);
   };
 
   return {
     changelogOpen: open,
     pendingUpdate,
+    previousVersion,
+    justUpdated,
+    isCheckingUpdate,
+    lastCheckResult,
+    lastCheckedAt,
     openChangelog: () => setOpen(true),
     dismissChangelog: dismiss,
     applyPendingUpdate,
+    checkForUpdatesNow: () => checkRemoteVersion(false, true),
   };
+}
+
+function renderHighlightTag(tag?: ChangelogTag) {
+  if (tag === 'yeni') {
+    return (
+      <span className="rounded bg-emerald-500/20 border border-emerald-400/35 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-emerald-300 uppercase">
+        YENİ
+      </span>
+    );
+  }
+  if (tag === 'duzeltme') {
+    return (
+      <span className="rounded bg-sky-500/20 border border-sky-400/35 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-sky-300 uppercase">
+        DÜZELTME
+      </span>
+    );
+  }
+  return (
+    <span className="rounded bg-amber-500/20 border border-amber-400/35 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-amber-300 uppercase">
+      İYİLEŞTİRME
+    </span>
+  );
+}
+
+function renderHighlightIcon(tag?: ChangelogTag) {
+  if (tag === 'yeni') return <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />;
+  if (tag === 'duzeltme') return <Wrench className="mt-0.5 h-4 w-4 shrink-0 text-sky-400" />;
+  return <Zap className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />;
 }
 
 export const ChangelogModal: React.FC<{
   open: boolean;
   pendingUpdate?: ChangelogRelease | null;
-  onApplyUpdate?: () => void;
+  previousVersion?: string | null;
+  justUpdated?: boolean;
+  inActiveRun?: boolean;
+  isCheckingUpdate?: boolean;
+  lastCheckResult?: UpdateCheckResult | null;
+  lastCheckedAt?: string | null;
+  onCheckUpdates?: () => void;
+  onApplyUpdate?: () => Promise<void> | void;
   onClose: () => void;
-}> = ({ open, pendingUpdate, onApplyUpdate, onClose }) => {
-  const [showHistory, setShowHistory] = useState(false);
+}> = ({
+  open,
+  pendingUpdate,
+  previousVersion,
+  justUpdated = false,
+  inActiveRun = false,
+  isCheckingUpdate = false,
+  lastCheckResult = null,
+  lastCheckedAt = null,
+  onCheckUpdates,
+  onApplyUpdate,
+  onClose,
+}) => {
+  const [activeTab, setActiveTab] = useState<'current' | 'history'>('current');
+  const [installingStage, setInstallingStage] = useState<number>(0); // 0 idle, 1 saving, 2 applying
+
+  useEffect(() => {
+    if (open) {
+      setActiveTab('current');
+      setInstallingStage(0);
+    }
+  }, [open, pendingUpdate]);
+
   if (!open) return null;
+
   const activeRelease = pendingUpdate ?? CHANGELOG_RELEASES[0];
   const isLiveUpdate = Boolean(pendingUpdate);
-  const pastReleases = CHANGELOG_RELEASES.slice(1);
+  const isInstalling = installingStage > 0;
+
+  const handleStartInstall = async () => {
+    if (!onApplyUpdate || isInstalling) return;
+    setInstallingStage(1);
+    window.setTimeout(() => setInstallingStage(2), 260);
+    await onApplyUpdate();
+  };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/84 p-4">
-      <div className="w-full max-w-lg max-h-[86vh] flex flex-col rounded-2xl border border-amber-400/45 bg-slate-950 shadow-2xl overflow-hidden">
-        <div className="flex items-center justify-between border-b border-white/10 bg-gradient-to-r from-amber-500/20 via-slate-900 to-slate-950 px-5 py-4">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500/20 text-amber-400">
-              {isLiveUpdate ? <RefreshCw className="h-5 w-5 animate-spin" /> : <Sparkles className="h-5 w-5" />}
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/90 p-3 sm:p-4">
+      <div className="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-2xl border border-amber-400/45 bg-slate-950 shadow-2xl overflow-hidden">
+        {/* TOP HEADER */}
+        <div className="flex items-start sm:items-center justify-between gap-3 border-b border-white/10 bg-gradient-to-r from-amber-500/20 via-slate-900 to-slate-950 px-5 py-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <span
+              className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border ${
+                isLiveUpdate
+                  ? 'border-amber-400/45 bg-amber-500/20 text-amber-300'
+                  : 'border-emerald-400/35 bg-emerald-500/15 text-emerald-300'
+              }`}
+            >
+              {isLiveUpdate ? (
+                <RefreshCw className={`h-5 w-5 ${isInstalling ? 'animate-spin' : ''}`} />
+              ) : (
+                <Sparkles className="h-5 w-5" />
+              )}
             </span>
-            <div>
+
+            <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="font-display text-xl sm:text-2xl font-extrabold tracking-wide text-white">
-                  {isLiveUpdate ? 'YENİ GÜNCELLEME GELDİ!' : 'NELER EKLENDİ?'}
+                  {isLiveUpdate
+                    ? 'YENİ GÜNCELLEME HAZIR!'
+                    : justUpdated
+                      ? 'GÜNCELLEME TAMAMLANDI'
+                      : 'GÜNCELLEME MERKEZİ'}
                 </h2>
                 <span className="rounded-md bg-emerald-500/20 border border-emerald-400/35 px-2 py-0.5 font-mono-num text-[11px] font-bold text-emerald-300 whitespace-nowrap">
                   v{activeRelease.version}
                 </span>
               </div>
-              <p className="text-[11px] text-slate-300">{activeRelease.title}</p>
+              <p className="mt-0.5 text-xs text-slate-300 truncate">{activeRelease.title}</p>
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Kapat"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-slate-900 text-slate-200 hover:bg-slate-800"
-          >
-            <X className="h-4 w-4" />
-          </button>
+          {!isInstalling && (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Kapat"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-slate-900 text-slate-200 hover:bg-slate-800"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
         </div>
 
-        <div className="overflow-y-auto p-5 space-y-2.5">
-          {isLiveUpdate && (
-            <div className="rounded-xl border border-amber-400/35 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-200">
-              Oyuna yeni bir sürüm yüklendi. Aşağıdaki yenilikleri hemen aktifleştirmek için güncelleme butonuna basabilirsin.
+        {/* VERSION COMPARISON & SAVE SAFETY BAR */}
+        <div className="border-b border-white/10 bg-slate-900/75 px-5 py-3 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="text-slate-400">Sürüm Durumu:</span>
+              {isLiveUpdate ? (
+                <span className="inline-flex items-center gap-1.5 font-mono-num font-bold">
+                  <span className="rounded bg-slate-800 px-2 py-0.5 text-slate-300">
+                    v{APP_VERSION}
+                  </span>
+                  <ArrowRight className="h-3.5 w-3.5 text-amber-400" />
+                  <span className="rounded bg-amber-500/20 border border-amber-400/40 px-2 py-0.5 text-amber-300">
+                    v{activeRelease.version}
+                  </span>
+                </span>
+              ) : previousVersion ? (
+                <span className="inline-flex items-center gap-1.5 font-mono-num font-bold">
+                  <span className="rounded bg-slate-800 px-2 py-0.5 text-slate-400">
+                    v{previousVersion}
+                  </span>
+                  <ArrowRight className="h-3.5 w-3.5 text-emerald-400" />
+                  <span className="rounded bg-emerald-500/20 border border-emerald-400/35 px-2 py-0.5 text-emerald-300">
+                    v{APP_VERSION}
+                  </span>
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 font-mono-num font-bold text-emerald-300">
+                  <CheckCircle2 className="h-3.5 w-3.5" /> v{APP_VERSION} (Güncel)
+                </span>
+              )}
             </div>
-          )}
 
-          {activeRelease.highlights.map((item) => (
-            <div
-              key={item.category}
-              className="flex items-start gap-3 rounded-xl border border-white/10 bg-slate-900/70 p-3"
-            >
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
-              <div>
-                <div className="text-xs font-bold text-amber-300">{item.category}</div>
-                <p className="mt-0.5 text-xs leading-relaxed text-slate-200">{item.text}</p>
-              </div>
-            </div>
-          ))}
-
-          {!isLiveUpdate && pastReleases.length > 0 && (
-            <div className="pt-1">
+            {onCheckUpdates && !isInstalling && (
               <button
                 type="button"
-                onClick={() => setShowHistory((v) => !v)}
-                className="w-full rounded-xl border border-white/10 bg-slate-900/60 px-3 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-900 hover:text-white transition-colors"
+                onClick={onCheckUpdates}
+                disabled={isCheckingUpdate}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-slate-800 hover:bg-slate-700 disabled:opacity-60 px-2.5 py-1.5 text-[11px] font-semibold text-slate-100 transition-colors"
               >
-                {showHistory ? 'Önceki Sürümleri Gizle' : `Önceki Güncellemeleri Gör (${pastReleases.length})`}
+                <RefreshCw className={`h-3.5 w-3.5 text-amber-400 ${isCheckingUpdate ? 'animate-spin' : ''}`} />
+                {isCheckingUpdate ? 'Denetleniyor...' : 'Güncelleme Denetle'}
               </button>
+            )}
+          </div>
 
-              {showHistory && (
-                <div className="mt-2.5 space-y-3">
-                  {pastReleases.map((rel) => (
-                    <div key={rel.version} className="rounded-xl border border-white/10 bg-slate-900/45 p-3 space-y-2">
-                      <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-1.5">
-                        <span className="text-xs font-bold text-white">{rel.title}</span>
-                        <span className="font-mono-num text-[10px] font-bold text-slate-400 whitespace-nowrap">
-                          v{rel.version}
-                        </span>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+            <div className="inline-flex items-center gap-1.5 text-emerald-300 font-medium">
+              <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+              <span>
+                {inActiveRun
+                  ? 'Oyunun duraklatıldı ve tüm ilerlemen otomatik güvenceye alındı.'
+                  : 'Paran, motosikletlerin, evlerin ve görevlerin güncelleme sonrası korunur.'}
+              </span>
+            </div>
+
+            {(lastCheckResult || lastCheckedAt) && (
+              <span className="inline-flex items-center gap-1 text-slate-400">
+                <Clock className="h-3 w-3" />
+                {lastCheckResult === 'up_to_date' && 'Sürüm güncel'}
+                {lastCheckResult === 'update_found' && 'Yeni sürüm bulundu'}
+                {lastCheckResult === 'offline' && 'Çevrimdışı (önbellek)'}
+                {lastCheckResult === 'error' && 'Kontrol başarısız'}
+                {lastCheckedAt ? ` · ${lastCheckedAt}` : ''}
+              </span>
+            )}
+          </div>
+
+          {/* TABS */}
+          <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-white/10 bg-slate-950 p-1">
+            <button
+              type="button"
+              onClick={() => setActiveTab('current')}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
+                activeTab === 'current'
+                  ? 'bg-amber-500 text-slate-950'
+                  : 'text-slate-300 hover:bg-slate-900 hover:text-white'
+              }`}
+            >
+              <Layers className="h-3.5 w-3.5" />
+              {isLiveUpdate ? 'Yeni Sürüm İçeriği' : 'Bu Güncelleme Detayı'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('history')}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
+                activeTab === 'history'
+                  ? 'bg-amber-500 text-slate-950'
+                  : 'text-slate-300 hover:bg-slate-900 hover:text-white'
+              }`}
+            >
+              <History className="h-3.5 w-3.5" />
+              Tüm Sürüm Geçmişi ({CHANGELOG_RELEASES.length})
+            </button>
+          </div>
+        </div>
+
+        {/* BODY */}
+        <div className="overflow-y-auto p-4 sm:p-5 space-y-3">
+          {activeTab === 'current' ? (
+            <>
+              {isLiveUpdate && (
+                <div className="rounded-xl border border-amber-400/40 bg-amber-500/12 px-4 py-3 text-xs leading-relaxed text-amber-100">
+                  <strong className="text-amber-300">Kesintisiz Geçiş:</strong> Yeni sürüm arka planda hazırlandı.
+                  Oyundan atılmadan doğrudan aşağıdaki güncelleme düğmesiyle yeni özellikleri aktifleştirebilir veya
+                  kaldığın yerden devam edip daha sonra güncelleyebilirsin.
+                </div>
+              )}
+
+              {activeRelease.summary && (
+                <div className="rounded-xl border border-white/10 bg-slate-900/90 px-4 py-3">
+                  <div className="flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                    <span>Sürüm Özeti</span>
+                    <span className="font-mono-num text-amber-300">
+                      {activeRelease.highlights.length} Ana Başlık
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-200">
+                    {activeRelease.summary}
+                  </p>
+                </div>
+              )}
+
+              <div className="space-y-2.5">
+                {activeRelease.highlights.map((item) => (
+                  <div
+                    key={item.category}
+                    className="rounded-xl border border-white/10 bg-slate-900/80 p-3.5 space-y-2"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-start gap-2.5 min-w-0">
+                        {renderHighlightIcon(item.tag)}
+                        <div className="text-sm font-bold text-white leading-snug">
+                          {item.category}
+                        </div>
                       </div>
-                      <ul className="space-y-1.5">
-                        {rel.highlights.map((h) => (
-                          <li key={h.category} className="text-[11px] leading-relaxed text-slate-300">
-                            <span className="font-semibold text-amber-200">{h.category}:</span> {h.text}
+                      <div className="shrink-0">{renderHighlightTag(item.tag)}</div>
+                    </div>
+
+                    <p className="pl-6 text-xs leading-relaxed text-slate-200">{item.text}</p>
+
+                    {Array.isArray(item.details) && item.details.length > 0 && (
+                      <ul className="ml-6 space-y-1 border-l border-white/12 pl-3 pt-0.5">
+                        {item.details.map((detail) => (
+                          <li key={detail} className="text-[11px] leading-relaxed text-slate-300">
+                            • {detail}
                           </li>
                         ))}
                       </ul>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </>
+          ) : (
+            <div className="space-y-3">
+              {CHANGELOG_RELEASES.map((rel, idx) => (
+                <div
+                  key={rel.version}
+                  className={`rounded-xl border p-4 space-y-2.5 ${
+                    idx === 0
+                      ? 'border-amber-400/35 bg-slate-900/95'
+                      : 'border-white/10 bg-slate-900/65'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2">
+                    <div>
+                      <div className="text-sm font-bold text-white">{rel.title}</div>
+                      {rel.summary && (
+                        <p className="mt-0.5 text-[11px] text-slate-400">{rel.summary}</p>
+                      )}
                     </div>
-                  ))}
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span className="rounded bg-slate-800 px-2 py-0.5 text-[10px] font-semibold text-slate-300">
+                        {rel.dateLabel}
+                      </span>
+                      <span className="rounded bg-emerald-500/20 border border-emerald-400/30 px-2 py-0.5 font-mono-num text-[11px] font-bold text-emerald-300">
+                        v{rel.version}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    {rel.highlights.map((h) => (
+                      <div key={h.category} className="text-xs leading-relaxed text-slate-200">
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-amber-300">{h.category}</span>
+                          {renderHighlightTag(h.tag)}
+                        </div>
+                        <p className="mt-0.5 text-[11px] text-slate-300">{h.text}</p>
+                      </div>
+                    ))}
+                  </div>
                 </div>
-              )}
+              ))}
             </div>
           )}
         </div>
 
-        <div className="border-t border-white/10 p-4 bg-slate-900/40 flex flex-col sm:flex-row gap-2">
-          {isLiveUpdate && onApplyUpdate ? (
-            <>
+        {/* FOOTER / INSTALL PROGRESS */}
+        <div className="border-t border-white/10 p-4 bg-slate-900/80 space-y-2.5">
+          {isInstalling ? (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between text-xs font-semibold text-amber-300">
+                <span className="inline-flex items-center gap-2">
+                  <RefreshCw className="h-4 w-4 animate-spin" />
+                  {installingStage === 1
+                    ? 'Kayıt dosyan güvenceye alınıyor...'
+                    : `v${activeRelease.version} yükleniyor ve oyuna geçiliyor...`}
+                </span>
+                <span className="font-mono-num">{installingStage === 1 ? '45%' : '90%'}</span>
+              </div>
+              <div className="h-2 w-full overflow-hidden rounded-full bg-slate-800">
+                <div
+                  className="h-full rounded-full bg-amber-400 transition-all duration-300"
+                  style={{ width: installingStage === 1 ? '45%' : '92%' }}
+                />
+              </div>
+            </div>
+          ) : isLiveUpdate && onApplyUpdate ? (
+            <div className="flex flex-col sm:flex-row gap-2">
               <button
                 type="button"
-                onClick={onApplyUpdate}
-                className="flex-1 min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl bg-amber-500 hover:bg-amber-400 px-4 text-sm font-extrabold text-slate-950 transition-colors whitespace-nowrap"
+                onClick={() => void handleStartInstall()}
+                className="flex-1 min-h-[46px] inline-flex items-center justify-center gap-2 rounded-xl bg-amber-500 hover:bg-amber-400 px-4 text-sm font-extrabold text-slate-950 transition-colors whitespace-nowrap"
               >
                 <RefreshCw className="h-4 w-4" />
-                Güncellemeyi Yükle ve Oyuna Dön
+                Güncellemeyi Kur (v{activeRelease.version}) ve Oyuna Dön
               </button>
               <button
                 type="button"
                 onClick={onClose}
-                className="min-h-[44px] rounded-xl border border-white/15 bg-slate-900 hover:bg-slate-800 px-4 text-xs font-semibold text-slate-300 whitespace-nowrap"
+                className="min-h-[46px] rounded-xl border border-white/15 bg-slate-900 hover:bg-slate-800 px-4 text-xs font-semibold text-slate-200 whitespace-nowrap"
               >
-                Sonra
+                {inActiveRun ? 'Oyuna Dön (Sonra Kur)' : 'Sonra'}
               </button>
-            </>
+            </div>
           ) : (
             <button
               type="button"
               onClick={onClose}
-              className="w-full min-h-[44px] rounded-xl bg-amber-500 hover:bg-amber-400 text-sm font-extrabold text-slate-950 transition-colors"
+              className="w-full min-h-[46px] rounded-xl bg-amber-500 hover:bg-amber-400 text-sm font-extrabold text-slate-950 transition-colors"
             >
-              Harika, Oyuna Geç!
+              {inActiveRun ? 'Oyuna Devam Et' : 'Harika, Oyuna Geç!'}
             </button>
           )}
         </div>
@@ -384,7 +743,7 @@ export const PWAInstallButton: React.FC = () => {
         </button>
 
         {showIOSGuide && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 p-4">
             <div className="w-full max-w-sm rounded-2xl border border-white/15 bg-slate-900 p-5 shadow-2xl">
               <div className="flex items-center justify-between">
                 <h3 className="font-display text-xl font-bold text-white">

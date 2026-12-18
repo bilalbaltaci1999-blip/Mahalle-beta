@@ -1,37 +1,69 @@
 export const APP_VERSION = '2.4.0';
 export const CHANGELOG_STORAGE_KEY = 'mahalle_krali_seen_version';
+export const PREVIOUS_VERSION_STORAGE_KEY = 'mahalle_krali_prev_version';
+
+export type ChangelogTag = 'yeni' | 'iyilestirme' | 'duzeltme';
+
+export interface ChangelogHighlight {
+  category: string;
+  tag?: ChangelogTag;
+  text: string;
+  details?: string[];
+}
 
 export interface ChangelogRelease {
   version: string;
   dateLabel: string;
   title: string;
-  highlights: Array<{
-    category: string;
-    text: string;
-  }>;
+  summary?: string;
+  highlights: ChangelogHighlight[];
 }
 
 export const CHANGELOG_RELEASES: ChangelogRelease[] = [
   {
     version: '2.4.0',
-    dateLabel: 'Yeni Güncelleme',
-    title: 'Girilebilir Evler, Geniş Teras Çatılar, Süspansiyon & Plaka',
+    dateLabel: 'Güncel Sürüm',
+    title: 'Güncelleme Merkezi, Geniş Çatı Terasları, Girilebilir Evler & Plaka',
+    summary:
+      'Oyundayken güncelleme geldiğinde oyundan atılmadan kayıtların korunur ve doğrudan detaylı Güncelleme Merkezi açılır. Evler, çatılar ve motosiklet detayları yenilendi.',
     highlights: [
       {
+        category: 'Kesintisiz Güncelleme Merkezi',
+        tag: 'yeni',
+        text: 'Önceden oyunda olan oyuncular artık güncelleme sırasında ani şekilde oyundan atılmaz; oyun güvenle duraklatılır ve detaylı güncelleme paneline yönlendirilir.',
+        details: [
+          'Oyundayken yeni sürüm algılandığında ilerlemen otomatik kaydedilir ve Güncelleme Merkezi açılır.',
+          'İstersen tek dokunuşla güncellemeyi yükleyebilir veya "Sonra" deyip sağ üstteki bildirimden dilediğin an dönebilirsin.',
+          'Ayarlar, Duraklatma Menüsü ve Ana Menü içinden canlı sürüm denetimi yapabilir ve tüm sürüm geçmişini inceleyebilirsin.',
+        ],
+      },
+      {
         category: 'Geniş ve Gerçekçi Çatı Terasları',
-        text: 'Tüm evlerin çatıları konsollu geniş teraslara dönüştürüldü; çatı çıkış odası, ahşap pergolalı çay köşesi, saksılı çiçeklikler, mangal alanı, günısı sistemi ve düzenli güvercin kümesi eklendi.',
+        tag: 'yeni',
+        text: 'Tüm evlerin çatıları konsollu geniş teraslara dönüştürüldü; çatı çıkış odası, ahşap pergolalı çay köşesi, çiçeklikler, mangal alanı ve düzenli güvercin kümesi eklendi.',
+        details: [
+          'Çatı yüzeyi ~%80 büyütüldü; temperli cam korkuluklar, taş parapet ve köşe aydınlatmaları eklendi.',
+          'Arka bölümde güneş enerjisi (günısı) ve klima dış ünitesi, ön kısımda sedir pergolalı oturma grubu konumlandırıldı.',
+          'Güvercin kümesi uçurma tahtası, yemlik, suluk ve kuşçu bayrağıyla terasta rahat yürüyüş alanı bırakacak şekilde düzenlendi.',
+        ],
       },
       {
         category: 'Girilebilir Eşyalı Evler',
-        text: 'Artık mahalledeki evlerin kapısından içeri yürüyebilir, koltuklu, TV’li, mutfaklı, halılı ve yataklı iç mekanları gezebilir, köşedeki merdivenle doğrudan çatı terasına çıkabilirsin.',
+        tag: 'yeni',
+        text: 'Artık mahalledeki evlerin kapısından içeri yürüyebilir, koltuklu, TV’li, mutfaklı, halılı ve yataklı iç mekanları gezebilir, merdivenden doğrudan çatıya çıkabilirsin.',
+        details: [
+          'Tüm 6 mahalle evinin içi boşaltılıp gerçekçi mobilya, zemin, pencere ışığı ve tavan kapağı ile döşendi.',
+          'İçerideki ahşap merdivenden çatı terasına, çatı çıkış odası kapısından da tekrar sokağa çıkabilirsin.',
+        ],
       },
       {
-        category: 'Ön Süspansiyon & MAHALLE Plakası',
-        text: 'Tüm motosikletlerin ön teleskopik süspansiyonları fren ve hızlanmada net çalışacak şekilde düzeltildi; her motorun arkasına ışıklı MAHALLE plakası eklendi.',
-      },
-      {
-        category: 'Tek Teker, Sağ Kontroller & Canlı Sinyaller',
-        text: 'Ön kaldırma butonuna basılı tutunca otomatik gaz verip tek tekere kalkar; yön ve yardımcı tuşlar sağ tarafa düzenli biçimde yerleştirildi ve canlı panelde sinyaller netleştirildi.',
+        category: 'Ön Süspansiyon, MAHALLE Plakası & Kontroller',
+        tag: 'duzeltme',
+        text: 'Tüm motorların ön teleskopik süspansiyonu görünür ve aktif çalışır hale getirildi; her motorun arkasına ışıklı MAHALLE plakası eklendi.',
+        details: [
+          'Ön kaldırma butonuna basılı tuttuğunda artık otomatik gaz vererek doğrudan tek tekere kalkar.',
+          'Yön ve yardımcı sürüş butonları sağ tarafta düzenli konumlandırıldı; canlı kokpit ve HUD sinyalleri netleştirildi.',
+        ],
       },
     ],
   },
@@ -39,22 +71,22 @@ export const CHANGELOG_RELEASES: ChangelogRelease[] = [
     version: '2.3.2',
     dateLabel: 'Önceki Sürüm',
     title: 'Elcikleri Tutan Eller, Canlı Kokpit Paneli & 60 FPS Akıcılık',
+    summary: 'Birinci ve üçüncü şahıs elcik tutuşu, canlı 3D gösterge ekranı ve kapsamlı performans optimizasyonları.',
     highlights: [
       {
         category: 'Elcikleri Tutan Eller',
-        text: 'Birinci şahıs kokpit kamerasında karakterin eldivenli elleri gaz ve fren elciklerini kavrar, gaz verdikçe bilek döner ve fren sıkılır. Üçüncü şahısta da kollar direksiyonla birlikte elciklere tam oturur.',
+        tag: 'yeni',
+        text: 'Birinci şahıs kokpit kamerasında karakterin eldivenli elleri gaz ve fren elciklerini kavrar, gaz verdikçe bilek döner ve fren sıkılır.',
       },
       {
         category: 'Canlı Kokpit Paneli & Grafikler',
-        text: 'Motosiklet üzerindeki 3D gösterge ekranı artık gerçek hız, devir çubukları, vites, yakıt seviyesi, far ve sinyal ikazlarını anlık olarak canlı gösterir.',
+        tag: 'iyilestirme',
+        text: 'Motosiklet üzerindeki 3D gösterge ekranı artık gerçek hız, devir çubukları, vites, yakıt seviyesi, far ve sinyal ikazlarını canlı gösterir.',
       },
       {
         category: 'Kasma Giderildi (60 FPS)',
-        text: 'Sokak lambası ışık shaderları, yaya gölgeleri, güneş gölge frustumu ve mobil piksel ölçeklemesi optimize edilerek oyundaki kasma tamamen azaltıldı.',
-      },
-      {
-        category: 'Anlık Güncelleme Uyarısı',
-        text: 'Oyundayken yeni bir sürüm yayınlandığında oyun güvenle duraklatılır ve bu güncelleme uyarı paneli otomatik olarak karşına çıkar.',
+        tag: 'duzeltme',
+        text: 'Sokak lambası ışık shaderları, yaya gölgeleri, güneş gölge frustumu ve mobil piksel ölçeklemesi optimize edildi.',
       },
     ],
   },
@@ -65,11 +97,13 @@ export const CHANGELOG_RELEASES: ChangelogRelease[] = [
     highlights: [
       {
         category: 'Garaj & Galeri Görünümü',
-        text: 'Garaj arayüzü yan/alt panel düzenine geçirildi; seçili motosiklet baştan sona engelsiz şekilde sahnenin ortasında görünür hale getirildi ve tüm motor kartları çakışmasız düzenlendi.',
+        tag: 'iyilestirme',
+        text: 'Garaj arayüzü yan/alt panel düzenine geçirildi; seçili motosiklet engelsiz şekilde sahnenin ortasında görünür hale getirildi.',
       },
       {
         category: 'Arka Kuyruk & Alt Şasi',
-        text: 'Motorun altında sarkan yan ayaklık kaldırıldı; arka maşa, zincir, arka çamurluk, entegre LED stop, plaka tutucu ve egzoz hatları yeniden düzenlendi.',
+        tag: 'duzeltme',
+        text: 'Motorun altında sarkan yan ayaklık kaldırıldı; arka maşa, zincir, arka çamurluk, LED stop ve egzoz hatları yeniden düzenlendi.',
       },
     ],
   },
@@ -80,15 +114,13 @@ export const CHANGELOG_RELEASES: ChangelogRelease[] = [
     highlights: [
       {
         category: 'Kokpit & 1. Şahıs Kamera',
-        text: 'Birinci şahıs kamera açısı kask hizasına indirildi; yüksek çözünürlüklü TFT/analog gösterge paneli, gidon, manetler, fren hidrolik kabı, kontak anahtarı, yansımalı aynalar ve ön cam içi kaplama sorunsuz görünüyor.',
+        tag: 'yeni',
+        text: 'Birinci şahıs kamera açısı kask hizasına indirildi; TFT/analog gösterge paneli, gidon, manetler, kontak anahtarı ve yansımalı aynalar eklendi.',
       },
       {
         category: 'Şasi, Motor & Arka Maşa',
-        text: 'Sele altı boşluklar kapatıldı; motor bloğu, radyatör, kıvrımlı egzoz boruları ve susturucu bağlantıları, alüminyum arka maşa, zincir koruması ve merkezlenmiş arka amortisör eklendi.',
-      },
-      {
-        category: 'Dokunmatik Arayüz',
-        text: 'Yatay telefon ekranlarında alttaki klavye kısayol yazısının pedalların üstüne binme hatası giderildi.',
+        tag: 'iyilestirme',
+        text: 'Sele altı boşluklar kapatıldı; motor bloğu, radyatör, kıvrımlı egzoz boruları ve merkezlenmiş arka amortisör eklendi.',
       },
     ],
   },
@@ -99,23 +131,13 @@ export const CHANGELOG_RELEASES: ChangelogRelease[] = [
     highlights: [
       {
         category: 'Pet Shop & Evler',
-        text: 'Mahalle Pet Shop açıldı ve 3 yeni ev eklendi. Evlerin çatısına kümes kurup güvercin sahiplenebilir, çatıya çıkıp yem vererek para ve XP kazanabilirsin.',
+        tag: 'yeni',
+        text: 'Mahalle Pet Shop açıldı ve 3 yeni ev eklendi. Evlerin çatısına kümes kurup güvercin sahiplenebilir, yem vererek para ve XP kazanabilirsin.',
       },
       {
-        category: 'Motor Modelleri',
-        text: '8 motosikletin tamamındaki eksik veya ters kaporta, çamurluk, ön cam, far ve egzoz parçaları baştan sona tamamlandı.',
-      },
-      {
-        category: 'Tek Teker Fiziği',
-        text: 'Ön kaldırırken arka tekerin yerin dibine girme hatası düzeltildi. Artık gaz + ön kaldırma tuşuna basılı tuttuğun sürece istediğin kadar yüksekte tek teker gidebilirsin.',
-      },
-      {
-        category: 'Kurucu Modu',
-        text: 'Kurucu hesabına özel Kurucu Modu eklendi: Mağaza ve Garajdan dilediğin motosikleti, parçayı ve evi ücretsiz (0 ₺) olarak hemen alabilirsin.',
-      },
-      {
-        category: 'Gerçekçi Zemin & Harita',
-        text: 'Yol kesişimleri, kaldırım taşları, rampa tabanı ve sahil şeridindeki doku titremeleri ile Z-fighting zemin hataları tamamen giderildi.',
+        category: 'Motor Modelleri & Kurucu Modu',
+        tag: 'iyilestirme',
+        text: '8 motosikletin tamamındaki parçalar tamamlandı; tek teker fiziği düzeltildi ve Kurucu Modu (0 ₺) eklendi.',
       },
     ],
   },

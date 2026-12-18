@@ -1,23 +1,32 @@
 {
   "version": "2.4.0",
-  "dateLabel": "Yeni Güncelleme",
-  "title": "Girilebilir Evler, Geniş Teras Çatılar, Süspansiyon & Plaka",
+  "dateLabel": "Güncel Sürüm",
+  "title": "Güncelleme Merkezi, Geniş Çatı Terasları, Girilebilir Evler & Plaka",
+  "summary": "Oyundayken güncelleme geldiğinde oyundan atılmadan kayıtların korunur ve doğrudan detaylı Güncelleme Merkezi açılır.",
   "highlights": [
     {
+      "category": "Kesintisiz Güncelleme Merkezi",
+      "tag": "yeni",
+      "text": "Önceden oyunda olan oyuncular artık güncelleme sırasında ani şekilde oyundan atılmaz; oyun güvenle duraklatılır ve detaylı güncelleme paneline yönlendirilir.",
+      "details": [
+        "Oyundayken yeni sürüm algılandığında ilerlemen otomatik kaydedilir ve Güncelleme Merkezi açılır.",
+        "İstersen tek dokunuşla güncellemeyi yükleyebilir veya Sonra deyip sağ üstteki bildirimden dilediğin an dönebilirsin."
+      ]
+    },
+    {
       "category": "Geniş ve Gerçekçi Çatı Terasları",
-      "text": "Tüm evlerin çatıları konsollu geniş teraslara dönüştürüldü; çatı çıkış odası, ahşap pergolalı çay köşesi, saksılı çiçeklikler, mangal alanı, günısı sistemi ve düzenli güvercin kümesi eklendi."
+      "tag": "yeni",
+      "text": "Tüm evlerin çatıları konsollu geniş teraslara dönüştürüldü; çatı çıkış odası, ahşap pergolalı çay köşesi, çiçeklikler, mangal alanı ve düzenli güvercin kümesi eklendi."
     },
     {
       "category": "Girilebilir Eşyalı Evler",
-      "text": "Artık mahalledeki evlerin kapısından içeri yürüyebilir, koltuklu, TV’li, mutfaklı, halılı ve yataklı iç mekanları gezebilir, köşedeki merdivenle doğrudan çatı terasına çıkabilirsin."
+      "tag": "yeni",
+      "text": "Artık mahalledeki evlerin kapısından içeri yürüyebilir, koltuklu, TV’li, mutfaklı, halılı ve yataklı iç mekanları gezebilir, merdivenden doğrudan çatıya çıkabilirsin."
     },
     {
-      "category": "Ön Süspansiyon & MAHALLE Plakası",
-      "text": "Tüm motosikletlerin ön teleskopik süspansiyonları fren ve hızlanmada net çalışacak şekilde düzeltildi; her motorun arkasına ışıklı MAHALLE plakası eklendi."
-    },
-    {
-      "category": "Tek Teker, Sağ Kontroller & Canlı Sinyaller",
-      "text": "Ön kaldırma butonuna basılı tutunca otomatik gaz verip tek tekere kalkar; yön ve yardımcı tuşlar sağ tarafa düzenli biçimde yerleştirildi ve canlı panelde sinyaller netleştirildi."
+      "category": "Ön Süspansiyon, MAHALLE Plakası & Kontroller",
+      "tag": "duzeltme",
+      "text": "Tüm motorların ön teleskopik süspansiyonu görünür ve aktif çalışır hale getirildi; her motorun arkasına ışıklı MAHALLE plakası eklendi."
     }
   ]
 }

@@ -26,6 +26,7 @@ import { usePWAInstall } from './PWAInstallBanner';
 interface TitleMenuProps {
   saveData: SaveData;
   recoveryNotice: boolean;
+  pendingUpdateVersion?: string | null;
   onStartOrContinue: () => void;
   onNewGame: () => void;
   onOpenGarage: (tab: 'bikes' | 'mod') => void;
@@ -42,6 +43,7 @@ interface TitleMenuProps {
 export const TitleMenu: React.FC<TitleMenuProps> = ({
   saveData,
   recoveryNotice,
+  pendingUpdateVersion = null,
   onStartOrContinue,
   onNewGame,
   onOpenGarage,
@@ -323,6 +325,24 @@ export const TitleMenu: React.FC<TitleMenuProps> = ({
                 </div>
               )}
             </div>
+
+            {pendingUpdateVersion && (
+              <button
+                type="button"
+                onClick={onOpenChangelog}
+                className="flex items-center gap-2 rounded-xl border border-amber-400/55 bg-slate-900/95 px-3.5 py-2 text-left shadow-xl hover:bg-slate-800 transition-colors"
+              >
+                <span className="h-2.5 w-2.5 rounded-full bg-amber-400 animate-pulse shrink-0" />
+                <div>
+                  <div className="text-xs font-extrabold text-amber-300">
+                    Güncelleme Hazır · v{pendingUpdateVersion}
+                  </div>
+                  <div className="text-[10px] text-slate-300">
+                    Detayları gör ve güvenle güncelle
+                  </div>
+                </div>
+              </button>
+            )}
           </div>
         </div>
 
@@ -359,10 +379,20 @@ export const TitleMenu: React.FC<TitleMenuProps> = ({
             <button
               type="button"
               onClick={onOpenChangelog}
-              className="flex h-[58px] w-[64px] flex-col items-center justify-center gap-1 rounded-xl border border-amber-400/25 bg-slate-900/90 text-white shadow-lg hover:bg-slate-800 active:scale-95 transition-all"
+              className={`relative flex h-[58px] w-[64px] flex-col items-center justify-center gap-1 rounded-xl border bg-slate-900/90 text-white shadow-lg hover:bg-slate-800 active:scale-95 transition-all ${
+                pendingUpdateVersion ? 'border-amber-400/70' : 'border-amber-400/25'
+              }`}
             >
+              {pendingUpdateVersion && (
+                <span
+                  aria-hidden="true"
+                  className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-amber-400 animate-pulse"
+                />
+              )}
               <Sparkles className="h-5 w-5 text-amber-300" />
-              <span className="text-[11px] font-semibold text-amber-200 leading-none">Yenilik</span>
+              <span className="text-[11px] font-semibold text-amber-200 leading-none">
+                {pendingUpdateVersion ? 'Güncelle' : 'Yenilik'}
+              </span>
             </button>
 
             <button

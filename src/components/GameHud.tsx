@@ -12,6 +12,7 @@ import {
   Zap,
   Bird,
   Crown,
+  RefreshCw,
 } from 'lucide-react';
 import { DISCOVERY_ZONES, HOUSES } from '../game/config';
 import { GameScreen, HudSnapshot } from '../game/types';
@@ -19,6 +20,8 @@ import { GameScreen, HudSnapshot } from '../game/types';
 interface GameHudProps {
   hud: HudSnapshot;
   founderMode?: boolean;
+  pendingUpdateVersion?: string | null;
+  onOpenUpdateCenter?: () => void;
   onOpenMenu: (screen: GameScreen) => void;
   onCancelMission: () => void;
   onAcceptDynamicEvent: (missionId: string) => void;
@@ -88,6 +91,8 @@ function clampToRadarEdge(wx: number, wz: number, px: number, pz: number, inset 
 export const GameHud: React.FC<GameHudProps> = ({
   hud,
   founderMode = false,
+  pendingUpdateVersion = null,
+  onOpenUpdateCenter,
   onOpenMenu,
   onCancelMission,
   onAcceptDynamicEvent,
@@ -355,6 +360,18 @@ export const GameHud: React.FC<GameHudProps> = ({
 
         {/* Top-Right: Responsive Quick Menu Strip */}
         <div className="pointer-events-auto grid grid-cols-4 sm:flex items-center gap-1 sm:gap-1.5 shrink-0">
+          {pendingUpdateVersion && onOpenUpdateCenter && (
+            <button
+              type="button"
+              onClick={onOpenUpdateCenter}
+              title={`Güncelleme Hazır (v${pendingUpdateVersion})`}
+              aria-label="Güncelleme Merkezi"
+              className="flex h-9 w-9 sm:h-10 sm:w-auto items-center justify-center gap-1.5 rounded-xl border border-amber-400/60 bg-amber-500/20 sm:px-2.5 text-xs font-bold text-amber-200 hover:bg-amber-500/30 whitespace-nowrap"
+            >
+              <RefreshCw className="h-4 w-4 text-amber-300" />
+              <span className="hidden md:inline">v{pendingUpdateVersion}</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => onOpenMenu('progression')}

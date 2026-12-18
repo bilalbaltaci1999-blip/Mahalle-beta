@@ -98,8 +98,24 @@ export default function App() {
   const [modalOrigin, setModalOrigin] = useState<'title' | 'playing'>('playing');
   const [garageInitialTab, setGarageInitialTab] = useState<'bikes' | 'mod'>('bikes');
   const [progressionInitialTab, setProgressionInitialTab] = useState<'daily' | 'profile' | 'themes'>('daily');
-  const { changelogOpen, pendingUpdate, openChangelog, dismissChangelog, applyPendingUpdate } =
-    useChangelogModal();
+  const {
+    changelogOpen,
+    pendingUpdate,
+    previousVersion,
+    justUpdated,
+    isCheckingUpdate,
+    lastCheckResult,
+    lastCheckedAt,
+    openChangelog,
+    dismissChangelog,
+    applyPendingUpdate,
+    checkForUpdatesNow,
+  } = useChangelogModal({
+    onBeforeAutoRouteUpdate: () => {
+      const latest = engineRef.current?.getSaveData() ?? saveDataRef.current;
+      writeSaveData(latest);
+    },
+  });
 
   const applySaveFromEngine = (nextSave: SaveData) => {
     saveDataRef.current = nextSave;
@@ -146,9 +162,9 @@ export default function App() {
     engineRef.current?.setScreen(pauseForUpdate ? 'paused' : screen);
   }, [screen, changelogOpen, showSplash]);
 
-  // Enter / Space starts game from Title Screen (after opening splash)
+  // Enter / Space starts game from Title Screen (after opening splash and update panel)
   useEffect(() => {
-    if (screen !== 'title' || showSplash) return;
+    if (screen !== 'title' || showSplash || changelogOpen) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.code === 'Enter' || e.code === 'Space') {
         e.preventDefault();
@@ -159,7 +175,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [screen, showSplash]);
+  }, [screen, showSplash, changelogOpen]);
 
   const getLatestSave = (): SaveData => engineRef.current?.getSaveData() ?? saveDataRef.current;
 
@@ -559,6 +575,7 @@ export default function App() {
         <TitleMenu
           saveData={saveData}
           recoveryNotice={recoveryNotice}
+          pendingUpdateVersion={pendingUpdate?.version ?? null}
           onStartOrContinue={handleStartGame}
           onNewGame={handleNewGame}
           onOpenGarage={(tab) => openModalFrom('title', 'garage', { garageTab: tab })}
@@ -581,6 +598,8 @@ export default function App() {
           <GameHud
             hud={hud}
             founderMode={saveData.founderMode}
+            pendingUpdateVersion={pendingUpdate?.version ?? null}
+            onOpenUpdateCenter={openChangelog}
             onOpenMenu={(next) => openModalFrom('playing', next)}
             onCancelMission={() => engineRef.current?.cancelMission()}
             onAcceptDynamicEvent={(missionId) => engineRef.current?.startMission(missionId)}
@@ -656,6 +675,22 @@ export default function App() {
                 className="w-full min-h-[42px] rounded-xl border border-white/10 bg-slate-900 font-semibold text-slate-100 text-sm hover:bg-slate-800"
               >
                 Ayarlar
+              </button>
+              <button
+                type="button"
+                onClick={openChangelog}
+                className={`w-full min-h-[42px] flex items-center justify-center gap-2 rounded-xl border font-semibold text-sm ${
+                  pendingUpdate
+                    ? 'border-amber-400/50 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25'
+                    : 'border-white/10 bg-slate-900 text-slate-100 hover:bg-slate-800'
+                }`}
+              >
+                <span>Güncelleme Merkezi</span>
+                {pendingUpdate && (
+                  <span className="rounded bg-amber-400 px-1.5 py-0.5 text-[10px] font-extrabold text-slate-950">
+                    v{pendingUpdate.version}
+                  </span>
+                )}
               </button>
               <button
                 type="button"
@@ -762,6 +797,8 @@ export default function App() {
         <SettingsModal
           settings={saveData.settings}
           founderMode={saveData.founderMode}
+          pendingUpdateVersion={pendingUpdate?.version ?? null}
+          onOpenUpdateCenter={openChangelog}
           onToggleFounderMode={handleToggleFounderMode}
           onClose={() => setScreen(modalOrigin)}
           onChange={handleSettingsChange}
@@ -773,6 +810,13 @@ export default function App() {
         <ChangelogModal
           open={changelogOpen}
           pendingUpdate={pendingUpdate}
+          previousVersion={previousVersion}
+          justUpdated={justUpdated}
+          inActiveRun={screen === 'playing'}
+          isCheckingUpdate={isCheckingUpdate}
+          lastCheckResult={lastCheckResult}
+          lastCheckedAt={lastCheckedAt}
+          onCheckUpdates={() => void checkForUpdatesNow()}
           onApplyUpdate={applyPendingUpdate}
           onClose={dismissChangelog}
         />
