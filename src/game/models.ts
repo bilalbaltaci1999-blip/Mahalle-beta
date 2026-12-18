@@ -358,16 +358,19 @@ interface LiveDashboardController {
 }
 
 function createLiveDashboard(
-  style: 'analog_retro' | 'analog_sport' | 'tft' = 'tft',
+  style: 'analog_retro' | 'analog_speedo' | 'analog_tacho' | 'tft' = 'tft',
   accentHex = '#38bdf8'
 ): LiveDashboardController {
+  const isRound = style !== 'tft';
   const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 128;
+  canvas.width = isRound ? 256 : 384;
+  canvas.height = isRound ? 256 : 192;
   const ctx = canvas.getContext('2d');
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 2;
+  tex.anisotropy = 4;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
 
   let lastKey = '';
   let lastRedrawMs = 0;
@@ -383,93 +386,245 @@ function createLiveDashboard(
   ) => {
     if (!ctx) return;
     ctx.save();
-    ctx.scale(0.5, 0.5);
+    const scale = isRound ? 0.5 : 0.75; // 512x512 logical for round pods, 512x256 logical for TFT
+    ctx.scale(scale, scale);
     const clampedRpm = THREE.MathUtils.clamp(rpmRatio, 0.06, 1.0);
     const clampedFuel = THREE.MathUtils.clamp(fuelPct, 0, 100);
+    const clampedSpeed = Math.min(299, Math.max(0, Math.round(speedKmh)));
+    const isNeutral = speedKmh < 2;
 
-    if (style === 'analog_retro' || style === 'analog_sport') {
-      ctx.fillStyle = '#090e18';
-      ctx.fillRect(0, 0, 512, 256);
+    if (style === 'analog_retro') {
+      // Square 512x512 high-contrast classic retro speedometer for Mondial ZNU / Kuba Blueberry
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(0, 0, 512, 512);
 
       const cx = 256;
-      const cy = 132;
-      const r = 108;
-      ctx.fillStyle = style === 'analog_retro' ? '#fefce8' : '#0f172a';
+      const cy = 256;
+      const r = 228;
+
+      ctx.fillStyle = '#fefce8';
       ctx.beginPath();
       ctx.arc(cx, cy, r, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.strokeStyle = style === 'analog_retro' ? '#94a3b8' : accentHex;
-      ctx.lineWidth = 7;
+      ctx.strokeStyle = '#64748b';
+      ctx.lineWidth = 14;
       ctx.beginPath();
-      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.arc(cx, cy, r - 6, 0, Math.PI * 2);
       ctx.stroke();
 
-      for (let i = 0; i <= 12; i++) {
-        const a = Math.PI * 0.76 + (i / 12) * Math.PI * 1.48;
-        const innerR = i % 2 === 0 ? r - 22 : r - 12;
-        ctx.strokeStyle = i >= 10 ? '#ef4444' : style === 'analog_retro' ? '#1e293b' : '#e2e8f0';
-        ctx.lineWidth = i % 2 === 0 ? 5 : 2.5;
+      // Speed ticks 0..100 km/h across 252 deg sweep
+      for (let i = 0; i <= 10; i++) {
+        const a = Math.PI * 0.8 + (i / 10) * Math.PI * 1.4;
+        const innerR = i % 2 === 0 ? r - 44 : r - 28;
+        ctx.strokeStyle = i >= 8 ? '#dc2626' : '#0f172a';
+        ctx.lineWidth = i % 2 === 0 ? 9 : 4;
         ctx.beginPath();
         ctx.moveTo(cx + Math.cos(a) * innerR, cy + Math.sin(a) * innerR);
-        ctx.lineTo(cx + Math.cos(a) * (r - 6), cy + Math.sin(a) * (r - 6));
+        ctx.lineTo(cx + Math.cos(a) * (r - 14), cy + Math.sin(a) * (r - 14));
+        ctx.stroke();
+
+        if (i % 2 === 0) {
+          const nr = r - 72;
+          ctx.fillStyle = i >= 8 ? '#dc2626' : '#0f172a';
+          ctx.font = 'bold 28px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(String(i * 10), cx + Math.cos(a) * nr, cy + Math.sin(a) * nr);
+        }
+      }
+
+      // Digital Speed / Odometer window
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(cx - 84, cy + 56, 168, 56);
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(cx - 84, cy + 56, 168, 56);
+      ctx.fillStyle = '#4ade80';
+      ctx.font = 'bold 34px monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillText(String(clampedSpeed).padStart(3, '0'), cx - 22, cy + 95);
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = 'bold 17px sans-serif';
+      ctx.fillText('KM/SA', cx + 42, cy + 92);
+
+      // Indicators inside upper face
+      ctx.fillStyle = leftSignalLit ? '#22c55e' : '#bbf7d0';
+      ctx.beginPath();
+      ctx.moveTo(cx - 108, cy - 36);
+      ctx.lineTo(cx - 76, cy - 54);
+      ctx.lineTo(cx - 76, cy - 18);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = rightSignalLit ? '#22c55e' : '#bbf7d0';
+      ctx.beginPath();
+      ctx.moveTo(cx + 108, cy - 36);
+      ctx.lineTo(cx + 76, cy - 54);
+      ctx.lineTo(cx + 76, cy - 18);
+      ctx.closePath();
+      ctx.fill();
+
+      // Headlight jewel
+      ctx.fillStyle = headlightOn ? '#0284c7' : '#cbd5e1';
+      ctx.beginPath();
+      ctx.arc(cx, cy - 66, 16, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Fuel bar at bottom
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(cx - 64, cy + 132, 128, 22);
+      ctx.fillStyle = clampedFuel < 20 ? '#ef4444' : clampedFuel < 40 ? '#f59e0b' : '#22c55e';
+      ctx.fillRect(cx - 60, cy + 136, Math.round(120 * (clampedFuel / 100)), 14);
+
+      // Sweeping needle
+      const dialFrac = THREE.MathUtils.clamp(Math.max(speedKmh / 100, clampedRpm * 0.16), 0.01, 1.0);
+      const needleAngle = Math.PI * 0.8 + dialFrac * Math.PI * 1.4;
+      ctx.strokeStyle = '#dc2626';
+      ctx.lineWidth = 10;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(cx - Math.cos(needleAngle) * 26, cy - Math.sin(needleAngle) * 26);
+      ctx.lineTo(cx + Math.cos(needleAngle) * (r - 36), cy + Math.sin(needleAngle) * (r - 36));
+      ctx.stroke();
+
+      ctx.fillStyle = '#1e293b';
+      ctx.beginPath();
+      ctx.arc(cx, cy, 24, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (style === 'analog_speedo' || style === 'analog_tacho') {
+      // Square 512x512 twin-pod analog gauges for YBR 125
+      ctx.fillStyle = '#090e18';
+      ctx.fillRect(0, 0, 512, 512);
+
+      const cx = 256;
+      const cy = 256;
+      const r = 228;
+
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = accentHex;
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r - 6, 0, Math.PI * 2);
+      ctx.stroke();
+
+      const steps = style === 'analog_tacho' ? 12 : 14;
+      for (let i = 0; i <= steps; i++) {
+        const a = Math.PI * 0.78 + (i / steps) * Math.PI * 1.44;
+        const innerR = i % 2 === 0 ? r - 44 : r - 26;
+        const isRed = style === 'analog_tacho' ? i >= 9 : i >= 12;
+        ctx.strokeStyle = isRed ? '#ef4444' : '#e2e8f0';
+        ctx.lineWidth = i % 2 === 0 ? 8 : 3.5;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a) * innerR, cy + Math.sin(a) * innerR);
+        ctx.lineTo(cx + Math.cos(a) * (r - 14), cy + Math.sin(a) * (r - 14));
+        ctx.stroke();
+
+        if (i % 2 === 0) {
+          const nr = r - 72;
+          ctx.fillStyle = isRed ? '#f87171' : '#f1f5f9';
+          ctx.font = 'bold 26px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          const label = style === 'analog_tacho' ? String(i) : String(i * 10);
+          ctx.fillText(label, cx + Math.cos(a) * nr, cy + Math.sin(a) * nr);
+        }
+      }
+
+      if (style === 'analog_speedo') {
+        // Digital speed readout + blinkers + headlight
+        ctx.fillStyle = '#020617';
+        ctx.fillRect(cx - 82, cy + 56, 164, 56);
+        ctx.strokeStyle = '#334155';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(cx - 82, cy + 56, 164, 56);
+        ctx.fillStyle = '#38bdf8';
+        ctx.font = 'bold 38px monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText(String(clampedSpeed).padStart(3, '0'), cx - 18, cy + 98);
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = 'bold 16px sans-serif';
+        ctx.fillText('KM', cx + 48, cy + 96);
+
+        ctx.fillStyle = leftSignalLit ? '#22c55e' : '#14532d';
+        ctx.beginPath();
+        ctx.moveTo(cx - 98, cy - 38);
+        ctx.lineTo(cx - 66, cy - 56);
+        ctx.lineTo(cx - 66, cy - 20);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = rightSignalLit ? '#22c55e' : '#14532d';
+        ctx.beginPath();
+        ctx.moveTo(cx + 98, cy - 38);
+        ctx.lineTo(cx + 66, cy - 56);
+        ctx.lineTo(cx + 66, cy - 20);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = headlightOn ? '#38bdf8' : '#1e293b';
+        ctx.beginPath();
+        ctx.arc(cx, cy - 64, 15, 0, Math.PI * 2);
+        ctx.fill();
+
+        const spdFrac = THREE.MathUtils.clamp(speedKmh / 140, 0.01, 1.0);
+        const needleAngle = Math.PI * 0.78 + spdFrac * Math.PI * 1.44;
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 10;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(cx - Math.cos(needleAngle) * 24, cy - Math.sin(needleAngle) * 24);
+        ctx.lineTo(cx + Math.cos(needleAngle) * (r - 36), cy + Math.sin(needleAngle) * (r - 36));
+        ctx.stroke();
+      } else {
+        // Right pod: Tachometer + Gear indicator + Fuel bar
+        ctx.fillStyle = '#020617';
+        ctx.fillRect(cx - 62, cy + 48, 124, 62);
+        ctx.strokeStyle = isNeutral ? '#22c55e' : accentHex;
+        ctx.lineWidth = 3;
+        ctx.strokeRect(cx - 62, cy + 48, 124, 62);
+        ctx.fillStyle = isNeutral ? '#4ade80' : '#fbbf24';
+        ctx.font = 'bold 42px monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText(isNeutral ? 'N' : String(Math.max(1, Math.min(6, gear))), cx - 18, cy + 93);
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = 'bold 16px sans-serif';
+        ctx.fillText('VİT', cx + 30, cy + 90);
+
+        // Fuel bar
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(cx - 62, cy + 126, 124, 22);
+        ctx.fillStyle = clampedFuel < 20 ? '#ef4444' : clampedFuel < 40 ? '#f59e0b' : '#22c55e';
+        ctx.fillRect(cx - 58, cy + 130, Math.round(116 * (clampedFuel / 100)), 14);
+
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = 'bold 20px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('x1000 RPM', cx, cy - 58);
+
+        const needleAngle = Math.PI * 0.78 + clampedRpm * Math.PI * 1.44;
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 10;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(cx - Math.cos(needleAngle) * 24, cy - Math.sin(needleAngle) * 24);
+        ctx.lineTo(cx + Math.cos(needleAngle) * (r - 36), cy + Math.sin(needleAngle) * (r - 36));
         ctx.stroke();
       }
 
-      // Live Digital Speed & Gear readout inside analog dial
-      ctx.fillStyle = '#1e293b';
-      ctx.fillRect(cx - 56, cy + 28, 112, 34);
-      ctx.fillStyle = '#34d399';
-      ctx.font = 'bold 24px monospace';
-      ctx.textAlign = 'center';
-      ctx.fillText(`${String(Math.min(299, Math.max(0, Math.round(speedKmh)))).padStart(3, '0')}`, cx - 12, cy + 53);
-      ctx.fillStyle = '#fbbf24';
-      ctx.font = 'bold 18px monospace';
-      ctx.fillText(speedKmh < 2 ? 'N' : `${Math.max(1, gear)}`, cx + 38, cy + 52);
-
-      // Sweeping live needle (blend speed + rpm feel)
-      const dialFraction = THREE.MathUtils.clamp(Math.max(speedKmh / 140, clampedRpm * 0.75), 0.02, 1.0);
-      const needleAngle = Math.PI * 0.76 + dialFraction * Math.PI * 1.48;
-      ctx.strokeStyle = '#ef4444';
-      ctx.lineWidth = 6;
-      ctx.beginPath();
-      ctx.moveTo(cx, cy);
-      ctx.lineTo(cx + Math.cos(needleAngle) * (r - 18), cy + Math.sin(needleAngle) * (r - 18));
-      ctx.stroke();
-
       ctx.fillStyle = '#334155';
       ctx.beginPath();
-      ctx.arc(cx, cy, 13, 0, Math.PI * 2);
+      ctx.arc(cx, cy, 24, 0, Math.PI * 2);
       ctx.fill();
-
-      // Blinking turn signals + High beam + Fuel warning LEDs
-      ctx.fillStyle = leftSignalLit ? '#22c55e' : '#14532d';
-      ctx.beginPath();
-      ctx.moveTo(42, 70);
-      ctx.lineTo(74, 50);
-      ctx.lineTo(74, 90);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.fillStyle = rightSignalLit ? '#22c55e' : '#14532d';
-      ctx.beginPath();
-      ctx.moveTo(470, 70);
-      ctx.lineTo(438, 50);
-      ctx.lineTo(438, 90);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.fillStyle = headlightOn ? '#38bdf8' : '#1e293b';
-      ctx.beginPath();
-      ctx.arc(452, 192, 14, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = clampedFuel < 20 ? '#ef4444' : '#f59e0b';
-      ctx.fillRect(36, 174, 52, 14);
-      ctx.fillStyle = '#22c55e';
-      ctx.fillRect(38, 176, Math.round(48 * (clampedFuel / 100)), 10);
     } else {
-      // Full-color High-Contrast Live TFT Cockpit Cluster
+      // Full-color High-Contrast Live TFT Cockpit Cluster (512x256 logical -> 384x192 crisp canvas)
       ctx.fillStyle = '#040812';
       ctx.fillRect(0, 0, 512, 256);
 
@@ -539,14 +694,13 @@ function createLiveDashboard(
       ctx.fillStyle = '#f8fafc';
       ctx.font = 'bold 88px monospace';
       ctx.textAlign = 'center';
-      ctx.fillText(String(Math.min(299, Math.max(0, Math.round(speedKmh)))).padStart(3, '0'), 221, 168);
+      ctx.fillText(String(clampedSpeed).padStart(3, '0'), 221, 168);
 
       ctx.fillStyle = '#94a3b8';
       ctx.font = 'bold 20px sans-serif';
       ctx.fillText('KM/SA', 221, 206);
 
       // Right Live Gear Indicator Box
-      const isNeutral = speedKmh < 2;
       ctx.fillStyle = isNeutral ? '#052e16' : '#0f172a';
       ctx.fillRect(364, 76, 118, 102);
       ctx.strokeStyle = isNeutral ? '#22c55e' : accentHex;
@@ -1575,57 +1729,63 @@ export function buildCharacterModel(
       // Head counter-tilts upright and turns slightly into corners
       head.rotation.set(-torsoLean * 0.72 + wheelieCounter * 0.5, -leanRad * 0.35, -leanRad * 0.2);
 
-      // Natural stop-at-light left foot dab when stationary (speedFactor ~ 0)
+      // Natural stop-at-light LEFT foot (+X, away from exhaust) dab while RIGHT foot (-X) stays on peg/floor
       const stopFactor = 1 - Math.min(1, Math.max(0, speedFactor) * 6.5);
 
       // Ergonomic leg straddle + ankle placement aligned directly onto pegs / floorboards
       if (isScooter) {
         const footSpread = rideStyle === 'retro_scooter' ? 0.115 : 0.142;
+        const stopBendHip = rideStyle === 'retro_scooter' ? -0.7 : -0.64;
+        const stopBendKnee = rideStyle === 'retro_scooter' ? 1.04 : 0.92;
         leftLegRig.hip.position.set(-footSpread, 0.87, 0.03);
         rightLegRig.hip.position.set(footSpread, 0.87, 0.03);
-        leftLegRig.hip.rotation.set(-1.28 + stopFactor * 0.42, 0.08 + stopFactor * 0.14, -0.05 - stopFactor * 0.18);
-        rightLegRig.hip.rotation.set(-1.28, -0.08, 0.05);
-        leftLegRig.knee.rotation.set(1.34 - stopFactor * 0.65, 0, 0);
-        rightLegRig.knee.rotation.set(1.34, 0, 0);
-        leftLegRig.footGroup.rotation.x = -0.04 + stopFactor * 0.12;
-        rightLegRig.footGroup.rotation.x = -0.04;
+        leftLegRig.hip.rotation.set(-1.26, 0.08, -0.05);
+        rightLegRig.hip.rotation.set(
+          THREE.MathUtils.lerp(-1.26, stopBendHip, stopFactor),
+          -0.08 - stopFactor * 0.14,
+          0.05 + stopFactor * 0.16
+        );
+        leftLegRig.knee.rotation.set(1.32, 0, 0);
+        rightLegRig.knee.rotation.set(THREE.MathUtils.lerp(1.32, stopBendKnee, stopFactor), 0, 0);
+        leftLegRig.footGroup.rotation.x = -0.04;
+        rightLegRig.footGroup.rotation.x = -0.04 - stopFactor * 0.12;
       } else if (rideStyle === 'cruiser') {
         leftLegRig.hip.position.set(-0.16, 0.87, 0.02);
         rightLegRig.hip.position.set(0.16, 0.87, 0.02);
-        leftLegRig.hip.rotation.set(-1.24 + stopFactor * 0.38, 0.24, -0.14 - stopFactor * 0.18);
-        rightLegRig.hip.rotation.set(-1.24, -0.24, 0.14);
-        leftLegRig.knee.rotation.set(1.0 - stopFactor * 0.48, 0, 0);
-        rightLegRig.knee.rotation.set(1.0, 0, 0);
+        leftLegRig.hip.rotation.set(-1.24, 0.24, -0.14);
+        rightLegRig.hip.rotation.set(-1.24 + stopFactor * 0.56, -0.24, 0.14 + stopFactor * 0.16);
+        leftLegRig.knee.rotation.set(1.0, 0, 0);
+        rightLegRig.knee.rotation.set(1.0 - stopFactor * 0.24, 0, 0);
         leftLegRig.footGroup.rotation.x = 0.22;
-        rightLegRig.footGroup.rotation.x = 0.22;
+        rightLegRig.footGroup.rotation.x = 0.22 - stopFactor * 0.2;
       } else if (isSport) {
         leftLegRig.hip.position.set(-0.148, 0.87, 0.015);
         rightLegRig.hip.position.set(0.148, 0.87, 0.015);
-        leftLegRig.hip.rotation.set(-1.08 + stopFactor * 0.42, 0.22, -0.15 - stopFactor * 0.18);
-        rightLegRig.hip.rotation.set(-1.08, -0.22, 0.15);
-        leftLegRig.knee.rotation.set(1.48 - stopFactor * 0.78, 0, 0);
-        rightLegRig.knee.rotation.set(1.48, 0, 0);
-        leftLegRig.footGroup.rotation.x = -0.24 + stopFactor * 0.24;
-        rightLegRig.footGroup.rotation.x = -0.24;
+        leftLegRig.hip.rotation.set(-1.08, 0.22, -0.15);
+        rightLegRig.hip.rotation.set(-1.08 + stopFactor * 0.52, -0.22 - stopFactor * 0.1, 0.15 + stopFactor * 0.17);
+        leftLegRig.knee.rotation.set(1.48, 0, 0);
+        rightLegRig.knee.rotation.set(1.48 - stopFactor * 0.72, 0, 0);
+        leftLegRig.footGroup.rotation.x = -0.24;
+        rightLegRig.footGroup.rotation.x = -0.24 + stopFactor * 0.12;
       } else if (isNaked) {
         leftLegRig.hip.position.set(-0.148, 0.87, 0.018);
         rightLegRig.hip.position.set(0.148, 0.87, 0.018);
-        leftLegRig.hip.rotation.set(-1.04 + stopFactor * 0.4, 0.2, -0.13 - stopFactor * 0.18);
-        rightLegRig.hip.rotation.set(-1.04, -0.2, 0.13);
-        leftLegRig.knee.rotation.set(1.38 - stopFactor * 0.7, 0, 0);
-        rightLegRig.knee.rotation.set(1.38, 0, 0);
-        leftLegRig.footGroup.rotation.x = -0.2 + stopFactor * 0.18;
-        rightLegRig.footGroup.rotation.x = -0.2;
+        leftLegRig.hip.rotation.set(-1.04, 0.2, -0.13);
+        rightLegRig.hip.rotation.set(-1.04 + stopFactor * 0.48, -0.2 - stopFactor * 0.1, 0.13 + stopFactor * 0.17);
+        leftLegRig.knee.rotation.set(1.38, 0, 0);
+        rightLegRig.knee.rotation.set(1.38 - stopFactor * 0.62, 0, 0);
+        leftLegRig.footGroup.rotation.x = -0.2;
+        rightLegRig.footGroup.rotation.x = -0.2 + stopFactor * 0.08;
       } else {
         // Commuter / YBR 125 upright seated stance
         leftLegRig.hip.position.set(-0.142, 0.87, 0.015);
         rightLegRig.hip.position.set(0.142, 0.87, 0.015);
-        leftLegRig.hip.rotation.set(-1.02 + stopFactor * 0.38, 0.18, -0.12 - stopFactor * 0.18);
-        rightLegRig.hip.rotation.set(-1.02, -0.18, 0.12);
-        leftLegRig.knee.rotation.set(1.32 - stopFactor * 0.66, 0, 0);
-        rightLegRig.knee.rotation.set(1.32, 0, 0);
-        leftLegRig.footGroup.rotation.x = -0.16 + stopFactor * 0.14;
-        rightLegRig.footGroup.rotation.x = -0.16;
+        leftLegRig.hip.rotation.set(-1.02, 0.18, -0.12);
+        rightLegRig.hip.rotation.set(-1.02 + stopFactor * 0.46, -0.18 - stopFactor * 0.1, 0.12 + stopFactor * 0.16);
+        leftLegRig.knee.rotation.set(1.32, 0, 0);
+        rightLegRig.knee.rotation.set(1.32 - stopFactor * 0.56, 0, 0);
+        leftLegRig.footGroup.rotation.x = -0.16;
+        rightLegRig.footGroup.rotation.x = -0.16 + stopFactor * 0.06;
       }
 
       // Baseline arm pose (immediately refined to exact grip coordinates by aimArmsToGrips)
@@ -2703,16 +2863,16 @@ export function buildMotorcycleModel(
   }
 
   // Handlebars, Grips, Controls, Reservoir Cup & Cockpit
-  const barHeight = isSport ? 0.088 : isDuke ? 0.15 : isAnyScooter ? 0.155 : 0.16;
+  const barHeight = isSport ? 0.116 : isDuke ? 0.15 : isAnyScooter ? 0.155 : 0.16;
   const barWidth = isSport ? 0.56 : isDuke ? 0.72 : isSmallScooter ? 0.58 : 0.64;
-  const barZ = isSport ? -0.05 : isMaxiScooter ? -0.07 : isDuke || isYbr ? -0.055 : -0.035;
+  const barZ = isSport ? -0.055 : isMaxiScooter ? -0.07 : isDuke || isYbr ? -0.055 : -0.035;
 
   const gripSockets: Array<{ socket: THREE.Group; side: -1 | 1 }> = [];
   let leftGripAnchor = new THREE.Object3D();
   let rightGripAnchor = new THREE.Object3D();
 
   if (isSport) {
-    // Fork-clamped forged billet clip-on collars + swept clip-on bars aligned seamlessly into grip sockets
+    // Fork-clamped forged billet clip-on collars + swept clip-on bars clearing nose fairing & tank at full lock
     ([-1, 1] as const).forEach((side) => {
       const collarPos = new THREE.Vector3(side * forkHalfSpread, barHeight + 0.014, -0.01);
       const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.031, 0.031, 0.028, 12), matteBlackMat);
@@ -2720,9 +2880,9 @@ export function buildMotorcycleModel(
       forkGroup.add(collar);
 
       const socket = new THREE.Group();
-      socket.position.set(side * 0.25, barHeight + 0.002, barZ - 0.02);
+      socket.position.set(side * 0.242, barHeight + 0.002, barZ - 0.024);
       socket.rotation.order = 'YXZ';
-      socket.rotation.set(0, -side * 0.18, -side * 0.08);
+      socket.rotation.set(0, -side * 0.16, -side * 0.08);
       forkGroup.add(socket);
       gripSockets.push({ socket, side });
 
@@ -2976,59 +3136,104 @@ export function buildMotorcycleModel(
     gripWrists.push({ pivot: wristPivot, fingerJoints, side });
   }
 
-  // Front Brake Master Cylinder Fluid Reservoir Cup (screen right handlebar: -X)
+  // Front Brake Master Cylinder Fluid Reservoir Cup + Mounting Stay (rider RIGHT: -X)
+  const resStayFrom = isSport
+    ? new THREE.Vector3(-0.165, barHeight + 0.014, barZ - 0.012)
+    : new THREE.Vector3(-barWidth * 0.3, barHeight + 0.028, barZ);
+  const resPos = isSport
+    ? new THREE.Vector3(-0.15, barHeight + 0.048, barZ + 0.004)
+    : new THREE.Vector3(-barWidth * 0.265, barHeight + 0.058, barZ + 0.014);
+  const resStayVec = new THREE.Vector3().subVectors(resPos, resStayFrom);
+  const resStay = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.0045, 0.0045, resStayVec.length(), 6),
+    matteBlackMat
+  );
+  resStay.position.copy(resStayFrom).addScaledVector(resStayVec, 0.5);
+  resStay.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), resStayVec.clone().normalize());
+  forkGroup.add(resStay);
+
   const reservoirCup = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.017, 0.015, 0.032, 12),
+    new THREE.CylinderGeometry(0.016, 0.014, 0.03, 12),
     new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.35, transparent: true, opacity: 0.88 })
   );
-  reservoirCup.position.set(-barWidth * 0.25, barHeight + 0.055, barZ + 0.018);
+  reservoirCup.position.copy(resPos);
   forkGroup.add(reservoirCup);
-  const reservoirCap = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.008, 12), matteBlackMat);
-  reservoirCap.position.set(-barWidth * 0.25, barHeight + 0.073, barZ + 0.018);
+  const reservoirCap = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.017, 0.008, 12), matteBlackMat);
+  reservoirCap.position.set(resPos.x, resPos.y + 0.017, resPos.z);
   forkGroup.add(reservoirCap);
 
-  // Model-Appropriate Live Animated High-DPI Instrument Cluster
-  const dashStyle = isSmallScooter ? 'analog_retro' : isYbr ? 'analog_sport' : 'tft';
-  const dashAccentHex = isDuke ? '#f97316' : isBmw ? '#38bdf8' : '#22d3ee';
-  const liveDash = createLiveDashboard(dashStyle, dashAccentHex);
-  const dashMat = new THREE.MeshStandardMaterial({
-    map: liveDash.tex,
-    emissive: 0xffffff,
-    emissiveMap: liveDash.tex,
-    emissiveIntensity: 0.95,
-    roughness: 0.14,
-  });
+  // Model-Appropriate Live Animated High-DPI Instrument Cluster (never mirrored, never occluded)
+  const dashAccentHex = isDuke ? '#f97316' : isBmw ? '#38bdf8' : isYbr ? '#38bdf8' : '#22d3ee';
+  const liveDash = createLiveDashboard(
+    isSmallScooter ? 'analog_retro' : isYbr ? 'analog_speedo' : 'tft',
+    dashAccentHex
+  );
+  const liveDashRight = isYbr ? createLiveDashboard('analog_tacho', dashAccentHex) : null;
+
+  const makeDashMat = (tex: THREE.CanvasTexture) =>
+    new THREE.MeshStandardMaterial({
+      map: tex,
+      emissive: 0xffffff,
+      emissiveMap: tex,
+      emissiveIntensity: 0.95,
+      roughness: 0.14,
+    });
+  const dashMat = makeDashMat(liveDash.tex);
+  const dashMatRight = liveDashRight ? makeDashMat(liveDashRight.tex) : dashMat;
+
+  // Exact right-handed basis for CircleGeometry dial faces on upward +Y cylinder caps facing rider at -Z
+  const roundDialQuat = new THREE.Quaternion().setFromRotationMatrix(
+    new THREE.Matrix4().makeBasis(
+      new THREE.Vector3(-1, 0, 0),
+      new THREE.Vector3(0, 0, 1),
+      new THREE.Vector3(0, 1, 0)
+    )
+  );
 
   if (isSmallScooter) {
-    const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.048, 0.042, 18), chromeMat);
-    pod.position.set(0, barHeight + 0.058, barZ + 0.068);
-    pod.rotation.x = -0.52;
+    const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.048, 0.042, 22), chromeMat);
+    pod.position.set(0, barHeight + (isBlueberry ? 0.078 : 0.068), barZ + 0.056);
+    pod.rotation.x = -0.56;
     forkGroup.add(pod);
-    const dial = new THREE.Mesh(new THREE.CircleGeometry(0.048, 18), dashMat);
-    dial.rotation.x = -Math.PI / 2;
-    dial.position.set(0, 0.022, 0);
+    const bezelRing = new THREE.Mesh(new THREE.RingGeometry(0.046, 0.054, 22), matteBlackMat);
+    bezelRing.quaternion.copy(roundDialQuat);
+    bezelRing.position.set(0, 0.022, 0);
+    pod.add(bezelRing);
+    const dial = new THREE.Mesh(new THREE.CircleGeometry(0.047, 22), dashMat);
+    dial.quaternion.copy(roundDialQuat);
+    dial.position.set(0, 0.0235, 0);
+    dial.renderOrder = 1;
     pod.add(dial);
   } else if (isYbr) {
-    [-0.058, 0.058].forEach((gx) => {
-      const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.04, 0.048, 18), chromeMat);
-      pod.position.set(gx, barHeight + 0.058, barZ + 0.082);
+    // Left pod (+X): Speedometer | Right pod (-X): Analog Tachometer
+    ([0.058, -0.058] as const).forEach((gx, idx) => {
+      const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.04, 0.048, 22), chromeMat);
+      pod.position.set(gx, barHeight + 0.064, barZ + 0.078);
       pod.rotation.x = -0.56;
       forkGroup.add(pod);
-      const dial = new THREE.Mesh(new THREE.CircleGeometry(0.04, 18), dashMat);
-      dial.rotation.x = -Math.PI / 2;
-      dial.position.set(0, 0.025, 0);
+      const bezelRing = new THREE.Mesh(new THREE.RingGeometry(0.039, 0.045, 22), matteBlackMat);
+      bezelRing.quaternion.copy(roundDialQuat);
+      bezelRing.position.set(0, 0.025, 0);
+      pod.add(bezelRing);
+      const dial = new THREE.Mesh(new THREE.CircleGeometry(0.04, 22), idx === 0 ? dashMat : dashMatRight);
+      dial.quaternion.copy(roundDialQuat);
+      dial.position.set(0, 0.0265, 0);
+      dial.renderOrder = 1;
       pod.add(dial);
     });
   } else {
     const dashW = isBmw || isDuke ? 0.192 : 0.168;
     const dashBody = new THREE.Mesh(new THREE.BoxGeometry(dashW, 0.098, 0.028), matteBlackMat);
-    dashBody.position.set(0, barHeight + 0.066, barZ + 0.084);
-    dashBody.rotation.x = -0.44;
+    const dashY = isMaxiScooter ? barHeight + 0.078 : isSport ? barHeight + 0.078 : barHeight + 0.076;
+    const dashZ = isMaxiScooter ? barZ + 0.048 : isSport ? barZ + 0.074 : barZ + 0.072;
+    dashBody.position.set(0, dashY, dashZ);
+    dashBody.rotation.x = -0.5;
     forkGroup.add(dashBody);
 
     const dashScreen = new THREE.Mesh(new THREE.PlaneGeometry(dashW - 0.016, 0.082), dashMat);
-    dashScreen.position.set(0, 0, -0.015);
+    dashScreen.position.set(0, 0, -0.0165);
     dashScreen.rotation.y = Math.PI;
+    dashScreen.renderOrder = 1;
     dashBody.add(dashScreen);
 
     const dashHood = new THREE.Mesh(new THREE.BoxGeometry(dashW + 0.008, 0.01, 0.04), matteBlackMat);
@@ -3036,7 +3241,7 @@ export function buildMotorcycleModel(
     dashBody.add(dashHood);
   }
 
-  // Mirrors with Reflective Mirror Glass Faces (fairing-mounted on sportbikes so turning never clips windscreen)
+  // Mirrors anchored cleanly onto switchPods (non-sport) or nose fairing shoulders (sportbikes)
   const mirrorGlassMat = new THREE.MeshStandardMaterial({
     color: 0xdbeafe,
     roughness: 0.04,
@@ -3046,30 +3251,39 @@ export function buildMotorcycleModel(
   const roundMirrors: THREE.Object3D[] = [];
   const sportMirrors: THREE.Object3D[] = [];
 
-  [-1, 1].forEach((side) => {
-    const mirrorBaseX = isSport ? side * 0.17 : side * (barWidth * 0.41);
-    const mirrorBaseY = isSport ? wheelR + 0.56 : barHeight + 0.105;
-    const mirrorBaseZ = isSport ? 0.53 : barZ;
-    const mirrorHeadX = isSport ? side * 0.255 : side * (barWidth * 0.475);
-    const mirrorHeadY = isSport ? wheelR + 0.625 : barHeight + 0.17;
+  ([-1, 1] as const).forEach((side) => {
+    const p0 = isSport
+      ? new THREE.Vector3(side * (isBmw ? 0.146 : 0.134), wheelR + 0.545, 0.52)
+      : new THREE.Vector3(side * (barWidth * 0.43 - 0.086), barHeight + 0.046, barZ + 0.004);
+    const p1 = isSport
+      ? new THREE.Vector3(side * 0.278, wheelR + 0.642, 0.48)
+      : new THREE.Vector3(side * (barWidth * 0.485), barHeight + 0.175, barZ - 0.01);
 
-    const stem = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.007, 0.007, isSport ? 0.125 : 0.135, 8),
+    const collarBase = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.011, 0.013, 0.016, 10),
       isSmallScooter ? chromeMat : matteBlackMat
     );
-    stem.position.set((mirrorBaseX + mirrorHeadX) * 0.5, (mirrorBaseY + mirrorHeadY) * 0.5 - 0.025, mirrorBaseZ);
-    stem.rotation.z = -side * (isSport ? 0.68 : 0.35);
+    collarBase.position.copy(p0);
+    mirrorsGroup.add(collarBase);
+
+    const stemVec = new THREE.Vector3().subVectors(p1, p0);
+    const stem = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.0068, 0.0068, stemVec.length(), 8),
+      isSmallScooter ? chromeMat : matteBlackMat
+    );
+    stem.position.copy(p0).addScaledVector(stemVec, 0.5);
+    stem.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), stemVec.clone().normalize());
     mirrorsGroup.add(stem);
 
     const roundGroup = new THREE.Group();
-    roundGroup.position.set(mirrorHeadX, mirrorHeadY, mirrorBaseZ);
+    roundGroup.position.copy(p1);
     const roundHousing = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.049, 0.049, 0.016, 16),
+      new THREE.CylinderGeometry(0.048, 0.048, 0.016, 16),
       isSmallScooter ? chromeMat : matteBlackMat
     );
     roundHousing.rotation.x = Math.PI / 2;
     roundGroup.add(roundHousing);
-    const roundLens = new THREE.Mesh(new THREE.CircleGeometry(0.042, 16), mirrorGlassMat);
+    const roundLens = new THREE.Mesh(new THREE.CircleGeometry(0.041, 16), mirrorGlassMat);
     roundLens.position.z = -0.009;
     roundLens.rotation.y = Math.PI;
     roundGroup.add(roundLens);
@@ -3077,8 +3291,8 @@ export function buildMotorcycleModel(
     roundMirrors.push(roundGroup);
 
     const sportGroup = new THREE.Group();
-    sportGroup.position.set(mirrorHeadX, mirrorHeadY - 0.008, mirrorBaseZ);
-    sportGroup.rotation.z = -side * 0.18;
+    sportGroup.position.copy(p1);
+    sportGroup.rotation.z = -side * 0.14;
     const sportBlade = new THREE.Mesh(
       buildLoftedBody(
         [
@@ -3384,23 +3598,23 @@ export function buildMotorcycleModel(
         chassisGroup.add(sidePanel);
       });
     } else {
-      // Liquid-cooled radiator with silver fin core + black shroud + right-side water-pump hose
-      const radShroud = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.21, 0.044), matteBlackMat);
-      radShroud.position.set(0, wheelR + 0.2, 0.35);
-      radShroud.rotation.x = -0.26;
+      // Liquid-cooled radiator pulled cleanly behind front tire/fender steering envelope
+      const radShroud = new THREE.Mesh(new THREE.BoxGeometry(0.255, 0.185, 0.042), matteBlackMat);
+      radShroud.position.set(0, wheelR + 0.205, 0.275);
+      radShroud.rotation.x = -0.24;
       chassisGroup.add(radShroud);
 
-      const radCore = new THREE.Mesh(new THREE.BoxGeometry(0.265, 0.185, 0.048), alloyMat);
-      radCore.position.set(0, wheelR + 0.2, 0.35);
-      radCore.rotation.x = -0.26;
+      const radCore = new THREE.Mesh(new THREE.BoxGeometry(0.225, 0.16, 0.046), alloyMat);
+      radCore.position.set(0, wheelR + 0.205, 0.275);
+      radCore.rotation.x = -0.24;
       chassisGroup.add(radCore);
 
       const radHose = new THREE.Mesh(
         new THREE.TubeGeometry(
           new THREE.CatmullRomCurve3([
-            new THREE.Vector3(-0.135, wheelR + 0.26, 0.33),
-            new THREE.Vector3(-0.155, wheelR + 0.18, 0.18),
-            new THREE.Vector3(-0.13, wheelR + 0.11, 0.06),
+            new THREE.Vector3(-0.115, wheelR + 0.255, 0.265),
+            new THREE.Vector3(-0.145, wheelR + 0.175, 0.14),
+            new THREE.Vector3(-0.125, wheelR + 0.11, 0.04),
           ]),
           8,
           0.012,
@@ -3488,57 +3702,57 @@ export function buildMotorcycleModel(
     chassisGroup.add(sidestand);
   }
 
-  // Exposed Frame Spars, Under-Seat Side Cowls & Subframe Rails
+  // Exposed Frame Spars tapered cleanly into steering head so tubes never poke through tanks/shrouds
   if (isDuke) {
-    [-0.14, 0.14].forEach((xOff) => {
+    ([-1, 1] as const).forEach((side) => {
       const mainSpar = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(xOff * 0.85, wheelR + 0.49, frontZ - 0.18),
-        new THREE.Vector3(xOff * 1.15, wheelR + 0.36, 0.1),
-        new THREE.Vector3(xOff * 0.9, wheelR + 0.14, -0.14),
+        new THREE.Vector3(side * 0.044, wheelR + 0.49, frontZ - 0.165),
+        new THREE.Vector3(side * 0.138, wheelR + 0.35, 0.08),
+        new THREE.Vector3(side * 0.125, wheelR + 0.14, -0.14),
       ]);
-      chassisGroup.add(new THREE.Mesh(new THREE.TubeGeometry(mainSpar, 12, 0.019, 8, false), frameMat));
+      chassisGroup.add(new THREE.Mesh(new THREE.TubeGeometry(mainSpar, 12, 0.018, 8, false), frameMat));
 
       const brace = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(xOff * 0.92, wheelR + 0.33, 0.28),
-        new THREE.Vector3(xOff * 1.0, wheelR + 0.18, 0.02),
+        new THREE.Vector3(side * 0.046, wheelR + 0.34, 0.31),
+        new THREE.Vector3(side * 0.132, wheelR + 0.19, 0.02),
       ]);
-      chassisGroup.add(new THREE.Mesh(new THREE.TubeGeometry(brace, 8, 0.014, 6, false), frameMat));
+      chassisGroup.add(new THREE.Mesh(new THREE.TubeGeometry(brace, 8, 0.013, 6, false), frameMat));
 
       const subRear = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(xOff * 0.9, wheelR + 0.34, -0.12),
-        new THREE.Vector3(xOff * 0.85, wheelR + 0.44, -0.56),
+        new THREE.Vector3(side * 0.122, wheelR + 0.34, -0.12),
+        new THREE.Vector3(side * 0.115, wheelR + 0.44, -0.56),
       ]);
       chassisGroup.add(new THREE.Mesh(new THREE.TubeGeometry(subRear, 8, 0.014, 6, false), subframeMat));
 
       const subLower = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(xOff * 0.92, wheelR + 0.18, -0.1),
-        new THREE.Vector3(xOff * 0.86, wheelR + 0.39, -0.5),
+        new THREE.Vector3(side * 0.124, wheelR + 0.18, -0.1),
+        new THREE.Vector3(side * 0.116, wheelR + 0.39, -0.5),
       ]);
       chassisGroup.add(new THREE.Mesh(new THREE.TubeGeometry(subLower, 8, 0.012, 6, false), subframeMat));
     });
   } else if (isSport || isYbr) {
-    [-0.135, 0.135].forEach((xOff) => {
+    ([-1, 1] as const).forEach((side) => {
       const frameCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(xOff, wheelR + 0.5, frontZ - 0.18),
-        new THREE.Vector3(xOff * 1.15, wheelR + 0.34, 0.1),
-        new THREE.Vector3(xOff * 0.9, wheelR + 0.12, -0.16),
+        new THREE.Vector3(side * 0.05, wheelR + 0.49, frontZ - 0.17),
+        new THREE.Vector3(side * 0.145, wheelR + 0.33, 0.08),
+        new THREE.Vector3(side * 0.122, wheelR + 0.12, -0.15),
       ]);
       chassisGroup.add(
         new THREE.Mesh(
-          new THREE.TubeGeometry(frameCurve, 12, isSport ? 0.026 : 0.016, 8, false),
+          new THREE.TubeGeometry(frameCurve, 12, isSport ? 0.024 : 0.015, 8, false),
           isBmw ? alloyMat : frameMat
         )
       );
 
       const subCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(xOff * 0.88, wheelR + 0.35, -0.1),
-        new THREE.Vector3(xOff * 0.82, wheelR + 0.44, -0.54),
+        new THREE.Vector3(side * 0.118, wheelR + 0.35, -0.1),
+        new THREE.Vector3(side * 0.11, wheelR + 0.44, -0.54),
       ]);
       chassisGroup.add(new THREE.Mesh(new THREE.TubeGeometry(subCurve, 8, 0.013, 6, false), subframeMat));
 
       const subTie = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(xOff * 0.92, wheelR + 0.18, -0.12),
-        new THREE.Vector3(xOff * 0.84, wheelR + 0.38, -0.44),
+        new THREE.Vector3(side * 0.122, wheelR + 0.18, -0.12),
+        new THREE.Vector3(side * 0.112, wheelR + 0.38, -0.44),
       ]);
       chassisGroup.add(new THREE.Mesh(new THREE.TubeGeometry(subTie, 8, 0.011, 6, false), subframeMat));
     });
@@ -3764,7 +3978,7 @@ export function buildMotorcycleModel(
     apron.castShadow = true;
     chassisGroup.add(apron);
 
-    // Smoked Windscreen (fast transparent standard shader without heavy clearcoat pass)
+    // Smoked Windscreen (ordered after opaque cockpit dashboard so TFT is always legible)
     const screenH = isNmax ? 0.32 : 0.22;
     const screen = new THREE.Mesh(
       new THREE.CylinderGeometry(0.17, 0.21, screenH, 16, 1, true, -Math.PI * 0.38, Math.PI * 0.76),
@@ -3773,13 +3987,14 @@ export function buildMotorcycleModel(
         roughness: 0.08,
         metalness: 0.15,
         transparent: true,
-        opacity: 0.28,
+        opacity: 0.24,
         depthWrite: false,
         side: THREE.DoubleSide,
       })
     );
     screen.position.set(0, wheelR + (isNmax ? 0.78 : 0.71), 0.34);
     screen.rotation.x = isNmax ? -0.38 : -0.52;
+    screen.renderOrder = 3;
     chassisGroup.add(screen);
 
     // Maxi-scooter inner legshield, front wheel-well baffle, cockpit dash surround & underbody frame pan
@@ -3955,10 +4170,10 @@ export function buildMotorcycleModel(
     const tankStations: LoftStationZ[] = isDuke
       ? [
           { z: -0.06, yCenter: wheelR + 0.41, rx: 0.088, ry: 0.068, power: 2.4 },
-          { z: 0.09, yCenter: wheelR + 0.48, rx: 0.155, ry: 0.115, power: 2.5, topPinch: 0.78 },
-          { z: 0.25, yCenter: wheelR + 0.51, rx: 0.195, ry: 0.135, power: 2.6, topPinch: 0.75 },
-          { z: 0.39, yCenter: wheelR + 0.48, rx: 0.165, ry: 0.11, power: 2.4, topPinch: 0.8 },
-          { z: 0.46, yCenter: wheelR + 0.43, rx: 0.08, ry: 0.058, power: 2.1 },
+          { z: 0.09, yCenter: wheelR + 0.48, rx: 0.148, ry: 0.112, power: 2.5, topPinch: 0.78 },
+          { z: 0.23, yCenter: wheelR + 0.505, rx: 0.172, ry: 0.128, power: 2.6, topPinch: 0.76 },
+          { z: 0.34, yCenter: wheelR + 0.475, rx: 0.135, ry: 0.098, power: 2.4, topPinch: 0.8 },
+          { z: 0.405, yCenter: wheelR + 0.435, rx: 0.072, ry: 0.052, power: 2.1 },
         ]
       : isSport
       ? [
@@ -3982,7 +4197,7 @@ export function buildMotorcycleModel(
     chassisGroup.add(tank);
 
     const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.015, 14), chromeMat);
-    cap.position.set(0, wheelR + (isDuke || isBmw ? 0.635 : 0.595), 0.22);
+    cap.position.set(0, wheelR + (isDuke || isBmw ? 0.63 : 0.595), 0.22);
     cap.rotation.x = -0.12;
     chassisGroup.add(cap);
 
@@ -4007,21 +4222,21 @@ export function buildMotorcycleModel(
     }
 
     if (isDuke) {
-      // KTM Duke 390 Aggressive Angular Forward Tank Shrouds + Under-Engine Belly Pan Spoiler
-      [-1, 1].forEach((side) => {
+      // KTM Duke 390 sculpted side shrouds hugging tank outside fork/radiator clearance
+      ([-1, 1] as const).forEach((side) => {
         const shroud = new THREE.Mesh(
           buildLoftedBody(
             [
-              { z: 0.14, yCenter: wheelR + 0.36, rx: 0.024, ry: 0.095, power: 2.6 },
-              { z: 0.32, yCenter: wheelR + 0.39, rx: 0.035, ry: 0.125, power: 2.6 },
-              { z: 0.5, yCenter: wheelR + 0.43, rx: 0.014, ry: 0.05, power: 2.2 },
+              { z: 0.11, yCenter: wheelR + 0.37, rx: 0.02, ry: 0.088, power: 2.5 },
+              { z: 0.24, yCenter: wheelR + 0.4, rx: 0.028, ry: 0.112, power: 2.6 },
+              { z: 0.365, yCenter: wheelR + 0.425, rx: 0.013, ry: 0.052, power: 2.2 },
             ],
             12
           ),
           paintMat
         );
-        shroud.position.x = side * 0.18;
-        shroud.rotation.y = side * -0.22;
+        shroud.position.x = side * 0.168;
+        shroud.rotation.y = side * -0.07;
         chassisGroup.add(shroud);
       });
 
@@ -4030,7 +4245,7 @@ export function buildMotorcycleModel(
           [
             { z: -0.1, yCenter: wheelR - 0.01, rx: 0.115, ry: 0.042, power: 2.5, bottomFlat: 0.6 },
             { z: 0.14, yCenter: wheelR + 0.015, rx: 0.128, ry: 0.058, power: 2.5, bottomFlat: 0.6 },
-            { z: 0.29, yCenter: wheelR + 0.048, rx: 0.09, ry: 0.036, power: 2.3 },
+            { z: 0.27, yCenter: wheelR + 0.048, rx: 0.09, ry: 0.036, power: 2.3 },
           ],
           14
         ),
@@ -4063,8 +4278,8 @@ export function buildMotorcycleModel(
       const frontInnerBaffle = new THREE.Mesh(
         buildLoftedBody(
           [
-            { z: 0.36, yCenter: wheelR + 0.27, rx: 0.135, ry: 0.11, power: 2.4 },
-            { z: 0.56, yCenter: wheelR + 0.34, rx: 0.115, ry: 0.075, power: 2.3 },
+            { z: 0.34, yCenter: wheelR + 0.34, rx: 0.13, ry: 0.078, power: 2.4 },
+            { z: 0.56, yCenter: wheelR + 0.37, rx: 0.112, ry: 0.062, power: 2.3 },
           ],
           12
         ),
@@ -4091,14 +4306,14 @@ export function buildMotorcycleModel(
       );
       chassisGroup.add(innerDashCowl);
 
-      // Sleek Lower Chin Belly Pan tucked neatly around oil sump & exhaust collector
+      // Sleek Lower Chin Belly Pan tucked behind front tire steering arc
       const bellyPan = new THREE.Mesh(
         buildLoftedBody(
           [
             { z: -0.1, yCenter: wheelR + 0.01, rx: 0.128, ry: 0.058, power: 2.4, bottomFlat: 0.55 },
-            { z: 0.18, yCenter: wheelR + 0.065, rx: isBmw ? 0.156 : 0.144, ry: 0.095, power: 2.4, bottomFlat: 0.6 },
-            { z: 0.42, yCenter: wheelR + 0.16, rx: 0.135, ry: 0.09, power: 2.4 },
-            { z: 0.52, yCenter: wheelR + 0.25, rx: 0.075, ry: 0.05, power: 2.2 },
+            { z: 0.16, yCenter: wheelR + 0.065, rx: isBmw ? 0.156 : 0.144, ry: 0.095, power: 2.4, bottomFlat: 0.6 },
+            { z: 0.29, yCenter: wheelR + 0.125, rx: 0.132, ry: 0.078, power: 2.4 },
+            { z: 0.35, yCenter: wheelR + 0.175, rx: 0.082, ry: 0.048, power: 2.2 },
           ],
           18
         ),
@@ -4139,8 +4354,8 @@ export function buildMotorcycleModel(
             [
               { z: 0.02, yCenter: wheelR + 0.27, rx: 0.028, ry: 0.125, power: 2.5 },
               { z: 0.24, yCenter: wheelR + 0.3, rx: 0.04, ry: 0.16, power: 2.5 },
-              { z: 0.46, yCenter: wheelR + 0.34, rx: 0.036, ry: 0.14, power: 2.4 },
-              { z: 0.6, yCenter: wheelR + 0.38, rx: 0.022, ry: 0.085, power: 2.2 },
+              { z: 0.44, yCenter: wheelR + 0.34, rx: 0.036, ry: 0.135, power: 2.4 },
+              { z: 0.58, yCenter: wheelR + 0.38, rx: 0.022, ry: 0.085, power: 2.2 },
             ],
             14
           ),
@@ -4158,13 +4373,14 @@ export function buildMotorcycleModel(
           roughness: 0.08,
           metalness: 0.15,
           transparent: true,
-          opacity: 0.28,
+          opacity: 0.24,
           depthWrite: false,
           side: THREE.DoubleSide,
         })
       );
       windscreen.position.set(0, wheelR + 0.61, 0.46);
       windscreen.rotation.x = -0.58;
+      windscreen.renderOrder = 3;
       chassisGroup.add(windscreen);
     }
 
@@ -4263,16 +4479,30 @@ export function buildMotorcycleModel(
     seatZ = -0.22;
   }
 
-  // Racing / Flame Decal Striping
+  // Racing / Flame Decal Striping fitted cleanly flush outside each model's bodywork
   const decalGroup = new THREE.Group();
-  const centerStripe = new THREE.Mesh(new THREE.BoxGeometry(0.066, 0.012, 0.34), decalMat);
-  centerStripe.position.set(0, wheelR + (isSmallScooter ? 0.54 : 0.61), isAnyScooter ? 0.35 : 0.21);
-  centerStripe.rotation.x = isAnyScooter ? -0.35 : -0.14;
-  decalGroup.add(centerStripe);
+  if (!isSmallScooter && !isMaxiScooter) {
+    const centerStripe = new THREE.Mesh(new THREE.BoxGeometry(0.056, 0.008, 0.24), decalMat);
+    centerStripe.position.set(0, wheelR + (isYbr ? 0.595 : 0.635), 0.22);
+    centerStripe.rotation.x = -0.1;
+    decalGroup.add(centerStripe);
+  }
 
-  [-0.145, 0.145].forEach((xOff) => {
-    const sideAccent = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.036, 0.3), decalMat);
-    sideAccent.position.set(xOff, wheelR + (isSmallScooter ? 0.34 : 0.47), isAnyScooter ? -0.34 : 0.18);
+  ([-1, 1] as const).forEach((side) => {
+    const sideAccent = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.032, 0.28), decalMat);
+    if (isSmallScooter) {
+      sideAccent.position.set(side * (isBlueberry ? 0.232 : 0.186), wheelR + 0.355, -0.36);
+    } else if (isMaxiScooter) {
+      sideAccent.position.set(side * 0.22, wheelR + 0.355, -0.36);
+    } else if (isDuke) {
+      sideAccent.position.set(side * 0.19, wheelR + 0.415, 0.23);
+      sideAccent.rotation.y = side * -0.07;
+    } else if (isSport) {
+      sideAccent.position.set(side * (isBmw ? 0.198 : 0.182), wheelR + 0.34, 0.28);
+      sideAccent.rotation.z = side * -0.1;
+    } else {
+      sideAccent.position.set(side * 0.158, wheelR + 0.48, 0.18);
+    }
     decalGroup.add(sideAccent);
   });
   chassisGroup.add(decalGroup);
@@ -4809,6 +5039,7 @@ export function buildMotorcycleModel(
     setBackfire,
     updateDashboard: (speedKmh, rpmRatio, gear, fuelPct, headlightOn, leftLit, rightLit) => {
       liveDash.update(speedKmh, rpmRatio, gear, fuelPct, headlightOn, leftLit, rightLit);
+      liveDashRight?.update(speedKmh, rpmRatio, gear, fuelPct, headlightOn, leftLit, rightLit);
     },
     setCockpitHands,
     dispose: () => {

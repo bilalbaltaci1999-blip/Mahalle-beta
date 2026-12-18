@@ -13,7 +13,9 @@ function finalizeTexture(
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(repeatX, repeatY);
   tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-  tex.anisotropy = Math.min(8, maxAnisotropy);
+  tex.anisotropy = Math.min(16, maxAnisotropy);
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
   if (shared) tex.userData.shared = true;
   tex.needsUpdate = true;
   return tex;
@@ -825,4 +827,31 @@ export function createWoodPlankTexture(maxAnisotropy: number): THREE.CanvasTextu
   }
   return finalizeTexture(canvas, maxAnisotropy, 2, 2, true);
 }
+
+export function createSpeedBumpTexture(maxAnisotropy: number): THREE.CanvasTexture {
+  const W = 256;
+  const H = 64;
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d')!;
+
+  ctx.fillStyle = '#1f2937';
+  ctx.fillRect(0, 0, W, H);
+
+  // Alternating amber warning chevrons on vulcanized black rubber speed cushion
+  ctx.fillStyle = '#f59e0b';
+  for (let x = 0; x < W; x += 32) {
+    ctx.fillRect(x, 4, 16, H - 8);
+  }
+
+  // Subtle rubber tread ribs
+  ctx.fillStyle = 'rgba(0,0,0,0.22)';
+  for (let y = 0; y < H; y += 8) {
+    ctx.fillRect(0, y, W, 2);
+  }
+
+  return finalizeTexture(canvas, maxAnisotropy, 3, 1, true);
+}
+
 

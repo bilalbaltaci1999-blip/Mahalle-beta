@@ -35,7 +35,8 @@ interface RadarPoi {
   x: number;
   z: number;
   color: string;
-  label: string;
+  label?: string;
+  isHouse?: boolean;
 }
 
 const RADAR_POIS: RadarPoi[] = [
@@ -45,7 +46,7 @@ const RADAR_POIS: RadarPoi[] = [
   { id: 'poi_fuel', x: -22, z: 30.5, color: '#facc15', label: 'P' },
   { id: 'poi_fuel_east', x: 124, z: 14, color: '#facc15', label: 'P' },
   { id: 'poi_clothes', x: -9.5, z: -33, color: '#60a5fa', label: 'M' },
-  { id: 'poi_petshop', x: 39.8, z: -36, color: '#ec4899', label: 'PŞ' },
+  { id: 'poi_petshop', x: 39.8, z: -36, color: '#ec4899', label: 'K' },
   { id: 'poi_bakkal', x: -24, z: -17.5, color: '#22c55e', label: 'B' },
   { id: 'poi_kahve', x: 24, z: -19.5, color: '#22c55e', label: 'K' },
   { id: 'poi_tea', x: 58, z: 133, color: '#f87171', label: 'Ç' },
@@ -54,7 +55,7 @@ const RADAR_POIS: RadarPoi[] = [
     x: h.spawnPos.x,
     z: h.spawnPos.z,
     color: '#14b8a6',
-    label: 'E',
+    isHouse: true,
   })),
 ];
 
@@ -149,10 +150,10 @@ export const GameHud: React.FC<GameHudProps> = ({
               className="pointer-events-auto relative shrink-0 h-[96px] w-[96px] rounded-full border-2 border-white/25 bg-slate-950/92 shadow-xl"
               aria-label="Mahalle Mini Harita"
             >
-              {/* North Badge */}
+              {/* North Badge centered cleanly at top rim */}
               <span
                 aria-hidden="true"
-                className="absolute -top-1.5 right-2 z-10 flex h-4 w-4 items-center justify-center rounded-full border border-white/30 bg-slate-900 text-[9px] font-extrabold text-white shadow"
+                className="absolute -top-2 left-1/2 -translate-x-1/2 z-10 flex h-4 w-4 items-center justify-center rounded-full border border-white/30 bg-slate-900 text-[9px] font-extrabold text-white shadow"
               >
                 K
               </span>
@@ -216,17 +217,30 @@ export const GameHud: React.FC<GameHudProps> = ({
                     );
                   })}
 
-                  {/* Static Neighborhood POIs (Garage, Fuel, Repair, Shop, Houses, Tea Garden) */}
+                  {/* Static Neighborhood POIs (Compact labeled service pins + subtle house dots) */}
                   {RADAR_POIS.map((poi) => {
                     const pt = worldToRadar(poi.x, poi.z, px, pz);
                     if (pt.distPx > RADAR_RADIUS - 3) return null;
+                    if (poi.isHouse) {
+                      return (
+                        <circle
+                          key={poi.id}
+                          cx={pt.x}
+                          cy={pt.y}
+                          r={2.5}
+                          fill={poi.color}
+                          stroke="#090d16"
+                          strokeWidth="0.7"
+                        />
+                      );
+                    }
                     return (
                       <g key={poi.id} transform={`translate(${pt.x}, ${pt.y})`}>
-                        <circle r={4.6} fill={poi.color} stroke="#090d16" strokeWidth="0.9" />
+                        <circle r={3.6} fill={poi.color} stroke="#090d16" strokeWidth="0.8" />
                         <text
-                          y={1.8}
+                          y={1.5}
                           textAnchor="middle"
-                          fontSize="5.2"
+                          fontSize="4.5"
                           fontWeight="800"
                           fontFamily="sans-serif"
                           fill="#090d16"

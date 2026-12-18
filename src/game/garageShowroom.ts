@@ -746,6 +746,12 @@ export class GarageShowroom {
 
     this.camera.position.set(camX, camY, camZ);
     this.camera.lookAt(this.lookTarget);
+
+    const heroRig = this.bikesById.get(this.heroBikeId);
+    if (heroRig) {
+      const idleRpm = 0.14 + Math.sin(performance.now() * 0.0028) * 0.05;
+      heroRig.updateDashboard(0, idleRpm, 0, 100, true, false, false);
+    }
   }
 
   public dispose(): void {

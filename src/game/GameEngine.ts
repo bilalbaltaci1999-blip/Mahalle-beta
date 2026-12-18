@@ -448,9 +448,9 @@ export class GameEngine {
   }
 
   private getTargetMaxDpr(quality: 'low' | 'medium' | 'high'): number {
-    if (quality === 'low') return 1;
-    if (quality === 'medium') return this.isMobile ? 1.15 : 1.35;
-    return this.isMobile ? 1.35 : 1.75;
+    if (quality === 'low') return this.isMobile ? 1.25 : 1.15;
+    if (quality === 'medium') return this.isMobile ? 1.65 : 1.65;
+    return 2.0;
   }
 
   private getActiveBikeSpec() {
@@ -1441,23 +1441,32 @@ export class GameEngine {
     this.lastTimeMs = now;
     const dt = Math.min(Math.max(rawDt, 0.001), 0.05);
 
-    // Two-stage adaptive scaler for mobile/GPU thermal & 60 FPS smoothness
+    // Gentle, reversible adaptive scaler for GPU thermal/frame smoothness while keeping 3D sharp
     if (!this.isSoftwareGl && this.screen === 'playing') {
-      if (rawDt > 0.036 && rawDt < 0.25) {
+      if (rawDt > 0.045 && rawDt < 0.25) {
         this.lowFpsAccum += rawDt;
-        if (!this.fpsAdjustedDown && this.lowFpsAccum > 1.2) {
+        if (!this.fpsAdjustedDown && this.lowFpsAccum > 2.5) {
           this.fpsAdjustedDown = true;
           this.useBloom = false;
-          this.renderer.setPixelRatio(1);
+          const targetMax = this.getTargetMaxDpr(this.saveData.settings.graphicsQuality);
+          const safeDpr = Math.min(window.devicePixelRatio || 1, Math.max(1.25, targetMax * 0.78));
+          this.renderer.setPixelRatio(safeDpr);
           this.handleResize();
           this.lowFpsAccum = 0;
-        } else if (this.fpsAdjustedDown && !this.shadowDisabledByFps && this.lowFpsAccum > 1.6) {
+        } else if (this.fpsAdjustedDown && !this.shadowDisabledByFps && this.lowFpsAccum > 3.2) {
           this.shadowDisabledByFps = true;
           this.renderer.shadowMap.enabled = false;
           this.sunLight.castShadow = false;
         }
       } else {
-        this.lowFpsAccum = Math.max(0, this.lowFpsAccum - rawDt * 0.6);
+        this.lowFpsAccum = Math.max(0, this.lowFpsAccum - rawDt * 0.45);
+        if (this.fpsAdjustedDown && rawDt < 0.024 && this.lowFpsAccum <= 0) {
+          this.fpsAdjustedDown = false;
+          const maxDpr = this.getTargetMaxDpr(this.saveData.settings.graphicsQuality);
+          this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
+          this.useBloom = !this.isMobile && this.saveData.settings.graphicsQuality === 'high';
+          this.handleResize();
+        }
       }
     }
 
@@ -2101,19 +2110,17 @@ export class GameEngine {
       this.saveData.clothing
     );
 
-    if ((this.cameraMode === 'first' && this.playerState.onBike) || this.previewActive) {
-      const liveSpeedKmh = Math.abs(this.bikeState.speed) * 3.6;
-      const liveFuelPct = this.saveData.bikeFuelById[this.saveData.activeBikeId] ?? 100;
-      this.bikeRig.updateDashboard(
-        liveSpeedKmh,
-        this.playerState.onBike ? this.lastRpmRatio : 0,
-        this.playerState.onBike ? this.prevGear : 0,
-        liveFuelPct,
-        beamActive,
-        leftSignalLit,
-        rightSignalLit
-      );
-    }
+    const liveSpeedKmh = Math.abs(this.bikeState.speed) * 3.6;
+    const liveFuelPct = this.saveData.bikeFuelById[this.saveData.activeBikeId] ?? 100;
+    this.bikeRig.updateDashboard(
+      liveSpeedKmh,
+      this.playerState.onBike ? Math.max(0.08, this.lastRpmRatio) : 0,
+      this.playerState.onBike ? this.prevGear : 0,
+      liveFuelPct,
+      beamActive,
+      leftSignalLit,
+      rightSignalLit
+    );
 
     if (this.mountBlendTimer > 0) {
       this.mountBlendTimer = Math.max(0, this.mountBlendTimer - dt);

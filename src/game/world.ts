@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { DISCOVERY_ZONES, HOUSES, MAX_BIRDS_PER_COOP, PET_BIRDS, ROAD_WIDTH, SPEED_TRAPS } from './config';
 import { buildLoftedBody } from './models';
 import { WalkableRoofZone } from './physics';
@@ -14,6 +15,7 @@ import {
   createSidewalkBumpTexture,
   createSidewalkTexture,
   createSkyGradientTexture,
+  createSpeedBumpTexture,
   createTerraceTileTexture,
   createWoodPlankTexture,
 } from './textures';
@@ -601,13 +603,13 @@ export function buildNeighborhoodWorld(
   whiteTransforms.push({ x: 0, y: 0.028, z: 132.4, w: 240, d: 0.16 });
 
   const pushCrosswalk = (cx: number, cz: number, horizontal: boolean) => {
-    for (let s = -4.2; s <= 4.2; s += 1.4) {
+    for (let s = -4.0; s <= 4.0; s += 1.15) {
       whiteTransforms.push({
         x: horizontal ? cx + s : cx,
-        y: 0.034,
+        y: 0.032,
         z: horizontal ? cz : cz + s,
-        w: horizontal ? 0.65 : 2.6,
-        d: horizontal ? 2.6 : 0.65,
+        w: horizontal ? 0.52 : 2.2,
+        d: horizontal ? 2.2 : 0.52,
       });
     }
   };
@@ -615,6 +617,12 @@ export function buildNeighborhoodWorld(
   pushCrosswalk(0, 8.5, true);
   pushCrosswalk(-8.5, 0, false);
   pushCrosswalk(8.5, 0, false);
+
+  // Crisp right-lane stop bars before central intersection
+  whiteTransforms.push({ x: -2.85, y: 0.032, z: -10.4, w: 5.1, d: 0.3 });
+  whiteTransforms.push({ x: 2.85, y: 0.032, z: 10.4, w: 5.1, d: 0.3 });
+  whiteTransforms.push({ x: -10.4, y: 0.032, z: 2.85, w: 0.3, d: 5.1 });
+  whiteTransforms.push({ x: 10.4, y: 0.032, z: -2.85, w: 0.3, d: 5.1 });
 
   const yellowDashInst = new THREE.InstancedMesh(unitPlaneGeo, yellowLineMat, yellowTransforms.length);
   yellowTransforms.forEach((tr, idx) => {
@@ -639,14 +647,19 @@ export function buildNeighborhoodWorld(
   whiteMarkInst.computeBoundingSphere();
   group.add(yellowDashInst, whiteMarkInst);
 
-  // Speed bumps (3D visual meshes matching groundHeightAt)
-  const bumpMat = track(new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.65 }));
+  // Sleek low-profile vulcanized rubber/asphalt speed humps with crisp yellow warning chevrons
+  const bumpTex = track(createSpeedBumpTexture(maxAnisotropy));
+  const bumpMat = track(
+    new THREE.MeshStandardMaterial({
+      map: bumpTex,
+      roughness: 0.72,
+      metalness: 0.08,
+    })
+  );
   for (const b of BUMPS) {
-    const bumpMesh = new THREE.Mesh(
-      track(new THREE.CylinderGeometry(0.95, 1.05, 10.8, 12, 1, false, 0, Math.PI)),
-      bumpMat
-    );
-    bumpMesh.scale.set(1, 1, 0.18);
+    const bumpGeo = track(new THREE.CylinderGeometry(0.62, 0.68, 10.4, 12, 1, false, 0, Math.PI));
+    const bumpMesh = new THREE.Mesh(bumpGeo, bumpMat);
+    bumpMesh.scale.set(1, 1, 0.14);
     if (b.axis === 'x') {
       bumpMesh.rotation.z = Math.PI / 2;
       bumpMesh.rotation.y = Math.PI / 2;
@@ -654,6 +667,7 @@ export function buildNeighborhoodWorld(
       bumpMesh.rotation.z = Math.PI / 2;
     }
     bumpMesh.position.set(b.x, 0.015, b.z);
+    bumpMesh.receiveShadow = true;
     group.add(bumpMesh);
   }
 
@@ -2152,9 +2166,18 @@ export function buildNeighborhoodWorld(
     }
   }
 
-  const trunkGeo = track(new THREE.CylinderGeometry(0.18, 0.28, 2.3, 7));
-  const trunkMat = track(new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.92 }));
-  const canopyGeo = track(new THREE.DodecahedronGeometry(1.55, 1));
+  const trunkGeo = track(new THREE.CylinderGeometry(0.16, 0.28, 2.4, 8));
+  const trunkMat = track(new THREE.MeshStandardMaterial({ color: 0x6b3b19, roughness: 0.92 }));
+  const lobeA = new THREE.DodecahedronGeometry(1.38, 1);
+  lobeA.scale(1.08, 0.92, 1.04);
+  const lobeB = new THREE.DodecahedronGeometry(1.02, 1);
+  lobeB.translate(0.62, 0.42, -0.35);
+  const lobeC = new THREE.DodecahedronGeometry(0.95, 1);
+  lobeC.translate(-0.58, 0.28, 0.42);
+  const canopyGeo = track(mergeGeometries([lobeA, lobeB, lobeC]) ?? lobeA);
+  lobeA.dispose();
+  lobeB.dispose();
+  lobeC.dispose();
   const canopyMat = track(new THREE.MeshStandardMaterial({ color: 0x3f7d20, roughness: 0.85 }));
 
   const buildTreeInstGroup = (coords: Array<[number, number]>, castShadows: boolean) => {
@@ -2431,6 +2454,14 @@ export function buildNeighborhoodWorld(
       lens.rotation.x = Math.PI / 2;
       lens.position.set(0, 3.8 + yOff, 0.18);
       tl.add(lens);
+
+      const cowl = new THREE.Mesh(
+        track(new THREE.CylinderGeometry(0.125, 0.125, 0.16, 12, 1, true, -Math.PI * 0.45, Math.PI * 0.9)),
+        darkMetalMat
+      );
+      cowl.rotation.x = Math.PI / 2;
+      cowl.position.set(0, 3.8 + yOff, 0.24);
+      tl.add(cowl);
     });
 
     tl.add(post, box);
