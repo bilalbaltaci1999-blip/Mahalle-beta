@@ -1,23 +1,23 @@
 {
-  "version": "2.3.2",
+  "version": "2.4.0",
   "dateLabel": "Yeni Güncelleme",
-  "title": "Elcikleri Tutan Eller, Canlı Kokpit Paneli & 60 FPS Akıcılık",
+  "title": "Girilebilir Evler, Geniş Teras Çatılar, Süspansiyon & Plaka",
   "highlights": [
     {
-      "category": "Elcikleri Tutan Eller",
-      "text": "Birinci şahıs kokpit kamerasında karakterin eldivenli elleri gaz ve fren elciklerini kavrar, gaz verdikçe bilek döner ve fren sıkılır. Üçüncü şahısta da kollar direksiyonla birlikte elciklere tam oturur."
+      "category": "Geniş ve Gerçekçi Çatı Terasları",
+      "text": "Tüm evlerin çatıları konsollu geniş teraslara dönüştürüldü; çatı çıkış odası, ahşap pergolalı çay köşesi, saksılı çiçeklikler, mangal alanı, günısı sistemi ve düzenli güvercin kümesi eklendi."
     },
     {
-      "category": "Canlı Kokpit Paneli & Grafikler",
-      "text": "Motosiklet üzerindeki 3D gösterge ekranı artık gerçek hız, devir çubukları, vites, yakıt seviyesi, far ve sinyal ikazlarını anlık olarak canlı gösterir."
+      "category": "Girilebilir Eşyalı Evler",
+      "text": "Artık mahalledeki evlerin kapısından içeri yürüyebilir, koltuklu, TV’li, mutfaklı, halılı ve yataklı iç mekanları gezebilir, köşedeki merdivenle doğrudan çatı terasına çıkabilirsin."
     },
     {
-      "category": "Kasma Giderildi (60 FPS)",
-      "text": "Sokak lambası ışık shaderları, yaya gölgeleri, güneş gölge frustumu ve mobil piksel ölçeklemesi optimize edilerek oyundaki kasma tamamen azaltıldı."
+      "category": "Ön Süspansiyon & MAHALLE Plakası",
+      "text": "Tüm motosikletlerin ön teleskopik süspansiyonları fren ve hızlanmada net çalışacak şekilde düzeltildi; her motorun arkasına ışıklı MAHALLE plakası eklendi."
     },
     {
-      "category": "Anlık Güncelleme Uyarısı",
-      "text": "Oyundayken yeni bir sürüm yayınlandığında oyun güvenle duraklatılır ve bu güncelleme uyarı paneli otomatik olarak karşına çıkar."
+      "category": "Tek Teker, Sağ Kontroller & Canlı Sinyaller",
+      "text": "Ön kaldırma butonuna basılı tutunca otomatik gaz verip tek tekere kalkar; yön ve yardımcı tuşlar sağ tarafa düzenli biçimde yerleştirildi ve canlı panelde sinyaller netleştirildi."
     }
   ]
 }

@@ -1,4 +1,4 @@
-export const APP_VERSION = '2.3.2';
+export const APP_VERSION = '2.4.0';
 export const CHANGELOG_STORAGE_KEY = 'mahalle_krali_seen_version';
 
 export interface ChangelogRelease {
@@ -13,8 +13,31 @@ export interface ChangelogRelease {
 
 export const CHANGELOG_RELEASES: ChangelogRelease[] = [
   {
-    version: '2.3.2',
+    version: '2.4.0',
     dateLabel: 'Yeni Güncelleme',
+    title: 'Girilebilir Evler, Geniş Teras Çatılar, Süspansiyon & Plaka',
+    highlights: [
+      {
+        category: 'Geniş ve Gerçekçi Çatı Terasları',
+        text: 'Tüm evlerin çatıları konsollu geniş teraslara dönüştürüldü; çatı çıkış odası, ahşap pergolalı çay köşesi, saksılı çiçeklikler, mangal alanı, günısı sistemi ve düzenli güvercin kümesi eklendi.',
+      },
+      {
+        category: 'Girilebilir Eşyalı Evler',
+        text: 'Artık mahalledeki evlerin kapısından içeri yürüyebilir, koltuklu, TV’li, mutfaklı, halılı ve yataklı iç mekanları gezebilir, köşedeki merdivenle doğrudan çatı terasına çıkabilirsin.',
+      },
+      {
+        category: 'Ön Süspansiyon & MAHALLE Plakası',
+        text: 'Tüm motosikletlerin ön teleskopik süspansiyonları fren ve hızlanmada net çalışacak şekilde düzeltildi; her motorun arkasına ışıklı MAHALLE plakası eklendi.',
+      },
+      {
+        category: 'Tek Teker, Sağ Kontroller & Canlı Sinyaller',
+        text: 'Ön kaldırma butonuna basılı tutunca otomatik gaz verip tek tekere kalkar; yön ve yardımcı tuşlar sağ tarafa düzenli biçimde yerleştirildi ve canlı panelde sinyaller netleştirildi.',
+      },
+    ],
+  },
+  {
+    version: '2.3.2',
+    dateLabel: 'Önceki Sürüm',
     title: 'Elcikleri Tutan Eller, Canlı Kokpit Paneli & 60 FPS Akıcılık',
     highlights: [
       {
@@ -37,7 +60,7 @@ export const CHANGELOG_RELEASES: ChangelogRelease[] = [
   },
   {
     version: '2.3.1',
-    dateLabel: 'Yeni Güncelleme',
+    dateLabel: 'Önceki Sürüm',
     title: 'Garaj Düzeni & Arka Kuyruk / Alt Şasi İyileştirmesi',
     highlights: [
       {
@@ -52,7 +75,7 @@ export const CHANGELOG_RELEASES: ChangelogRelease[] = [
   },
   {
     version: '2.3.0',
-    dateLabel: 'Yeni Güncelleme',
+    dateLabel: 'Önceki Sürüm',
     title: 'Gerçekçi Kokpit (1. Şahıs) & Motor Dış Tasarım Yenilemesi',
     highlights: [
       {
@@ -93,14 +116,6 @@ export const CHANGELOG_RELEASES: ChangelogRelease[] = [
       {
         category: 'Gerçekçi Zemin & Harita',
         text: 'Yol kesişimleri, kaldırım taşları, rampa tabanı ve sahil şeridindeki doku titremeleri ile Z-fighting zemin hataları tamamen giderildi.',
-      },
-      {
-        category: 'Garaj & Modifiye',
-        text: 'Modifiye menüsü dokunmatik uyumlu kartlar ve sele rengi seçenekleriyle yenilendi.',
-      },
-      {
-        category: 'Otomatik Güncelleme',
-        text: 'PWA olarak yükleyenler için yeni sürümler otomatik indirilir ve gelen yenilikler bu ekranda gösterilir.',
       },
     ],
   },

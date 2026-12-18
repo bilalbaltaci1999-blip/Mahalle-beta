@@ -922,14 +922,14 @@ export class GameEngine {
       this.bikeState.rotY = h.spawnPos.rotY;
       this.dismountBike();
     }
-    this.playerState.x = h.position.x - 1.4;
-    this.playerState.z = h.position.z + 2.0;
-    this.playerState.y = h.roofHeight + 0.36;
+    this.playerState.x = h.position.x - 0.35;
+    this.playerState.z = h.position.z + 0.45;
+    this.playerState.y = h.roofHeight + 0.38;
     this.playerState.vx = 0;
     this.playerState.vy = 0;
     this.playerState.vz = 0;
     this.playerState.grounded = true;
-    this.playerState.rotY = Math.PI * 0.25;
+    this.playerState.rotY = Math.PI * 0.22;
     this.playerRig.root.position.set(this.playerState.x, this.playerState.y, this.playerState.z);
     this.cameraManualOffset = 0;
     this.freeCamYaw = this.playerState.rotY;

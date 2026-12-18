@@ -1263,6 +1263,57 @@ export function buildNeighborhoodWorld(
   const sharedDoorLeafGeo = track(new THREE.BoxGeometry(1.36, 2.86, 0.07));
   const sharedDoorHandleGeo = track(new THREE.BoxGeometry(0.14, 0.04, 0.14));
 
+  // Shared materials & geometries for expanded 15.6m x 13.4m realistic organized rooftop terraces
+  const roofDeckWoodMat = track(
+    new THREE.MeshStandardMaterial({ map: woodPlankTex, color: 0xc28550, roughness: 0.76 })
+  );
+  const roofGlassRailMat = track(
+    new THREE.MeshStandardMaterial({
+      color: 0x7dd3fc,
+      roughness: 0.12,
+      metalness: 0.18,
+      transparent: true,
+      opacity: 0.28,
+      depthWrite: false,
+    })
+  );
+  const roofPlanterMat = track(new THREE.MeshStandardMaterial({ color: 0x9a3412, roughness: 0.85 }));
+  const roofFoliageMat = track(new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.88 }));
+  const roofFlowerMat = track(new THREE.MeshStandardMaterial({ color: 0xf43f5e, roughness: 0.7 }));
+  const roofAcMat = track(new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.5 }));
+  const roofPennantMat = track(
+    new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.65, side: THREE.DoubleSide })
+  );
+  const roofLanternMat = track(
+    new THREE.MeshStandardMaterial({
+      color: 0xfef9c3,
+      emissive: 0xf59e0b,
+      emissiveIntensity: 0.8,
+      roughness: 0.25,
+    })
+  );
+  lampEmissives.push(roofLanternMat);
+
+  const roofCorniceGeo = track(new THREE.BoxGeometry(15.6, 0.26, 13.4));
+  const roofTileFloorGeo = track(scaleBoxUVsWorld(new THREE.BoxGeometry(14.9, 0.04, 12.7), 14.9, 0.04, 12.7, 1.4));
+  const roofCorbelGeo = track(new THREE.BoxGeometry(0.28, 0.34, 1.65));
+  const roofCorbelSideGeo = track(new THREE.BoxGeometry(1.65, 0.34, 0.28));
+  const roofDwarfLRGeo = track(new THREE.BoxGeometry(0.28, 0.42, 12.9));
+  const roofDwarfFBGeo = track(new THREE.BoxGeometry(15.1, 0.42, 0.28));
+  const roofCopingLRGeo = track(new THREE.BoxGeometry(0.36, 0.06, 12.98));
+  const roofCopingFBGeo = track(new THREE.BoxGeometry(15.18, 0.06, 0.36));
+  const roofRailGlassLRGeo = track(new THREE.BoxGeometry(0.03, 0.44, 14.5));
+  const roofRailGlassFBGeo = track(new THREE.BoxGeometry(14.5, 0.44, 0.03));
+  const roofHandrailLRGeo = track(new THREE.BoxGeometry(0.07, 0.05, 14.9));
+  const roofHandrailFBGeo = track(new THREE.BoxGeometry(14.9, 0.05, 0.07));
+  const roofCornerPillarGeo = track(new THREE.BoxGeometry(0.46, 1.06, 0.46));
+  const roofStanchionGeo = track(new THREE.BoxGeometry(0.06, 0.54, 0.06));
+  const roofBollardCapGeo = track(new THREE.CylinderGeometry(0.11, 0.13, 0.12, 10));
+  const roofBollardGlobeGeo = track(new THREE.SphereGeometry(0.12, 10, 8));
+  const roofPlanterBoxGeo = track(new THREE.BoxGeometry(1.3, 0.38, 0.52));
+  const roofShrubGeo = track(new THREE.DodecahedronGeometry(0.26, 0));
+  const roofFlowerGeo = track(new THREE.SphereGeometry(0.075, 6, 5));
+
   const houseVisuals: Record<
     string,
     {
@@ -1522,96 +1573,316 @@ export function buildNeighborhoodWorld(
     ceilingHatch.position.set(4.35, hHeight - 0.13, ladderZ);
     hbGroup.add(ceilingHatch);
 
-    // Overhanging roof slab cleanly ABOVE walls (zero coplanar Z-fighting!)
-    const roofCornice = new THREE.Mesh(track(new THREE.BoxGeometry(12.38, 0.24, 10.38)), concreteMat);
-    roofCornice.position.y = hHeight + 0.12; // y: hHeight .. hHeight + 0.24
+    // --- EXPANDED 15.6m x 13.4m CANTILEVERED ARCHITECTURAL ROOFTOP TERRACE ---
+    // Structural cantilever cornice slab + under-cornice architectural support corbels
+    const roofCornice = new THREE.Mesh(roofCorniceGeo, concreteMat);
+    roofCornice.position.y = hHeight + 0.13; // y: hHeight .. hHeight + 0.26
     roofCornice.receiveShadow = true;
+    roofCornice.castShadow = true;
     hbGroup.add(roofCornice);
 
-    // Textured terrace tile floor neatly inset on top of cornice
-    const terraceY = hHeight + 0.28; // walk surface y
-    const terraceFloor = new THREE.Mesh(track(new THREE.BoxGeometry(11.5, 0.04, 9.5)), terraceTileMat);
-    terraceFloor.position.y = hHeight + 0.26;
+    [-4.8, 0, 4.8].forEach((cx) => {
+      const corbelF = new THREE.Mesh(roofCorbelGeo, concreteMat);
+      corbelF.position.set(cx, hHeight - 0.17, 5.72);
+      const corbelB = new THREE.Mesh(roofCorbelGeo, concreteMat);
+      corbelB.position.set(cx, hHeight - 0.17, -5.72);
+      hbGroup.add(corbelF, corbelB);
+    });
+    [-3.8, 0, 3.8].forEach((cz) => {
+      const corbelL = new THREE.Mesh(roofCorbelSideGeo, concreteMat);
+      corbelL.position.set(-6.72, hHeight - 0.17, cz);
+      const corbelR = new THREE.Mesh(roofCorbelSideGeo, concreteMat);
+      corbelR.position.set(6.72, hHeight - 0.17, cz);
+      hbGroup.add(corbelL, corbelR);
+    });
+
+    // Walkable tiled rooftop terrace floor (14.9m x 12.7m = ~80% larger open terrace!)
+    const terraceY = hHeight + 0.30;
+    const terraceFloor = new THREE.Mesh(roofTileFloorGeo, terraceTileMat);
+    terraceFloor.position.y = hHeight + 0.28;
     terraceFloor.receiveShadow = true;
     hbGroup.add(terraceFloor);
 
-    // 4 Perimeter Parapet Walls + Stone Coping Caps (solid rooftop bounds so player never falls off)
-    const parapetH = 0.62;
-    const parapetSideLR = track(new THREE.BoxGeometry(0.3, parapetH, 10.16));
-    const parapetSideFB = track(new THREE.BoxGeometry(12.16, parapetH, 0.3));
-    const copingLR = track(new THREE.BoxGeometry(0.38, 0.08, 10.24));
-    const copingFB = track(new THREE.BoxGeometry(12.24, 0.08, 0.38));
-    const parY = hHeight + 0.24 + parapetH * 0.5;
-    const copY = hHeight + 0.24 + parapetH + 0.04;
+    // 4 Perimeter Dwarf Parapet Walls + Tempered Glass & Steel Safety Guardrails + Corner Bollard Lanterns
+    const parY = hHeight + 0.26 + 0.21;
+    const copY = hHeight + 0.26 + 0.45;
+    const railMidY = terraceY + 0.68;
+    const railTopY = terraceY + 0.94;
 
-    const pLeft = new THREE.Mesh(parapetSideLR, concreteMat);
-    pLeft.position.set(-5.93, parY, 0);
-    const pRight = new THREE.Mesh(parapetSideLR, concreteMat);
-    pRight.position.set(5.93, parY, 0);
-    const pFront = new THREE.Mesh(parapetSideFB, concreteMat);
-    pFront.position.set(0, parY, 4.93);
-    const pBack = new THREE.Mesh(parapetSideFB, concreteMat);
-    pBack.position.set(0, parY, -4.93);
+    const pLeft = new THREE.Mesh(roofDwarfLRGeo, concreteMat);
+    pLeft.position.set(-7.52, parY, 0);
+    const pRight = new THREE.Mesh(roofDwarfLRGeo, concreteMat);
+    pRight.position.set(7.52, parY, 0);
+    const pFront = new THREE.Mesh(roofDwarfFBGeo, concreteMat);
+    pFront.position.set(0, parY, 6.42);
+    const pBack = new THREE.Mesh(roofDwarfFBGeo, concreteMat);
+    pBack.position.set(0, parY, -6.42);
 
-    const cLeft = new THREE.Mesh(copingLR, copingMat);
-    cLeft.position.set(-5.93, copY, 0);
-    const cRight = new THREE.Mesh(copingLR, copingMat);
-    cRight.position.set(5.93, copY, 0);
-    const cFront = new THREE.Mesh(copingFB, copingMat);
-    cFront.position.set(0, copY, 4.93);
-    const cBack = new THREE.Mesh(copingFB, copingMat);
-    cBack.position.set(0, copY, -4.93);
+    const cLeft = new THREE.Mesh(roofCopingLRGeo, copingMat);
+    cLeft.position.set(-7.52, copY, 0);
+    const cRight = new THREE.Mesh(roofCopingLRGeo, copingMat);
+    cRight.position.set(7.52, copY, 0);
+    const cFront = new THREE.Mesh(roofCopingFBGeo, copingMat);
+    cFront.position.set(0, copY, 6.42);
+    const cBack = new THREE.Mesh(roofCopingFBGeo, copingMat);
+    cBack.position.set(0, copY, -6.42);
     hbGroup.add(pLeft, pRight, pFront, pBack, cLeft, cRight, cFront, cBack);
 
-    // Rooftop parapet AABBs (only active when player is up on the roof via minY)
+    const glassL = new THREE.Mesh(roofRailGlassLRGeo, roofGlassRailMat);
+    glassL.scale.set(1, 1, 12.2 / 14.5);
+    glassL.position.set(-7.52, railMidY, 0);
+    const glassR = new THREE.Mesh(roofRailGlassLRGeo, roofGlassRailMat);
+    glassR.scale.set(1, 1, 12.2 / 14.5);
+    glassR.position.set(7.52, railMidY, 0);
+    const glassF = new THREE.Mesh(roofRailGlassFBGeo, roofGlassRailMat);
+    glassF.position.set(0, railMidY, 6.42);
+    const glassB = new THREE.Mesh(roofRailGlassFBGeo, roofGlassRailMat);
+    glassB.position.set(0, railMidY, -6.42);
+
+    const handL = new THREE.Mesh(roofHandrailLRGeo, darkMetalMat);
+    handL.scale.set(1, 1, 12.7 / 14.9);
+    handL.position.set(-7.52, railTopY, 0);
+    const handR = new THREE.Mesh(roofHandrailLRGeo, darkMetalMat);
+    handR.scale.set(1, 1, 12.7 / 14.9);
+    handR.position.set(7.52, railTopY, 0);
+    const handF = new THREE.Mesh(roofHandrailFBGeo, darkMetalMat);
+    handF.position.set(0, railTopY, 6.42);
+    const handB = new THREE.Mesh(roofHandrailFBGeo, darkMetalMat);
+    handB.position.set(0, railTopY, -6.42);
+    hbGroup.add(glassL, glassR, glassF, glassB, handL, handR, handF, handB);
+
+    [-4.8, -2.4, 0, 2.4, 4.8].forEach((sx) => {
+      const stF = new THREE.Mesh(roofStanchionGeo, darkMetalMat);
+      stF.position.set(sx, railMidY + 0.02, 6.42);
+      const stB = new THREE.Mesh(roofStanchionGeo, darkMetalMat);
+      stB.position.set(sx, railMidY + 0.02, -6.42);
+      hbGroup.add(stF, stB);
+    });
+    [-3.8, 0, 3.8].forEach((sz) => {
+      const stL = new THREE.Mesh(roofStanchionGeo, darkMetalMat);
+      stL.position.set(-7.52, railMidY + 0.02, sz);
+      const stR = new THREE.Mesh(roofStanchionGeo, darkMetalMat);
+      stR.position.set(7.52, railMidY + 0.02, sz);
+      hbGroup.add(stL, stR);
+    });
+
+    [
+      [-7.5, -6.4],
+      [7.5, -6.4],
+      [-7.5, 6.4],
+      [7.5, 6.4],
+    ].forEach(([cx, cz]) => {
+      const pil = new THREE.Mesh(roofCornerPillarGeo, copingMat);
+      pil.position.set(cx, hHeight + 0.26 + 0.53, cz);
+      const cap = new THREE.Mesh(roofBollardCapGeo, darkMetalMat);
+      cap.position.set(cx, hHeight + 0.26 + 1.12, cz);
+      const globe = new THREE.Mesh(roofBollardGlobeGeo, roofLanternMat);
+      globe.position.set(cx, hHeight + 0.26 + 1.26, cz);
+      hbGroup.add(pil, cap, globe);
+    });
+
+    // Rooftop perimeter parapet AABBs (only active when player is up on the roof via minY)
     const roofMinColY = hbBaseY + hHeight + 0.2;
-    const roofMaxColY = hbBaseY + hHeight + 2.2;
+    const roofMaxColY = hbBaseY + hHeight + 2.4;
     colliders.push(
-      { minX: hSpec.position.x - 6.18, maxX: hSpec.position.x - 5.65, minZ: hSpec.position.z - 5.1, maxZ: hSpec.position.z + 5.1, minY: roofMinColY, maxY: roofMaxColY, tag: `${hSpec.id}_parL` },
-      { minX: hSpec.position.x + 5.65, maxX: hSpec.position.x + 6.18, minZ: hSpec.position.z - 5.1, maxZ: hSpec.position.z + 5.1, minY: roofMinColY, maxY: roofMaxColY, tag: `${hSpec.id}_parR` },
-      { minX: hSpec.position.x - 6.1, maxX: hSpec.position.x + 6.1, minZ: hSpec.position.z + 4.65, maxZ: hSpec.position.z + 5.18, minY: roofMinColY, maxY: roofMaxColY, tag: `${hSpec.id}_parF` },
-      { minX: hSpec.position.x - 6.1, maxX: hSpec.position.x + 6.1, minZ: hSpec.position.z - 5.18, maxZ: hSpec.position.z - 4.65, minY: roofMinColY, maxY: roofMaxColY, tag: `${hSpec.id}_parB` }
+      { minX: hSpec.position.x - 7.72, maxX: hSpec.position.x - 7.32, minZ: hSpec.position.z - 6.55, maxZ: hSpec.position.z + 6.55, minY: roofMinColY, maxY: roofMaxColY, tag: `${hSpec.id}_parL` },
+      { minX: hSpec.position.x + 7.32, maxX: hSpec.position.x + 7.72, minZ: hSpec.position.z - 6.55, maxZ: hSpec.position.z + 6.55, minY: roofMinColY, maxY: roofMaxColY, tag: `${hSpec.id}_parR` },
+      { minX: hSpec.position.x - 7.65, maxX: hSpec.position.x + 7.65, minZ: hSpec.position.z + 6.22, maxZ: hSpec.position.z + 6.62, minY: roofMinColY, maxY: roofMaxColY, tag: `${hSpec.id}_parF` },
+      { minX: hSpec.position.x - 7.65, maxX: hSpec.position.x + 7.65, minZ: hSpec.position.z - 6.62, maxZ: hSpec.position.z - 6.22, minY: roofMinColY, maxY: roofMaxColY, tag: `${hSpec.id}_parB` }
     );
 
-    // Rooftop access hatch ("Çatı Kapağı") seated cleanly on terraceY at (-3.6, terraceY, -2.6)
-    const hatchBase = new THREE.Mesh(track(new THREE.BoxGeometry(1.5, 0.36, 1.5)), darkMetalMat);
-    hatchBase.position.set(-3.6, terraceY + 0.18, -2.6);
-    const hatchRim = new THREE.Mesh(track(new THREE.BoxGeometry(1.62, 0.06, 1.62)), copingMat);
-    hatchRim.position.set(-3.6, terraceY + 0.36, -2.6);
-    const hatchLid = new THREE.Mesh(track(new THREE.BoxGeometry(1.54, 0.08, 1.54)), woodCoopMat);
-    hatchLid.position.set(-3.6, terraceY + 0.72, -3.28);
-    hatchLid.rotation.x = -0.92;
-    hbGroup.add(hatchBase, hatchRim, hatchLid);
+    // ZONE A (Back-Left): Architectural Stairwell Penthouse ("Çatı Çıkış Odası") at (-5.6, terraceY, -4.6)
+    const stairHouse = new THREE.Group();
+    stairHouse.position.set(-5.6, terraceY, -4.6);
+    const shBody = new THREE.Mesh(track(new THREE.BoxGeometry(2.15, 2.25, 2.25)), interiorWallMat);
+    shBody.position.y = 1.125;
+    shBody.castShadow = true;
+    shBody.receiveShadow = true;
+    const shCap = new THREE.Mesh(track(new THREE.BoxGeometry(2.45, 0.16, 2.55)), copingMat);
+    shCap.position.y = 2.32;
+    shCap.rotation.z = -0.06;
+    const shDoor = new THREE.Mesh(track(new THREE.BoxGeometry(0.08, 1.95, 1.05)), interiorDoorMat);
+    shDoor.position.set(1.08, 0.98, 0.1);
+    const shDoorFrame = new THREE.Mesh(track(new THREE.BoxGeometry(0.12, 2.04, 1.18)), interiorTrimMat);
+    shDoorFrame.position.set(1.06, 1.02, 0.1);
+    const shStep = new THREE.Mesh(track(new THREE.BoxGeometry(0.45, 0.08, 1.2)), copingMat);
+    shStep.position.set(1.26, 0.04, 0.1);
+    const shLamp = new THREE.Mesh(roofBollardGlobeGeo, roofLanternMat);
+    shLamp.scale.setScalar(0.75);
+    shLamp.position.set(1.16, 2.12, 0.1);
+    stairHouse.add(shBody, shCap, shDoorFrame, shDoor, shStep, shLamp);
+    hbGroup.add(stairHouse);
+    colliders.push({
+      minX: hSpec.position.x - 6.72,
+      maxX: hSpec.position.x - 4.45,
+      minZ: hSpec.position.z - 5.75,
+      maxZ: hSpec.position.z - 3.45,
+      minY: roofMinColY,
+      maxY: roofMaxColY,
+      tag: `${hSpec.id}_stairwell`,
+    });
 
-    // Turkish rooftop solar water heater ("Günısı") + collector panel in back-left corner
+    // ZONE B (Back-Center): Dual-Tank Solar Water Heater ("Günısı") + AC Unit at (-1.2, terraceY, -4.8)
     const solarGroup = new THREE.Group();
-    solarGroup.position.set(-3.9, terraceY, 2.9);
-    const solarFrame = new THREE.Mesh(track(new THREE.BoxGeometry(1.9, 0.75, 1.1)), darkMetalMat);
-    solarFrame.position.y = 0.38;
-    const solarTank = new THREE.Mesh(track(new THREE.CylinderGeometry(0.24, 0.24, 1.85, 14)), copingMat);
+    solarGroup.position.set(-1.2, terraceY, -4.85);
+    const solarFrame = new THREE.Mesh(track(new THREE.BoxGeometry(2.0, 0.78, 1.15)), darkMetalMat);
+    solarFrame.position.y = 0.39;
+    const solarTank = new THREE.Mesh(track(new THREE.CylinderGeometry(0.25, 0.25, 1.95, 14)), copingMat);
     solarTank.rotation.z = Math.PI / 2;
-    solarTank.position.set(0, 1.05, -0.35);
-    const solarPanel = new THREE.Mesh(track(new THREE.BoxGeometry(1.75, 0.08, 1.15)), solarGlassMat);
-    solarPanel.position.set(0, 0.56, 0.18);
+    solarTank.position.set(0, 1.08, -0.35);
+    const solarPanel = new THREE.Mesh(track(new THREE.BoxGeometry(1.85, 0.08, 1.18)), solarGlassMat);
+    solarPanel.position.set(0, 0.58, 0.2);
     solarPanel.rotation.x = 0.45;
-    solarGroup.add(solarFrame, solarTank, solarPanel);
+    const acUnit = new THREE.Mesh(track(new THREE.BoxGeometry(0.78, 0.56, 0.34)), roofAcMat);
+    acUnit.position.set(1.55, 0.28, -0.2);
+    const acFan = new THREE.Mesh(track(new THREE.CylinderGeometry(0.18, 0.18, 0.04, 12)), darkMetalMat);
+    acFan.rotation.x = Math.PI / 2;
+    acFan.position.set(1.55, 0.3, -0.02);
+    solarGroup.add(solarFrame, solarTank, solarPanel, acUnit, acFan);
     hbGroup.add(solarGroup);
     colliders.push({
-      minX: hSpec.position.x - 4.95,
-      maxX: hSpec.position.x - 2.85,
-      minZ: hSpec.position.z + 2.1,
-      maxZ: hSpec.position.z + 3.7,
+      minX: hSpec.position.x - 2.3,
+      maxX: hSpec.position.x + 0.85,
+      minZ: hSpec.position.z - 5.55,
+      maxZ: hSpec.position.z - 4.05,
       minY: roofMinColY,
-      maxY: hbBaseY + terraceY + 1.4,
+      maxY: hbBaseY + terraceY + 1.5,
       tag: `${hSpec.id}_solar`,
     });
 
-    // Register walkable rooftop height zone & indoor walkable zone
+    // ZONE C (Front-Left): Elevated Cedar Pergola & Outdoor Tea Lounge ("Pergola Çardak") at (-4.3, terraceY, +3.3)
+    const pergolaGroup = new THREE.Group();
+    pergolaGroup.position.set(-4.3, terraceY, 3.3);
+    const deckBase = new THREE.Mesh(track(new THREE.BoxGeometry(4.8, 0.07, 4.4)), roofDeckWoodMat);
+    deckBase.position.y = 0.035;
+    deckBase.receiveShadow = true;
+    pergolaGroup.add(deckBase);
+
+    const postGeo = track(new THREE.BoxGeometry(0.15, 2.48, 0.15));
+    [
+      [-2.2, -2.0],
+      [2.2, -2.0],
+      [-2.2, 2.0],
+      [2.2, 2.0],
+    ].forEach(([px, pz]) => {
+      const post = new THREE.Mesh(postGeo, interiorDoorMat);
+      post.position.set(px, 1.27, pz);
+      post.castShadow = true;
+      pergolaGroup.add(post);
+    });
+    const mainBeamGeo = track(new THREE.BoxGeometry(0.14, 0.18, 4.5));
+    [-2.2, 2.2].forEach((bx) => {
+      const mb = new THREE.Mesh(mainBeamGeo, interiorTrimMat);
+      mb.position.set(bx, 2.52, 0);
+      pergolaGroup.add(mb);
+    });
+    const rafterGeo = track(new THREE.BoxGeometry(4.85, 0.12, 0.1));
+    for (let rz = -2.05; rz <= 2.06; rz += 0.68) {
+      const raf = new THREE.Mesh(rafterGeo, interiorDoorMat);
+      raf.position.set(0, 2.63, rz);
+      raf.castShadow = true;
+      pergolaGroup.add(raf);
+    }
+    const pergLamp = new THREE.Mesh(roofBollardGlobeGeo, roofLanternMat);
+    pergLamp.position.set(0, 2.38, 0);
+    pergolaGroup.add(pergLamp);
+
+    // Outdoor Rattan Lounge Sofa + Tea Table + Potted Corner Planters inside Pergola
+    const rSofaSeat = new THREE.Mesh(track(new THREE.BoxGeometry(0.88, 0.36, 2.6)), interiorSofaMat);
+    rSofaSeat.position.set(-1.42, 0.25, 0.15);
+    const rSofaBack = new THREE.Mesh(track(new THREE.BoxGeometry(0.2, 0.5, 2.6)), interiorSofaMat);
+    rSofaBack.position.set(-1.76, 0.54, 0.15);
+    const rSofaSide = new THREE.Mesh(track(new THREE.BoxGeometry(1.55, 0.36, 0.86)), interiorSofaMat);
+    rSofaSide.position.set(-0.5, 0.25, 1.32);
+    const rCush1 = new THREE.Mesh(track(new THREE.BoxGeometry(0.22, 0.26, 0.44)), interiorCushionMat);
+    rCush1.position.set(-1.56, 0.52, -0.5);
+    const rCush2 = new THREE.Mesh(track(new THREE.BoxGeometry(0.22, 0.26, 0.44)), interiorCushionMat);
+    rCush2.position.set(-1.56, 0.52, 0.55);
+    const rTable = new THREE.Mesh(track(new THREE.BoxGeometry(0.8, 0.42, 1.15)), roofDeckWoodMat);
+    rTable.position.set(-0.22, 0.28, -0.05);
+    const rPot = new THREE.Mesh(track(new THREE.CylinderGeometry(0.08, 0.1, 0.2, 10)), copingMat);
+    rPot.position.set(-0.22, 0.59, -0.05);
+    pergolaGroup.add(rSofaSeat, rSofaBack, rSofaSide, rCush1, rCush2, rTable, rPot);
+
+    // Planter boxes flanking terrace edges
+    const addRoofPlanter = (px: number, pz: number, rotY = 0) => {
+      const pl = new THREE.Group();
+      pl.position.set(px, terraceY, pz);
+      pl.rotation.y = rotY;
+      const box = new THREE.Mesh(roofPlanterBoxGeo, roofPlanterMat);
+      box.position.y = 0.19;
+      [-0.36, 0, 0.36].forEach((sx, si) => {
+        const sh = new THREE.Mesh(roofShrubGeo, roofFoliageMat);
+        sh.position.set(sx, 0.48, 0);
+        sh.scale.setScalar(si === 1 ? 1.15 : 0.92);
+        const fl = new THREE.Mesh(roofFlowerGeo, roofFlowerMat);
+        fl.position.set(sx + 0.08, 0.62, 0.06);
+        pl.add(sh, fl);
+      });
+      pl.add(box);
+      hbGroup.add(pl);
+    };
+    addRoofPlanter(-1.6, 5.65, 0);
+    addRoofPlanter(1.6, 5.65, 0);
+    addRoofPlanter(6.6, 0.2, Math.PI / 2);
+
+    hbGroup.add(pergolaGroup);
+    colliders.push(
+      {
+        minX: hSpec.position.x - 6.3,
+        maxX: hSpec.position.x - 5.05,
+        minZ: hSpec.position.z + 2.0,
+        maxZ: hSpec.position.z + 5.1,
+        minY: roofMinColY,
+        maxY: roofMaxColY,
+        tag: `${hSpec.id}_pergolaSofa`,
+      },
+      {
+        minX: hSpec.position.x - 5.0,
+        maxX: hSpec.position.x - 3.9,
+        minZ: hSpec.position.z + 2.6,
+        maxZ: hSpec.position.z + 3.9,
+        minY: roofMinColY,
+        maxY: roofMaxColY,
+        tag: `${hSpec.id}_pergolaTable`,
+      }
+    );
+
+    // ZONE E (Front-Right): Scenic Skyline Mangal Grill & Timber Picnic Bench at (+4.6, terraceY, +4.4)
+    const bbqGroup = new THREE.Group();
+    bbqGroup.position.set(4.6, terraceY, 4.4);
+    const bbqBody = new THREE.Mesh(track(new THREE.BoxGeometry(1.15, 0.4, 0.55)), darkMetalMat);
+    bbqBody.position.set(-0.9, 0.72, 0.4);
+    const bbqLegs = new THREE.Mesh(track(new THREE.BoxGeometry(1.05, 0.56, 0.45)), darkMetalMat);
+    bbqLegs.position.set(-0.9, 0.28, 0.4);
+    const bbqShelf = new THREE.Mesh(track(new THREE.BoxGeometry(0.45, 0.05, 0.52)), copingMat);
+    bbqShelf.position.set(-0.1, 0.84, 0.4);
+    const benchTop = new THREE.Mesh(track(new THREE.BoxGeometry(1.8, 0.07, 0.72)), roofDeckWoodMat);
+    benchTop.position.set(0.95, 0.74, -0.2);
+    const benchSeat = new THREE.Mesh(track(new THREE.BoxGeometry(1.8, 0.06, 0.34)), roofDeckWoodMat);
+    benchSeat.position.set(0.95, 0.44, -0.82);
+    const benchLegL = new THREE.Mesh(track(new THREE.BoxGeometry(0.1, 0.74, 0.9)), darkMetalMat);
+    benchLegL.position.set(0.25, 0.37, -0.45);
+    const benchLegR = new THREE.Mesh(track(new THREE.BoxGeometry(0.1, 0.74, 0.9)), darkMetalMat);
+    benchLegR.position.set(1.65, 0.37, -0.45);
+    bbqGroup.add(bbqBody, bbqLegs, bbqShelf, benchTop, benchSeat, benchLegL, benchLegR);
+    hbGroup.add(bbqGroup);
+    colliders.push({
+      minX: hSpec.position.x + 3.05,
+      maxX: hSpec.position.x + 6.5,
+      minZ: hSpec.position.z + 3.2,
+      maxZ: hSpec.position.z + 5.15,
+      minY: roofMinColY,
+      maxY: roofMaxColY,
+      tag: `${hSpec.id}_bbqBench`,
+    });
+
+    // Register expanded walkable rooftop height zone & indoor walkable zone
     roofZones.push({
-      minX: hSpec.position.x - 5.75,
-      maxX: hSpec.position.x + 5.75,
-      minZ: hSpec.position.z - 4.75,
-      maxZ: hSpec.position.z + 4.75,
+      minX: hSpec.position.x - 7.35,
+      maxX: hSpec.position.x + 7.35,
+      minZ: hSpec.position.z - 6.25,
+      maxZ: hSpec.position.z + 6.25,
       y: hbBaseY + terraceY,
     });
     houseZones.push({
@@ -1670,99 +1941,106 @@ export function buildNeighborhoodWorld(
     );
     hbGroup.add(standMesh);
 
-    // --- DETAILED 3D WOODEN PIGEON COOP ("Güvercin Kümesi") & 8 ANATOMICAL PIGEONS ---
+    // --- ZONE D (Back-Right): EXPANDED WOODEN PIGEON AVIARY & COURTYARD ("Güvercin Kümesi") at (+4.2, terraceY, -3.8) ---
     const coopGroup = new THREE.Group();
-    coopGroup.position.set(2.2, terraceY, -1.6);
+    coopGroup.position.set(4.2, terraceY, -3.8);
     coopGroup.visible = false;
 
-    // Timber skid feet raising coop floor above rooftop dampness
-    [-1.4, 1.4].forEach((fx) => {
+    const coopDeck = new THREE.Mesh(track(new THREE.BoxGeometry(3.85, 0.06, 2.5)), roofDeckWoodMat);
+    coopDeck.position.set(0, 0.03, 0.15);
+    coopDeck.receiveShadow = true;
+    coopGroup.add(coopDeck);
+
+    // Timber skid feet raising coop floor above rooftop deck
+    [-1.45, 1.45].forEach((fx) => {
       [-0.85, 0.85].forEach((fz) => {
         const leg = new THREE.Mesh(track(new THREE.BoxGeometry(0.14, 0.22, 0.14)), coopTrimMat);
-        leg.position.set(fx, 0.11, fz);
+        leg.position.set(fx, 0.14, fz);
         coopGroup.add(leg);
       });
     });
 
-    const coopBox = new THREE.Mesh(track(new THREE.BoxGeometry(3.2, 1.42, 2.0)), woodCoopMat);
-    coopBox.position.y = 0.92;
+    const coopBox = new THREE.Mesh(track(new THREE.BoxGeometry(3.4, 1.48, 2.05)), woodCoopMat);
+    coopBox.position.y = 0.98;
     coopBox.castShadow = true;
     coopBox.receiveShadow = true;
     coopGroup.add(coopBox);
 
     // Corner framing battens & base/top timber trim
-    [-1.58, 1.58].forEach((cx) => {
-      [-0.98, 0.98].forEach((cz) => {
-        const post = new THREE.Mesh(track(new THREE.BoxGeometry(0.09, 1.48, 0.09)), coopTrimMat);
-        post.position.set(cx, 0.94, cz);
+    [-1.68, 1.68].forEach((cx) => {
+      [-1.0, 1.0].forEach((cz) => {
+        const post = new THREE.Mesh(track(new THREE.BoxGeometry(0.09, 1.54, 0.09)), coopTrimMat);
+        post.position.set(cx, 1.0, cz);
         coopGroup.add(post);
       });
     });
 
-    // Proper gabled hipped/sloped shingle roof + ridge beam (zero box-clipping)
-    const coopSlopeL = new THREE.Mesh(track(new THREE.BoxGeometry(3.65, 0.1, 1.32)), roofMat);
-    coopSlopeL.position.set(0, 1.8, -0.58);
+    // Proper gabled hipped/sloped shingle roof + ridge beam
+    const coopSlopeL = new THREE.Mesh(track(new THREE.BoxGeometry(3.85, 0.1, 1.38)), roofMat);
+    coopSlopeL.position.set(0, 1.88, -0.6);
     coopSlopeL.rotation.x = -0.32;
     coopSlopeL.castShadow = true;
-    const coopSlopeR = new THREE.Mesh(track(new THREE.BoxGeometry(3.65, 0.1, 1.32)), roofMat);
-    coopSlopeR.position.set(0, 1.8, 0.58);
+    const coopSlopeR = new THREE.Mesh(track(new THREE.BoxGeometry(3.85, 0.1, 1.38)), roofMat);
+    coopSlopeR.position.set(0, 1.88, 0.6);
     coopSlopeR.rotation.x = 0.32;
     coopSlopeR.castShadow = true;
-    const coopRidge = new THREE.Mesh(track(new THREE.BoxGeometry(3.7, 0.1, 0.16)), coopTrimMat);
-    coopRidge.position.set(0, 2.0, 0);
+    const coopRidge = new THREE.Mesh(track(new THREE.BoxGeometry(3.9, 0.1, 0.16)), coopTrimMat);
+    coopRidge.position.set(0, 2.08, 0);
     coopGroup.add(coopSlopeL, coopSlopeR, coopRidge);
 
-    // Wire-mesh aviary door + wood frame + 3 arched pigeon entrance portals + landing board ("uçurma tahtası")
-    const doorFrame = new THREE.Mesh(track(new THREE.BoxGeometry(1.18, 1.12, 0.09)), coopTrimMat);
-    doorFrame.position.set(-0.78, 0.78, 1.0);
-    const doorWire = new THREE.Mesh(track(new THREE.BoxGeometry(1.02, 0.96, 0.04)), wireMeshMat);
-    doorWire.position.set(-0.78, 0.78, 1.02);
+    // Wire-mesh aviary door + wood frame + 4 pigeon entrance portals + expanded landing board ("Uçurma Tahtası")
+    const doorFrame = new THREE.Mesh(track(new THREE.BoxGeometry(1.18, 1.16, 0.09)), coopTrimMat);
+    doorFrame.position.set(-0.92, 0.84, 1.03);
+    const doorWire = new THREE.Mesh(track(new THREE.BoxGeometry(1.02, 1.0, 0.04)), wireMeshMat);
+    doorWire.position.set(-0.92, 0.84, 1.05);
     coopGroup.add(doorFrame, doorWire);
 
-    for (let h = 0; h < 3; h++) {
-      const px = 0.18 + h * 0.45;
+    for (let h = 0; h < 4; h++) {
+      const px = 0.02 + h * 0.44;
       const hole = new THREE.Mesh(track(new THREE.BoxGeometry(0.24, 0.28, 0.06)), coopDarkInteriorMat);
-      hole.position.set(px, 0.98, 1.0);
+      hole.position.set(px, 1.04, 1.03);
       const hood = new THREE.Mesh(track(new THREE.BoxGeometry(0.3, 0.05, 0.12)), coopTrimMat);
-      hood.position.set(px, 1.14, 1.04);
+      hood.position.set(px, 1.2, 1.07);
       coopGroup.add(hole, hood);
     }
 
-    // Hinged landing/flight board + diagonal brackets
-    const landingBoard = new THREE.Mesh(track(new THREE.BoxGeometry(1.55, 0.06, 0.38)), woodCoopMat);
-    landingBoard.position.set(0.62, 0.82, 1.18);
-    coopGroup.add(landingBoard);
-    const coopPerch = new THREE.Mesh(track(new THREE.CylinderGeometry(0.032, 0.032, 2.4, 8)), coopTrimMat);
+    const landingBoard = new THREE.Mesh(track(new THREE.BoxGeometry(1.95, 0.06, 0.44)), woodCoopMat);
+    landingBoard.position.set(0.68, 0.88, 1.24);
+    const coopPerch = new THREE.Mesh(track(new THREE.CylinderGeometry(0.032, 0.032, 2.75, 8)), coopTrimMat);
     coopPerch.rotation.z = Math.PI / 2;
-    coopPerch.position.set(0.35, 1.38, 1.14);
-    coopGroup.add(coopPerch);
+    coopPerch.position.set(0.35, 1.46, 1.18);
+    // Traditional pigeon keeper flight flag pole ("Kuşçu Direği")
+    const flagPole = new THREE.Mesh(track(new THREE.CylinderGeometry(0.025, 0.032, 2.65, 8)), darkMetalMat);
+    flagPole.position.set(1.65, 1.38, 1.02);
+    const flagCloth = new THREE.Mesh(track(new THREE.PlaneGeometry(0.68, 0.36)), roofPennantMat);
+    flagCloth.position.set(1.98, 2.48, 1.02);
+    coopGroup.add(landingBoard, coopPerch, flagPole, flagCloth);
 
-    // Coop warm lantern above door
     const coopLamp = new THREE.Mesh(track(new THREE.SphereGeometry(0.09, 8, 6)), coopLanternMat);
-    coopLamp.position.set(-0.78, 1.48, 1.08);
+    coopLamp.position.set(-0.92, 1.54, 1.1);
     coopGroup.add(coopLamp);
 
-    // Galvanized Water Drinker ("Suluk") + Wooden Grain Feeder Trough ("Yemlik")
-    const drinkerBase = new THREE.Mesh(track(new THREE.CylinderGeometry(0.2, 0.22, 0.05, 12)), drinkerWaterMat);
-    drinkerBase.position.set(-1.15, 0.03, 1.75);
-    const drinkerCone = new THREE.Mesh(track(new THREE.CylinderGeometry(0.11, 0.15, 0.26, 12)), drinkerBodyMat);
-    drinkerCone.position.set(-1.15, 0.17, 1.75);
+    // Galvanized Water Drinker ("Suluk") + Wide Grain Feeder Trough ("Yemlik") facing courtyard
+    const drinkerBase = new THREE.Mesh(track(new THREE.CylinderGeometry(0.22, 0.24, 0.05, 12)), drinkerWaterMat);
+    drinkerBase.position.set(-1.25, 0.05, 1.95);
+    const drinkerCone = new THREE.Mesh(track(new THREE.CylinderGeometry(0.11, 0.16, 0.28, 12)), drinkerBodyMat);
+    drinkerCone.position.set(-1.25, 0.19, 1.95);
     coopGroup.add(drinkerBase, drinkerCone);
 
-    const feedTray = new THREE.Mesh(track(new THREE.BoxGeometry(1.35, 0.12, 0.62)), coopTrimMat);
-    feedTray.position.set(0.2, 0.06, 2.15);
-    const feedGrain = new THREE.Mesh(track(new THREE.BoxGeometry(1.18, 0.08, 0.46)), feedGrainMat);
-    feedGrain.position.set(0.2, 0.11, 2.15);
+    const feedTray = new THREE.Mesh(track(new THREE.BoxGeometry(1.65, 0.12, 0.68)), coopTrimMat);
+    feedTray.position.set(0.35, 0.08, 2.25);
+    const feedGrain = new THREE.Mesh(track(new THREE.BoxGeometry(1.46, 0.08, 0.52)), feedGrainMat);
+    feedGrain.position.set(0.35, 0.13, 2.25);
     coopGroup.add(feedTray, feedGrain);
 
     // Solid collider for coop box on rooftop
     colliders.push({
-      minX: hSpec.position.x + 2.2 - 1.68,
-      maxX: hSpec.position.x + 2.2 + 1.68,
-      minZ: hSpec.position.z - 1.6 - 1.12,
-      maxZ: hSpec.position.z - 1.6 + 1.12,
+      minX: hSpec.position.x + 4.2 - 1.85,
+      maxX: hSpec.position.x + 4.2 + 1.85,
+      minZ: hSpec.position.z - 3.8 - 1.15,
+      maxZ: hSpec.position.z - 3.8 + 1.15,
       minY: roofMinColY,
-      maxY: hbBaseY + terraceY + 2.1,
+      maxY: hbBaseY + terraceY + 2.2,
       tag: `${hSpec.id}_coop`,
     });
 
@@ -1829,8 +2107,8 @@ export function buildNeighborhoodWorld(
       bRoot.add(legL, legR);
 
       const homeX = b < 2 ? (b === 0 ? 0.15 : 0.95) : ((b % 3) - 1) * 0.65;
-      const homeZ = b < 2 ? 1.16 : 2.0 + Math.floor((b - 2) / 3) * 0.85;
-      bRoot.position.set(homeX, b < 2 ? 0.85 : 0, homeZ);
+      const homeZ = b < 2 ? 1.16 : 2.85 + Math.floor((b - 2) / 3) * 0.45;
+      bRoot.position.set(homeX, b < 2 ? 0.91 : 0, homeZ);
       bRoot.visible = false;
       coopGroup.add(bRoot);
 
@@ -2757,12 +3035,12 @@ export function buildNeighborhoodWorld(
       houseId: h.id,
     });
 
-    const roofY = h.roofHeight + 0.38;
+    const roofY = h.roofHeight + 0.40;
     addHotspot(
       `hotspot_feed_${h.id}`,
-      h.position.x + 2.0,
-      h.position.z + 0.8,
-      2.3,
+      h.position.x + 4.2,
+      h.position.z - 1.1,
+      2.5,
       0xf59e0b,
       {
         id: `hotspot_feed_${h.id}`,
@@ -2781,13 +3059,13 @@ export function buildNeighborhoodWorld(
     addHotspot(
       `hotspot_exit_${h.id}`,
       h.position.x - 3.6,
-      h.position.z - 2.6,
-      1.95,
+      h.position.z - 4.2,
+      2.0,
       0x38bdf8,
       {
         id: `hotspot_exit_${h.id}`,
         type: 'roof_exit',
-        title: 'Çatı Kapağı (Aşağı İn)',
+        title: 'Çatı Çıkış Kapısı (Aşağı İn)',
         subtitle: 'Evin önüne ve motosikletinin yanına dön',
         actionLabel: 'Aşağı İn',
         houseId: h.id,
@@ -2976,7 +3254,7 @@ export function buildNeighborhoodWorld(
 
         if (i < 2) {
           // Perched birds on landing board / perch: curious stepped head turns & breathing
-          s.root.position.set(s.homeX, 0.85, s.homeZ);
+          s.root.position.set(s.homeX, 0.91, s.homeZ);
           const lookStep = Math.sin(t * 1.4) + Math.sin(t * 3.1) * 0.35;
           s.head.rotation.y = lookStep * 0.45;
           s.head.rotation.x = Math.sin(t * 2.7) * 0.18;
@@ -2992,8 +3270,8 @@ export function buildNeighborhoodWorld(
           // Circling rooftop flight loop with banked roll and shoulder-pivoted wingbeats
           const orbitSpeed = excited ? 1.25 : 0.72;
           const ang = t * orbitSpeed + i * 1.7;
-          const rx = excited ? 2.6 : 3.2;
-          const rz = excited ? 2.1 : 2.5;
+          const rx = excited ? 2.4 : 2.85;
+          const rz = excited ? 2.0 : 2.35;
           const nx = Math.cos(ang) * rx;
           const nz = 1.6 + Math.sin(ang) * rz;
           const ny = (excited ? 2.4 : 3.0) + Math.sin(t * 1.6 + i) * 0.55;
@@ -3012,8 +3290,8 @@ export function buildNeighborhoodWorld(
           s.legR.rotation.x = 0.65;
         } else {
           // Walking around grain feeder with classic pigeon head-bobbing & double pecking
-          const targetX = excited ? 0.2 + (i - 3.5) * 0.26 : s.homeX + Math.sin(t * 0.58) * 0.62;
-          const targetZ = excited ? 1.95 + Math.cos(t * 2.1 + i) * 0.22 : s.homeZ + Math.cos(t * 0.48) * 0.45;
+          const targetX = excited ? 0.35 + (i - 3.5) * 0.32 : s.homeX + Math.sin(t * 0.58) * 0.55;
+          const targetZ = excited ? 2.82 + Math.cos(t * 2.1 + i) * 0.16 : s.homeZ + Math.cos(t * 0.48) * 0.22;
           const prevX = s.root.position.x;
           const prevZ = s.root.position.z;
           const lerpAlpha = Math.min(1, dt * 3.2);

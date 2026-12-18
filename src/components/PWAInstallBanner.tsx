@@ -228,9 +228,11 @@ export const ChangelogModal: React.FC<{
   onApplyUpdate?: () => void;
   onClose: () => void;
 }> = ({ open, pendingUpdate, onApplyUpdate, onClose }) => {
+  const [showHistory, setShowHistory] = useState(false);
   if (!open) return null;
   const activeRelease = pendingUpdate ?? CHANGELOG_RELEASES[0];
   const isLiveUpdate = Boolean(pendingUpdate);
+  const pastReleases = CHANGELOG_RELEASES.slice(1);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/84 p-4">
@@ -282,6 +284,40 @@ export const ChangelogModal: React.FC<{
               </div>
             </div>
           ))}
+
+          {!isLiveUpdate && pastReleases.length > 0 && (
+            <div className="pt-1">
+              <button
+                type="button"
+                onClick={() => setShowHistory((v) => !v)}
+                className="w-full rounded-xl border border-white/10 bg-slate-900/60 px-3 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-900 hover:text-white transition-colors"
+              >
+                {showHistory ? 'Önceki Sürümleri Gizle' : `Önceki Güncellemeleri Gör (${pastReleases.length})`}
+              </button>
+
+              {showHistory && (
+                <div className="mt-2.5 space-y-3">
+                  {pastReleases.map((rel) => (
+                    <div key={rel.version} className="rounded-xl border border-white/10 bg-slate-900/45 p-3 space-y-2">
+                      <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-1.5">
+                        <span className="text-xs font-bold text-white">{rel.title}</span>
+                        <span className="font-mono-num text-[10px] font-bold text-slate-400 whitespace-nowrap">
+                          v{rel.version}
+                        </span>
+                      </div>
+                      <ul className="space-y-1.5">
+                        {rel.highlights.map((h) => (
+                          <li key={h.category} className="text-[11px] leading-relaxed text-slate-300">
+                            <span className="font-semibold text-amber-200">{h.category}:</span> {h.text}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="border-t border-white/10 p-4 bg-slate-900/40 flex flex-col sm:flex-row gap-2">
