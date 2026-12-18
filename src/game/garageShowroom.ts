@@ -159,6 +159,7 @@ export class GarageShowroom {
 
   private ownedTextures: THREE.Texture[] = [];
   private envTex: THREE.Texture | null = null;
+  private ownsEnvTex = false;
 
   // Camera orbit state
   private yaw = 0.62;
@@ -184,7 +185,8 @@ export class GarageShowroom {
     aspect: number,
     saveData: SaveData,
     initialBikeId: string,
-    initialMods: BikeMods
+    initialMods: BikeMods,
+    sharedEnvTex?: THREE.Texture | null
   ) {
     this.isSoftwareGl = isSoftwareGl;
     this.heroBikeId = initialBikeId;
@@ -196,14 +198,22 @@ export class GarageShowroom {
 
     this.camera = new THREE.PerspectiveCamera(44, Math.max(0.4, aspect), 0.12, 60);
 
-    try {
-      const pmrem = new THREE.PMREMGenerator(renderer);
-      this.envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-      this.scene.environment = this.envTex;
+    if (sharedEnvTex) {
+      this.envTex = sharedEnvTex;
+      this.scene.environment = sharedEnvTex;
       this.scene.environmentIntensity = 0.68;
-      pmrem.dispose();
-    } catch {
-      this.envTex = null;
+      this.ownsEnvTex = false;
+    } else {
+      try {
+        const pmrem = new THREE.PMREMGenerator(renderer);
+        this.envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+        this.scene.environment = this.envTex;
+        this.scene.environmentIntensity = 0.68;
+        this.ownsEnvTex = true;
+        pmrem.dispose();
+      } catch {
+        this.envTex = null;
+      }
     }
 
     this.buildArchitecture();
@@ -527,6 +537,9 @@ export class GarageShowroom {
           ? heroMods
           : saveData.bikeModsById[spec.id] ?? DEFAULT_BIKE_MODS(spec.defaultColor);
       const rig = buildMotorcycleModel(spec.bikeClass, mods, contactTex, false, spec.id);
+      rig.root.traverse((obj) => {
+        obj.userData.castsShadow = obj.castShadow;
+      });
       rig.setLights(true, false, mods.headlightType === 'xenon');
       this.bikesById.set(spec.id, rig);
       this.scene.add(rig.root);
@@ -540,7 +553,11 @@ export class GarageShowroom {
     for (const spec of MOTORCYCLES) {
       const rig = this.bikesById.get(spec.id);
       if (!rig) continue;
-      if (spec.id === heroBikeId) {
+      const isHero = spec.id === heroBikeId;
+      rig.root.traverse((obj) => {
+        obj.castShadow = Boolean(obj.userData.castsShadow) && isHero && !this.isSoftwareGl;
+      });
+      if (isHero) {
         rig.root.position.set(0, 0.075, 0);
         rig.root.rotation.set(0, 0, 0);
         rig.chassisGroup.rotation.set(0, 0, 0);
@@ -753,9 +770,9 @@ export class GarageShowroom {
     materials.forEach((m) => m.dispose());
     this.ownedTextures.forEach((t) => t.dispose());
     this.ownedTextures = [];
-    if (this.envTex) {
+    if (this.ownsEnvTex && this.envTex) {
       this.envTex.dispose();
-      this.envTex = null;
     }
+    this.envTex = null;
   }
 }

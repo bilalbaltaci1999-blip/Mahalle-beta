@@ -1,5 +1,5 @@
 import { AABB, BikeMods, InputState, MotorcycleSpec, SuspensionMode } from './types';
-import { WORLD_HALF_SIZE } from './config';
+import { EXHAUST_OPTIONS, WORLD_HALF_SIZE } from './config';
 import { getSurfaceType, groundHeightAt } from './world';
 
 export interface PlayerPhysicsState {
@@ -79,7 +79,10 @@ export function resolveCircleAABB(
 
   for (let i = 0; i < colliders.length; i++) {
     const box = colliders[i];
-    if (typeof entityY === 'number' && entityY >= box.maxY - 0.35) {
+    if (
+      typeof entityY === 'number' &&
+      (entityY >= box.maxY - 0.35 || (typeof box.minY === 'number' && entityY + 1.65 < box.minY))
+    ) {
       continue;
     }
     const closestX = Math.max(box.minX, Math.min(outX, box.maxX));
@@ -337,8 +340,10 @@ export function stepMotorcyclePhysics(
     return events;
   }
 
-  // Upgrade multipliers from Modifiye
-  const engineMult = 1 + mods.engineLevel * 0.12;
+  // Upgrade multipliers from Modifiye + Exhaust performance bonus
+  const exhaustBonusPct = EXHAUST_OPTIONS.find((e) => e.value === mods.exhaustType)?.powerBonusPct ?? 0;
+  const exhaustPowerMult = 1 + exhaustBonusPct / 100;
+  const engineMult = (1 + mods.engineLevel * 0.12) * exhaustPowerMult;
   const brakeMult = 1 + mods.brakeLevel * 0.15;
   const suspMult = 1 + mods.suspensionLevel * 0.14;
   const tireMult = 1 + mods.tireLevel * 0.1;

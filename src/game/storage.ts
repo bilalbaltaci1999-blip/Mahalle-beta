@@ -192,7 +192,14 @@ export function validateSaveData(raw: unknown): SaveData {
           seatColor: typeof m.seatColor === 'string' ? m.seatColor : '#1f2937',
           rimType: m.rimType === 'sport' || m.rimType === 'gold' ? m.rimType : 'classic',
           rimColor: typeof m.rimColor === 'string' ? m.rimColor : '#cbd5e1',
-          exhaustType: m.exhaustType === 'dual' || m.exhaustType === 'titanium' ? m.exhaustType : 'stock',
+          exhaustType:
+            m.exhaustType === 'dual' ||
+            m.exhaustType === 'titanium' ||
+            m.exhaustType === 'carbon_gp' ||
+            m.exhaustType === 'sc_shorty' ||
+            m.exhaustType === 'pro_race'
+              ? m.exhaustType
+              : 'stock',
           mirrorType: m.mirrorType === 'sport' || m.mirrorType === 'none' ? m.mirrorType : 'round',
           headlightType: m.headlightType === 'xenon' ? 'xenon' : 'halogen',
           decalType: m.decalType === 'racing' || m.decalType === 'flame' ? m.decalType : 'none',

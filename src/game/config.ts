@@ -5,6 +5,7 @@ import {
   ClothingConfig,
   DailyTaskSpec,
   DiscoveryZone,
+  ExhaustType,
   GameSettings,
   GarageTheme,
   HouseDecor,
@@ -198,6 +199,21 @@ export const DEFAULT_BIKE_MODS = (color: string): BikeMods => ({
   suspensionLevel: 0,
   tireLevel: 0,
 });
+
+export const EXHAUST_OPTIONS: Array<{
+  value: ExhaustType;
+  label: string;
+  badge?: string;
+  price: number;
+  powerBonusPct: number;
+}> = [
+  { value: 'stock', label: 'Standart', price: 0, powerBonusPct: 0 },
+  { value: 'dual', label: 'Çift Çıkış', badge: '+%2 Güç', price: 500, powerBonusPct: 2 },
+  { value: 'titanium', label: 'Titanyum', badge: '+%3 Güç', price: 750, powerBonusPct: 3 },
+  { value: 'carbon_gp', label: 'Karbon MotoGP', badge: '+%5 Güç', price: 1350, powerBonusPct: 5 },
+  { value: 'sc_shorty', label: 'Shorty Yarış', badge: '+%8 Güç', price: 1950, powerBonusPct: 8 },
+  { value: 'pro_race', label: 'Pro Tam Sistem', badge: '+%11 Güç', price: 2750, powerBonusPct: 11 },
+];
 
 export const PAINT_PALETTE = [
   { name: 'Kırmızı', hex: '#dc2626', price: 250 },

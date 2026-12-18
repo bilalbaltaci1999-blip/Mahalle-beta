@@ -764,3 +764,65 @@ export function getSharedHairTexture(): THREE.CanvasTexture {
   _hairTex = finalizeTexture(canvas, 4, 2, 1, true, true);
   return _hairTex;
 }
+
+export function createTerraceTileTexture(maxAnisotropy: number): THREE.CanvasTexture {
+  const S = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = S;
+  canvas.height = S;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#a89f91';
+  ctx.fillRect(0, 0, S, S);
+
+  const tile = 64;
+  for (let r = 0; r < S / tile; r++) {
+    for (let c = 0; c < S / tile; c++) {
+      const shade = Math.floor((hash2(r * 13 + c * 7, 521) - 0.5) * 20);
+      ctx.fillStyle = `rgb(${168 + shade}, ${156 + shade}, ${142 + shade})`;
+      ctx.fillRect(c * tile + 2, r * tile + 2, tile - 4, tile - 4);
+      ctx.strokeStyle = 'rgba(55, 48, 42, 0.45)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(c * tile + 1, r * tile + 1, tile - 2, tile - 2);
+    }
+  }
+  for (let i = 0; i < 1800; i++) {
+    const x = hash2(i * 2, 523) * S;
+    const y = hash2(i * 2 + 1, 523) * S;
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.06)' : 'rgba(30,25,20,0.07)';
+    ctx.fillRect(x, y, 2, 2);
+  }
+  return finalizeTexture(canvas, maxAnisotropy, 3, 3, true);
+}
+
+export function createWoodPlankTexture(maxAnisotropy: number): THREE.CanvasTexture {
+  const S = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = S;
+  canvas.height = S;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#8b5a2b';
+  ctx.fillRect(0, 0, S, S);
+
+  const plankH = 32;
+  for (let r = 0; r < S / plankH; r++) {
+    const y = r * plankH;
+    const tone = Math.floor((hash2(r, 613) - 0.5) * 24);
+    ctx.fillStyle = `rgb(${139 + tone}, ${88 + Math.round(tone * 0.7)}, ${42 + Math.round(tone * 0.4)})`;
+    ctx.fillRect(0, y + 1, S, plankH - 2);
+    ctx.fillStyle = 'rgba(38, 20, 8, 0.55)';
+    ctx.fillRect(0, y, S, 2);
+
+    // Subtle wood grain streaks
+    for (let g = 0; g < 6; g++) {
+      const gy = y + 5 + hash2(r * 10 + g, 619) * (plankH - 10);
+      ctx.strokeStyle = 'rgba(56, 30, 12, 0.22)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(0, gy);
+      ctx.lineTo(S, gy + (hash2(r * 7 + g, 631) - 0.5) * 3);
+      ctx.stroke();
+    }
+  }
+  return finalizeTexture(canvas, maxAnisotropy, 2, 2, true);
+}
+

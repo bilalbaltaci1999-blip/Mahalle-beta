@@ -290,7 +290,18 @@ export class GameAudioEngine {
           ? 1.24
           : 1.0;
 
-      const exhaustPitchMult = exhaust === 'titanium' ? 1.14 : exhaust === 'dual' ? 0.88 : 1.0;
+      const exhaustPitchMult =
+        exhaust === 'sc_shorty'
+          ? 1.22
+          : exhaust === 'carbon_gp'
+          ? 1.17
+          : exhaust === 'titanium'
+          ? 1.13
+          : exhaust === 'pro_race'
+          ? 1.06
+          : exhaust === 'dual'
+          ? 0.89
+          : 1.0;
       const clampedRpm = Number.isFinite(rpmRatio) ? Math.max(0, Math.min(1.05, rpmRatio)) : 0;
       const safeBasePitch = Number.isFinite(basePitch) && basePitch > 10 ? basePitch : 60;
       const f0 = Math.max(18, safeBasePitch * 0.62 * classMult * exhaustPitchMult * (0.68 + clampedRpm * 2.45));
@@ -327,22 +338,76 @@ export class GameAudioEngine {
       this.lfoDepth.gain.setTargetAtTime(pulseDepth, now, 0.05);
 
       // Muffler resonance EQ
-      const bodyFreq = exhaust === 'dual' ? 135 : exhaust === 'titanium' ? 320 : 195;
-      const bodyBoost = exhaust === 'titanium' ? 8.5 : exhaust === 'dual' ? 7.0 : 4.5;
+      const bodyFreq =
+        exhaust === 'pro_race'
+          ? 162
+          : exhaust === 'dual'
+          ? 135
+          : exhaust === 'sc_shorty'
+          ? 248
+          : exhaust === 'carbon_gp'
+          ? 295
+          : exhaust === 'titanium'
+          ? 320
+          : 195;
+      const bodyBoost =
+        exhaust === 'pro_race'
+          ? 10.5
+          : exhaust === 'sc_shorty'
+          ? 9.8
+          : exhaust === 'carbon_gp'
+          ? 9.0
+          : exhaust === 'titanium'
+          ? 8.5
+          : exhaust === 'dual'
+          ? 7.0
+          : 4.5;
       this.exhaustBodyFilter.frequency.setTargetAtTime(bodyFreq, now, 0.06);
       this.exhaustBodyFilter.gain.setTargetAtTime(bodyBoost, now, 0.06);
 
       // Dynamic intake/exhaust lowpass opening
-      const baseCutoff = exhaust === 'titanium' ? 540 : exhaust === 'dual' ? 320 : 380;
-      const cutoff = baseCutoff + clampedRpm * (exhaust === 'titanium' ? 1850 : 1250) + (throttle ? 340 : 0);
+      const baseCutoff =
+        exhaust === 'pro_race'
+          ? 740
+          : exhaust === 'sc_shorty'
+          ? 690
+          : exhaust === 'carbon_gp'
+          ? 610
+          : exhaust === 'titanium'
+          ? 540
+          : exhaust === 'dual'
+          ? 320
+          : 380;
+      const rpmCutoffSpan =
+        exhaust === 'pro_race'
+          ? 2350
+          : exhaust === 'sc_shorty'
+          ? 2200
+          : exhaust === 'carbon_gp'
+          ? 2050
+          : exhaust === 'titanium'
+          ? 1850
+          : 1250;
+      const cutoff = baseCutoff + clampedRpm * rpmCutoffSpan + (throttle ? 360 : 0);
       this.engineFilter.frequency.setTargetAtTime(cutoff, now, 0.045);
 
-      const exhaustVolBoost = exhaust === 'titanium' ? 1.24 : exhaust === 'dual' ? 1.15 : 1.0;
+      const exhaustVolBoost =
+        exhaust === 'pro_race'
+          ? 1.36
+          : exhaust === 'sc_shorty'
+          ? 1.34
+          : exhaust === 'carbon_gp'
+          ? 1.28
+          : exhaust === 'titanium'
+          ? 1.24
+          : exhaust === 'dual'
+          ? 1.15
+          : 1.0;
       const targetVol =
         this.settings.engineVolume *
         exhaustVolBoost *
         (0.11 + clampedRpm * 0.16 + (throttle ? 0.075 : 0));
-      this.engineGain.gain.setTargetAtTime(Math.min(0.45, targetVol), now, 0.045);
+      this.engineGain.gain.setTargetAtTime(Math.min(0.5, targetVol), now, 0.045);
     }
 
     if (this.skidGain) {
@@ -354,44 +419,70 @@ export class GameAudioEngine {
   public playBackfire(exhaust: ExhaustType): void {
     if (!this.ctx || !this.sfxGain || !this.noiseBuffer || this.ctx.state !== 'running') return;
     const now = this.ctx.currentTime;
-    if (now - this.lastBackfireTime < 0.28) return;
+    if (now - this.lastBackfireTime < 0.24) return;
     this.lastBackfireTime = now;
 
     try {
-      const pops = exhaust === 'titanium' ? 2 : 1;
+      const pops =
+        exhaust === 'pro_race' || exhaust === 'sc_shorty'
+          ? 3
+          : exhaust === 'carbon_gp' || exhaust === 'titanium'
+          ? 2
+          : 1;
       for (let i = 0; i < pops; i++) {
-        const t = now + i * (0.065 + Math.random() * 0.04);
+        const t = now + i * (0.058 + Math.random() * 0.036);
         const src = this.ctx.createBufferSource();
         src.buffer = this.noiseBuffer;
         const bp = this.ctx.createBiquadFilter();
         bp.type = 'bandpass';
-        bp.frequency.setValueAtTime(exhaust === 'titanium' ? 620 : 380, t);
-        bp.frequency.exponentialRampToValueAtTime(110, t + 0.11);
+        const crackFreq =
+          exhaust === 'sc_shorty'
+            ? 840
+            : exhaust === 'carbon_gp'
+            ? 740
+            : exhaust === 'pro_race'
+            ? 680
+            : exhaust === 'titanium'
+            ? 620
+            : 380;
+        bp.frequency.setValueAtTime(crackFreq, t);
+        bp.frequency.exponentialRampToValueAtTime(98, t + 0.12);
         bp.Q.value = 1.4;
 
         const ng = this.ctx.createGain();
-        const level = exhaust === 'titanium' ? 0.28 : exhaust === 'dual' ? 0.22 : 0.14;
+        const level =
+          exhaust === 'pro_race'
+            ? 0.35
+            : exhaust === 'sc_shorty'
+            ? 0.33
+            : exhaust === 'carbon_gp'
+            ? 0.3
+            : exhaust === 'titanium'
+            ? 0.28
+            : exhaust === 'dual'
+            ? 0.22
+            : 0.14;
         ng.gain.setValueAtTime(0.001, t);
-        ng.gain.linearRampToValueAtTime(level, t + 0.008);
-        ng.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+        ng.gain.linearRampToValueAtTime(level, t + 0.007);
+        ng.gain.exponentialRampToValueAtTime(0.001, t + 0.13);
 
         src.connect(bp);
         bp.connect(ng);
         ng.connect(this.sfxGain);
         src.start(t);
-        src.stop(t + 0.13);
+        src.stop(t + 0.14);
 
         const thump = this.ctx.createOscillator();
         const tg = this.ctx.createGain();
         thump.type = 'sine';
-        thump.frequency.setValueAtTime(115, t);
-        thump.frequency.exponentialRampToValueAtTime(36, t + 0.09);
-        tg.gain.setValueAtTime(level * 0.85, t);
-        tg.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
+        thump.frequency.setValueAtTime(exhaust === 'pro_race' ? 148 : 122, t);
+        thump.frequency.exponentialRampToValueAtTime(34, t + 0.1);
+        tg.gain.setValueAtTime(level * 0.9, t);
+        tg.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
         thump.connect(tg);
         tg.connect(this.sfxGain);
         thump.start(t);
-        thump.stop(t + 0.11);
+        thump.stop(t + 0.12);
       }
     } catch {
       // Ignore transient WebAudio scheduling errors
@@ -445,58 +536,110 @@ export class GameAudioEngine {
     if (!this.ctx || !this.sfxGain || this.ctx.state === 'closed') return;
     try {
       const now = this.ctx.currentTime;
-      const isScooterOrStarter = bikeClass === 'scooter' || bikeClass === 'starter';
-      const fLow = isScooterOrStarter ? 430 : bikeClass === 'naked' ? 395 : 385;
-      const fHigh = isScooterOrStarter ? 540 : bikeClass === 'naked' ? 495 : 485;
+      const dur = 0.185;
+
+      // Single 12V electromagnetic steel-diaphragm motorcycle disc horn (no car-like dual-tone chords)
+      const f0 =
+        bikeClass === 'starter' || bikeClass === 'scooter'
+          ? 525
+          : bikeClass === 'city'
+          ? 485
+          : 455;
+
+      const hp = this.ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = 310;
+      hp.Q.value = 0.8;
+
+      const discFormant = this.ctx.createBiquadFilter();
+      discFormant.type = 'peaking';
+      discFormant.frequency.value = f0 * 3.35;
+      discFormant.Q.value = 3.1;
+      discFormant.gain.value = 9.0;
 
       const hornShaper = this.ctx.createWaveShaper();
-      hornShaper.curve = makeSaturationCurve(22);
+      hornShaper.curve = makeSaturationCurve(42);
 
-      const hornFilter = this.ctx.createBiquadFilter();
-      hornFilter.type = 'bandpass';
-      hornFilter.frequency.value = isScooterOrStarter ? 1050 : 880;
-      hornFilter.Q.value = 1.1;
+      const lp = this.ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 3150;
+      lp.Q.value = 1.6;
 
-      hornShaper.connect(hornFilter);
-      hornFilter.connect(this.sfxGain);
+      hp.connect(hornShaper);
+      hornShaper.connect(discFormant);
+      discFormant.connect(lp);
+      lp.connect(this.sfxGain);
 
-      const pulses = [
-        { start: 0, dur: 0.085 },
-        { start: 0.135, dur: 0.21 },
-      ];
+      const env = this.ctx.createGain();
+      env.gain.setValueAtTime(0.001, now);
+      env.gain.linearRampToValueAtTime(0.32, now + 0.007);
+      env.gain.setValueAtTime(0.28, now + dur - 0.022);
+      env.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      env.connect(hp);
 
-      pulses.forEach(({ start, dur }) => {
-        if (!this.ctx) return;
-        const t0 = now + start;
-        const g = this.ctx.createGain();
-        g.gain.setValueAtTime(0.001, t0);
-        g.gain.linearRampToValueAtTime(0.28, t0 + 0.014);
-        g.gain.setValueAtTime(0.26, t0 + dur - 0.025);
-        g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
-        g.connect(hornShaper);
+      // Solenoid coil diaphragm pull-in fundamental + strictly octave-aligned breaker buzz
+      const oMain = this.ctx.createOscillator();
+      oMain.type = 'sawtooth';
+      oMain.frequency.setValueAtTime(f0 * 0.91, now);
+      oMain.frequency.exponentialRampToValueAtTime(f0, now + 0.014);
+      oMain.frequency.setValueAtTime(f0, now + dur - 0.022);
+      oMain.frequency.exponentialRampToValueAtTime(f0 * 0.94, now + dur);
 
-        const o1 = this.ctx.createOscillator();
-        o1.type = 'sawtooth';
-        o1.frequency.setValueAtTime(fLow * 0.96, t0);
-        o1.frequency.exponentialRampToValueAtTime(fLow, t0 + 0.02);
+      const oBuzz = this.ctx.createOscillator();
+      oBuzz.type = 'square';
+      oBuzz.frequency.setValueAtTime(f0 * 2.0, now);
+      const buzzGain = this.ctx.createGain();
+      buzzGain.gain.value = 0.28;
 
-        const o2 = this.ctx.createOscillator();
-        o2.type = 'square';
-        o2.frequency.setValueAtTime(fHigh * 0.96, t0);
-        o2.frequency.exponentialRampToValueAtTime(fHigh, t0 + 0.02);
+      // Subtle stamped steel disc ring resonance (non-harmonic metallic sheen)
+      const oSteel = this.ctx.createOscillator();
+      oSteel.type = 'sine';
+      oSteel.frequency.setValueAtTime(f0 * 2.74, now);
+      const steelGain = this.ctx.createGain();
+      steelGain.gain.value = 0.16;
 
-        const o2Gain = this.ctx.createGain();
-        o2Gain.gain.value = 0.55;
+      // Micro breaker-contact buzz AM flutter (~46 Hz)
+      const am = this.ctx.createOscillator();
+      am.type = 'sine';
+      am.frequency.value = 46;
+      const amDepth = this.ctx.createGain();
+      amDepth.gain.value = 0.028;
+      am.connect(amDepth);
+      amDepth.connect(env.gain);
 
-        o1.connect(g);
-        o2.connect(o2Gain);
-        o2Gain.connect(g);
+      oMain.connect(env);
+      oBuzz.connect(buzzGain);
+      buzzGain.connect(env);
+      oSteel.connect(steelGain);
+      steelGain.connect(env);
 
-        o1.start(t0);
-        o2.start(t0);
-        o1.stop(t0 + dur + 0.01);
-        o2.stop(t0 + dur + 0.01);
-      });
+      oMain.start(now);
+      oBuzz.start(now);
+      oSteel.start(now);
+      am.start(now);
+
+      oMain.stop(now + dur + 0.012);
+      oBuzz.stop(now + dur + 0.012);
+      oSteel.stop(now + dur + 0.012);
+      am.stop(now + dur + 0.012);
+
+      // Solenoid striker initial mechanical "clack"
+      if (this.noiseBuffer) {
+        const clickSrc = this.ctx.createBufferSource();
+        clickSrc.buffer = this.noiseBuffer;
+        const clickBp = this.ctx.createBiquadFilter();
+        clickBp.type = 'bandpass';
+        clickBp.frequency.value = 2150;
+        clickBp.Q.value = 2.4;
+        const clickGain = this.ctx.createGain();
+        clickGain.gain.setValueAtTime(0.18, now);
+        clickGain.gain.exponentialRampToValueAtTime(0.001, now + 0.015);
+        clickSrc.connect(clickBp);
+        clickBp.connect(clickGain);
+        clickGain.connect(this.sfxGain);
+        clickSrc.start(now);
+        clickSrc.stop(now + 0.02);
+      }
     } catch {
       // Ignore WebAudio scheduling errors
     }

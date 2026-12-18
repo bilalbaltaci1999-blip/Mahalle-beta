@@ -56,6 +56,8 @@ const _nightSunColor = new THREE.Color(0x64748b);
 const _weatherSkyTint = new THREE.Color(0x475569);
 const _gripWorldL = new THREE.Vector3();
 const _gripWorldR = new THREE.Vector3();
+const _gripAxisL = new THREE.Vector3();
+const _gripAxisR = new THREE.Vector3();
 
 interface SmokeParticle {
   mesh: THREE.Mesh;
@@ -89,6 +91,7 @@ export class GameEngine {
   private useBloom = false;
   private lastIsNight = false;
   private contactTex: THREE.Texture;
+  private envTex: THREE.Texture | null = null;
 
   private world: NeighborhoodWorld;
   private ai: MahalleAIManager;
@@ -241,10 +244,12 @@ export class GameEngine {
 
     try {
       const pmrem = new THREE.PMREMGenerator(this.renderer);
-      this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+      this.envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+      this.scene.environment = this.envTex;
       this.scene.environmentIntensity = 0.72;
       pmrem.dispose();
     } catch {
+      this.envTex = null;
       // Fallback safely to directional + hemisphere outdoor lighting
     }
 
@@ -802,7 +807,8 @@ export class GameEngine {
         aspect,
         this.saveData,
         bikeId,
-        mods
+        mods,
+        this.envTex
       );
     } else {
       this.garageShowroom.setHeroBike(bikeId, mods, this.saveData);
@@ -918,7 +924,7 @@ export class GameEngine {
     }
     this.playerState.x = h.position.x - 1.4;
     this.playerState.z = h.position.z + 2.0;
-    this.playerState.y = h.roofHeight + 0.08;
+    this.playerState.y = h.roofHeight + 0.36;
     this.playerState.vx = 0;
     this.playerState.vy = 0;
     this.playerState.vz = 0;
@@ -1612,10 +1618,13 @@ export class GameEngine {
       }
     }
 
+    const px = this.playerState.onBike ? this.bikeState.x : this.playerState.x;
+    const pz = this.playerState.onBike ? this.bikeState.z : this.playerState.z;
+
     // Animate rooftop pigeons only when player owns at least one coop
     for (const hid of this.saveData.ownedHouseIds) {
       if (this.saveData.houseCoopById[hid]?.built) {
-        this.world.updateRooftopBirds(dt);
+        this.world.updateRooftopBirds(dt, px, pz);
         break;
       }
     }
@@ -1681,9 +1690,6 @@ export class GameEngine {
     );
 
     // Discovery Zones & Random Dynamic Events
-    const px = this.playerState.onBike ? this.bikeState.x : this.playerState.x;
-    const pz = this.playerState.onBike ? this.bikeState.z : this.playerState.z;
-
     for (const zone of DISCOVERY_ZONES) {
       if (!this.saveData.discoveredZoneIds.includes(zone.id)) {
         if (Math.hypot(zone.x - px, zone.z - pz) <= zone.radius) {
@@ -1867,14 +1873,24 @@ export class GameEngine {
     }
     this.updateParticles(dt);
 
-    // Exhaust backfire pop on high-RPM throttle lift or titanium shift
+    // Exhaust backfire pop on high-RPM throttle lift or performance exhaust shift
+    const isSportExhaust =
+      mods.exhaustType === 'titanium' ||
+      mods.exhaustType === 'carbon_gp' ||
+      mods.exhaustType === 'sc_shorty' ||
+      mods.exhaustType === 'pro_race';
     if (
       this.playerState.onBike &&
-      ((this.prevThrottle && !this.input.throttle && bikeEvents.rpmRatio > 0.48) ||
-        (mods.exhaustType === 'titanium' && bikeEvents.gear > this.prevGear && this.input.throttle))
+      ((this.prevThrottle && !this.input.throttle && bikeEvents.rpmRatio > 0.44) ||
+        (isSportExhaust && bikeEvents.gear > this.prevGear && this.input.throttle))
     ) {
       this.audio.playBackfire(mods.exhaustType);
-      this.backfireFlash = mods.exhaustType === 'titanium' ? 1.0 : 0.72;
+      this.backfireFlash =
+        mods.exhaustType === 'pro_race' || mods.exhaustType === 'sc_shorty'
+          ? 1.15
+          : isSportExhaust
+          ? 1.0
+          : 0.72;
       const rearX = this.bikeState.x - Math.sin(this.bikeState.rotY) * 0.95;
       const rearZ = this.bikeState.z - Math.cos(this.bikeState.rotY) * 0.95;
       this.spawnSmoke(rearX, this.bikeState.y + 0.3, rearZ, true);
@@ -2085,17 +2101,19 @@ export class GameEngine {
       this.saveData.clothing
     );
 
-    const liveSpeedKmh = Math.abs(this.bikeState.speed) * 3.6;
-    const liveFuelPct = this.saveData.bikeFuelById[this.saveData.activeBikeId] ?? 100;
-    this.bikeRig.updateDashboard(
-      liveSpeedKmh,
-      this.playerState.onBike ? this.lastRpmRatio : 0,
-      this.playerState.onBike ? this.prevGear : 0,
-      liveFuelPct,
-      beamActive,
-      leftSignalLit,
-      rightSignalLit
-    );
+    if ((this.cameraMode === 'first' && this.playerState.onBike) || this.previewActive) {
+      const liveSpeedKmh = Math.abs(this.bikeState.speed) * 3.6;
+      const liveFuelPct = this.saveData.bikeFuelById[this.saveData.activeBikeId] ?? 100;
+      this.bikeRig.updateDashboard(
+        liveSpeedKmh,
+        this.playerState.onBike ? this.lastRpmRatio : 0,
+        this.playerState.onBike ? this.prevGear : 0,
+        liveFuelPct,
+        beamActive,
+        leftSignalLit,
+        rightSignalLit
+      );
+    }
 
     if (this.mountBlendTimer > 0) {
       this.mountBlendTimer = Math.max(0, this.mountBlendTimer - dt);
@@ -2114,7 +2132,9 @@ export class GameEngine {
         this.bikeRig.root.updateMatrixWorld(true);
         this.bikeRig.leftGripAnchor.getWorldPosition(_gripWorldL);
         this.bikeRig.rightGripAnchor.getWorldPosition(_gripWorldR);
-        this.playerRig.aimArmsToGrips(_gripWorldL, _gripWorldR);
+        _gripAxisL.set(1, 0, 0).transformDirection(this.bikeRig.leftGripAnchor.matrixWorld);
+        _gripAxisR.set(1, 0, 0).transformDirection(this.bikeRig.rightGripAnchor.matrixWorld);
+        this.playerRig.aimArmsToGrips(_gripWorldL, _gripWorldR, _gripAxisL, _gripAxisR);
       }
     } else {
       const followRate = this.mountBlendTimer > 0 ? 16 : 60;
@@ -2125,10 +2145,12 @@ export class GameEngine {
       this.playerRig.root.rotation.z = THREE.MathUtils.damp(this.playerRig.root.rotation.z, 0, 18, dt);
     }
 
-    // Pulse world hotspot markers subtly
+    // Pulse visible world hotspot markers subtly
     const pulse = 1 + Math.sin(performance.now() * 0.004) * 0.05;
     for (const hs of this.world.hotspots) {
-      hs.markerMesh.scale.set(pulse, pulse, 1);
+      if (hs.markerMesh.visible) {
+        hs.markerMesh.scale.set(pulse, pulse, 1);
+      }
     }
   }
 
@@ -2169,8 +2191,11 @@ export class GameEngine {
     if (this.cameraMode === 'first' && this.playerState.onBike) {
       this.bikeRig.root.updateMatrixWorld(true);
 
-      const eyeY = this.bikeRig.forkGroup.position.y + 0.4;
-      const eyeZ = this.bikeRig.riderSeatAnchor.position.z + 0.14;
+      const eyeY = this.bikeRig.forkGroup.position.y + 0.42;
+      const eyeZ = Math.min(
+        this.bikeRig.riderSeatAnchor.position.z + 0.08,
+        this.bikeRig.forkGroup.position.z - 0.56
+      );
       _camDesiredPos.set(0, eyeY, eyeZ);
       this.bikeRig.chassisGroup.localToWorld(_camDesiredPos);
       this.camera.position.copy(_camDesiredPos);
@@ -2179,7 +2204,7 @@ export class GameEngine {
       const pitchLookOffset = (0.32 - this.cameraPitch) * 9;
       _camTarget.set(
         Math.sin(lookYaw) * 14,
-        eyeY - 2.1 + pitchLookOffset,
+        eyeY - 2.35 + pitchLookOffset,
         eyeZ + Math.cos(lookYaw) * 14
       );
       this.bikeRig.chassisGroup.localToWorld(_camTarget);
@@ -2191,8 +2216,22 @@ export class GameEngine {
         -Math.sin(this.bikeState.rotY) * Math.sin(-bank)
       );
       this.camera.lookAt(_camTarget);
-      this.camera.fov = THREE.MathUtils.damp(this.camera.fov, 76, 6, dt);
-      this.camera.updateProjectionMatrix();
+      const targetFov =
+        this.camera.aspect < 1
+          ? THREE.MathUtils.clamp(82 + (1 - this.camera.aspect) * 14, 78, 92)
+          : 78;
+      let projDirty = false;
+      if (Math.abs(this.camera.near - 0.12) > 0.005) {
+        this.camera.near = 0.12;
+        projDirty = true;
+      }
+      if (Math.abs(this.camera.fov - targetFov) > 0.05) {
+        this.camera.fov = THREE.MathUtils.damp(this.camera.fov, targetFov, 6, dt);
+        projDirty = true;
+      }
+      if (projDirty) {
+        this.camera.updateProjectionMatrix();
+      }
       return;
     }
 
@@ -2252,8 +2291,16 @@ export class GameEngine {
     this.camera.lookAt(_camTarget);
 
     const targetFov = this.playerState.onBike ? 60 + Math.min(14, speedAbs * 0.35) : 58;
+    let thirdProjDirty = false;
+    if (Math.abs(this.camera.near - 0.35) > 0.005) {
+      this.camera.near = 0.35;
+      thirdProjDirty = true;
+    }
     if (Math.abs(this.camera.fov - targetFov) > 0.1) {
       this.camera.fov = THREE.MathUtils.damp(this.camera.fov, targetFov, 5, dt);
+      thirdProjDirty = true;
+    }
+    if (thirdProjDirty) {
       this.camera.updateProjectionMatrix();
     }
   }
@@ -2336,6 +2383,8 @@ export class GameEngine {
     this.headlightBeamMesh.geometry.dispose();
     this.headlightBeamMat.dispose();
     this.contactTex.dispose();
+    this.envTex?.dispose();
+    this.envTex = null;
     this.composer?.dispose();
     this.renderer.dispose();
     if (this.renderer.domElement.parentNode === this.container) {

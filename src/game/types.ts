@@ -26,7 +26,7 @@ export type MotorcycleClass = 'starter' | 'scooter' | 'city' | 'naked' | 'muscle
 export type TurnSignalState = 'off' | 'left' | 'right';
 export type GarageCameraPreset = 'three_quarter' | 'front' | 'side' | 'rear';
 
-export type ExhaustType = 'stock' | 'dual' | 'titanium';
+export type ExhaustType = 'stock' | 'dual' | 'titanium' | 'carbon_gp' | 'sc_shorty' | 'pro_race';
 export type RimType = 'classic' | 'sport' | 'gold';
 export type HeadlightType = 'halogen' | 'xenon';
 export type MirrorType = 'round' | 'sport' | 'none';
@@ -335,6 +335,7 @@ export interface AABB {
   maxX: number;
   minZ: number;
   maxZ: number;
+  minY?: number;
   maxY: number;
   tag?: string;
 }

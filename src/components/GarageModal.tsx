@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { X, Check, Wrench, Bike, RotateCw, ZoomIn, ZoomOut, Crown } from 'lucide-react';
 import {
   DEFAULT_BIKE_MODS,
+  EXHAUST_OPTIONS,
   MOTORCYCLES,
   PAINT_PALETTE,
   RIM_COLORS,
@@ -140,7 +141,7 @@ export const GarageModal: React.FC<GarageModalProps> = ({
       cost += SEAT_COLORS.find((s) => s.hex === draftMods.seatColor)?.price ?? 220;
     }
     if (draftMods.exhaustType !== savedMods.exhaustType) {
-      cost += draftMods.exhaustType === 'titanium' ? 750 : draftMods.exhaustType === 'dual' ? 500 : 0;
+      cost += EXHAUST_OPTIONS.find((e) => e.value === draftMods.exhaustType)?.price ?? 0;
     }
     if (draftMods.mirrorType !== savedMods.mirrorType) cost += 180;
     if (draftMods.headlightType !== savedMods.headlightType) {
@@ -226,11 +227,19 @@ export const GarageModal: React.FC<GarageModalProps> = ({
     }
   };
 
+  const previewExhaustBonus =
+    EXHAUST_OPTIONS.find((e) => e.value === draftMods.exhaustType)?.powerBonusPct ?? 0;
+  const previewPowerMult = (1 + draftMods.engineLevel * 0.12) * (1 + previewExhaustBonus / 100);
+  const previewMaxKmh = Math.round(selectedSpec.maxSpeedKmh * previewPowerMult);
+  const previewAccel = selectedSpec.acceleration * previewPowerMult;
+  const previewBraking = Math.round(selectedSpec.braking * (1 + draftMods.brakeLevel * 0.15));
+  const previewGrip = selectedSpec.grip * (1 + draftMods.tireLevel * 0.1);
+
   const statBars = [
-    { label: 'Azami Hız', value: `${selectedSpec.maxSpeedKmh} km/s`, pct: Math.min(100, Math.round((selectedSpec.maxSpeedKmh / 250) * 100)), color: 'bg-amber-400' },
-    { label: 'İvme', value: selectedSpec.acceleration.toFixed(1), pct: Math.min(100, Math.round((selectedSpec.acceleration / 34) * 100)), color: 'bg-emerald-400' },
-    { label: 'Fren', value: String(selectedSpec.braking), pct: Math.min(100, Math.round((selectedSpec.braking / 44) * 100)), color: 'bg-rose-400' },
-    { label: 'Yol Tutuş', value: selectedSpec.grip.toFixed(2), pct: Math.min(100, Math.round((selectedSpec.grip / 1.22) * 100)), color: 'bg-sky-400' },
+    { label: 'Azami Hız', value: `${previewMaxKmh} km/s`, pct: Math.min(100, Math.round((previewMaxKmh / 290) * 100)), color: 'bg-amber-400' },
+    { label: 'İvme', value: previewAccel.toFixed(1), pct: Math.min(100, Math.round((previewAccel / 42) * 100)), color: 'bg-emerald-400' },
+    { label: 'Fren', value: String(previewBraking), pct: Math.min(100, Math.round((previewBraking / 55) * 100)), color: 'bg-rose-400' },
+    { label: 'Yol Tutuş', value: previewGrip.toFixed(2), pct: Math.min(100, Math.round((previewGrip / 1.45) * 100)), color: 'bg-sky-400' },
   ];
 
   return (
@@ -625,12 +634,8 @@ export const GarageModal: React.FC<GarageModalProps> = ({
 
                   <div>
                     <div className="text-xs font-semibold text-slate-300 mb-1">Egzoz Sistemi</div>
-                    <div className="grid grid-cols-3 gap-1.5">
-                      {[
-                        { value: 'stock' as const, label: 'Standart', price: 0 },
-                        { value: 'dual' as const, label: 'Çift Çıkış', price: 500 },
-                        { value: 'titanium' as const, label: 'Titanyum', price: 750 },
-                      ].map((opt) => (
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                      {EXHAUST_OPTIONS.map((opt) => (
                         <button
                           key={opt.value}
                           type="button"
@@ -642,8 +647,13 @@ export const GarageModal: React.FC<GarageModalProps> = ({
                           }`}
                         >
                           <div className="truncate">{opt.label}</div>
-                          <div className="font-mono-num text-[10px] text-slate-400">
-                            {isFounder ? '0 ₺' : `${opt.price} ₺`}
+                          <div className="flex items-center justify-between gap-1 font-mono-num text-[10px]">
+                            <span className="text-slate-400">
+                              {isFounder ? '0 ₺' : `${opt.price.toLocaleString('tr-TR')} ₺`}
+                            </span>
+                            {opt.badge && (
+                              <span className="text-emerald-400">{opt.badge}</span>
+                            )}
                           </div>
                         </button>
                       ))}
