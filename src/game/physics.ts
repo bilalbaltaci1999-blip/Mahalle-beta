@@ -69,7 +69,8 @@ export function resolveCircleAABB(
   z: number,
   radius: number,
   colliders: AABB[],
-  entityY?: number
+  entityY?: number,
+  isBike = false
 ): { x: number; z: number; hit: boolean; nx: number; nz: number } {
   let outX = Number.isFinite(x) ? x : 0;
   let outZ = Number.isFinite(z) ? z : -14;
@@ -79,6 +80,7 @@ export function resolveCircleAABB(
 
   for (let i = 0; i < colliders.length; i++) {
     const box = colliders[i];
+    if (box.bikeOnly && !isBike) continue;
     if (
       typeof entityY === 'number' &&
       (entityY >= box.maxY - 0.35 || (typeof box.minY === 'number' && entityY + 1.65 < box.minY))
@@ -188,7 +190,7 @@ export function findNearestSafeRoadPos(
       best = node;
     }
   }
-  const resolved = resolveCircleAABB(best.x, best.z, 0.85, colliders);
+  const resolved = resolveCircleAABB(best.x, best.z, 0.85, colliders, undefined, true);
   return {
     x: resolved.x,
     z: resolved.z,
@@ -375,8 +377,11 @@ export function stepMotorcyclePhysics(
   let fwdVel = bike.vx * fwdX + bike.vz * fwdZ;
   let latVel = bike.vx * rightX + bike.vz * rightZ;
 
+  const wantsWheelieDrive = playerOnBike && input.wheelie && !input.brake;
+  const effectiveThrottle = (input.throttle || wantsWheelieDrive) && !input.brake;
+
   if (playerOnBike) {
-    if (input.throttle) {
+    if (effectiveThrottle) {
       // Torque boost at low speed shaped by model throttleResponse & weight
       const launchBoost = Math.abs(fwdVel) < 8 ? 1.15 + throttleResp * 0.14 : 1.0;
       const respScale = 0.72 + throttleResp * 0.28;
@@ -423,7 +428,7 @@ export function stepMotorcyclePhysics(
 
     if (speedAbs > 0.15) {
       bike.rotY += yawRate * dt;
-    } else if (Math.abs(bike.steerAngle) > 0.12 && (input.throttle || input.brake)) {
+    } else if (Math.abs(bike.steerAngle) > 0.12 && (effectiveThrottle || input.brake)) {
       bike.rotY += bike.steerAngle * spec.handling * 0.42 * (input.brake ? -1 : 1) * dt;
     }
 
@@ -438,19 +443,12 @@ export function stepMotorcyclePhysics(
       fwdVel *= Math.max(0, 1 - dt * 0.35);
     }
 
-    // Wheelie (Tek Teker) physics: hold wheelie + throttle to lift & sustain unlimited high wheelie
-    if (input.wheelie && !input.brake && bike.grounded) {
-      if (input.throttle && fwdVel >= -0.25) {
-        const targetAngle = 1.24; // ~71 deg crisp vertical balance point
-        const liftGain = 1.45 + Math.min(1.5, spec.acceleration / 16);
-        const angleErr = targetAngle - bike.wheelieAngle;
-        bike.wheelieVel += (angleErr * 7.5 * liftGain - bike.wheelieVel * 5.2) * dt;
-      } else if (fwdVel > 1.0 && bike.wheelieAngle > 0.08) {
-        // Holding wheelie button while briefly coasting settles gently
-        bike.wheelieVel -= (0.65 + bike.wheelieVel * 3.8) * dt;
-      } else {
-        bike.wheelieVel -= (bike.wheelieAngle * 10 + bike.wheelieVel * 4.8) * dt;
-      }
+    // Wheelie (Tek Teker): holding Wheelie auto-engages forward drive & lifts smoothly (also works with Gaz held)
+    if (wantsWheelieDrive && bike.grounded && fwdVel >= -0.25) {
+      const targetAngle = 1.24; // ~71 deg crisp vertical balance point
+      const liftGain = 1.5 + Math.min(1.5, spec.acceleration / 16);
+      const angleErr = targetAngle - bike.wheelieAngle;
+      bike.wheelieVel += (angleErr * 7.8 * liftGain - bike.wheelieVel * 5.2) * dt;
     } else {
       // Gravity & balance spring returns front wheel smoothly
       bike.wheelieVel -= (bike.wheelieAngle * 14 + bike.wheelieVel * 5.2) * dt;
@@ -494,7 +492,7 @@ export function stepMotorcyclePhysics(
   // Anti-creep stationary lock when no drive input and grounded
   if (
     bike.grounded &&
-    (!playerOnBike || (!input.throttle && !input.brake)) &&
+    (!playerOnBike || (!effectiveThrottle && !input.brake)) &&
     Math.abs(fwdVel) < 0.18 &&
     Math.abs(latVel) < 0.18
   ) {
@@ -524,7 +522,7 @@ export function stepMotorcyclePhysics(
     bike.x += bike.vx * subDt;
     bike.z += bike.vz * subDt;
 
-    const col = resolveCircleAABB(bike.x, bike.z, 0.72, colliders);
+    const col = resolveCircleAABB(bike.x, bike.z, 0.72, colliders, undefined, true);
     if (col.hit) {
       bike.x = col.x;
       bike.z = col.z;
@@ -592,32 +590,32 @@ export function stepMotorcyclePhysics(
   // Independent Front Telescopic Fork & Rear Amortisör (Shock Absorber) Dynamics
   const absFwd = Math.abs(fwdVel);
   const isBrakingFwd = playerOnBike && input.brake && fwdVel > 1.8 && bike.grounded;
-  const isAccelFwd = playerOnBike && input.throttle && bike.grounded && absFwd < maxFwdSpeed * 0.96;
+  const isAccelFwd = playerOnBike && effectiveThrottle && bike.grounded && absFwd < maxFwdSpeed * 0.96;
 
   // Dynamic weight transfer targets
   const transferWeightScale = 0.84 + weightRatio * 0.16;
-  const brakeDiveTarget = isBrakingFwd ? Math.min(0.072, (fwdVel / 22) * 0.062 * transferWeightScale) : 0;
+  const brakeDiveTarget = isBrakingFwd ? Math.min(0.088, (fwdVel / 18) * 0.078 * transferWeightScale) : 0;
   const accelSquatTarget = isAccelFwd
-    ? Math.min(0.056, ((1 - absFwd / Math.max(12, maxFwdSpeed)) * 0.048 + 0.012) * transferWeightScale)
+    ? Math.min(0.06, ((1 - absFwd / Math.max(12, maxFwdSpeed)) * 0.052 + 0.014) * transferWeightScale)
     : 0;
-  const wheelieRearSquat = bike.wheelieAngle > 0.04 ? Math.min(0.058, bike.wheelieAngle * 0.085) : 0;
-  const wheelieFrontExtend = bike.wheelieAngle > 0.04 ? -Math.min(0.035, bike.wheelieAngle * 0.05) : 0;
+  const wheelieRearSquat = bike.wheelieAngle > 0.03 ? Math.min(0.064, bike.wheelieAngle * 0.09) : 0;
+  const wheelieFrontExtend = bike.wheelieAngle > 0.03 ? -Math.min(0.042, bike.wheelieAngle * 0.055) : 0;
 
   // Subtle surface ripple (cobblestone / dirt / off-road excites shocks naturally)
   const rippleAmp =
     !bike.grounded || absFwd < 1.5
       ? 0
       : surface === 'offroad'
-      ? 0.016
+      ? 0.018
       : surface === 'dirt'
-      ? 0.009
-      : 0.0025;
+      ? 0.01
+      : 0.003;
   const ripplePhase = bike.wheelSpin * 1.45;
   const frontRipple = Math.sin(ripplePhase) * rippleAmp;
   const rearRipple = Math.sin(ripplePhase - 1.35) * rippleAmp;
 
-  const frontTarget = brakeDiveTarget + wheelieFrontExtend - accelSquatTarget * 0.3 + frontRipple;
-  const rearTarget = accelSquatTarget + wheelieRearSquat - brakeDiveTarget * 0.32 + rearRipple;
+  const frontTarget = brakeDiveTarget + wheelieFrontExtend - accelSquatTarget * 0.42 + frontRipple;
+  const rearTarget = accelSquatTarget + wheelieRearSquat - brakeDiveTarget * 0.34 + rearRipple;
 
   const kFront = 110 * spec.suspensionStiffness * suspMult * suspModeStiffness;
   const cFront = 15.5 * suspModeDamping * (0.9 + weightRatio * 0.1);
@@ -627,7 +625,7 @@ export function stepMotorcyclePhysics(
   const fForce = -kFront * (bike.frontComp - frontTarget) - cFront * bike.frontCompVel;
   bike.frontCompVel += fForce * dt;
   bike.frontComp += bike.frontCompVel * dt;
-  bike.frontComp = Math.max(-0.04, Math.min(0.095, bike.frontComp));
+  bike.frontComp = Math.max(-0.045, Math.min(0.095, bike.frontComp));
 
   const rForce = -kRear * (bike.rearComp - rearTarget) - cRear * bike.rearCompVel;
   bike.rearCompVel += rForce * dt;
@@ -665,7 +663,7 @@ export function stepMotorcyclePhysics(
   const inGear = (speedNorm - gearMin) / Math.max(0.01, gearMax - gearMin);
   events.gear = gear;
   events.rpmRatio = playerOnBike
-    ? Math.max(0.16, Math.min(0.98, 0.22 + inGear * 0.72 + (input.throttle ? 0.08 : 0)))
+    ? Math.max(0.16, Math.min(0.98, 0.22 + inGear * 0.72 + (effectiveThrottle ? 0.08 : 0)))
     : 0;
 
   return events;

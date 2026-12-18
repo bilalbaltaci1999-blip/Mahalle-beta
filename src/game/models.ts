@@ -318,28 +318,68 @@ function disposeRigObject(root: THREE.Object3D, protectedTex?: THREE.Texture): v
 
 function createPlateTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
-  canvas.width = 160;
-  canvas.height = 96;
+  canvas.width = 320;
+  canvas.height = 192;
   const ctx = canvas.getContext('2d');
   if (ctx) {
+    // Reflective white aluminum plate
     ctx.fillStyle = '#f8fafc';
-    ctx.fillRect(0, 0, 160, 96);
+    ctx.fillRect(0, 0, 320, 192);
+
+    // Outer embossed black plate rim + crisp inner bevel
     ctx.strokeStyle = '#0f172a';
-    ctx.lineWidth = 5;
-    ctx.strokeRect(3, 3, 154, 90);
+    ctx.lineWidth = 8;
+    ctx.strokeRect(4, 4, 312, 184);
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(10, 10, 300, 172);
+
+    // Left blue Turkish TR strip
     ctx.fillStyle = '#1d4ed8';
-    ctx.fillRect(6, 6, 26, 84);
+    ctx.fillRect(8, 8, 42, 176);
+
+    // Stylized red circle & star/crescent emblem hint at top of TR band
+    ctx.fillStyle = '#ef4444';
+    ctx.beginPath();
+    ctx.arc(29, 44, 11, 0, Math.PI * 2);
+    ctx.fill();
     ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 16px sans-serif';
+    ctx.beginPath();
+    ctx.arc(31, 44, 6.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ef4444';
+    ctx.beginPath();
+    ctx.arc(33, 44, 5.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 24px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('TR', 19, 76);
-    ctx.fillStyle = '#0f172a';
-    ctx.font = 'bold 28px sans-serif';
-    ctx.fillText('34 MHL', 95, 44);
-    ctx.fillText('001', 95, 78);
+    ctx.textBaseline = 'middle';
+    ctx.fillText('TR', 29, 146);
+
+    // Main embossed Turkish plate typography: "34 MHL" & "MAHALLE"
+    const centerX = 182;
+    ctx.fillStyle = '#090d16';
+    ctx.font = '900 50px "Barlow Condensed", "Arial Narrow", sans-serif';
+    ctx.fillText('34 · 34', centerX, 66);
+
+    ctx.font = '900 54px "Barlow Condensed", "Arial Narrow", sans-serif';
+    ctx.fillText('MAHALLE', centerX, 134);
+
+    // Subtle mounting rivet bolts
+    ctx.fillStyle = '#94a3b8';
+    [66, 298].forEach((rx) => {
+      ctx.beginPath();
+      ctx.arc(rx, 24, 4, 0, Math.PI * 2);
+      ctx.fill();
+    });
   }
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
   return tex;
 }
 
@@ -373,7 +413,73 @@ function createLiveDashboard(
   tex.magFilter = THREE.LinearFilter;
 
   let lastKey = '';
+  let lastSignalsKey = '';
   let lastRedrawMs = 0;
+
+  const drawTurnArrow = (
+    cx: number,
+    cy: number,
+    dir: -1 | 1,
+    lit: boolean,
+    w: number,
+    h: number
+  ) => {
+    if (!ctx) return;
+    ctx.save();
+    // High-contrast telltale housing pod
+    const padX = 8;
+    const padY = 6;
+    const bx = cx - w / 2 - padX;
+    const by = cy - h / 2 - padY;
+    const bw = w + padX * 2;
+    const bh = h + padY * 2;
+    ctx.fillStyle = lit ? '#052e16' : '#0b1220';
+    ctx.beginPath();
+    ctx.roundRect(bx, by, bw, bh, 10);
+    ctx.fill();
+    ctx.strokeStyle = lit ? '#4ade80' : '#1e293b';
+    ctx.lineWidth = lit ? 3.5 : 2;
+    ctx.stroke();
+
+    if (lit) {
+      ctx.shadowColor = '#4ade80';
+      ctx.shadowBlur = 18;
+    }
+    const hw = w * 0.48;
+    const hh = h * 0.48;
+    const stemH = hh * 0.44;
+    ctx.fillStyle = lit ? '#22c55e' : '#14532d';
+    ctx.beginPath();
+    ctx.moveTo(cx + dir * hw, cy);
+    ctx.lineTo(cx, cy - hh);
+    ctx.lineTo(cx, cy - stemH);
+    ctx.lineTo(cx - dir * hw, cy - stemH);
+    ctx.lineTo(cx - dir * hw, cy + stemH);
+    ctx.lineTo(cx, cy + stemH);
+    ctx.lineTo(cx, cy + hh);
+    ctx.closePath();
+    ctx.fill();
+
+    if (lit) {
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#dcfce7';
+      const innerScale = 0.56;
+      const ihw = hw * innerScale;
+      const ihh = hh * innerScale;
+      const istemH = stemH * innerScale;
+      ctx.beginPath();
+      ctx.moveTo(cx + dir * ihw, cy);
+      ctx.lineTo(cx, cy - ihh);
+      ctx.lineTo(cx, cy - istemH);
+      ctx.lineTo(cx - dir * ihw, cy - istemH);
+      ctx.lineTo(cx - dir * ihw, cy + istemH);
+      ctx.lineTo(cx, cy + istemH);
+      ctx.lineTo(cx, cy + ihh);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  };
 
   const draw = (
     speedKmh: number,
@@ -449,27 +555,14 @@ function createLiveDashboard(
       ctx.font = 'bold 17px sans-serif';
       ctx.fillText('KM/SA', cx + 42, cy + 92);
 
-      // Indicators inside upper face
-      ctx.fillStyle = leftSignalLit ? '#22c55e' : '#bbf7d0';
-      ctx.beginPath();
-      ctx.moveTo(cx - 108, cy - 36);
-      ctx.lineTo(cx - 76, cy - 54);
-      ctx.lineTo(cx - 76, cy - 18);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.fillStyle = rightSignalLit ? '#22c55e' : '#bbf7d0';
-      ctx.beginPath();
-      ctx.moveTo(cx + 108, cy - 36);
-      ctx.lineTo(cx + 76, cy - 54);
-      ctx.lineTo(cx + 76, cy - 18);
-      ctx.closePath();
-      ctx.fill();
+      // High-contrast glowing Turn Signal pods inside upper face
+      drawTurnArrow(cx - 94, cy - 42, -1, leftSignalLit, 42, 32);
+      drawTurnArrow(cx + 94, cy - 42, 1, rightSignalLit, 42, 32);
 
       // Headlight jewel
       ctx.fillStyle = headlightOn ? '#0284c7' : '#cbd5e1';
       ctx.beginPath();
-      ctx.arc(cx, cy - 66, 16, 0, Math.PI * 2);
+      ctx.arc(cx, cy - 72, 16, 0, Math.PI * 2);
       ctx.fill();
 
       // Fuel bar at bottom
@@ -537,7 +630,7 @@ function createLiveDashboard(
       }
 
       if (style === 'analog_speedo') {
-        // Digital speed readout + blinkers + headlight
+        // Digital speed readout + high-visibility blinkers + headlight
         ctx.fillStyle = '#020617';
         ctx.fillRect(cx - 82, cy + 56, 164, 56);
         ctx.strokeStyle = '#334155';
@@ -552,25 +645,12 @@ function createLiveDashboard(
         ctx.font = 'bold 16px sans-serif';
         ctx.fillText('KM', cx + 48, cy + 96);
 
-        ctx.fillStyle = leftSignalLit ? '#22c55e' : '#14532d';
-        ctx.beginPath();
-        ctx.moveTo(cx - 98, cy - 38);
-        ctx.lineTo(cx - 66, cy - 56);
-        ctx.lineTo(cx - 66, cy - 20);
-        ctx.closePath();
-        ctx.fill();
-
-        ctx.fillStyle = rightSignalLit ? '#22c55e' : '#14532d';
-        ctx.beginPath();
-        ctx.moveTo(cx + 98, cy - 38);
-        ctx.lineTo(cx + 66, cy - 56);
-        ctx.lineTo(cx + 66, cy - 20);
-        ctx.closePath();
-        ctx.fill();
+        drawTurnArrow(cx - 86, cy - 38, -1, leftSignalLit, 42, 32);
+        drawTurnArrow(cx + 86, cy - 38, 1, rightSignalLit, 42, 32);
 
         ctx.fillStyle = headlightOn ? '#38bdf8' : '#1e293b';
         ctx.beginPath();
-        ctx.arc(cx, cy - 64, 15, 0, Math.PI * 2);
+        ctx.arc(cx, cy - 72, 15, 0, Math.PI * 2);
         ctx.fill();
 
         const spdFrac = THREE.MathUtils.clamp(speedKmh / 140, 0.01, 1.0);
@@ -583,7 +663,10 @@ function createLiveDashboard(
         ctx.lineTo(cx + Math.cos(needleAngle) * (r - 36), cy + Math.sin(needleAngle) * (r - 36));
         ctx.stroke();
       } else {
-        // Right pod: Tachometer + Gear indicator + Fuel bar
+        // Right pod: Tachometer + Turn Signal echo + Gear indicator + Fuel bar
+        drawTurnArrow(cx - 86, cy - 32, -1, leftSignalLit, 38, 28);
+        drawTurnArrow(cx + 86, cy - 32, 1, rightSignalLit, 38, 28);
+
         ctx.fillStyle = '#020617';
         ctx.fillRect(cx - 62, cy + 48, 124, 62);
         ctx.strokeStyle = isNeutral ? '#22c55e' : accentHex;
@@ -607,7 +690,7 @@ function createLiveDashboard(
         ctx.fillStyle = '#94a3b8';
         ctx.font = 'bold 20px sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText('x1000 RPM', cx, cy - 58);
+        ctx.fillText('x1000 RPM', cx, cy - 72);
 
         const needleAngle = Math.PI * 0.78 + clampedRpm * Math.PI * 1.44;
         ctx.strokeStyle = '#ef4444';
@@ -632,57 +715,44 @@ function createLiveDashboard(
       ctx.lineWidth = 6;
       ctx.strokeRect(8, 8, 496, 240);
 
-      // Top live 18-segment glowing RPM tachometer
-      const segs = 18;
+      // Prominent top-left & top-right Glowing Turn Signal Pods
+      drawTurnArrow(48, 40, -1, leftSignalLit, 44, 32);
+      drawTurnArrow(464, 40, 1, rightSignalLit, 44, 32);
+
+      // Top live 14-segment glowing RPM tachometer nestled cleanly between turn signal pods
+      const segs = 14;
       const activeSegs = Math.max(1, Math.round(clampedRpm * segs));
       for (let i = 0; i < segs; i++) {
-        const sx = 28 + i * 25.4;
-        const h = i < 6 ? 20 + i * 3 : 38;
+        const sx = 96 + i * 23.2;
+        const h = i < 4 ? 22 + i * 4 : 38;
         const lit = i < activeSegs;
         ctx.fillStyle = !lit
           ? '#111c33'
-          : i >= 14
-          ? '#ef4444'
           : i >= 11
+          ? '#ef4444'
+          : i >= 8
           ? '#f59e0b'
           : accentHex;
-        ctx.fillRect(sx, 60 - h, 19, h);
+        ctx.fillRect(sx, 60 - h, 17, h);
       }
-
-      // Live Left & Right Turn Signal Arrows + High Beam Indicator
-      ctx.fillStyle = leftSignalLit ? '#22c55e' : '#0f291e';
-      ctx.beginPath();
-      ctx.moveTo(26, 94);
-      ctx.lineTo(52, 78);
-      ctx.lineTo(52, 110);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.fillStyle = rightSignalLit ? '#22c55e' : '#0f291e';
-      ctx.beginPath();
-      ctx.moveTo(486, 94);
-      ctx.lineTo(460, 78);
-      ctx.lineTo(460, 110);
-      ctx.closePath();
-      ctx.fill();
 
       // Headlight High Beam badge
       ctx.fillStyle = headlightOn ? '#0284c7' : '#0f172a';
-      ctx.fillRect(28, 122, 48, 26);
+      ctx.fillRect(24, 86, 56, 36);
       ctx.fillStyle = headlightOn ? '#e0f2fe' : '#334155';
-      ctx.font = 'bold 16px sans-serif';
+      ctx.font = 'bold 18px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('FAR', 52, 141);
+      ctx.fillText('FAR', 52, 110);
 
       // Live Fuel Bar (bottom-left)
       ctx.fillStyle = '#0f172a';
-      ctx.fillRect(28, 160, 48, 66);
+      ctx.fillRect(24, 134, 56, 92);
       ctx.strokeStyle = clampedFuel < 20 ? '#ef4444' : '#334155';
       ctx.lineWidth = 2;
-      ctx.strokeRect(28, 160, 48, 66);
-      const fuelH = Math.round(54 * (clampedFuel / 100));
+      ctx.strokeRect(24, 134, 56, 92);
+      const fuelH = Math.round(78 * (clampedFuel / 100));
       ctx.fillStyle = clampedFuel < 20 ? '#ef4444' : clampedFuel < 40 ? '#f59e0b' : '#22c55e';
-      ctx.fillRect(35, 220 - fuelH, 34, fuelH);
+      ctx.fillRect(32, 220 - fuelH, 40, fuelH);
 
       // Center Live Digital Speed Box
       ctx.fillStyle = '#0b1222';
@@ -702,23 +772,23 @@ function createLiveDashboard(
 
       // Right Live Gear Indicator Box
       ctx.fillStyle = isNeutral ? '#052e16' : '#0f172a';
-      ctx.fillRect(364, 76, 118, 102);
+      ctx.fillRect(364, 76, 122, 102);
       ctx.strokeStyle = isNeutral ? '#22c55e' : accentHex;
       ctx.lineWidth = 4;
-      ctx.strokeRect(364, 76, 118, 102);
+      ctx.strokeRect(364, 76, 122, 102);
       ctx.fillStyle = isNeutral ? '#4ade80' : '#f8fafc';
       ctx.font = 'bold 68px monospace';
-      ctx.fillText(isNeutral ? 'N' : String(Math.max(1, Math.min(6, gear))), 423, 150);
+      ctx.fillText(isNeutral ? 'N' : String(Math.max(1, Math.min(6, gear))), 425, 150);
 
       // Status badges (ABS / TC)
       ctx.fillStyle = '#eab308';
-      ctx.fillRect(364, 192, 54, 34);
+      ctx.fillRect(364, 192, 56, 34);
       ctx.fillStyle = '#38bdf8';
-      ctx.fillRect(428, 192, 54, 34);
+      ctx.fillRect(430, 192, 56, 34);
       ctx.fillStyle = '#090d16';
       ctx.font = 'bold 18px sans-serif';
-      ctx.fillText('ABS', 391, 215);
-      ctx.fillText('TC', 455, 215);
+      ctx.fillText('ABS', 392, 215);
+      ctx.fillText('TC', 458, 215);
     }
     ctx.restore();
     tex.needsUpdate = true;
@@ -730,13 +800,16 @@ function createLiveDashboard(
     tex,
     update: (speedKmh, rpmRatio, gear, fuelPct, headlightOn, leftSignalLit, rightSignalLit, force = false) => {
       const now = performance.now();
-      if (!force && now - lastRedrawMs < 85) return;
+      const signalsKey = `${headlightOn ? 1 : 0}:${leftSignalLit ? 1 : 0}:${rightSignalLit ? 1 : 0}`;
+      const signalChanged = signalsKey !== lastSignalsKey;
+      if (!force && !signalChanged && now - lastRedrawMs < 55) return;
       const spd = Math.round(speedKmh);
       const rpmSeg = Math.round(THREE.MathUtils.clamp(rpmRatio, 0, 1) * 18);
       const fuelBin = Math.round(THREE.MathUtils.clamp(fuelPct, 0, 100) / 10);
-      const key = `${spd}:${rpmSeg}:${gear}:${fuelBin}:${headlightOn ? 1 : 0}:${leftSignalLit ? 1 : 0}:${rightSignalLit ? 1 : 0}`;
+      const key = `${spd}:${rpmSeg}:${gear}:${fuelBin}:${signalsKey}`;
       if (!force && key === lastKey) return;
       lastKey = key;
+      lastSignalsKey = signalsKey;
       lastRedrawMs = now;
       draw(spd, rpmRatio, gear, fuelPct, headlightOn, leftSignalLit, rightSignalLit);
     },
@@ -2705,8 +2778,8 @@ export function buildMotorcycleModel(
   }
 
   // --- TELESCOPIC FRONT FORK STEERING + COLLINEAR SLIDING SUSPENSION ASSEMBLY ---
-  const forkLen = isSmallScooter ? 0.42 : isMaxiScooter ? 0.47 : 0.53;
-  const forkZOffset = 0.13;
+  const forkLen = isSmallScooter ? 0.45 : isMaxiScooter ? 0.5 : 0.56;
+  const forkZOffset = 0.135;
   const forkAxisLen = Math.hypot(forkZOffset, forkLen);
   const forkRake = -Math.atan2(forkZOffset, forkLen);
   const forkPivotY = wheelR + forkLen;
@@ -2733,9 +2806,9 @@ export function buildMotorcycleModel(
   const frontDiscR = wheelR * (isDuke || isBmw ? 0.54 : 0.5);
   const frontCaliperSides = isBmw ? [-1, 1] : [1];
   for (const s of frontCaliperSides) {
-    const caliper = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.068, 0.048), caliperMat);
+    const caliper = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.068, 0.048), caliperMat);
     caliper.position.set(
-      s * (frontTireThick * 0.8),
+      s * (frontTireThick * 0.64 + 0.012),
       -forkLen + frontDiscR * 0.72,
       forkZOffset - frontDiscR * 0.54
     );
@@ -2743,63 +2816,121 @@ export function buildMotorcycleModel(
   }
 
   const useGoldUsdForks = isR25 || isBmw || isDuke;
-  const forkHalfSpread = isSmallScooter ? 0.082 : 0.098;
+  const forkHalfSpread = isSmallScooter ? 0.095 : isYbr ? 0.104 : 0.116;
   const forkGaiters: THREE.Mesh[] = [];
   [-forkHalfSpread, forkHalfSpread].forEach((xOff) => {
-    const tUpper = 0.24;
-    const upperLeg = new THREE.Mesh(
-      new THREE.CylinderGeometry(isSmallScooter ? 0.022 : 0.027, isSmallScooter ? 0.02 : 0.025, forkAxisLen * 0.72, 12),
-      useGoldUsdForks ? (isDuke ? matteBlackMat : goldForkMat) : isSmallScooter ? alloyMat : chromeMat
-    );
-    upperLeg.position.set(xOff, -forkLen * tUpper, forkZOffset * tUpper);
-    upperLeg.rotation.x = forkRake;
-    forkGroup.add(upperLeg);
+    if (useGoldUsdForks) {
+      // USD Upside-Down Forks: Beefy outer upper barrels + gleaming lower chrome inner stanchions + radial axle lugs
+      const tUpper = 0.14;
+      const upperLeg = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.029, 0.027, forkAxisLen * 0.56, 14),
+        isDuke ? matteBlackMat : goldForkMat
+      );
+      upperLeg.position.set(xOff, -forkLen * tUpper, forkZOffset * tUpper);
+      upperLeg.rotation.x = forkRake;
+      forkGroup.add(upperLeg);
 
-    const tLower = 0.69;
-    const lowerSlider = new THREE.Mesh(
-      new THREE.CylinderGeometry(isSmallScooter ? 0.018 : 0.022, isSmallScooter ? 0.017 : 0.02, forkAxisLen * 0.62, 12),
-      useGoldUsdForks ? chromeMat : alloyMat
-    );
-    lowerSlider.position.set(xOff, -forkLen * tLower, forkZOffset * tLower);
-    lowerSlider.rotation.x = forkRake;
-    frontLowerAssembly.add(lowerSlider);
-
-    const tSeal = 0.39;
-    const dustSeal = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.027, 0.027, 0.026, 12),
-      rubberMat
-    );
-    dustSeal.position.set(xOff, -forkLen * tSeal, forkZOffset * tSeal);
-    dustSeal.rotation.x = forkRake;
-    frontLowerAssembly.add(dustSeal);
-
-    if (isYbr) {
-      const tGaiter = 0.31;
-      const gaiter = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.029, 0.031, 0.13, 12),
+      const tWiper = 0.42;
+      const dustSeal = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.028, 0.028, 0.028, 12),
         rubberMat
       );
-      gaiter.position.set(xOff, -forkLen * tGaiter, forkZOffset * tGaiter);
-      gaiter.rotation.x = forkRake;
-      forkGroup.add(gaiter);
-      forkGaiters.push(gaiter);
+      dustSeal.position.set(xOff, -forkLen * tWiper, forkZOffset * tWiper);
+      dustSeal.rotation.x = forkRake;
+      forkGroup.add(dustSeal);
+
+      const tLower = 0.66;
+      const lowerSlider = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.02, 0.02, forkAxisLen * 0.62, 14),
+        chromeMat
+      );
+      lowerSlider.position.set(xOff, -forkLen * tLower, forkZOffset * tLower);
+      lowerSlider.rotation.x = forkRake;
+      frontLowerAssembly.add(lowerSlider);
+
+      if (xOff < 0) {
+        // High-contrast anodized fork travel indicator O-ring on right stanchion
+        const travelRing = new THREE.Mesh(new THREE.TorusGeometry(0.021, 0.004, 6, 12), caliperMat);
+        travelRing.position.set(xOff, -forkLen * 0.54, forkZOffset * 0.54);
+        travelRing.rotation.x = Math.PI / 2 + forkRake;
+        frontLowerAssembly.add(travelRing);
+      }
+    } else {
+      // Conventional RWU Telescopic Forks: Gleaming upper chrome stanchions + beefy lower slider tubes + axle lugs
+      const tUpper = 0.25;
+      const upperLeg = new THREE.Mesh(
+        new THREE.CylinderGeometry(isSmallScooter ? 0.017 : 0.02, isSmallScooter ? 0.017 : 0.02, forkAxisLen * 0.72, 12),
+        chromeMat
+      );
+      upperLeg.position.set(xOff, -forkLen * tUpper, forkZOffset * tUpper);
+      upperLeg.rotation.x = forkRake;
+      forkGroup.add(upperLeg);
+
+      const tLower = 0.74;
+      const lowerSlider = new THREE.Mesh(
+        new THREE.CylinderGeometry(isSmallScooter ? 0.024 : 0.028, isSmallScooter ? 0.022 : 0.026, forkAxisLen * 0.52, 14),
+        isSmallScooter ? alloyMat : matteBlackMat
+      );
+      lowerSlider.position.set(xOff, -forkLen * tLower, forkZOffset * tLower);
+      lowerSlider.rotation.x = forkRake;
+      frontLowerAssembly.add(lowerSlider);
+
+      const tSeal = 0.49;
+      const dustSeal = new THREE.Mesh(
+        new THREE.CylinderGeometry(isSmallScooter ? 0.026 : 0.03, isSmallScooter ? 0.026 : 0.03, 0.026, 12),
+        rubberMat
+      );
+      dustSeal.position.set(xOff, -forkLen * tSeal, forkZOffset * tSeal);
+      dustSeal.rotation.x = forkRake;
+      frontLowerAssembly.add(dustSeal);
+
+      if (isYbr) {
+        const tGaiter = 0.36;
+        const gaiter = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.027, 0.029, 0.14, 12),
+          rubberMat
+        );
+        gaiter.position.set(xOff, -forkLen * tGaiter, forkZOffset * tGaiter);
+        gaiter.rotation.x = forkRake;
+        forkGroup.add(gaiter);
+        forkGaiters.push(gaiter);
+      }
     }
+
+    // CNC / Cast Front Axle Dropout Lug & Chrome Axle Nut
+    const axleLug = new THREE.Mesh(
+      new THREE.BoxGeometry(0.038, 0.068, 0.058),
+      isSport || isDuke ? alloyMat : matteBlackMat
+    );
+    axleLug.position.set(xOff, -forkLen, forkZOffset);
+    frontLowerAssembly.add(axleLug);
+
+    const frontAxleNut = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.05, 8), chromeMat);
+    frontAxleNut.rotation.z = Math.PI / 2;
+    frontAxleNut.position.set(xOff, -forkLen, forkZOffset);
+    frontLowerAssembly.add(frontAxleNut);
+
+    // Fork Fender Stay Arm cleanly connecting lower slider to front fender edge
+    const fenderStay = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.024, 0.075), matteBlackMat);
+    fenderStay.position.set(xOff * 0.86, -forkLen + wheelR * 0.56, forkZOffset);
+    fenderStay.rotation.x = -0.35;
+    frontLowerAssembly.add(fenderStay);
   });
 
   const brakeHoseCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0.08, 0.03, 0.02),
-    new THREE.Vector3(0.11, -forkLen * 0.38, 0.075),
-    new THREE.Vector3(0.08, -forkLen * 0.82, 0.105),
+    new THREE.Vector3(0.095, 0.03, 0.02),
+    new THREE.Vector3(0.125, -forkLen * 0.38, 0.08),
+    new THREE.Vector3(0.095, -forkLen * 0.82, 0.11),
   ]);
   forkGroup.add(new THREE.Mesh(new THREE.TubeGeometry(brakeHoseCurve, 10, 0.0055, 6, false), matteBlackMat));
 
-  const tripleClamp = new THREE.Mesh(new THREE.BoxGeometry(forkHalfSpread * 2.48, 0.028, 0.088), alloyMat);
+  const tripleClamp = new THREE.Mesh(new THREE.BoxGeometry(forkHalfSpread * 2.42, 0.028, 0.088), alloyMat);
   tripleClamp.position.set(0, forkLen * 0.12, -forkZOffset * 0.12);
   tripleClamp.rotation.x = forkRake;
   forkGroup.add(tripleClamp);
 
-  const lowerTripleClamp = new THREE.Mesh(new THREE.BoxGeometry(forkHalfSpread * 2.42, 0.026, 0.078), alloyMat);
-  lowerTripleClamp.position.set(0, -forkLen * 0.24, forkZOffset * 0.24);
+  const lowerTripleClamp = new THREE.Mesh(new THREE.BoxGeometry(forkHalfSpread * 2.38, 0.026, 0.078), alloyMat);
+  lowerTripleClamp.position.set(0, -forkLen * 0.22, forkZOffset * 0.22);
   lowerTripleClamp.rotation.x = forkRake;
   forkGroup.add(lowerTripleClamp);
 
@@ -2837,17 +2968,17 @@ export function buildMotorcycleModel(
   keyHead.rotation.x = -0.35;
   forkGroup.add(keyHead);
 
-  // Front Fender hugging tire (DoubleSide so underside is never invisible)
+  // Front Fender neatly tucked between left/right fork legs (zero fork-leg clipping)
   const frontFender = new THREE.Mesh(
     new THREE.CylinderGeometry(
-      wheelR + 0.03,
-      wheelR + 0.03,
-      frontTireThick * 1.65,
+      wheelR + 0.028,
+      wheelR + 0.028,
+      frontTireThick * 1.34,
       18,
       1,
       true,
-      Math.PI * 0.1,
-      Math.PI * 0.64
+      Math.PI * 0.12,
+      Math.PI * 0.6
     ),
     frontFenderMat
   );
@@ -2858,7 +2989,7 @@ export function buildMotorcycleModel(
   if (isBlueberry) {
     // Classic retro Vespa-style chrome fender crest
     const crest = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.024, 0.07), chromeMat);
-    crest.position.set(0, -forkLen + wheelR + 0.044, 0.21);
+    crest.position.set(0, -forkLen + wheelR + 0.042, 0.21);
     frontLowerAssembly.add(crest);
   }
 
@@ -3190,6 +3321,33 @@ export function buildMotorcycleModel(
     )
   );
 
+  // Physical 3D Cockpit Turn-Signal Jewel Telltales (+X = rider left, -X = rider right)
+  const dashLeftLedMat = new THREE.MeshStandardMaterial({
+    color: 0x052e16,
+    emissive: 0x22c55e,
+    emissiveIntensity: 0.1,
+    roughness: 0.2,
+  });
+  const dashRightLedMat = new THREE.MeshStandardMaterial({
+    color: 0x052e16,
+    emissive: 0x22c55e,
+    emissiveIntensity: 0.1,
+    roughness: 0.2,
+  });
+
+  const addCockpitSignalJewels = (target: THREE.Object3D, xSpread: number, yPos: number, zPos: number) => {
+    ([-1, 1] as const).forEach((side) => {
+      const bezel = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.014, 0.008), matteBlackMat);
+      bezel.position.set(side * xSpread, yPos, zPos);
+      const jewel = new THREE.Mesh(
+        new THREE.BoxGeometry(0.016, 0.009, 0.009),
+        side === 1 ? dashLeftLedMat : dashRightLedMat
+      );
+      jewel.position.set(side * xSpread, yPos, zPos - 0.002);
+      target.add(bezel, jewel);
+    });
+  };
+
   if (isSmallScooter) {
     const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.048, 0.042, 22), chromeMat);
     pod.position.set(0, barHeight + (isBlueberry ? 0.078 : 0.068), barZ + 0.056);
@@ -3204,6 +3362,7 @@ export function buildMotorcycleModel(
     dial.position.set(0, 0.0235, 0);
     dial.renderOrder = 1;
     pod.add(dial);
+    addCockpitSignalJewels(forkGroup, 0.068, barHeight + (isBlueberry ? 0.088 : 0.078), barZ + 0.045);
   } else if (isYbr) {
     // Left pod (+X): Speedometer | Right pod (-X): Analog Tachometer
     ([0.058, -0.058] as const).forEach((gx, idx) => {
@@ -3221,11 +3380,12 @@ export function buildMotorcycleModel(
       dial.renderOrder = 1;
       pod.add(dial);
     });
+    addCockpitSignalJewels(forkGroup, 0.022, barHeight + 0.088, barZ + 0.062);
   } else {
     const dashW = isBmw || isDuke ? 0.192 : 0.168;
     const dashBody = new THREE.Mesh(new THREE.BoxGeometry(dashW, 0.098, 0.028), matteBlackMat);
-    const dashY = isMaxiScooter ? barHeight + 0.078 : isSport ? barHeight + 0.078 : barHeight + 0.076;
-    const dashZ = isMaxiScooter ? barZ + 0.048 : isSport ? barZ + 0.074 : barZ + 0.072;
+    const dashY = isMaxiScooter ? barHeight + 0.084 : isSport ? barHeight + 0.082 : barHeight + 0.08;
+    const dashZ = isMaxiScooter ? barZ + 0.044 : isSport ? barZ + 0.074 : barZ + 0.072;
     dashBody.position.set(0, dashY, dashZ);
     dashBody.rotation.x = -0.5;
     forkGroup.add(dashBody);
@@ -3236,9 +3396,11 @@ export function buildMotorcycleModel(
     dashScreen.renderOrder = 1;
     dashBody.add(dashScreen);
 
-    const dashHood = new THREE.Mesh(new THREE.BoxGeometry(dashW + 0.008, 0.01, 0.04), matteBlackMat);
-    dashHood.position.set(0, 0.05, -0.012);
+    const dashHood = new THREE.Mesh(new THREE.BoxGeometry(dashW + 0.008, 0.009, 0.024), matteBlackMat);
+    dashHood.position.set(0, 0.052, -0.004);
     dashBody.add(dashHood);
+
+    addCockpitSignalJewels(dashBody, dashW * 0.36, 0.058, -0.006);
   }
 
   // Mirrors anchored cleanly onto switchPods (non-sport) or nose fairing shoulders (sportbikes)
@@ -4795,16 +4957,29 @@ export function buildMotorcycleModel(
   );
   chassisGroup.add(taillightMesh);
 
-  // V-Arm Die-Cast Fender Eliminator Struts (replaces single stick bracket)
-  const plateY = tailLightY - (isSmallScooter || isMaxiScooter ? 0.125 : 0.115);
-  const plateZ = tailLightZ - 0.032;
+  // Rear Fender / Bracket, Blinkers & Prominent MAHALLE License Plate (clearly visible behind tire on all 8 models)
+  const plateY = isSmallScooter
+    ? wheelR + 0.25
+    : isMaxiScooter
+    ? wheelR + 0.24
+    : isYbr
+    ? wheelR + 0.3
+    : wheelR + 0.36;
+  const plateZ = isSmallScooter
+    ? rearZ - wheelR - 0.01
+    : isMaxiScooter
+    ? rearZ - wheelR + 0.02
+    : isYbr
+    ? rearZ - wheelR - 0.015
+    : rearZ - 0.175;
+
   [-1, 1].forEach((side) => {
     const strut = new THREE.Mesh(
       new THREE.TubeGeometry(
         new THREE.CatmullRomCurve3([
           new THREE.Vector3(side * 0.042, tailLightY - 0.01, tailLightZ + 0.065),
-          new THREE.Vector3(side * 0.028, tailLightY - 0.065, tailLightZ + 0.005),
-          new THREE.Vector3(side * 0.032, plateY + 0.025, plateZ + 0.01),
+          new THREE.Vector3(side * 0.03, Math.max(plateY + 0.05, tailLightY - 0.055), (tailLightZ + plateZ) * 0.5),
+          new THREE.Vector3(side * 0.036, plateY + 0.025, plateZ + 0.012),
         ]),
         8,
         0.009,
@@ -4816,34 +4991,48 @@ export function buildMotorcycleModel(
     chassisGroup.add(strut);
   });
 
-  // Compact Swept Rear Arrow Blinkers mounted neatly on Fender Eliminator (+X = left, -X = right)
+  // Compact Swept Rear Arrow Blinkers flanking MAHALLE license plate (+X = left, -X = right)
   ([-1, 1] as const).forEach((side) => {
     const mat = side === 1 ? leftSignalMat : rightSignalMat;
     const arm = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.01, 0.012), matteBlackMat);
-    arm.position.set(side * 0.088, plateY + 0.038, plateZ + 0.01);
+    arm.position.set(side * 0.112, plateY + 0.042, plateZ + 0.012);
     arm.rotation.z = side * 0.16;
     chassisGroup.add(arm);
 
-    const rearBlinker = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.016, 0.018), mat);
-    rearBlinker.position.set(side * 0.118, plateY + 0.042, plateZ + 0.008);
+    const rearBlinker = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.018, 0.018), mat);
+    rearBlinker.position.set(side * 0.142, plateY + 0.046, plateZ + 0.01);
     rearBlinker.rotation.z = side * 0.16;
     chassisGroup.add(rearBlinker);
   });
 
+  const plateGroup = new THREE.Group();
+  plateGroup.position.set(0, plateY, plateZ);
+  plateGroup.rotation.x = 0.28;
+  chassisGroup.add(plateGroup);
+
+  const plateBacker = new THREE.Mesh(new THREE.BoxGeometry(0.204, 0.132, 0.01), matteBlackMat);
+  plateGroup.add(plateBacker);
+
+  const plateLightHousing = new THREE.Mesh(new THREE.BoxGeometry(0.058, 0.015, 0.022), matteBlackMat);
+  plateLightHousing.position.set(0, 0.071, -0.008);
+  plateGroup.add(plateLightHousing);
+
+  const plateLightLed = new THREE.Mesh(
+    new THREE.BoxGeometry(0.042, 0.005, 0.01),
+    new THREE.MeshStandardMaterial({ color: 0xf8fafc, emissive: 0xe2e8f0, emissiveIntensity: 1.4 })
+  );
+  plateLightLed.position.set(0, 0.063, -0.014);
+  plateGroup.add(plateLightLed);
+
   const plateMat = new THREE.MeshStandardMaterial({
     map: createPlateTexture(),
-    roughness: 0.35,
-    metalness: 0.1,
+    roughness: 0.3,
+    metalness: 0.08,
   });
-  const plateBacker = new THREE.Mesh(new THREE.BoxGeometry(0.155, 0.098, 0.008), matteBlackMat);
-  plateBacker.position.set(0, plateY, plateZ);
-  plateBacker.rotation.x = 0.32;
-  chassisGroup.add(plateBacker);
-
-  const plate = new THREE.Mesh(new THREE.BoxGeometry(0.146, 0.09, 0.012), plateMat);
-  plate.position.set(0, plateY, plateZ - 0.006);
-  plate.rotation.x = 0.32;
-  chassisGroup.add(plate);
+  const plateFace = new THREE.Mesh(new THREE.PlaneGeometry(0.188, 0.114), plateMat);
+  plateFace.position.set(0, 0.002, -0.0065);
+  plateFace.rotation.y = Math.PI;
+  plateGroup.add(plateFace);
 
   const riderSeatAnchor = new THREE.Object3D();
   riderSeatAnchor.position.set(0, seatY, seatZ);
@@ -4961,6 +5150,11 @@ export function buildMotorcycleModel(
     leftSignalMat.color.setHex(leftLit ? 0xfbbf24 : 0x92400e);
     rightSignalMat.emissiveIntensity = rightLit ? 2.8 : 0.12;
     rightSignalMat.color.setHex(rightLit ? 0xfbbf24 : 0x92400e);
+
+    dashLeftLedMat.emissiveIntensity = leftLit ? 3.5 : 0.1;
+    dashLeftLedMat.color.setHex(leftLit ? 0x4ade80 : 0x052e16);
+    dashRightLedMat.emissiveIntensity = rightLit ? 3.5 : 0.1;
+    dashRightLedMat.color.setHex(rightLit ? 0x4ade80 : 0x052e16);
   };
 
   const setBackfire = (intensity: number) => {

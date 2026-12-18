@@ -1176,7 +1176,10 @@ export class GameEngine {
     (this.scene.fog as THREE.FogExp2).color.copy(_fogColor);
     (this.scene.fog as THREE.FogExp2).density = this.currentWeather === 'rain' ? 0.0078 : 0.0044;
 
-    this.world.updateAtmosphereVisuals(this.bikeState.x, this.bikeState.z, _skyColor, nightFactor, dt);
+    const focusPx = this.playerState.onBike ? this.bikeState.x : this.playerState.x;
+    const focusPy = this.playerState.onBike ? this.bikeState.y : this.playerState.y;
+    const focusPz = this.playerState.onBike ? this.bikeState.z : this.playerState.z;
+    this.world.updateAtmosphereVisuals(focusPx, focusPz, _skyColor, nightFactor, dt, focusPy);
 
     const weatherSunScale = this.currentWeather === 'rain' ? 0.62 : this.currentWeather === 'cloudy' ? 0.78 : 1.0;
     this.sunLight.color.copy(_daySunColor).lerp(_eveSunColor, eveningFactor).lerp(_nightSunColor, nightFactor);
@@ -1266,6 +1269,13 @@ export class GameEngine {
       this.onScreenRequest('petshop');
     } else if (prompt.type === 'roof_exit') {
       this.exitHouseRoof(prompt.houseId);
+    } else if (prompt.type === 'roof_enter' && prompt.houseId) {
+      if (this.saveData.ownedHouseIds.includes(prompt.houseId) || this.saveData.founderMode) {
+        this.goToHouseRoof(prompt.houseId);
+      } else {
+        this.notify("Bu evin çatısına çıkmak için Emlak'tan tapusunu alabilirsin!", 'warn');
+        this.onScreenRequest('houses');
+      }
     } else if (prompt.type === 'feed_birds' && prompt.houseId) {
       const houseId = prompt.houseId;
       const coop = this.saveData.houseCoopById[houseId];
@@ -1862,6 +1872,8 @@ export class GameEngine {
       this.notify(missionRes.failReason, 'error');
     }
 
+    const effectiveThrottle = (this.input.throttle || (this.input.wheelie && !this.input.brake)) && !this.input.brake;
+
     // Drift, Dirt Dust & Exhaust Particles
     this.smokeTimer += dt;
     if (this.playerState.onBike && this.smokeTimer > 0.05) {
@@ -1874,7 +1886,7 @@ export class GameEngine {
         const rearX = this.bikeState.x - Math.sin(this.bikeState.rotY) * 0.75;
         const rearZ = this.bikeState.z - Math.cos(this.bikeState.rotY) * 0.75;
         this.spawnSmoke(rearX, this.bikeState.y + 0.14, rearZ, true);
-      } else if (this.input.throttle && Math.abs(this.bikeState.speed) < 6) {
+      } else if (effectiveThrottle && Math.abs(this.bikeState.speed) < 6) {
         const rearX = this.bikeState.x - Math.sin(this.bikeState.rotY) * 0.9;
         const rearZ = this.bikeState.z - Math.cos(this.bikeState.rotY) * 0.9;
         this.spawnSmoke(rearX, this.bikeState.y + 0.28, rearZ, true);
@@ -1890,8 +1902,8 @@ export class GameEngine {
       mods.exhaustType === 'pro_race';
     if (
       this.playerState.onBike &&
-      ((this.prevThrottle && !this.input.throttle && bikeEvents.rpmRatio > 0.44) ||
-        (isSportExhaust && bikeEvents.gear > this.prevGear && this.input.throttle))
+      ((this.prevThrottle && !effectiveThrottle && bikeEvents.rpmRatio > 0.44) ||
+        (isSportExhaust && bikeEvents.gear > this.prevGear && effectiveThrottle))
     ) {
       this.audio.playBackfire(mods.exhaustType);
       this.backfireFlash =
@@ -1904,7 +1916,7 @@ export class GameEngine {
       const rearZ = this.bikeState.z - Math.cos(this.bikeState.rotY) * 0.95;
       this.spawnSmoke(rearX, this.bikeState.y + 0.3, rearZ, true);
     }
-    this.prevThrottle = this.input.throttle;
+    this.prevThrottle = effectiveThrottle;
     this.prevGear = bikeEvents.gear;
     this.lastRpmRatio = bikeEvents.rpmRatio;
     if (this.backfireFlash > 0) {
@@ -1940,7 +1952,7 @@ export class GameEngine {
     this.audio.updateEngine(
       this.playerState.onBike,
       bikeEvents.rpmRatio,
-      this.input.throttle,
+      effectiveThrottle,
       spec.engineBasePitch,
       mods.exhaustType,
       bikeEvents.skidIntensity,
@@ -2103,9 +2115,10 @@ export class GameEngine {
 
     const showCockpitHands =
       this.playerState.onBike && this.cameraMode === 'first' && !this.previewActive;
+    const visualThrottle = (this.input.throttle || (this.input.wheelie && !this.input.brake)) && !this.input.brake;
     this.bikeRig.setCockpitHands(
       showCockpitHands,
-      this.input.throttle,
+      visualThrottle,
       this.input.brake,
       this.saveData.clothing
     );
@@ -2244,36 +2257,65 @@ export class GameEngine {
 
     this.camera.up.set(0, 1, 0);
 
-    // Third-person chase cam with pitch tilt + multi-step wall/line-of-sight probe
+    // Third-person chase cam with indoor house awareness + multi-step wall/line-of-sight probe
     const focusX = this.playerState.onBike ? this.bikeState.x : this.playerState.x;
     const focusY = this.playerState.onBike ? this.bikeState.y + 1.15 : this.playerState.y + 1.35;
     const focusZ = this.playerState.onBike ? this.bikeState.z : this.playerState.z;
 
+    let insideHouse: (typeof this.world.houseZones)[number] | null = null;
+    if (!this.playerState.onBike) {
+      for (let i = 0; i < this.world.houseZones.length; i++) {
+        const hz = this.world.houseZones[i];
+        if (
+          focusX >= hz.minX &&
+          focusX <= hz.maxX &&
+          focusZ >= hz.minZ &&
+          focusZ <= hz.maxZ &&
+          this.playerState.y < hz.ceilingY - 0.5
+        ) {
+          insideHouse = hz;
+          break;
+        }
+      }
+    }
+
     const speedAbs = Math.abs(this.bikeState.speed);
-    const baseDist = this.playerState.onBike ? 5.1 + Math.min(1.7, speedAbs * 0.04) : 4.0;
-    const camHorizDist = Math.max(2.4, Math.cos(Math.max(0, this.cameraPitch) * 0.6) * baseDist);
-    const camHeight = Math.sin(this.cameraPitch) * baseDist * 1.15 + (this.playerState.onBike ? 0.65 : 0.75);
+    const baseDist = insideHouse
+      ? 2.65
+      : this.playerState.onBike
+      ? 5.1 + Math.min(1.7, speedAbs * 0.04)
+      : 4.0;
+    const camHorizDist = insideHouse
+      ? Math.max(1.5, Math.cos(Math.max(0, this.cameraPitch) * 0.5) * baseDist)
+      : Math.max(2.4, Math.cos(Math.max(0, this.cameraPitch) * 0.6) * baseDist);
+    const camHeight = insideHouse
+      ? Math.sin(Math.max(-0.08, Math.min(0.45, this.cameraPitch))) * baseDist + 0.42
+      : Math.sin(this.cameraPitch) * baseDist * 1.15 + (this.playerState.onBike ? 0.65 : 0.75);
 
     const dirX = -Math.sin(this.cameraYaw);
     const dirZ = -Math.cos(this.cameraYaw);
     let safeFrac = 1.0;
 
-    // Sample 6 points along ray from player focus to ideal cam so buildings never obstruct view
-    for (let s = 1; s <= 6; s++) {
-      const t = s / 6;
+    // Sample points along ray from player focus to ideal cam so walls/furniture never obstruct view
+    const raySamples = insideHouse ? 10 : 6;
+    const minRayFrac = insideHouse ? 0.2 : 0.28;
+    const padMargin = insideHouse ? 0.28 : 0.45;
+    for (let s = 1; s <= raySamples; s++) {
+      const t = s / raySamples;
       const sx = focusX + dirX * camHorizDist * t;
       const sz = focusZ + dirZ * camHorizDist * t;
       const sy = focusY + camHeight * t;
       for (const box of this.world.colliders) {
+        if (insideHouse && box.bikeOnly) continue;
         if (focusY - 1.2 >= box.maxY) continue;
         if (
-          sx > box.minX - 0.45 &&
-          sx < box.maxX + 0.45 &&
-          sz > box.minZ - 0.45 &&
-          sz < box.maxZ + 0.45 &&
-          sy < box.maxY + 0.5
+          sx > box.minX - padMargin &&
+          sx < box.maxX + padMargin &&
+          sz > box.minZ - padMargin &&
+          sz < box.maxZ + padMargin &&
+          sy < box.maxY + 0.45
         ) {
-          safeFrac = Math.min(safeFrac, Math.max(0.28, (s - 1) / 6));
+          safeFrac = Math.min(safeFrac, Math.max(minRayFrac, (s - 1) / raySamples));
           break;
         }
       }
@@ -2282,7 +2324,10 @@ export class GameEngine {
     const finalX = focusX + dirX * camHorizDist * safeFrac;
     const finalZ = focusZ + dirZ * camHorizDist * safeFrac;
     const groundUnderCam = groundHeightAt(finalX, finalZ);
-    const idealY = Math.max(groundUnderCam + 0.55, focusY + camHeight * Math.max(0.5, safeFrac));
+    let idealY = Math.max(groundUnderCam + 0.52, focusY + camHeight * Math.max(insideHouse ? 0.35 : 0.5, safeFrac));
+    if (insideHouse) {
+      idealY = Math.min(insideHouse.ceilingY - 0.32, idealY);
+    }
 
     const shakeAmt = this.saveData.settings.cameraShake ? this.cameraShake : 0;
     _camDesiredPos.set(
@@ -2291,16 +2336,17 @@ export class GameEngine {
       finalZ + (Math.random() - 0.5) * shakeAmt
     );
 
-    const posFollow = this.camDragPointerId !== null ? 22 : 12;
+    const posFollow = this.camDragPointerId !== null ? 22 : insideHouse ? 16 : 12;
     const smooth = 1 - Math.exp(-posFollow * dt);
     this.camera.position.lerp(_camDesiredPos, smooth);
     _camTarget.set(focusX, focusY, focusZ);
     this.camera.lookAt(_camTarget);
 
-    const targetFov = this.playerState.onBike ? 60 + Math.min(14, speedAbs * 0.35) : 58;
+    const targetFov = insideHouse ? 68 : this.playerState.onBike ? 60 + Math.min(14, speedAbs * 0.35) : 58;
+    const targetNear = insideHouse ? 0.16 : 0.35;
     let thirdProjDirty = false;
-    if (Math.abs(this.camera.near - 0.35) > 0.005) {
-      this.camera.near = 0.35;
+    if (Math.abs(this.camera.near - targetNear) > 0.005) {
+      this.camera.near = targetNear;
       thirdProjDirty = true;
     }
     if (Math.abs(this.camera.fov - targetFov) > 0.1) {

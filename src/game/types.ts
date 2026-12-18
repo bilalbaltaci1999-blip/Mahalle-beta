@@ -255,6 +255,7 @@ export interface InteractionPrompt {
     | 'house'
     | 'petshop'
     | 'feed_birds'
+    | 'roof_enter'
     | 'roof_exit'
     | 'business_job'
     | 'mechanic_job'
@@ -337,5 +338,6 @@ export interface AABB {
   maxZ: number;
   minY?: number;
   maxY: number;
+  bikeOnly?: boolean;
   tag?: string;
 }
