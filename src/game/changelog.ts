@@ -1,4 +1,4 @@
-export const APP_VERSION = '2.4.1';
+export const APP_VERSION = '2.4.2';
 export const CHANGELOG_STORAGE_KEY = 'mahalle_krali_seen_version';
 export const PREVIOUS_VERSION_STORAGE_KEY = 'mahalle_krali_prev_version';
 
@@ -21,8 +21,32 @@ export interface ChangelogRelease {
 
 export const CHANGELOG_RELEASES: ChangelogRelease[] = [
   {
-    version: '2.4.1',
+    version: '2.4.2',
     dateLabel: 'Güncel Sürüm',
+    title: 'Gerçekçi Gece Sokağı, Dükkan Detayları, Xenon Far Hüzmesi & Işıklı MAHALLE Plakası',
+    summary:
+      'Gece atmosferi, Türk mahalle dükkanları (berber direği, çizgili tenteler, manav kasaları, kepenkler, ışıklı apartman pencereleri ve klimalar) ve motosiklet far/plaka/stop ışıkları baştan aşağı güçlendirildi.',
+    highlights: [
+      {
+        category: 'Işıklı MAHALLE Plakası & Gece Far Hüzmesi',
+        tag: 'iyilestirme',
+        text: 'Motosikletin arkasındaki Türk tipi MAHALLE plakası daha büyük ve net hale getirildi; gece LED plaka aydınlatması, güçlü kırmızı stop halesi ve asfaltı aydınlatan mavi/beyaz xenon far hüzmesi eklendi.',
+      },
+      {
+        category: 'Gerçekçi Türk Esnaf Cepheleri',
+        tag: 'yeni',
+        text: 'Makas Berber önüne dönen kırmızı-beyaz-mavi berber direği ve sıcak vitrin, Yıldız Bakkal önüne ahşap manav kasaları ve sebze-meyve, tüm dükkanlara çizgili tente, kepenk ve ışıklı tabela eklendi.',
+      },
+      {
+        category: 'Canlı Gece Apartmanları & Klima Üniteleri',
+        tag: 'iyilestirme',
+        text: 'Apartman daire pencereleri gece rastgele sıcak sarı ve TV mavisi tonlarında aydınlanır; cephelere dış klima üniteleri eklendi ve sokak lambalarının asfalt aydınlatması güçlendirildi.',
+      },
+    ],
+  },
+  {
+    version: '2.4.1',
+    dateLabel: 'Önceki Sürüm',
     title: 'Şehir Haritası, Adım Adım GPS Navigasyon, Kırmızı-Beyaz Bordür & Yıldızlı Gece',
     summary:
       'İnteraktif tam ekran Şehir Haritası, yol ağını takip eden mor GPS rota çizgisi, adım adım dönüş yönlendirmesi, kırmızı-beyaz kaldırım taşları ve yıldızlı gece gökyüzü eklendi.',

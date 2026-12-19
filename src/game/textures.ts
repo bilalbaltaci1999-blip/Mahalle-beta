@@ -883,3 +883,269 @@ export function createTurkishCurbTexture(maxAnisotropy: number): THREE.CanvasTex
 
   return finalizeTexture(canvas, maxAnisotropy, 1, 1, true);
 }
+
+export function createFacadeEmissiveTexture(
+  windowLit: boolean,
+  maxAnisotropy: number,
+  seedOffset = 0
+): THREE.CanvasTexture {
+  const S = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = S;
+  canvas.height = S;
+  const ctx = canvas.getContext('2d')!;
+
+  ctx.fillStyle = '#000000';
+  ctx.fillRect(0, 0, S, S);
+
+  if (!windowLit) {
+    return finalizeTexture(canvas, maxAnisotropy, 1, 1, true);
+  }
+
+  // Match exact window positions in createFacadeTexture (4 rows x 3 cols)
+  for (let row = 0; row < 4; row++) {
+    for (let col = 0; col < 3; col++) {
+      const h = hash2(row * 7 + col * 13 + seedOffset, 911);
+      if (h < 0.56) continue; // Keep most apartments dark for realistic lived-in night skyline
+
+      const wx = 44 + col * 156;
+      const wy = 26 + row * 128;
+      const ww = 104;
+      const wh = 76;
+
+      const isCoolTv = h > 0.88;
+      const grad = ctx.createLinearGradient(wx, wy, wx, wy + wh);
+      if (isCoolTv) {
+        grad.addColorStop(0, '#7dd3fc');
+        grad.addColorStop(0.55, '#38bdf8');
+        grad.addColorStop(1, '#1e3a8a');
+      } else {
+        grad.addColorStop(0, '#fef08a');
+        grad.addColorStop(0.55, '#fbbf24');
+        grad.addColorStop(1, '#b45309');
+      }
+      ctx.fillStyle = grad;
+      ctx.fillRect(wx, wy, ww, wh);
+
+      // Window mullions block light realistically
+      ctx.fillStyle = '#0a0d12';
+      ctx.fillRect(wx + ww * 0.5 - 3, wy, 6, wh);
+      ctx.fillRect(wx, wy + wh * 0.32, ww, 4);
+
+      // Subtle sheer curtain dimming at top
+      ctx.fillStyle = 'rgba(0,0,0,0.28)';
+      ctx.fillRect(wx, wy, ww, 14);
+    }
+  }
+
+  return finalizeTexture(canvas, maxAnisotropy, 1, 1, true);
+}
+
+export function createAwningStripeTexture(
+  colorA: string,
+  colorB: string,
+  maxAnisotropy: number
+): THREE.CanvasTexture {
+  const S = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = S;
+  canvas.height = S;
+  const ctx = canvas.getContext('2d')!;
+  const stripeW = 32;
+  for (let x = 0; x < S; x += stripeW) {
+    ctx.fillStyle = (x / stripeW) % 2 === 0 ? colorA : colorB;
+    ctx.fillRect(x, 0, stripeW, S);
+    ctx.fillStyle = 'rgba(0,0,0,0.12)';
+    ctx.fillRect(x, 0, 2, S);
+  }
+  // Subtle canvas weave shading toward front edge
+  const g = ctx.createLinearGradient(0, 0, 0, S);
+  g.addColorStop(0, 'rgba(0,0,0,0.22)');
+  g.addColorStop(0.65, 'rgba(255,255,255,0.06)');
+  g.addColorStop(1, 'rgba(0,0,0,0.18)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, S, S);
+  return finalizeTexture(canvas, maxAnisotropy, 2, 1, true);
+}
+
+export function createBarberPoleTexture(maxAnisotropy: number): THREE.CanvasTexture {
+  const S = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = S;
+  canvas.height = S;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillRect(0, 0, S, S);
+  ctx.save();
+  ctx.lineWidth = 22;
+  for (let i = -S * 2; i < S * 2; i += 64) {
+    ctx.strokeStyle = '#dc2626';
+    ctx.beginPath();
+    ctx.moveTo(i, 0);
+    ctx.lineTo(i + S, S);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#1d4ed8';
+    ctx.beginPath();
+    ctx.moveTo(i + 32, 0);
+    ctx.lineTo(i + 32 + S, S);
+    ctx.stroke();
+  }
+  ctx.restore();
+  return finalizeTexture(canvas, maxAnisotropy, 1, 2, true);
+}
+
+export function createShutterTexture(maxAnisotropy: number): THREE.CanvasTexture {
+  const S = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = S;
+  canvas.height = S;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#64748b';
+  ctx.fillRect(0, 0, S, S);
+  for (let y = 0; y < S; y += 12) {
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(0, y, S, 3);
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(0, y + 6, S, 4);
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(0, y + 10, S, 2);
+  }
+  // Vertical seam guides
+  ctx.fillStyle = 'rgba(15,23,42,0.38)';
+  ctx.fillRect(0, 0, 8, S);
+  ctx.fillRect(S - 8, 0, 8, S);
+  return finalizeTexture(canvas, maxAnisotropy, 1, 1, true);
+}
+
+export function createStoreInteriorTexture(
+  kind: 'barber' | 'grocery' | 'cafe',
+  maxAnisotropy: number
+): THREE.CanvasTexture {
+  const W = 512;
+  const H = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d')!;
+
+  const bg = ctx.createLinearGradient(0, 0, 0, H);
+  if (kind === 'barber') {
+    bg.addColorStop(0, '#fef3c7');
+    bg.addColorStop(0.55, '#fde68a');
+    bg.addColorStop(1, '#78350f');
+  } else if (kind === 'grocery') {
+    bg.addColorStop(0, '#fef9c3');
+    bg.addColorStop(0.65, '#f59e0b');
+    bg.addColorStop(1, '#451a03');
+  } else {
+    bg.addColorStop(0, '#fde68a');
+    bg.addColorStop(0.65, '#b45309');
+    bg.addColorStop(1, '#292524');
+  }
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  if (kind === 'barber') {
+    // Warm mirrors & barber station silhouettes
+    for (let i = 0; i < 3; i++) {
+      const mx = 42 + i * 160;
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(mx - 6, 36, 112, 134);
+      ctx.fillStyle = '#e0f2fe';
+      ctx.fillRect(mx, 42, 100, 122);
+      ctx.fillStyle = 'rgba(255,255,255,0.45)';
+      ctx.fillRect(mx + 8, 46, 16, 114);
+      // Chair silhouette
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(mx + 22, 152, 56, 86);
+      ctx.fillRect(mx + 30, 134, 40, 22);
+    }
+    // Ceiling pendant glows
+    [100, 256, 412].forEach((lx) => {
+      const glow = ctx.createRadialGradient(lx, 24, 4, lx, 24, 62);
+      glow.addColorStop(0, '#ffffff');
+      glow.addColorStop(1, 'rgba(254,243,199,0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(lx, 24, 62, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  } else if (kind === 'grocery') {
+    // Market shelves stocked with colorful packages & warm light
+    for (let s = 0; s < 4; s++) {
+      const sy = 56 + s * 46;
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(16, sy + 28, W - 32, 8);
+      for (let x = 22; x < W - 28; x += 26) {
+        const hue = ['#ef4444', '#f97316', '#22c55e', '#3b82f6', '#eab308', '#f8fafc'][
+          Math.floor(hash2(s * 30 + x, 733) * 6)
+        ];
+        ctx.fillStyle = hue;
+        ctx.fillRect(x, sy + 4, 20, 24);
+      }
+    }
+  } else {
+    // Cozy warm kahvehane silhouettes
+    for (let i = 0; i < 3; i++) {
+      const tx = 66 + i * 160;
+      ctx.fillStyle = '#451a03';
+      ctx.fillRect(tx - 32, 168, 96, 12);
+      ctx.fillRect(tx + 12, 180, 10, 62);
+      ctx.fillStyle = '#1c1917';
+      ctx.fillRect(tx - 44, 152, 22, 84);
+      ctx.fillRect(tx + 54, 152, 22, 84);
+    }
+  }
+
+  // Dark aluminum storefront mullions & glass glare
+  ctx.fillStyle = '#1e293b';
+  ctx.fillRect(0, 0, W, 12);
+  ctx.fillRect(0, H - 14, W, 14);
+  ctx.fillRect(0, 0, 12, H);
+  ctx.fillRect(W - 12, 0, 12, H);
+  ctx.fillRect(W * 0.5 - 5, 0, 10, H);
+
+  ctx.fillStyle = 'rgba(255,255,255,0.14)';
+  ctx.beginPath();
+  ctx.moveTo(46, 0);
+  ctx.lineTo(106, 0);
+  ctx.lineTo(52, H);
+  ctx.lineTo(10, H);
+  ctx.closePath();
+  ctx.fill();
+
+  return finalizeTexture(canvas, maxAnisotropy, 1, 1, true);
+}
+
+export function createHeadlightGroundPoolTexture(): THREE.CanvasTexture {
+  const W = 256;
+  const H = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d')!;
+  ctx.clearRect(0, 0, W, H);
+
+  // Bright core right in front of the wheel spreading smoothly into a soft wide road fan
+  const g = ctx.createRadialGradient(W * 0.5, H * 0.92, 10, W * 0.5, H * 0.52, H * 0.56);
+  g.addColorStop(0.0, 'rgba(255, 255, 255, 0.92)');
+  g.addColorStop(0.22, 'rgba(224, 242, 254, 0.56)');
+  g.addColorStop(0.55, 'rgba(186, 230, 253, 0.24)');
+  g.addColorStop(1.0, 'rgba(56, 189, 248, 0.0)');
+  ctx.fillStyle = g;
+
+  ctx.beginPath();
+  ctx.moveTo(W * 0.42, H * 0.98);
+  ctx.lineTo(W * 0.02, H * 0.04);
+  ctx.lineTo(W * 0.98, H * 0.04);
+  ctx.lineTo(W * 0.58, H * 0.98);
+  ctx.closePath();
+  ctx.fill();
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+

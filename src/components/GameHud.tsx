@@ -649,8 +649,8 @@ export const GameHud: React.FC<GameHudProps> = ({
           </div>
         )}
 
-        <p className="hidden [@media(hover:hover)_and_(pointer:fine)]:block text-[11px] text-slate-300/75 bg-slate-950/60 px-3 py-1 rounded-lg">
-          WASD Sürüş · Space Drift/Zıpla · Shift Tek Teker · Z/X Sinyal · F Bin/İn · E Etkileşim · H Korna · L Far · C Kamera · R Kurtar
+        <p className="hidden lg:[@media(hover:hover)_and_(pointer:fine)]:block text-[11px] text-slate-300/75 bg-slate-950/60 px-3 py-1 rounded-lg">
+          WASD Sürüş · Space Drift/Zıpla · Shift Tek Teker · Z/X Sinyal · F Bin/İn · E Etkileşim · M Harita · H Korna · L Far · C Kamera · R Kurtar
         </p>
       </div>
     </div>

@@ -338,36 +338,41 @@ function createPlateTexture(): THREE.CanvasTexture {
     ctx.fillStyle = '#1d4ed8';
     ctx.fillRect(14, 14, 68, 292);
 
-    // Stylized crescent emblem hint at top of TR band
-    ctx.fillStyle = '#ef4444';
+    // Stylized crescent & star emblem at top of TR band
+    ctx.fillStyle = '#dc2626';
     ctx.beginPath();
-    ctx.arc(48, 72, 18, 0, Math.PI * 2);
+    ctx.arc(48, 70, 19, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
-    ctx.arc(51, 72, 10.5, 0, Math.PI * 2);
+    ctx.arc(51, 70, 11, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#ef4444';
+    ctx.fillStyle = '#dc2626';
     ctx.beginPath();
-    ctx.arc(54.5, 72, 8.5, 0, Math.PI * 2);
+    ctx.arc(54.8, 70, 8.8, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 38px sans-serif';
+    ctx.font = 'bold 40px sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('TR', 48, 236);
 
-    // Bold high-contrast Turkish plate typography: "34 · 34" & "MAHALLE"
+    // Subtle crisp top divider badge + ultra-bold readable "MAHALLE" lettering
     const centerX = 294;
     ctx.fillStyle = '#050811';
-    ctx.font = '900 84px "Barlow Condensed", "Arial Narrow", sans-serif';
-    ctx.fillText('34 · 34', centerX, 106);
+    ctx.font = '900 72px "Barlow Condensed", "Arial Narrow", sans-serif';
+    ctx.fillText('34', centerX, 94);
 
-    ctx.font = '900 92px "Barlow Condensed", "Arial Narrow", sans-serif';
-    ctx.fillText('MAHALLE', centerX, 222);
+    // Thin underline bar for Turkish custom plate balance
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(114, 134, 360, 5);
 
-    // Subtle mounting rivet bolts
+    ctx.fillStyle = '#050811';
+    ctx.font = '900 102px "Barlow Condensed", "Arial Narrow", sans-serif';
+    ctx.fillText('MAHALLE', centerX, 214);
+
+    // Mounting rivet bolts
     ctx.fillStyle = '#64748b';
     [104, 474].forEach((rx) => {
       ctx.beginPath();
@@ -5129,26 +5134,44 @@ export function buildMotorcycleModel(
   plateLightHousing.position.set(0, 0.082, -0.008);
   plateGroup.add(plateLightHousing);
 
+  const plateLightLedMat = new THREE.MeshStandardMaterial({
+    color: 0xf8fafc,
+    emissive: 0xe0f2fe,
+    emissiveIntensity: 1.8,
+  });
   const plateLightLed = new THREE.Mesh(
-    new THREE.BoxGeometry(0.048, 0.006, 0.012),
-    new THREE.MeshStandardMaterial({ color: 0xf8fafc, emissive: 0xe2e8f0, emissiveIntensity: 1.6 })
+    new THREE.BoxGeometry(0.056, 0.008, 0.012),
+    plateLightLedMat
   );
-  plateLightLed.position.set(0, 0.074, -0.016);
+  plateLightLed.position.set(0, 0.075, -0.016);
   plateGroup.add(plateLightLed);
 
   const plateTex = createPlateTexture();
   const plateMat = new THREE.MeshStandardMaterial({
     map: plateTex,
     emissiveMap: plateTex,
-    emissive: 0xf1f5f9,
-    emissiveIntensity: 0.32,
-    roughness: 0.28,
-    metalness: 0.08,
+    emissive: 0xe2e8f0,
+    emissiveIntensity: 0.45,
+    roughness: 0.24,
+    metalness: 0.12,
   });
-  const plateFace = new THREE.Mesh(new THREE.PlaneGeometry(0.226, 0.136), plateMat);
+  const plateFace = new THREE.Mesh(new THREE.PlaneGeometry(0.242, 0.146), plateMat);
   plateFace.position.set(0, 0.001, -0.008);
   plateFace.rotation.y = Math.PI;
   plateGroup.add(plateFace);
+
+  // Subtle additive taillight night glow halo for crisp rear presence
+  const tailGlowMat = new THREE.MeshBasicMaterial({
+    color: 0xef4444,
+    transparent: true,
+    opacity: 0.24,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const tailGlowMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.12), tailGlowMat);
+  tailGlowMesh.position.set(0, tailLightY, tailLightZ - 0.05);
+  tailGlowMesh.rotation.y = Math.PI;
+  chassisGroup.add(tailGlowMesh);
 
   const riderSeatAnchor = new THREE.Object3D();
   riderSeatAnchor.position.set(0, seatY, seatZ);
@@ -5251,14 +5274,17 @@ export function buildMotorcycleModel(
   };
 
   const setLights = (headlightOn: boolean, braking: boolean, xenon: boolean) => {
-    headlightMat.emissive.set(xenon ? 0xbae6fd : 0xfef08a);
-    headlightMat.emissiveIntensity = headlightOn ? 2.5 : 0.15;
-    drlMat.emissiveIntensity = headlightOn ? 1.8 : 0.4;
+    headlightMat.emissive.set(xenon ? 0x93c5fd : 0xfef08a);
+    headlightMat.emissiveIntensity = headlightOn ? 2.9 : 0.15;
+    drlMat.emissiveIntensity = headlightOn ? 2.1 : 0.4;
     if (enableSpotLight) {
-      headlightSpot.color.set(xenon ? 0xe0f2fe : 0xfffbeb);
-      headlightSpot.intensity = headlightOn ? 6.0 : 0;
+      headlightSpot.color.set(xenon ? 0xdbeafe : 0xfffbeb);
+      headlightSpot.intensity = headlightOn ? 7.5 : 0;
     }
-    taillightMat.emissiveIntensity = braking ? 3.0 : headlightOn ? 0.95 : 0.25;
+    taillightMat.emissiveIntensity = braking ? 3.8 : headlightOn ? 1.35 : 0.3;
+    tailGlowMat.opacity = braking ? 0.56 : headlightOn ? 0.26 : 0.04;
+    plateLightLedMat.emissiveIntensity = headlightOn ? 2.4 : 0.3;
+    plateMat.emissiveIntensity = headlightOn ? 0.72 : 0.18;
   };
 
   const setSignals = (leftLit: boolean, rightLit: boolean) => {

@@ -27,7 +27,7 @@ import {
   stepMotorcyclePhysics,
 } from './physics';
 import { applyXpGain, getTodayKey, getWeekKey, writeSaveData } from './storage';
-import { createContactShadowTexture } from './textures';
+import { createContactShadowTexture, createHeadlightGroundPoolTexture } from './textures';
 import {
   BikeMods,
   CameraMode,
@@ -86,6 +86,9 @@ export class GameEngine {
   private sunDiscMat: THREE.MeshBasicMaterial;
   private headlightBeamMesh: THREE.Mesh;
   private headlightBeamMat: THREE.MeshBasicMaterial;
+  private headlightPoolMesh: THREE.Mesh;
+  private headlightPoolMat: THREE.MeshBasicMaterial;
+  private headlightPoolTex: THREE.Texture;
   private composer: EffectComposer | null = null;
   private bloomPass: UnrealBloomPass | null = null;
   private useBloom = false;
@@ -307,6 +310,25 @@ export class GameEngine {
     this.headlightBeamMesh.position.set(0, -0.02, 0.2);
     this.headlightBeamMesh.rotation.x = 0.08;
     this.headlightBeamMesh.visible = false;
+
+    // Ground-projected asphalt headlight pool (bright cool xenon glow at night, zero extra shader light cost)
+    this.headlightPoolTex = createHeadlightGroundPoolTexture();
+    this.headlightPoolMat = new THREE.MeshBasicMaterial({
+      map: this.headlightPoolTex,
+      color: 0x93c5fd,
+      transparent: true,
+      opacity: 0.42,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+    });
+    const poolGeo = new THREE.PlaneGeometry(5.6, 11.5);
+    poolGeo.rotateX(-Math.PI / 2);
+    poolGeo.translate(0, 0, 5.75);
+    this.headlightPoolMesh = new THREE.Mesh(poolGeo, this.headlightPoolMat);
+    this.headlightPoolMesh.visible = false;
+    this.scene.add(this.headlightPoolMesh);
 
     // Optional desktop GPU-only selective bloom for high graphics mode (never on mobile or software WebGL)
     this.useBloom = !this.isSoftwareGl && !this.isMobile && initialSave.settings.graphicsQuality === 'high';
@@ -2166,7 +2188,22 @@ export class GameEngine {
     const rightSignalLit = this.turnSignal === 'right' && signalLit;
     this.bikeRig.setSignals(leftSignalLit, rightSignalLit);
     this.headlightBeamMesh.visible = beamActive && this.lastIsNight && this.cameraMode !== 'first';
-    this.headlightBeamMat.color.setHex(mods.headlightType === 'xenon' ? 0xbae6fd : 0xfef08a);
+    const isXenon = mods.headlightType === 'xenon';
+    this.headlightBeamMat.color.setHex(isXenon ? 0x60a5fa : 0xfef08a);
+    this.headlightBeamMat.opacity = isXenon ? 0.14 : 0.1;
+
+    this.headlightPoolMesh.visible = beamActive && this.lastIsNight;
+    if (this.headlightPoolMesh.visible) {
+      const roadYaw = this.bikeState.rotY + this.bikeState.steerAngle * 0.45;
+      this.headlightPoolMesh.position.set(
+        this.bikeState.x + Math.sin(roadYaw) * 0.65,
+        groundHeightAt(this.bikeState.x, this.bikeState.z) + 0.045,
+        this.bikeState.z + Math.cos(roadYaw) * 0.65
+      );
+      this.headlightPoolMesh.rotation.set(0, roadYaw, 0);
+      this.headlightPoolMat.color.setHex(isXenon ? 0x7dd3fc : 0xfde68a);
+      this.headlightPoolMat.opacity = isXenon ? 0.48 : 0.36;
+    }
     this.bikeRig.setBackfire(this.backfireFlash);
 
     const showCockpitHands =
@@ -2491,6 +2528,9 @@ export class GameEngine {
     this.sunDiscMat.dispose();
     this.headlightBeamMesh.geometry.dispose();
     this.headlightBeamMat.dispose();
+    this.headlightPoolMesh.geometry.dispose();
+    this.headlightPoolMat.dispose();
+    this.headlightPoolTex.dispose();
     this.contactTex.dispose();
     this.envTex?.dispose();
     this.envTex = null;

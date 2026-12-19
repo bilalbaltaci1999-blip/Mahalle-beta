@@ -1,27 +1,23 @@
 {
-  "version": "2.4.1",
+  "version": "2.4.2",
   "dateLabel": "Güncel Sürüm",
-  "title": "Şehir Haritası, Adım Adım GPS Navigasyon, Kırmızı-Beyaz Bordür & Yıldızlı Gece",
-  "summary": "İnteraktif tam ekran Şehir Haritası, yol ağını takip eden mor GPS rota çizgisi, adım adım dönüş yönlendirmesi, kırmızı-beyaz kaldırım taşları ve yıldızlı gece gökyüzü eklendi.",
+  "title": "Gerçekçi Gece Sokağı, Dükkan Detayları, Xenon Far Hüzmesi & Işıklı MAHALLE Plakası",
+  "summary": "Gece atmosferi, Türk mahalle dükkanları (berber direği, çizgili tenteler, manav kasaları, kepenkler, ışıklı apartman pencereleri ve klimalar) ve motosiklet far/plaka/stop ışıkları baştan aşağı güçlendirildi.",
   "highlights": [
     {
-      "category": "İnteraktif Şehir Haritası (M)",
-      "tag": "yeni",
-      "text": "Mini haritaya tıklayarak veya M tuşuyla tüm mahalleyi detaylı gösteren tam ekran Şehir Haritası açılır; sürükleyip yakınlaştırabilir, haritaya dokunarak özel GPS rotası çizebilirsin.",
-      "details": [
-        "Semt adları, gölgeli binalar, ağaçlar ve tüm evler/mekanlar listesi yer alır.",
-        "Sahip olduğun evler mavi, satılık evler kırmızı işaretlenir; yürürken MOTOR GETİR ile motosikletini yanına çağırabilirsin."
-      ]
-    },
-    {
-      "category": "Yuvarlak Mini Harita & Adım Adım GPS",
-      "tag": "yeni",
-      "text": "Sol üstteki yuvarlak mini harita artık gerçek yol ağını ve mor GPS rotasını gösterir; yanında '35 m sonra sağa' gibi canlı yönlendirme bildirimi yer alır."
-    },
-    {
-      "category": "Kırmızı-Beyaz Bordürler & Yıldızlı Gece Gökyüzü",
+      "category": "Işıklı MAHALLE Plakası & Gece Far Hüzmesi",
       "tag": "iyilestirme",
-      "text": "Mahalledeki tüm kaldırım kenarları kırmızı-beyaz boyalı taş bordürlerle yenilendi; gece olduğunda gökyüzünde yıldızlar belirir."
+      "text": "Motosikletin arkasındaki Türk tipi MAHALLE plakası daha büyük ve net hale getirildi; gece LED plaka aydınlatması, güçlü kırmızı stop halesi ve asfaltı aydınlatan mavi/beyaz xenon far hüzmesi eklendi."
+    },
+    {
+      "category": "Gerçekçi Türk Esnaf Cepheleri",
+      "tag": "yeni",
+      "text": "Makas Berber önüne dönen kırmızı-beyaz-mavi berber direği ve sıcak vitrin, Yıldız Bakkal önüne ahşap manav kasaları ve sebze-meyve, tüm dükkanlara çizgili tente, kepenk ve ışıklı tabela eklendi."
+    },
+    {
+      "category": "Canlı Gece Apartmanları & Klima Üniteleri",
+      "tag": "iyilestirme",
+      "text": "Apartman daire pencereleri gece rastgele sıcak sarı ve TV mavisi tonlarında aydınlanır; cephelere dış klima üniteleri eklendi ve sokak lambalarının asfalt aydınlatması güçlendirildi."
     }
   ]
 }

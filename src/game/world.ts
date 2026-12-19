@@ -6,16 +6,21 @@ import { WalkableRoofZone } from './physics';
 import {
   createAsphaltBumpTexture,
   createAsphaltTexture,
+  createAwningStripeTexture,
+  createBarberPoleTexture,
   createDirtRoadTexture,
   createFacadeBumpTexture,
+  createFacadeEmissiveTexture,
   createFacadeTexture,
   createGrassTexture,
   createRoofTileTexture,
   createShopSignTexture,
+  createShutterTexture,
   createSidewalkBumpTexture,
   createSidewalkTexture,
   createSkyGradientTexture,
   createSpeedBumpTexture,
+  createStoreInteriorTexture,
   createTerraceTileTexture,
   createTurkishCurbTexture,
   createWoodPlankTexture,
@@ -775,21 +780,80 @@ export function buildNeighborhoodWorld(
 
   // Helper to construct multi-part Turkish buildings
   const facadeMaterials: Record<string, THREE.MeshStandardMaterial> = {};
+  const nightEmissiveMats: THREE.MeshStandardMaterial[] = [];
+  const facadeEmissiveMats: THREE.MeshStandardMaterial[] = [];
+  const barberPoleMeshes: THREE.Mesh[] = [];
+  let facadeSeedIdx = 0;
   const getFacadeMat = (hex: string, lit = true) => {
     const key = `${hex}_${lit}`;
     if (!facadeMaterials[key]) {
+      facadeSeedIdx += 1;
       const tex = track(createFacadeTexture(hex, lit, maxAnisotropy));
-      facadeMaterials[key] = track(
+      const emTex = track(createFacadeEmissiveTexture(lit, maxAnisotropy, facadeSeedIdx * 3));
+      const mat = track(
         new THREE.MeshStandardMaterial({
           map: tex,
+          emissiveMap: emTex,
+          emissive: 0xffffff,
+          emissiveIntensity: 0,
           bumpMap: facadeBump,
           bumpScale: 0.032,
           roughness: 0.84,
         })
       );
+      facadeMaterials[key] = mat;
+      facadeEmissiveMats.push(mat);
     }
     return facadeMaterials[key];
   };
+
+  const barberPoleTex = track(createBarberPoleTexture(maxAnisotropy));
+  const barberPoleMat = track(
+    new THREE.MeshStandardMaterial({ map: barberPoleTex, roughness: 0.25, metalness: 0.15 })
+  );
+  const shutterTex = track(createShutterTexture(maxAnisotropy));
+  const shutterMat = track(
+    new THREE.MeshStandardMaterial({ map: shutterTex, roughness: 0.55, metalness: 0.48 })
+  );
+  const barberWinTex = track(createStoreInteriorTexture('barber', maxAnisotropy));
+  const groceryWinTex = track(createStoreInteriorTexture('grocery', maxAnisotropy));
+  const cafeWinTex = track(createStoreInteriorTexture('cafe', maxAnisotropy));
+  const barberWinMat = track(
+    new THREE.MeshStandardMaterial({
+      map: barberWinTex,
+      emissiveMap: barberWinTex,
+      emissive: 0xfef3c7,
+      emissiveIntensity: 0.25,
+      roughness: 0.18,
+    })
+  );
+  const groceryWinMat = track(
+    new THREE.MeshStandardMaterial({
+      map: groceryWinTex,
+      emissiveMap: groceryWinTex,
+      emissive: 0xfde68a,
+      emissiveIntensity: 0.25,
+      roughness: 0.18,
+    })
+  );
+  const cafeWinMat = track(
+    new THREE.MeshStandardMaterial({
+      map: cafeWinTex,
+      emissiveMap: cafeWinTex,
+      emissive: 0xfde68a,
+      emissiveIntensity: 0.25,
+      roughness: 0.18,
+    })
+  );
+  nightEmissiveMats.push(barberWinMat, groceryWinMat, cafeWinMat);
+
+  const acBodyMat = track(new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.55, metalness: 0.25 }));
+  const acFanMat = track(new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.7 }));
+  const crateWoodMat = track(new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.88 }));
+  const fruitOrangeMat = track(new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.55 }));
+  const fruitRedMat = track(new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.5 }));
+  const fruitGreenMat = track(new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.58 }));
+  const fruitYellowMat = track(new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.55 }));
 
   const roofMat = track(new THREE.MeshStandardMaterial({ map: roofTex, roughness: 0.82 }));
   const terraceTileMat = track(new THREE.MeshStandardMaterial({ map: terraceTex, roughness: 0.86 }));
@@ -929,50 +993,121 @@ export function buildNeighborhoodWorld(
       }
     }
 
-    // Shop signboard, awning & 3D storefront display glazing
+    // Wall-mounted exterior AC condenser units on multi-story apartments
+    if (opts.h >= 9 && !opts.tag?.startsWith('ev_')) {
+      const acFloors = opts.h >= 12 ? [4.8, 8.2] : [4.8];
+      for (const ay of acFloors) {
+        const acGroup = new THREE.Group();
+        const acBox = new THREE.Mesh(track(new THREE.BoxGeometry(0.76, 0.52, 0.34)), acBodyMat);
+        const acGrille = new THREE.Mesh(track(new THREE.CylinderGeometry(0.2, 0.2, 0.04, 12)), acFanMat);
+        acGrille.rotation.x = Math.PI / 2;
+        acGrille.position.set(-0.12, 0, 0.175);
+        acGroup.add(acBox, acGrille);
+        if (opts.sign?.face === 'west' || opts.balconySide === 'west') {
+          acGroup.position.set(-opts.w * 0.5 - 0.17, ay, opts.d * 0.24);
+          acGroup.rotation.y = -Math.PI / 2;
+        } else if (opts.sign?.face === 'east' || opts.balconySide === 'east') {
+          acGroup.position.set(opts.w * 0.5 + 0.17, ay, -opts.d * 0.24);
+          acGroup.rotation.y = Math.PI / 2;
+        } else {
+          acGroup.position.set(opts.w * 0.32, ay, opts.d * 0.5 + 0.17);
+        }
+        bGroup.add(acGroup);
+      }
+    }
+
+    // Shop signboard, striped awning, glowing interior storefront & Turkish street props
     if (opts.sign) {
       const signTex = track(
         createShopSignTexture(opts.sign.title, opts.sign.subtitle, opts.sign.bg, opts.sign.fg, maxAnisotropy)
       );
-      const signMat = track(new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.38 }));
-      const signW = Math.min(opts.w * 0.82, 7.5);
-      const signBoard = new THREE.Mesh(track(new THREE.BoxGeometry(signW, 1.35, 0.18)), signMat);
-      const awning = new THREE.Mesh(
-        track(new THREE.BoxGeometry(signW + 0.5, 0.18, 1.6)),
-        track(new THREE.MeshStandardMaterial({ color: opts.sign.bg, roughness: 0.7 }))
+      const signMat = track(
+        new THREE.MeshStandardMaterial({
+          map: signTex,
+          emissiveMap: signTex,
+          emissive: 0xffffff,
+          emissiveIntensity: 0.15,
+          roughness: 0.32,
+        })
       );
-      const shopWindow = new THREE.Mesh(track(new THREE.BoxGeometry(signW * 0.86, 2.05, 0.14)), storeGlassMat);
+      nightEmissiveMats.push(signMat);
+
+      const upperTitle = opts.sign.title.toUpperCase();
+      const isBarber = upperTitle.includes('BERBER');
+      const isGrocery = upperTitle.includes('BAKKAL') || upperTitle.includes('MANAV');
+      const isCafe = upperTitle.includes('KIRAATHANE');
+
+      const awningTex = track(createAwningStripeTexture(opts.sign.bg, '#f8fafc', maxAnisotropy));
+      const awningMat = track(new THREE.MeshStandardMaterial({ map: awningTex, roughness: 0.72 }));
+
+      const signW = Math.min(opts.w * 0.82, 7.5);
+      const storefrontGroup = new THREE.Group();
+      const signBoard = new THREE.Mesh(track(new THREE.BoxGeometry(signW, 1.35, 0.2)), signMat);
+      signBoard.position.set(0, 3.65, 0.16);
+
+      const awning = new THREE.Mesh(track(new THREE.BoxGeometry(signW + 0.55, 0.18, 1.65)), awningMat);
+      awning.position.set(0, 2.75, 0.82);
+      awning.rotation.x = 0.26;
+
+      // Crisp scalloped front valence lip on awning
+      const awningLip = new THREE.Mesh(track(new THREE.BoxGeometry(signW + 0.55, 0.28, 0.08)), awningMat);
+      awningLip.position.set(0, 2.44, 1.6);
+
+      const winMat = isBarber ? barberWinMat : isGrocery ? groceryWinMat : isCafe ? cafeWinMat : storeGlassMat;
+      const shopWindow = new THREE.Mesh(track(new THREE.BoxGeometry(signW * 0.58, 2.15, 0.14)), winMat);
+      shopWindow.position.set(-signW * 0.15, 1.3, 0.05);
+
+      // Adjacent rolled-down steel shop shutter (kepenk) for lived-in streetfront detail
+      const shutterBay = new THREE.Mesh(track(new THREE.BoxGeometry(signW * 0.28, 2.22, 0.14)), shutterMat);
+      shutterBay.position.set(signW * 0.31, 1.32, 0.06);
+
+      storefrontGroup.add(signBoard, awning, awningLip, shopWindow, shutterBay);
+
+      if (isBarber) {
+        // Iconic rotating red-white-blue barber pole mounted beside storefront
+        const poleMount = new THREE.Group();
+        poleMount.position.set(-signW * 0.52, 2.05, 0.32);
+        const capGeo = track(new THREE.CylinderGeometry(0.11, 0.11, 0.08, 12));
+        const topCap = new THREE.Mesh(capGeo, darkMetalMat);
+        topCap.position.y = 0.44;
+        const botCap = new THREE.Mesh(capGeo, darkMetalMat);
+        botCap.position.y = -0.44;
+        const cyl = new THREE.Mesh(track(new THREE.CylinderGeometry(0.095, 0.095, 0.82, 16)), barberPoleMat);
+        barberPoleMeshes.push(cyl);
+        poleMount.add(cyl, topCap, botCap);
+        storefrontGroup.add(poleMount);
+      } else if (isGrocery) {
+        // Wooden Turkish manav produce crates right under the awning
+        const fruitMats = [fruitOrangeMat, fruitRedMat, fruitGreenMat, fruitYellowMat];
+        for (let ci = 0; ci < 3; ci++) {
+          const cx = -signW * 0.34 + ci * 1.15;
+          const crate = new THREE.Mesh(track(new THREE.BoxGeometry(0.95, 0.52, 0.65)), crateWoodMat);
+          crate.position.set(cx, 0.26, 0.62);
+          crate.rotation.x = 0.08;
+          const produce = new THREE.Mesh(
+            track(new THREE.BoxGeometry(0.84, 0.18, 0.54)),
+            fruitMats[ci % fruitMats.length]
+          );
+          produce.position.set(cx, 0.54, 0.62);
+          produce.rotation.x = 0.08;
+          storefrontGroup.add(crate, produce);
+        }
+      }
 
       const f = opts.sign.face;
       if (f === 'south') {
-        signBoard.position.set(0, 3.6, opts.d * 0.5 + 0.15);
-        awning.position.set(0, 2.75, opts.d * 0.5 + 0.8);
-        awning.rotation.x = 0.25;
-        shopWindow.position.set(0, 1.35, opts.d * 0.5 + 0.04);
+        storefrontGroup.position.set(0, 0, opts.d * 0.5);
       } else if (f === 'north') {
-        signBoard.position.set(0, 3.6, -opts.d * 0.5 - 0.15);
-        signBoard.rotation.y = Math.PI;
-        awning.position.set(0, 2.75, -opts.d * 0.5 - 0.8);
-        awning.rotation.x = -0.25;
-        shopWindow.position.set(0, 1.35, -opts.d * 0.5 - 0.04);
+        storefrontGroup.position.set(0, 0, -opts.d * 0.5);
+        storefrontGroup.rotation.y = Math.PI;
       } else if (f === 'east') {
-        signBoard.position.set(opts.w * 0.5 + 0.15, 3.6, 0);
-        signBoard.rotation.y = Math.PI / 2;
-        awning.position.set(opts.w * 0.5 + 0.8, 2.75, 0);
-        awning.rotation.y = Math.PI / 2;
-        awning.rotation.x = 0.25;
-        shopWindow.position.set(opts.w * 0.5 + 0.04, 1.35, 0);
-        shopWindow.rotation.y = Math.PI / 2;
+        storefrontGroup.position.set(opts.w * 0.5, 0, 0);
+        storefrontGroup.rotation.y = Math.PI / 2;
       } else {
-        signBoard.position.set(-opts.w * 0.5 - 0.15, 3.6, 0);
-        signBoard.rotation.y = -Math.PI / 2;
-        awning.position.set(-opts.w * 0.5 - 0.8, 2.75, 0);
-        awning.rotation.y = -Math.PI / 2;
-        awning.rotation.x = 0.25;
-        shopWindow.position.set(-opts.w * 0.5 - 0.04, 1.35, 0);
-        shopWindow.rotation.y = Math.PI / 2;
+        storefrontGroup.position.set(-opts.w * 0.5, 0, 0);
+        storefrontGroup.rotation.y = -Math.PI / 2;
       }
-      bGroup.add(signBoard, awning, shopWindow);
+      bGroup.add(storefrontGroup);
     }
 
     group.add(bGroup);
@@ -3454,7 +3589,18 @@ export function buildNeighborhoodWorld(
   ) => {
     seaUniforms.uSeaTime.value += dt;
     seaUniforms.uNight.value = nightFactor;
-    storeGlassMat.emissiveIntensity = 0.12 + nightFactor * 1.15;
+    storeGlassMat.emissiveIntensity = 0.14 + nightFactor * 1.35;
+    const facadeNightEm = Math.max(0, (nightFactor - 0.12) * 1.35);
+    for (let i = 0; i < facadeEmissiveMats.length; i++) {
+      facadeEmissiveMats[i].emissiveIntensity = facadeNightEm;
+    }
+    const shopNightEm = 0.16 + nightFactor * 0.82;
+    for (let i = 0; i < nightEmissiveMats.length; i++) {
+      nightEmissiveMats[i].emissiveIntensity = shopNightEm;
+    }
+    for (let i = 0; i < barberPoleMeshes.length; i++) {
+      barberPoleMeshes[i].rotation.y += dt * 1.8;
+    }
     lhBeaconMat.emissiveIntensity = 1.0 + nightFactor * 2.2 + Math.sin(seaUniforms.uSeaTime.value * 2.4) * 0.8;
     for (let i = 0; i < boatGroups.length; i++) {
       const b = boatGroups[i];
@@ -3473,7 +3619,7 @@ export function buildNeighborhoodWorld(
     cloudGroup.rotation.y += dt * 0.008;
     cloudMat.opacity = Math.max(0.08, 0.52 * (1 - nightFactor * 0.8));
 
-    lampPoolMat.opacity = nightFactor > 0.25 ? Math.min(0.18, nightFactor * 0.22) : 0;
+    lampPoolMat.opacity = nightFactor > 0.2 ? Math.min(0.28, nightFactor * 0.3) : 0;
     if (nearestLampLight && nearestLampLight.intensity > 0.05 && lampCoords.length > 0) {
       let bestDistSq = Infinity;
       let best = lampCoords[0];
