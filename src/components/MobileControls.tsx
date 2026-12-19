@@ -174,13 +174,48 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
 
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 flex items-end justify-between px-4 pb-3.5 sm:pb-4 safe-bottom safe-left safe-right">
-      {/* Bottom-Left: Clean Steer Capsule or Joystick */}
+      {/* Bottom-Left: Clean Steer Capsule/Joystick + Compact Signals */}
       <div className="pointer-events-auto flex flex-col items-start gap-2">
+        {onBike && (
+          <div className="flex items-center gap-1.5 rounded-full border border-white/15 bg-slate-950/40 p-1 backdrop-blur-sm">
+            <button
+              type="button"
+              onClick={() => onAction('signal_left')}
+              aria-label="Sol Sinyal"
+              title="Sol Sinyal"
+              className={`flex h-8 w-10 items-center justify-center rounded-full border text-xs font-bold active:scale-95 transition-transform ${
+                turnSignal === 'left'
+                  ? 'border-emerald-400 bg-emerald-500/35 text-emerald-200 animate-pulse'
+                  : 'border-white/20 bg-slate-950/55 text-white/85'
+              }`}
+            >
+              <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 fill-current" aria-hidden="true">
+                <path d="M15 5l-7 7 7 7V5z" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              onClick={() => onAction('signal_right')}
+              aria-label="Sağ Sinyal"
+              title="Sağ Sinyal"
+              className={`flex h-8 w-10 items-center justify-center rounded-full border text-xs font-bold active:scale-95 transition-transform ${
+                turnSignal === 'right'
+                  ? 'border-emerald-400 bg-emerald-500/35 text-emerald-200 animate-pulse'
+                  : 'border-white/20 bg-slate-950/55 text-white/85'
+              }`}
+            >
+              <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 fill-current" aria-hidden="true">
+                <path d="M9 5l7 7-7 7V5z" />
+              </svg>
+            </button>
+          </div>
+        )}
+
         {onBike && steeringControlStyle === 'buttons' ? (
           <div
             ref={steerBarRef}
             aria-label="Motosiklet Yönlendirme"
-            className="touch-none-zone relative flex h-14 w-36 sm:h-16 sm:w-44 items-center justify-between rounded-full border border-white/25 bg-slate-950/50 backdrop-blur-sm px-2 shadow-lg"
+            className="touch-none-zone relative flex h-15 w-38 sm:h-16 sm:w-44 items-center justify-between rounded-full border border-white/25 bg-slate-950/50 backdrop-blur-sm px-2 shadow-lg"
             onPointerDown={(e) => {
               e.preventDefault();
               steerPointerId.current = e.pointerId;
@@ -204,7 +239,7 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
             onPointerCancel={resetSteerBar}
           >
             <div
-              className={`pointer-events-none flex h-10 w-14 sm:w-16 items-center justify-center rounded-full transition-colors ${
+              className={`pointer-events-none flex h-11 w-15 sm:w-16 items-center justify-center rounded-full transition-colors ${
                 steerSide === -1 ? 'bg-white/25 text-white' : 'text-slate-200/90'
               }`}
             >
@@ -214,7 +249,7 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
             </div>
             <div className="pointer-events-none h-7 w-px bg-white/25" />
             <div
-              className={`pointer-events-none flex h-10 w-14 sm:w-16 items-center justify-center rounded-full transition-colors ${
+              className={`pointer-events-none flex h-11 w-15 sm:w-16 items-center justify-center rounded-full transition-colors ${
                 steerSide === 1 ? 'bg-white/25 text-white' : 'text-slate-200/90'
               }`}
             >
@@ -264,76 +299,28 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
         )}
       </div>
 
-      {/* Bottom-Right: Organized Ergonomic Motorcycle Controls */}
-      <div className="pointer-events-auto flex flex-col items-end gap-1.5">
+      {/* Bottom-Right: Simplified, Spacious Motorcycle Controls */}
+      <div className="pointer-events-auto flex flex-col items-end gap-2">
         {hasInteraction && (
           <button
             type="button"
             onClick={() => onAction('interact')}
-            className="min-h-[38px] rounded-full border border-emerald-400/65 bg-emerald-600/90 px-3.5 py-1.5 text-xs font-semibold text-white shadow-lg active:scale-95 transition-transform whitespace-nowrap"
+            className="min-h-[40px] rounded-full border border-emerald-400/70 bg-emerald-600/92 px-4 py-1.5 text-xs font-bold text-white shadow-lg active:scale-95 transition-transform whitespace-nowrap"
           >
             {interactionLabel}
           </button>
         )}
 
         {onBike ? (
-          <div className="flex flex-col items-end gap-1.5">
-            {/* Compact 3x2 Utility Pod: Signals, Camera, Horn, Dismount, Headlight */}
-            <div className="grid grid-cols-3 gap-1.5 rounded-2xl border border-white/15 bg-slate-950/35 p-1.5 backdrop-blur-sm">
-              <button
-                type="button"
-                onClick={() => onAction('signal_left')}
-                aria-label="Sol Sinyal"
-                title="Sol Sinyal"
-                className={`flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full border text-xs font-bold active:scale-95 transition-transform ${
-                  turnSignal === 'left'
-                    ? 'border-emerald-400 bg-emerald-500/35 text-emerald-200 animate-pulse'
-                    : 'border-white/30 bg-slate-950/55 text-white/90'
-                }`}
-              >
-                <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden="true">
-                  <path d="M15 5l-7 7 7 7V5z" />
-                </svg>
-              </button>
-              <button
-                type="button"
-                onClick={() => onAction('signal_right')}
-                aria-label="Sağ Sinyal"
-                title="Sağ Sinyal"
-                className={`flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full border text-xs font-bold active:scale-95 transition-transform ${
-                  turnSignal === 'right'
-                    ? 'border-emerald-400 bg-emerald-500/35 text-emerald-200 animate-pulse'
-                    : 'border-white/30 bg-slate-950/55 text-white/90'
-                }`}
-              >
-                <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden="true">
-                  <path d="M9 5l7 7-7 7V5z" />
-                </svg>
-              </button>
-              <button
-                type="button"
-                onClick={() => onAction('camera')}
-                aria-label="Kamera Değiştir"
-                title="Kamera"
-                className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full border border-white/35 bg-slate-950/55 text-white/90 active:scale-95 transition-transform"
-              >
-                <Camera className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => onAction('horn')}
-                aria-label="Korna"
-                title="Korna"
-                className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full border border-white/35 bg-slate-950/55 text-white/90 active:scale-95 transition-transform"
-              >
-                <Volume2 className="h-4 w-4" />
-              </button>
+          <div className="flex flex-col items-end gap-2">
+            {/* Slim single-row utility bar: Dismount, Headlight, Horn, Camera */}
+            <div className="flex items-center gap-1.5 rounded-full border border-white/15 bg-slate-950/40 p-1 backdrop-blur-sm">
               <button
                 type="button"
                 onClick={() => onAction('mount')}
                 aria-label="Motordan İn"
                 title="İn"
-                className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full border border-white/60 bg-slate-950/55 text-white active:scale-95 transition-transform"
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-white/45 bg-slate-950/55 text-white active:scale-95 transition-transform"
               >
                 <DismountIcon />
               </button>
@@ -342,18 +329,36 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
                 onClick={() => onAction('headlight')}
                 aria-label="Far"
                 title="Far"
-                className={`flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full border active:scale-95 transition-transform ${
+                className={`flex h-9 w-9 items-center justify-center rounded-full border active:scale-95 transition-transform ${
                   headlightOn
                     ? 'border-sky-300 bg-sky-500/30 text-sky-200'
-                    : 'border-white/50 bg-slate-950/55 text-white/80'
+                    : 'border-white/30 bg-slate-950/55 text-white/80'
                 }`}
               >
                 <HeadlightIcon />
               </button>
+              <button
+                type="button"
+                onClick={() => onAction('horn')}
+                aria-label="Korna"
+                title="Korna"
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-white/30 bg-slate-950/55 text-white/90 active:scale-95 transition-transform"
+              >
+                <Volume2 className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => onAction('camera')}
+                aria-label="Kamera Değiştir"
+                title="Kamera"
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-white/30 bg-slate-950/55 text-white/90 active:scale-95 transition-transform"
+              >
+                <Camera className="h-4 w-4" />
+              </button>
             </div>
 
-            {/* Middle Stunt Row: (P) Drift & Wheelie */}
-            <div className="flex items-center gap-2.5 pr-0.5">
+            {/* Clean Stunt Row */}
+            <div className="flex items-center gap-3 pr-1">
               <button
                 type="button"
                 {...holdButton('drift')}
@@ -374,14 +379,14 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
               </button>
             </div>
 
-            {/* Bottom Primary Pedals: Brake & Gas */}
-            <div className="flex items-center gap-2.5">
+            {/* Primary Comfortable Pedals: Brake & Gas */}
+            <div className="flex items-center gap-3">
               <button
                 type="button"
                 {...holdButton('brake')}
                 aria-label="Fren"
                 title="Fren"
-                className="touch-none-zone flex h-13 w-13 sm:h-14 sm:w-14 items-center justify-center rounded-full border-2 border-rose-400/85 bg-slate-950/50 text-rose-200 active:bg-rose-500/35 active:scale-95 transition-transform"
+                className="touch-none-zone flex h-14 w-14 sm:h-15 sm:w-15 items-center justify-center rounded-full border-2 border-rose-400/85 bg-slate-950/50 text-rose-200 active:bg-rose-500/35 active:scale-95 transition-transform"
               >
                 <BrakePedalIcon />
               </button>
@@ -390,7 +395,7 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
                 {...holdButton('throttle')}
                 aria-label="Gaz"
                 title="Gaz"
-                className="touch-none-zone flex h-15 w-15 sm:h-16 sm:w-16 items-center justify-center rounded-full border-2 border-emerald-400/90 bg-slate-950/50 text-emerald-100 shadow-lg active:bg-emerald-500/35 active:scale-95 transition-transform"
+                className="touch-none-zone flex h-16 w-16 sm:h-[68px] sm:w-[68px] items-center justify-center rounded-full border-2 border-emerald-400/90 bg-slate-950/50 text-emerald-100 shadow-lg active:bg-emerald-500/35 active:scale-95 transition-transform"
               >
                 <GasPedalIcon />
               </button>

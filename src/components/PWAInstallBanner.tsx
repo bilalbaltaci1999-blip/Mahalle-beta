@@ -21,6 +21,8 @@ import {
   CHANGELOG_STORAGE_KEY,
   ChangelogRelease,
   ChangelogTag,
+  MAINTENANCE_LOCK,
+  MaintenanceState,
   PREVIOUS_VERSION_STORAGE_KEY,
 } from '../game/changelog';
 
@@ -35,7 +37,7 @@ interface MahalleWindow extends Window {
   __mahalleUpdatePending?: boolean;
 }
 
-export type UpdateCheckResult = 'update_found' | 'up_to_date' | 'offline' | 'error';
+export type UpdateCheckResult = 'update_found' | 'up_to_date' | 'maintenance' | 'offline' | 'error';
 
 let sharedDeferredPrompt: BeforeInstallPromptEvent | null = null;
 const promptSubscribers = new Set<() => void>();
@@ -169,7 +171,20 @@ export function useChangelogModal(options?: { onBeforeAutoRouteUpdate?: () => vo
   const [isCheckingUpdate, setIsCheckingUpdate] = useState(false);
   const [lastCheckResult, setLastCheckResult] = useState<UpdateCheckResult | null>(null);
   const [lastCheckedAt, setLastCheckedAt] = useState<string | null>(null);
+  const [maintenance, setMaintenance] = useState<MaintenanceState | null>(() =>
+    MAINTENANCE_LOCK
+      ? {
+          enabled: true,
+          title: 'Kısa Süreli Bakım Çalışması',
+          message:
+            'Oyunumuzu daha iyi ve sorunsuz hale getirmek için bakım yapıyoruz. Kayıtların tamamen güvende, çalışma bittiğinde otomatik olarak devam edebilirsin.',
+          estimatedEnd: null,
+        }
+      : null
+  );
+  const [maintenanceStatusText, setMaintenanceStatusText] = useState<string | null>(null);
   const notifiedVersionRef = useRef<string | null>(null);
+  const wasInMaintenanceRef = useRef<boolean>(MAINTENANCE_LOCK);
 
   const checkRemoteVersion = useCallback(
     async (forceOpenOnSw = false, manual = false): Promise<UpdateCheckResult> => {
@@ -198,6 +213,38 @@ export function useChangelogModal(options?: { onBeforeAutoRouteUpdate?: () => vo
         }
 
         const data = (await res.json()) as Partial<ChangelogRelease>;
+
+        // Highest priority: Maintenance lock routes EVERY incoming or active player to Bakım Ekranı
+        if (MAINTENANCE_LOCK || data?.maintenance?.enabled === true) {
+          const nextMaint: MaintenanceState = {
+            enabled: true,
+            title: data?.maintenance?.title ?? 'Kısa Süreli Bakım Çalışması',
+            message:
+              data?.maintenance?.message ??
+              'Oyunumuzu daha iyi ve sorunsuz hale getirmek için bakım yapıyoruz. Kayıtların tamamen güvende, çalışma bittiğinde otomatik olarak devam edebilirsin.',
+            estimatedEnd: data?.maintenance?.estimatedEnd ?? null,
+          };
+          if (!wasInMaintenanceRef.current) {
+            wasInMaintenanceRef.current = true;
+            onBeforeAutoRouteRef.current?.();
+          }
+          setMaintenance(nextMaint);
+          setLastCheckResult('maintenance');
+          if (manual) {
+            setMaintenanceStatusText('Bakım çalışması hâlâ devam ediyor.');
+          } else {
+            setMaintenanceStatusText(null);
+          }
+          return 'maintenance';
+        }
+
+        // Maintenance ended — automatically unlock everyone back into the game
+        if (wasInMaintenanceRef.current) {
+          wasInMaintenanceRef.current = false;
+          setMaintenance(null);
+          setMaintenanceStatusText(null);
+        }
+
         if (data && typeof data.version === 'string' && data.version !== APP_VERSION) {
           const release: ChangelogRelease = {
             version: data.version,
@@ -238,7 +285,12 @@ export function useChangelogModal(options?: { onBeforeAutoRouteUpdate?: () => vo
         if (manual) setLastCheckResult('up_to_date');
         return 'up_to_date';
       } catch {
-        if (manual) setLastCheckResult('error');
+        if (manual) {
+          setLastCheckResult('error');
+          if (wasInMaintenanceRef.current) {
+            setMaintenanceStatusText('Bağlantı kontrol edilemedi. Biraz sonra tekrar dene.');
+          }
+        }
         return 'error';
       } finally {
         if (manual) setIsCheckingUpdate(false);
@@ -260,15 +312,15 @@ export function useChangelogModal(options?: { onBeforeAutoRouteUpdate?: () => vo
       void checkRemoteVersion(false, false);
     };
 
-    const bootTimer = window.setTimeout(() => void checkRemoteVersion(false, false), 4000);
-    const interval = window.setInterval(() => void checkRemoteVersion(false, false), 30 * 1000);
+    // Immediate check on entry so anyone joining during maintenance lands directly on Bakım Ekranı
+    void checkRemoteVersion(false, false);
+    const interval = window.setInterval(() => void checkRemoteVersion(false, false), 15 * 1000);
     window.addEventListener('mahalle:update-available', onSwUpdate);
     window.addEventListener('focus', onFocusOrOnline);
     window.addEventListener('online', onFocusOrOnline);
     document.addEventListener('visibilitychange', onVisible);
 
     return () => {
-      window.clearTimeout(bootTimer);
       window.clearInterval(interval);
       window.removeEventListener('mahalle:update-available', onSwUpdate);
       window.removeEventListener('focus', onFocusOrOnline);
@@ -327,6 +379,8 @@ export function useChangelogModal(options?: { onBeforeAutoRouteUpdate?: () => vo
     pendingUpdate,
     previousVersion,
     justUpdated,
+    maintenance,
+    maintenanceStatusText,
     isCheckingUpdate,
     lastCheckResult,
     lastCheckedAt,
@@ -522,6 +576,7 @@ export const ChangelogModal: React.FC<{
                 <Clock className="h-3 w-3" />
                 {lastCheckResult === 'up_to_date' && 'Sürüm güncel'}
                 {lastCheckResult === 'update_found' && 'Yeni sürüm bulundu'}
+                {lastCheckResult === 'maintenance' && 'Bakım modu aktif'}
                 {lastCheckResult === 'offline' && 'Çevrimdışı (önbellek)'}
                 {lastCheckResult === 'error' && 'Kontrol başarısız'}
                 {lastCheckedAt ? ` · ${lastCheckedAt}` : ''}

@@ -1,23 +1,39 @@
 {
-  "version": "2.4.2",
+  "version": "2.5.0",
   "dateLabel": "Güncel Sürüm",
-  "title": "Gerçekçi Gece Sokağı, Dükkan Detayları, Xenon Far Hüzmesi & Işıklı MAHALLE Plakası",
-  "summary": "Gece atmosferi, Türk mahalle dükkanları (berber direği, çizgili tenteler, manav kasaları, kepenkler, ışıklı apartman pencereleri ve klimalar) ve motosiklet far/plaka/stop ışıkları baştan aşağı güçlendirildi.",
+  "title": "Büyük Mahalle Güncellemesi: Engelsiz Yollar, Gerçekçi Ses, 7 Günlük Ödül & Evde Yaşam",
+  "summary": "Kapsamlı bakım tamamlandı! Mahalle yollarındaki tüm engeller kaldırıldı, zemin ve ev detayları iyileştirildi, motor sesleri dengelenip gerçekçileştirildi, kontroller sadeleştirildi, 7 günlük seri sıfırlamalı giriş ödülleri ile evde koltuğa oturma ve akşamları yatakta uyuma eklendi.",
+  "maintenance": {
+    "enabled": false,
+    "title": "Büyük Bakım & Güncelleme",
+    "message": "Oyunumuzu daha iyi ve sorunsuz hale getirmek için bakım yapıyoruz. Kayıtların tamamen güvende, çalışma bittiğinde otomatik olarak devam edebilirsin.",
+    "estimatedEnd": null
+  },
   "highlights": [
     {
-      "category": "Işıklı MAHALLE Plakası & Gece Far Hüzmesi",
+      "category": "Engelsiz Mahalle Yolları & Gerçekçi Zemin",
       "tag": "iyilestirme",
-      "text": "Motosikletin arkasındaki Türk tipi MAHALLE plakası daha büyük ve net hale getirildi; gece LED plaka aydınlatması, güçlü kırmızı stop halesi ve asfaltı aydınlatan mavi/beyaz xenon far hüzmesi eklendi."
+      "text": "Yollardaki tüm kasisler, rampalar ve trafik konileri kaldırıldı. Asfalt ve kaldırım dokuları daha derin, gerçekçi hale getirildi; ev girişlerine taş yürüyüş yolları ve sıcak kapı aydınlatması eklendi."
     },
     {
-      "category": "Gerçekçi Türk Esnaf Cepheleri",
+      "category": "Gerçekçi ve Dengeli Motor Sesleri",
+      "tag": "iyilestirme",
+      "text": "Aşırı yüksek ve tiz motor sesi düşürülerek daha tok, yumuşak ve gerçekçi egzoz tonuyla yeniden ayarlandı. Lastik kayma, rüzgâr ve korna seviyeleri dengelendi."
+    },
+    {
+      "category": "Sadeleştirilmiş Sürüş Kontrolleri",
+      "tag": "iyilestirme",
+      "text": "Sinyaller sol yönlendirme alanının üstüne taşındı; sağ taraftaki sıkışık 3×2 düğme kutusu sade tek satır araç çubuğuna dönüştürüldü ve gaz/fren pedalları büyütülüp rahatlatıldı."
+    },
+    {
+      "category": "7 Günlük Giriş Ödülleri (Seri Sıfırlamalı)",
       "tag": "yeni",
-      "text": "Makas Berber önüne dönen kırmızı-beyaz-mavi berber direği ve sıcak vitrin, Yıldız Bakkal önüne ahşap manav kasaları ve sebze-meyve, tüm dükkanlara çizgili tente, kepenk ve ışıklı tabela eklendi."
+      "text": "Oyuna girişte açılan 7 günlük ödül takvimiyle her gün artan para ve XP kazanırsın. Bir gün giriş yapmazsan seri 1. günden baştan başlar."
     },
     {
-      "category": "Canlı Gece Apartmanları & Klima Üniteleri",
-      "tag": "iyilestirme",
-      "text": "Apartman daire pencereleri gece rastgele sıcak sarı ve TV mavisi tonlarında aydınlanır; cephelere dış klima üniteleri eklendi ve sokak lambalarının asfalt aydınlatması güçlendirildi."
+      "category": "Enerji Sistemi, Koltuk & Akşam Uykusu",
+      "tag": "yeni",
+      "text": "Sürüş ve koşu enerji harcar. Evlerin içindeki koltuklara oturup dinlenerek enerjini doldurabilir, sadece akşamları (18:00 sonrası) yatağa yatıp uyuyarak sabaha %100 enerjiyle uyanabilirsin."
     }
   ]
 }

@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import {
   ACHIEVEMENTS,
+  DAILY_LOGIN_REWARDS,
   DAILY_TASKS,
   DISCOVERY_ZONES,
   GARAGE_THEMES,
@@ -56,8 +57,12 @@ export const ProgressionModal: React.FC<ProgressionModalProps> = ({
     saveData.dailyReward.lastClaimDate === today || saveData.dailyReward.lastClaimDate === yesterday
       ? saveData.dailyReward.streak
       : 0;
-  const nextStreak = activeStreak + 1;
-  const dailyBonusMoney = 350 + (nextStreak - 1) * 100;
+  const nextDayIndex =
+    saveData.dailyReward.lastClaimDate === yesterday
+      ? (Math.max(0, saveData.dailyReward.streak) % 7) + 1
+      : 1;
+  const nextDailyReward = DAILY_LOGIN_REWARDS[nextDayIndex - 1] ?? DAILY_LOGIN_REWARDS[0];
+  const dailyBonusMoney = nextDailyReward.money;
   const nextXp = xpForNextLevel(saveData.level);
   const xpPct = Math.min(100, Math.round((saveData.xp / Math.max(1, nextXp)) * 100));
 
@@ -141,11 +146,11 @@ export const ProgressionModal: React.FC<ProgressionModalProps> = ({
                     <span>Günlük Giriş Ödülü</span>
                     <span className="text-slate-500">·</span>
                     <span className="font-mono-num text-xs text-amber-300">
-                      Seri: {activeStreak} gün
+                      Seri: {activeStreak}/7 gün
                     </span>
                   </div>
                   <p className="mt-1 text-slate-400">
-                    Her gün mahalleye uğra, artan bonus para ve XP kazan.
+                    7 gün boyunca aralıksız gir, artan ödülleri kap. Bir gün ara verirsen seri 1. günden baştan başlar.
                   </p>
                 </div>
 
@@ -154,11 +159,13 @@ export const ProgressionModal: React.FC<ProgressionModalProps> = ({
                     type="button"
                     onClick={() => {
                       onClaimDailyReward();
-                      setMsg(`Günlük giriş ödülü alındı (+${dailyBonusMoney} ₺, +60 XP)!`);
+                      setMsg(
+                        `${nextDayIndex}. gün ödülü alındı (+${dailyBonusMoney.toLocaleString('tr-TR')} ₺, +${nextDailyReward.xp} XP)!`
+                      );
                     }}
                     className="min-h-[40px] rounded-xl bg-amber-500 hover:bg-amber-400 px-4 py-2 font-bold text-slate-950 whitespace-nowrap"
                   >
-                    Ödülü Al (+{dailyBonusMoney} ₺)
+                    Ödülü Al (+{dailyBonusMoney.toLocaleString('tr-TR')} ₺)
                   </button>
                 ) : (
                   <span className="inline-flex items-center gap-1 font-semibold text-emerald-400 whitespace-nowrap">

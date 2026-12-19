@@ -19,7 +19,6 @@ import {
   createSidewalkBumpTexture,
   createSidewalkTexture,
   createSkyGradientTexture,
-  createSpeedBumpTexture,
   createStoreInteriorTexture,
   createTerraceTileTexture,
   createTurkishCurbTexture,
@@ -80,48 +79,15 @@ export interface NeighborhoodWorld {
   dispose: () => void;
 }
 
-// Speed bump & ramp coordinates shared with physics
-const BUMPS: Array<{ x: number; z: number; axis: 'x' | 'z' }> = [
-  { x: -24, z: 0, axis: 'x' },
-  { x: 24, z: 0, axis: 'x' },
-  { x: 0, z: -24, axis: 'z' },
-  { x: 0, z: 24, axis: 'z' },
-  { x: -64, z: -112, axis: 'x' },
-  { x: 64, z: -112, axis: 'x' },
-];
+// All road humps and stray street obstacles removed for smooth free riding across the neighborhood
+const BUMPS: Array<{ x: number; z: number; axis: 'x' | 'z' }> = [];
 
 export function groundHeightAt(x: number, z: number): number {
   let h = 0;
 
-  // Inner Stunt ramp in SW empty lot: x=-68, z=62..74 (facing +Z)
-  if (x >= -72 && x <= -64 && z >= 62 && z <= 74) {
-    const t = (z - 62) / 12;
-    h = Math.max(h, t * 2.1);
-  }
-
-  // Western Training Park Big Ramp: x=-152, z=-82..-66 (facing +Z)
-  if (x >= -156.5 && x <= -147.5 && z >= -82 && z <= -66) {
-    const t = (z + 82) / 16;
-    h = Math.max(h, t * 2.9);
-  }
-
-  // Speed bumps on main avenues
-  for (const b of BUMPS) {
-    if (b.axis === 'x') {
-      if (Math.abs(z - b.z) < 5.8) {
-        const d = Math.abs(x - b.x);
-        if (d < 1.1) {
-          h = Math.max(h, Math.cos((d / 1.1) * (Math.PI / 2)) * 0.16);
-        }
-      }
-    } else {
-      if (Math.abs(x - b.x) < 5.8) {
-        const d = Math.abs(z - b.z);
-        if (d < 1.1) {
-          h = Math.max(h, Math.cos((d / 1.1) * (Math.PI / 2)) * 0.16);
-        }
-      }
-    }
+  // Keep roads flat and obstacle-free (no hidden ramp lifts or bumps)
+  if (BUMPS.length > 0) {
+    h += 0;
   }
 
   // Gentle outer hills beyond playable perimeter (keep southern coast flat)
@@ -483,13 +449,14 @@ export function buildNeighborhoodWorld(
   seaMesh.position.set(0, -0.14, 236);
   group.add(seaMesh);
 
-  // Sidewalk blocks (top at y = +0.085m) with granite curb border & meter-accurate UVs
+  // Sidewalk blocks (top at y = +0.085m) with red-white Turkish curbs & richer interlocking stone depth
   const sidewalkMat = track(
     new THREE.MeshStandardMaterial({
       map: sidewalkTex,
       bumpMap: sidewalkBump,
-      bumpScale: 0.03,
-      roughness: 0.84,
+      bumpScale: 0.048,
+      roughness: 0.88,
+      metalness: 0.02,
     })
   );
   const curbTex = track(createTurkishCurbTexture(maxAnisotropy));
@@ -545,14 +512,14 @@ export function buildNeighborhoodWorld(
   group.add(seaWallFooting, seaWall);
   colliders.push({ minX: -141, maxX: 141, minZ: 147.8, maxZ: 149.2, maxY: 1.2, tag: 'seawall' });
 
-  // Asphalt Road Network (layered cleanly with real-meter UVs so intersections never shimmer)
+  // Asphalt Road Network (layered cleanly with real-meter UVs and richer mineral grain depth)
   const roadMat = track(
     new THREE.MeshStandardMaterial({
       map: asphaltTex,
       bumpMap: asphaltBump,
-      bumpScale: 0.022,
-      roughness: 0.82,
-      metalness: 0.05,
+      bumpScale: 0.042,
+      roughness: 0.78,
+      metalness: 0.08,
     })
   );
   const roadMatNS = track(roadMat.clone());
@@ -721,62 +688,7 @@ export function buildNeighborhoodWorld(
   whiteMarkInst.computeBoundingSphere();
   group.add(yellowDashInst, whiteMarkInst);
 
-  // Sleek low-profile vulcanized rubber/asphalt speed humps with crisp yellow warning chevrons
-  const bumpTex = track(createSpeedBumpTexture(maxAnisotropy));
-  const bumpMat = track(
-    new THREE.MeshStandardMaterial({
-      map: bumpTex,
-      roughness: 0.72,
-      metalness: 0.08,
-    })
-  );
-  for (const b of BUMPS) {
-    const bumpGeo = track(new THREE.CylinderGeometry(0.62, 0.68, 10.4, 12, 1, false, 0, Math.PI));
-    const bumpMesh = new THREE.Mesh(bumpGeo, bumpMat);
-    bumpMesh.scale.set(1, 1, 0.14);
-    if (b.axis === 'x') {
-      bumpMesh.rotation.z = Math.PI / 2;
-      bumpMesh.rotation.y = Math.PI / 2;
-    } else {
-      bumpMesh.rotation.z = Math.PI / 2;
-    }
-    bumpMesh.position.set(b.x, 0.015, b.z);
-    bumpMesh.receiveShadow = true;
-    group.add(bumpMesh);
-  }
-
-  // Inner Stunt ramp in SW empty lot with clean grounded apron
-  const rampMat = track(new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.7 }));
-  const rampApron = new THREE.Mesh(track(new THREE.BoxGeometry(8.6, 0.08, 12.6)), curbMat);
-  rampApron.position.set(-68, -0.02, 68);
-  rampApron.receiveShadow = true;
-  const rampGeo = track(new THREE.BoxGeometry(8, 0.4, 12));
-  const ramp = new THREE.Mesh(rampGeo, rampMat);
-  ramp.position.set(-68, 0.9, 68);
-  ramp.rotation.x = -Math.atan2(2.1, 12);
-  ramp.castShadow = true;
-  ramp.receiveShadow = true;
-  group.add(rampApron, ramp);
-
-  // 2nd Big Stunt Ramp & Training Slalom Cones in Western Training Park (-152, -74)
-  const bigRamp = new THREE.Mesh(track(new THREE.BoxGeometry(9, 0.45, 16)), rampMat);
-  bigRamp.position.set(-152, 1.25, -74);
-  bigRamp.rotation.x = -Math.atan2(2.9, 16);
-  bigRamp.castShadow = true;
-  bigRamp.receiveShadow = true;
-  group.add(bigRamp);
-
-  const coneGeo = track(new THREE.ConeGeometry(0.24, 0.65, 10));
-  const coneMat = track(new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.5 }));
-  const cones = new THREE.InstancedMesh(coneGeo, coneMat, 10);
-  const coneDummy = new THREE.Object3D();
-  for (let i = 0; i < 10; i++) {
-    coneDummy.position.set(-134 + (i % 2 === 0 ? 1.8 : -1.8), 0.35, -90 + i * 4.2);
-    coneDummy.updateMatrix();
-    cones.setMatrixAt(i, coneDummy.matrix);
-  }
-  cones.instanceMatrix.needsUpdate = true;
-  group.add(cones);
+  // All speed bumps, slalom cones, and stray roadway ramps cleared for clean unobstructed neighborhood driving
 
   // Helper to construct multi-part Turkish buildings
   const facadeMaterials: Record<string, THREE.MeshStandardMaterial> = {};
@@ -3263,6 +3175,17 @@ export function buildNeighborhoodWorld(
     );
 
     const interiorFrontSign = h.spawnPos.z > h.position.z ? 1 : -1;
+    // Welcome stepping path & warm front-door porch light for cohesive Turkish neighborhood feel
+    const walkway = new THREE.Mesh(track(new THREE.BoxGeometry(2.1, 0.04, 3.8)), concreteMat);
+    walkway.position.set(h.position.x, 0.095, h.position.z + interiorFrontSign * 6.45);
+    walkway.receiveShadow = true;
+    const porchGlow = new THREE.Mesh(
+      track(new THREE.BoxGeometry(0.42, 0.14, 0.16)),
+      track(new THREE.MeshStandardMaterial({ color: 0xfef3c7, emissive: 0xfbbf24, emissiveIntensity: 1.5 }))
+    );
+    porchGlow.position.set(h.position.x + 1.05, 2.72, h.position.z + interiorFrontSign * 4.78);
+    group.add(walkway, porchGlow);
+
     addHotspot(
       `hotspot_roof_enter_${h.id}`,
       h.position.x + 3.9,
@@ -3275,6 +3198,42 @@ export function buildNeighborhoodWorld(
         title: `${h.name} · Çatı Merdiveni`,
         subtitle: 'Çatı terasına ve kuş kümesine çık',
         actionLabel: 'Çatıya Çık',
+        houseId: h.id,
+      },
+      0.11
+    );
+
+    // Living Room Sofa Sit Hotspot (inside every enterable house)
+    addHotspot(
+      `hotspot_sofa_${h.id}`,
+      h.position.x - 3.65,
+      h.position.z + 0.15,
+      1.65,
+      0x38bdf8,
+      {
+        id: `hotspot_sofa_${h.id}`,
+        type: 'sit_sofa',
+        title: 'Oturma Odası Koltuğu',
+        subtitle: 'Oturup dinlen ve enerjini topla',
+        actionLabel: 'Koltuğa Otur',
+        houseId: h.id,
+      },
+      0.11
+    );
+
+    // Bedroom Sleep Hotspot (strictly evening/night sleep to restore energy to 100%)
+    addHotspot(
+      `hotspot_bed_${h.id}`,
+      h.position.x + 3.2,
+      h.position.z - interiorFrontSign * 0.25,
+      1.85,
+      0xa855f7,
+      {
+        id: `hotspot_bed_${h.id}`,
+        type: 'sleep_bed',
+        title: 'Yatak Odası',
+        subtitle: 'Akşamları (18:00+) uyu ve enerjini %100 doldur',
+        actionLabel: 'Yatağa Yat & Uyu',
         houseId: h.id,
       },
       0.11

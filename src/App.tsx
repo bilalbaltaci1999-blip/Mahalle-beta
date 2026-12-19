@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { CityMapModal } from './components/CityMapModal';
+import { DailyRewardsModal } from './components/DailyRewardsModal';
 import { GameHud } from './components/GameHud';
 import { GarageModal } from './components/GarageModal';
+import { MaintenanceScreen } from './components/MaintenanceScreen';
 import { MobileControls } from './components/MobileControls';
 import {
   ChangelogModal,
@@ -20,6 +22,7 @@ import { SplashScreen } from './components/SplashScreen';
 import { TitleMenu } from './components/TitleMenu';
 import {
   BIRD_FEED_PACK_COUNT,
+  DAILY_LOGIN_REWARDS,
   DAILY_TASKS,
   HOUSES,
   MAX_BIRDS_PER_COOP,
@@ -75,6 +78,9 @@ const INITIAL_HUD: HudSnapshot = {
   playerPos: { x: 0, z: 0, rotY: 0 },
   bikePos: { x: -2.6, z: -14 },
   discoveredZoneIds: [],
+  energy: 100,
+  isSitting: false,
+  isSleeping: false,
 };
 
 export default function App() {
@@ -101,11 +107,15 @@ export default function App() {
   const [garageInitialTab, setGarageInitialTab] = useState<'bikes' | 'mod'>('bikes');
   const [progressionInitialTab, setProgressionInitialTab] = useState<'daily' | 'profile' | 'themes'>('daily');
   const [customWaypoint, setCustomWaypoint] = useState<CityWaypoint | null>(null);
+  const [dailyRewardsOpen, setDailyRewardsOpen] = useState<boolean>(false);
+  const dailyAutoShownRef = useRef<boolean>(false);
   const {
     changelogOpen,
     pendingUpdate,
     previousVersion,
     justUpdated,
+    maintenance,
+    maintenanceStatusText,
     isCheckingUpdate,
     lastCheckResult,
     lastCheckedAt,
@@ -119,6 +129,7 @@ export default function App() {
       writeSaveData(latest);
     },
   });
+  const isMaintenanceActive = Boolean(maintenance?.enabled);
 
   const applySaveFromEngine = (nextSave: SaveData) => {
     saveDataRef.current = nextSave;
@@ -159,15 +170,29 @@ export default function App() {
     };
   }, [initialLoad.data]);
 
-  // Sync screen changes to GameEngine (safely pause gameplay while update alert panel is displayed)
+  // Sync screen changes to GameEngine (safely pause gameplay during maintenance or update panel)
   useEffect(() => {
-    const pauseForUpdate = changelogOpen && !showSplash && screen === 'playing';
-    engineRef.current?.setScreen(pauseForUpdate ? 'paused' : screen);
-  }, [screen, changelogOpen, showSplash]);
+    const pauseForOverlay =
+      isMaintenanceActive || (changelogOpen && !showSplash && screen === 'playing');
+    engineRef.current?.setScreen(pauseForOverlay ? 'paused' : screen);
+  }, [screen, changelogOpen, showSplash, isMaintenanceActive]);
 
-  // Enter / Space starts game from Title Screen (after opening splash and update panel)
+  // Auto-open 7-Day Daily Rewards popup on entry after splash & changelog when unclaimed today
   useEffect(() => {
-    if (screen !== 'title' || showSplash || changelogOpen) return;
+    if (dailyAutoShownRef.current) return;
+    if (showSplash || changelogOpen || isMaintenanceActive) return;
+    const today = getTodayKey();
+    if (saveDataRef.current.dailyReward.lastClaimDate !== today) {
+      dailyAutoShownRef.current = true;
+      setDailyRewardsOpen(true);
+    } else {
+      dailyAutoShownRef.current = true;
+    }
+  }, [showSplash, changelogOpen, isMaintenanceActive]);
+
+  // Enter / Space starts game from Title Screen (after opening splash, update panel, and daily rewards)
+  useEffect(() => {
+    if (screen !== 'title' || showSplash || changelogOpen || isMaintenanceActive || dailyRewardsOpen) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.code === 'Enter' || e.code === 'Space') {
         e.preventDefault();
@@ -178,11 +203,11 @@ export default function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [screen, showSplash, changelogOpen]);
+  }, [screen, showSplash, changelogOpen, isMaintenanceActive, dailyRewardsOpen]);
 
   // Toggle City Map with M key during gameplay (and Escape to close)
   useEffect(() => {
-    if (showSplash || changelogOpen) return;
+    if (showSplash || changelogOpen || isMaintenanceActive) return;
     if (screen !== 'playing' && screen !== 'map') return;
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -201,7 +226,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [screen, showSplash, changelogOpen]);
+  }, [screen, showSplash, changelogOpen, isMaintenanceActive]);
 
   // Auto-clear custom map waypoint upon arrival
   useEffect(() => {
@@ -479,20 +504,23 @@ export default function App() {
     const yesterday = getYesterdayKey();
     const latest = getLatestSave();
     if (latest.dailyReward.lastClaimDate === today) return;
-    const nextStreak = latest.dailyReward.lastClaimDate === yesterday ? latest.dailyReward.streak + 1 : 1;
-    const bonusMoney = 350 + (nextStreak - 1) * 100;
+    const nextStreak =
+      latest.dailyReward.lastClaimDate === yesterday
+        ? (Math.max(0, latest.dailyReward.streak) % 7) + 1
+        : 1;
+    const reward = DAILY_LOGIN_REWARDS[nextStreak - 1] ?? DAILY_LOGIN_REWARDS[0];
     engineRef.current?.audio.playCashRegister();
     commitSave((s) => {
       const { next } = applyXpGain(
         {
           ...s,
-          money: s.money + bonusMoney,
+          money: s.money + reward.money,
           dailyReward: {
             lastClaimDate: today,
             streak: nextStreak,
           },
         },
-        60
+        reward.xp
       );
       return next;
     });
@@ -614,8 +642,19 @@ export default function App() {
         </div>
       )}
 
+      {/* FULL-SCREEN MAINTENANCE MODE (locks everyone entering or playing) */}
+      {isMaintenanceActive && maintenance && (
+        <MaintenanceScreen
+          maintenance={maintenance}
+          isChecking={isCheckingUpdate}
+          lastCheckedAt={lastCheckedAt}
+          lastStatusText={maintenanceStatusText}
+          onRetry={() => void checkForUpdatesNow()}
+        />
+      )}
+
       {/* OPENING STUDIO SPLASH */}
-      {showSplash && (
+      {showSplash && !isMaintenanceActive && (
         <SplashScreen
           ready={engineReady}
           onComplete={() => {
@@ -884,7 +923,15 @@ export default function App() {
         />
       )}
 
-      {!showSplash && (
+      {!showSplash && !isMaintenanceActive && dailyRewardsOpen && !changelogOpen && (
+        <DailyRewardsModal
+          saveData={saveData}
+          onClaim={handleClaimDailyReward}
+          onClose={() => setDailyRewardsOpen(false)}
+        />
+      )}
+
+      {!showSplash && !isMaintenanceActive && (
         <ChangelogModal
           open={changelogOpen}
           pendingUpdate={pendingUpdate}

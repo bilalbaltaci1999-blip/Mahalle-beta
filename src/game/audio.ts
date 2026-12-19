@@ -1,12 +1,12 @@
 import { ExhaustType, GameSettings, MotorcycleClass } from './types';
 
-function makeSaturationCurve(amount = 35): Float32Array<ArrayBuffer> {
+function makeSaturationCurve(amount = 14): Float32Array<ArrayBuffer> {
   const n = 512;
   const curve = new Float32Array(n) as Float32Array<ArrayBuffer>;
   for (let i = 0; i < n; i++) {
     const x = (i * 2) / n - 1;
-    // Slight asymmetry produces realistic even+odd 4-stroke exhaust harmonics
-    curve[i] = Math.tanh((x + 0.08 * x * x) * (1 + amount * 0.06));
+    // Gentle warm valve-like saturation without harsh digital buzzing
+    curve[i] = Math.tanh((x + 0.04 * x * x) * (1 + amount * 0.03));
   }
   return curve;
 }
@@ -101,54 +101,54 @@ export class GameAudioEngine {
     if (!this.ctx || !this.engineGain) return;
 
     this.pulseGain = this.ctx.createGain();
-    this.pulseGain.gain.value = 0.85;
+    this.pulseGain.gain.value = 0.72;
 
     this.driveShaper = this.ctx.createWaveShaper();
-    this.driveShaper.curve = makeSaturationCurve(28);
+    this.driveShaper.curve = makeSaturationCurve(12);
     this.driveShaper.oversample = '2x';
 
-    // Resonant exhaust muffler body chamber
+    // Warm exhaust canister body resonance (subtle, never shrill or booming)
     this.exhaustBodyFilter = this.ctx.createBiquadFilter();
     this.exhaustBodyFilter.type = 'peaking';
-    this.exhaustBodyFilter.frequency.value = 185;
-    this.exhaustBodyFilter.Q.value = 1.6;
-    this.exhaustBodyFilter.gain.value = 5.5;
+    this.exhaustBodyFilter.frequency.value = 145;
+    this.exhaustBodyFilter.Q.value = 1.2;
+    this.exhaustBodyFilter.gain.value = 2.6;
 
     this.engineFilter = this.ctx.createBiquadFilter();
     this.engineFilter.type = 'lowpass';
-    this.engineFilter.frequency.value = 340;
-    this.engineFilter.Q.value = 2.1;
+    this.engineFilter.frequency.value = 260;
+    this.engineFilter.Q.value = 1.15;
 
     this.pulseGain.connect(this.driveShaper);
     this.driveShaper.connect(this.exhaustBodyFilter);
     this.exhaustBodyFilter.connect(this.engineFilter);
     this.engineFilter.connect(this.engineGain);
 
-    // Primary cylinder firing sawtooth
+    // Smooth primary 4-stroke combustion sawtooth (low-pass filtered for realism)
     this.oscFundamental = this.ctx.createOscillator();
     this.oscFundamental.type = 'sawtooth';
-    this.oscFundamental.frequency.value = 48;
+    this.oscFundamental.frequency.value = 46;
 
-    // Upper mechanical/valvetrain harmonic
+    // Soft triangle mechanical/intake harmonic (replaces harsh square buzz)
     this.oscHarmonic = this.ctx.createOscillator();
-    this.oscHarmonic.type = 'square';
-    this.oscHarmonic.frequency.value = 96;
+    this.oscHarmonic.type = 'triangle';
+    this.oscHarmonic.frequency.value = 92;
     const harmGain = this.ctx.createGain();
-    harmGain.gain.value = 0.24;
+    harmGain.gain.value = 0.16;
 
-    // Deep chesty exhaust thump sub-harmonic
+    // Deep muted exhaust sub-thump
     this.oscSub = this.ctx.createOscillator();
-    this.oscSub.type = 'triangle';
-    this.oscSub.frequency.value = 24;
+    this.oscSub.type = 'sine';
+    this.oscSub.frequency.value = 23;
     const subGain = this.ctx.createGain();
-    subGain.gain.value = 0.78;
+    subGain.gain.value = 0.65;
 
-    // Cylinder stroke amplitude modulation ("pat-pat-pat / braap")
+    // Subtle cylinder stroke amplitude flutter ("pat-pat-pat" at idle)
     this.lfoPulse = this.ctx.createOscillator();
     this.lfoPulse.type = 'sine';
-    this.lfoPulse.frequency.value = 12;
+    this.lfoPulse.frequency.value = 10.5;
     this.lfoDepth = this.ctx.createGain();
-    this.lfoDepth.gain.value = 0.16;
+    this.lfoDepth.gain.value = 0.11;
     this.lfoPulse.connect(this.lfoDepth);
     this.lfoDepth.connect(this.pulseGain.gain);
 
@@ -228,11 +228,11 @@ export class GameAudioEngine {
       return;
     }
     const clampedSpeed = Math.max(0, Math.min(1, speedRatio));
-    // Soft city air base + rising wind rush above 50 km/h
-    const windLevel = 0.014 + clampedSpeed * clampedSpeed * 0.085;
-    this.windFilter.frequency.setTargetAtTime(240 + clampedSpeed * 720, now, 0.08);
+    // Soft city air base + gentle rising wind rush
+    const windLevel = 0.008 + clampedSpeed * clampedSpeed * 0.042;
+    this.windFilter.frequency.setTargetAtTime(200 + clampedSpeed * 480, now, 0.08);
     this.windGain.gain.setTargetAtTime(windLevel, now, 0.08);
-    this.rainGain.gain.setTargetAtTime(isRaining ? 0.055 : 0, now, 0.18);
+    this.rainGain.gain.setTargetAtTime(isRaining ? 0.032 : 0, now, 0.18);
   }
 
   public applySettings(settings: GameSettings): void {
@@ -352,66 +352,66 @@ export class GameAudioEngine {
           : 195;
       const bodyBoost =
         exhaust === 'pro_race'
-          ? 10.5
+          ? 4.2
           : exhaust === 'sc_shorty'
-          ? 9.8
+          ? 3.8
           : exhaust === 'carbon_gp'
-          ? 9.0
+          ? 3.4
           : exhaust === 'titanium'
-          ? 8.5
+          ? 3.0
           : exhaust === 'dual'
-          ? 7.0
-          : 4.5;
+          ? 2.6
+          : 1.8;
       this.exhaustBodyFilter.frequency.setTargetAtTime(bodyFreq, now, 0.06);
       this.exhaustBodyFilter.gain.setTargetAtTime(bodyBoost, now, 0.06);
 
-      // Dynamic intake/exhaust lowpass opening
+      // Warm realistic intake/exhaust lowpass opening (never shrill/harsh)
       const baseCutoff =
         exhaust === 'pro_race'
-          ? 740
+          ? 420
           : exhaust === 'sc_shorty'
-          ? 690
+          ? 395
           : exhaust === 'carbon_gp'
-          ? 610
+          ? 365
           : exhaust === 'titanium'
-          ? 540
+          ? 330
           : exhaust === 'dual'
-          ? 320
-          : 380;
+          ? 230
+          : 260;
       const rpmCutoffSpan =
         exhaust === 'pro_race'
-          ? 2350
+          ? 1120
           : exhaust === 'sc_shorty'
-          ? 2200
+          ? 1060
           : exhaust === 'carbon_gp'
-          ? 2050
+          ? 980
           : exhaust === 'titanium'
-          ? 1850
-          : 1250;
-      const cutoff = baseCutoff + clampedRpm * rpmCutoffSpan + (throttle ? 360 : 0);
-      this.engineFilter.frequency.setTargetAtTime(cutoff, now, 0.045);
+          ? 880
+          : 640;
+      const cutoff = baseCutoff + clampedRpm * rpmCutoffSpan + (throttle ? 180 : 0);
+      this.engineFilter.frequency.setTargetAtTime(cutoff, now, 0.055);
 
       const exhaustVolBoost =
         exhaust === 'pro_race'
-          ? 1.36
+          ? 1.18
           : exhaust === 'sc_shorty'
-          ? 1.34
+          ? 1.16
           : exhaust === 'carbon_gp'
-          ? 1.28
+          ? 1.12
           : exhaust === 'titanium'
-          ? 1.24
+          ? 1.1
           : exhaust === 'dual'
-          ? 1.15
+          ? 1.06
           : 1.0;
       const targetVol =
         this.settings.engineVolume *
         exhaustVolBoost *
-        (0.11 + clampedRpm * 0.16 + (throttle ? 0.075 : 0));
-      this.engineGain.gain.setTargetAtTime(Math.min(0.5, targetVol), now, 0.045);
+        (0.042 + clampedRpm * 0.068 + (throttle ? 0.032 : 0));
+      this.engineGain.gain.setTargetAtTime(Math.min(0.19, targetVol), now, 0.055);
     }
 
     if (this.skidGain) {
-      const skidVol = running ? Math.min(0.24, skidIntensity * 0.24) : 0;
+      const skidVol = running ? Math.min(0.12, skidIntensity * 0.12) : 0;
       this.skidGain.gain.setTargetAtTime(skidVol, now, 0.04);
     }
   }
@@ -452,16 +452,16 @@ export class GameAudioEngine {
         const ng = this.ctx.createGain();
         const level =
           exhaust === 'pro_race'
-            ? 0.35
+            ? 0.14
             : exhaust === 'sc_shorty'
-            ? 0.33
+            ? 0.13
             : exhaust === 'carbon_gp'
-            ? 0.3
+            ? 0.12
             : exhaust === 'titanium'
-            ? 0.28
+            ? 0.11
             : exhaust === 'dual'
-            ? 0.22
-            : 0.14;
+            ? 0.09
+            : 0.06;
         ng.gain.setValueAtTime(0.001, t);
         ng.gain.linearRampToValueAtTime(level, t + 0.007);
         ng.gain.exponentialRampToValueAtTime(0.001, t + 0.13);
@@ -555,15 +555,15 @@ export class GameAudioEngine {
       discFormant.type = 'peaking';
       discFormant.frequency.value = f0 * 3.35;
       discFormant.Q.value = 3.1;
-      discFormant.gain.value = 9.0;
+      discFormant.gain.value = 3.5;
 
       const hornShaper = this.ctx.createWaveShaper();
-      hornShaper.curve = makeSaturationCurve(42);
+      hornShaper.curve = makeSaturationCurve(14);
 
       const lp = this.ctx.createBiquadFilter();
       lp.type = 'lowpass';
-      lp.frequency.value = 3150;
-      lp.Q.value = 1.6;
+      lp.frequency.value = 2150;
+      lp.Q.value = 1.1;
 
       hp.connect(hornShaper);
       hornShaper.connect(discFormant);
@@ -572,8 +572,8 @@ export class GameAudioEngine {
 
       const env = this.ctx.createGain();
       env.gain.setValueAtTime(0.001, now);
-      env.gain.linearRampToValueAtTime(0.32, now + 0.007);
-      env.gain.setValueAtTime(0.28, now + dur - 0.022);
+      env.gain.linearRampToValueAtTime(0.14, now + 0.009);
+      env.gain.setValueAtTime(0.12, now + dur - 0.024);
       env.gain.exponentialRampToValueAtTime(0.001, now + dur);
       env.connect(hp);
 
@@ -798,6 +798,30 @@ export class GameAudioEngine {
         g.connect(this.sfxGain);
         osc.start(t);
         osc.stop(t + 0.08);
+      });
+    } catch {
+      // Ignore WebAudio scheduling errors
+    }
+  }
+
+  public playSleepChime(): void {
+    if (!this.ctx || !this.sfxGain || this.ctx.state === 'closed') return;
+    try {
+      const now = this.ctx.currentTime;
+      [392.0, 493.88, 587.33].forEach((freq, i) => {
+        if (!this.ctx || !this.sfxGain) return;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'sine';
+        const t = now + i * 0.14;
+        osc.frequency.setValueAtTime(freq, t);
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.linearRampToValueAtTime(0.08, t + 0.05);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.55);
+        osc.connect(g);
+        g.connect(this.sfxGain);
+        osc.start(t);
+        osc.stop(t + 0.58);
       });
     } catch {
       // Ignore WebAudio scheduling errors

@@ -124,6 +124,14 @@ export class GameEngine {
   private signalPeakSteer = 0;
   private mountBlendTimer = 0;
   private timeOfDay = 0.38; // 0..1 (0.25=morning, 0.5=noon, 0.75=evening, 0/1=night)
+  private energy = 100;
+  private isSitting = false;
+  private sittingHouseId: string | null = null;
+  private isSleeping = false;
+  private sleepTimer = 0;
+  private sleepMidApplied = false;
+  private sleepHouseId: string | null = null;
+  private lowEnergyWarned = false;
   private saveErrorWarned = false;
 
   private playerRig: CharacterRig;
@@ -1102,12 +1110,38 @@ export class GameEngine {
     this.bikeState.tippedOver = false;
     this.bikeState.tipTimer = 0;
     this.bikeState.cleanRideAccumM = 0;
+    this.isSitting = false;
+    this.sittingHouseId = null;
+    this.isSleeping = false;
+    this.sleepTimer = 0;
+    this.sleepMidApplied = false;
+    this.sleepHouseId = null;
+    this.energy = 100;
+    this.lowEnergyWarned = false;
     if (!this.playerState.onBike) {
       this.mountBike();
     }
     this.cameraManualOffset = 0;
     this.freeCamYaw = 0;
     this.cameraYaw = 0;
+  }
+
+  private standUpFromSofa(): void {
+    if (!this.isSitting) return;
+    const h = this.sittingHouseId
+      ? HOUSES.find((item) => item.id === this.sittingHouseId)
+      : undefined;
+    if (h) {
+      this.playerState.x = h.position.x - 3.35;
+      this.playerState.y = 0.1;
+      this.playerState.z = h.position.z + 0.15;
+    }
+    this.playerState.vx = 0;
+    this.playerState.vy = 0;
+    this.playerState.vz = 0;
+    this.isSitting = false;
+    this.sittingHouseId = null;
+    this.audio.playUiClick();
   }
 
   private mountBike(): void {
@@ -1323,6 +1357,18 @@ export class GameEngine {
   }
 
   private findNearestInteraction(): InteractionPrompt | null {
+    if (this.isSleeping) return null;
+    if (this.isSitting) {
+      return {
+        id: 'hotspot_stand_sofa',
+        type: 'sit_sofa',
+        title: 'Oturma Odası Koltuğu',
+        subtitle: 'Dinlenirken enerjin yenileniyor',
+        actionLabel: 'Koltuktan Kalk',
+        houseId: this.sittingHouseId ?? undefined,
+      };
+    }
+
     const px = this.playerState.onBike ? this.bikeState.x : this.playerState.x;
     const py = this.playerState.onBike ? this.bikeState.y : this.playerState.y;
     const pz = this.playerState.onBike ? this.bikeState.z : this.playerState.z;
@@ -1479,11 +1525,70 @@ export class GameEngine {
       }
       this.onSaveChange(this.saveData);
       this.persistSave(this.saveData);
+      this.energy = Math.min(100, this.energy + 25);
+      this.lowEnergyWarned = false;
       this.audio.playCashRegister();
-      this.notify('Taze demli çay & simit molası! (+45 XP)', 'success');
+      this.notify('Taze demli çay & simit molası! (+45 XP · +25 Enerji)', 'success');
       if (xpRes.leveledUp) {
         this.notify(`Seviye Atladın! Yeni Seviye: ${this.saveData.level}`, 'success');
       }
+    } else if (prompt.type === 'sit_sofa') {
+      if (this.isSitting) {
+        this.standUpFromSofa();
+        return;
+      }
+      if (this.playerState.onBike) {
+        this.notify('Koltuğa oturmak için önce motordan inmelisin.', 'warn');
+        return;
+      }
+      const h = prompt.houseId
+        ? HOUSES.find((item) => item.id === prompt.houseId)
+        : undefined;
+      if (h) {
+        this.playerState.x = h.position.x - 4.35;
+        this.playerState.y = 0.24;
+        this.playerState.z = h.position.z + 0.15;
+        this.playerState.rotY = Math.PI / 2;
+      }
+      this.playerState.vx = 0;
+      this.playerState.vy = 0;
+      this.playerState.vz = 0;
+      this.isSitting = true;
+      this.sittingHouseId = prompt.houseId ?? null;
+      this.notify('Koltuğa oturdun. Dinlenirken enerjin doluyor.', 'info');
+    } else if (prompt.type === 'sleep_bed') {
+      if (this.playerState.onBike) {
+        this.notify('Uyumak için önce motordan inmelisin.', 'warn');
+        return;
+      }
+      const hour = this.timeOfDay * 24;
+      const mode = this.saveData.settings.timeMode;
+      const isEveningOrNight =
+        mode === 'evening' || mode === 'night' || hour >= 18 || hour < 6;
+      if (!isEveningOrNight) {
+        this.notify('Sadece akşamları (18:00 sonrası) uyuyabilirsin.', 'warn');
+        return;
+      }
+      const h = prompt.houseId
+        ? HOUSES.find((item) => item.id === prompt.houseId)
+        : undefined;
+      if (h) {
+        const interiorFrontSign = Math.sign(h.spawnPos.z - h.position.z) || 1;
+        this.playerState.x = h.position.x + 4.35;
+        this.playerState.y = 0.45;
+        this.playerState.z = h.position.z - interiorFrontSign * 0.25;
+        this.playerState.rotY = -Math.PI / 2;
+      }
+      this.playerState.vx = 0;
+      this.playerState.vy = 0;
+      this.playerState.vz = 0;
+      this.isSitting = false;
+      this.sittingHouseId = null;
+      this.isSleeping = true;
+      this.sleepTimer = 2.1;
+      this.sleepMidApplied = false;
+      this.sleepHouseId = prompt.houseId ?? null;
+      this.audio.playSleepChime();
     }
   }
 
@@ -1687,7 +1792,58 @@ export class GameEngine {
       this.saveData.settings.suspensionMode
     );
 
-    if (this.playerState.onBike) {
+    if (this.isSleeping) {
+      this.sleepTimer -= dt;
+      this.input.throttle = false;
+      this.input.brake = false;
+      this.input.moveX = 0;
+      this.input.moveY = 0;
+      this.input.jump = false;
+      this.input.sprint = false;
+      if (this.sleepTimer <= 1.05 && !this.sleepMidApplied) {
+        this.sleepMidApplied = true;
+        this.timeOfDay = 0.3125; // 07:30 morning
+        if (
+          this.saveData.settings.timeMode === 'evening' ||
+          this.saveData.settings.timeMode === 'night'
+        ) {
+          this.saveData = {
+            ...this.saveData,
+            settings: { ...this.saveData.settings, timeMode: 'auto' },
+          };
+          this.onSaveChange(this.saveData);
+          this.persistSave(this.saveData);
+        }
+        this.energy = 100;
+        this.lowEnergyWarned = false;
+        const h = this.sleepHouseId
+          ? HOUSES.find((item) => item.id === this.sleepHouseId)
+          : undefined;
+        if (h) {
+          const interiorFrontSign = Math.sign(h.spawnPos.z - h.position.z) || 1;
+          this.playerState.x = h.position.x + 3.0;
+          this.playerState.y = 0.1;
+          this.playerState.z = h.position.z - interiorFrontSign * 0.25;
+        }
+      }
+      if (this.sleepTimer <= 0) {
+        this.isSleeping = false;
+        this.sleepHouseId = null;
+        this.notify('Günaydın! Güzel uyudun, enerjin %100 doldu.', 'success');
+      }
+      this.playerRig.animate(dt, 'idle', 0, 0, 0);
+    } else if (this.isSitting) {
+      this.energy = Math.min(100, this.energy + dt * 8.5);
+      if (this.energy > 12) this.lowEnergyWarned = false;
+      this.playerRig.animate(dt, 'ride', 0, 0, 0, 'upright');
+      if (
+        Math.abs(this.input.moveX) > 0.45 ||
+        Math.abs(this.input.moveY) > 0.45 ||
+        this.input.jump
+      ) {
+        this.standUpFromSofa();
+      }
+    } else if (this.playerState.onBike) {
       this.playerState.x = this.bikeState.x;
       this.playerState.y = this.bikeState.y;
       this.playerState.z = this.bikeState.z;
@@ -1700,7 +1856,15 @@ export class GameEngine {
         this.bikeState.wheelieAngle,
         this.bikeRig.ridePose
       );
+      const speedRatio = Math.min(1, Math.abs(this.bikeState.speed) / 30);
+      const bikeDrain =
+        speedRatio * 0.28 +
+        (this.bikeState.wheelieAngle > 0.15 || this.bikeState.isDrifting ? 0.26 : 0);
+      this.energy = Math.max(0, this.energy - bikeDrain * dt);
     } else {
+      if (this.energy < 5) {
+        this.input.sprint = false;
+      }
       const charRes = stepCharacterPhysics(
         this.playerState,
         this.input,
@@ -1712,7 +1876,14 @@ export class GameEngine {
       this.playerRig.animate(dt, charRes.animState, charRes.speedFactor, 0, 0);
       if (charRes.animState === 'walk' || charRes.animState === 'run') {
         this.audio.playFootstep(charRes.animState === 'run');
+        const footDrain = charRes.animState === 'run' ? 0.72 : 0.18;
+        this.energy = Math.max(0, this.energy - footDrain * dt);
       }
+    }
+
+    if (this.energy <= 0 && !this.lowEnergyWarned) {
+      this.lowEnergyWarned = true;
+      this.notify('Enerjin bitti! Akşam eve gidip yatağında uyu ya da koltukta dinlen.', 'warn');
     }
 
     const px = this.playerState.onBike ? this.bikeState.x : this.playerState.x;
@@ -2116,6 +2287,9 @@ export class GameEngine {
         playerPos: { x: px, z: pz, rotY: this.playerState.onBike ? this.bikeState.rotY : this.playerState.rotY },
         bikePos: { x: this.bikeState.x, z: this.bikeState.z },
         discoveredZoneIds: this.saveData.discoveredZoneIds,
+        energy: Math.round(this.energy),
+        isSitting: this.isSitting,
+        isSleeping: this.isSleeping,
       });
     }
 

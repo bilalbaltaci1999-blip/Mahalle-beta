@@ -19,6 +19,7 @@ import {
   Undo2,
   Flag,
   X,
+  Moon,
 } from 'lucide-react';
 import { DISCOVERY_ZONES, HOUSES } from '../game/config';
 import {
@@ -189,6 +190,20 @@ export const GameHud: React.FC<GameHudProps> = ({
             <span className="font-mono-num text-[11px] sm:text-xs text-slate-200">{hud.timeLabel}</span>
             <span className="hidden min-[400px]:inline text-slate-600" aria-hidden="true">·</span>
             <span className="hidden min-[400px]:inline text-[11px] sm:text-xs text-sky-300">{hud.weatherLabel}</span>
+            <span className="text-slate-600" aria-hidden="true">·</span>
+            <span
+              title="Enerji"
+              className={`inline-flex items-center gap-1 font-mono-num text-[11px] sm:text-xs font-bold ${
+                hud.energy <= 20
+                  ? 'text-rose-400'
+                  : hud.energy <= 45
+                    ? 'text-amber-300'
+                    : 'text-sky-300'
+              }`}
+            >
+              <Zap className="h-3 w-3 shrink-0" />
+              %{Math.max(0, Math.min(100, hud.energy))}
+            </span>
             {founderMode && (
               <>
                 <span className="text-slate-600" aria-hidden="true">·</span>
@@ -653,6 +668,28 @@ export const GameHud: React.FC<GameHudProps> = ({
           WASD Sürüş · Space Drift/Zıpla · Shift Tek Teker · Z/X Sinyal · F Bin/İn · E Etkileşim · M Harita · H Korna · L Far · C Kamera · R Kurtar
         </p>
       </div>
+
+      {/* Sitting Rest Indicator */}
+      {hud.isSitting && !hud.isSleeping && (
+        <div className="pointer-events-none fixed bottom-24 left-1/2 -translate-x-1/2 z-20">
+          <div className="rounded-full border border-sky-400/45 bg-slate-950/88 px-4 py-1.5 text-xs font-semibold text-sky-200 shadow-lg">
+            Koltukta dinleniyorsun · Enerji: %{hud.energy} · Kalkmak için hareket et veya E
+          </div>
+        </div>
+      )}
+
+      {/* Calm Full-Screen Sleep Transition Overlay */}
+      {hud.isSleeping && (
+        <div className="pointer-events-auto fixed inset-0 z-50 flex flex-col items-center justify-center bg-slate-950/95 backdrop-blur-md transition-opacity duration-500">
+          <Moon className="h-12 w-12 text-amber-300 animate-pulse" />
+          <div className="mt-4 font-display text-3xl font-extrabold tracking-wide text-white">
+            İyi Uykular...
+          </div>
+          <p className="mt-1.5 text-sm text-slate-300">
+            Sabah oluyor, enerjin %100 yenileniyor.
+          </p>
+        </div>
+      )}
     </div>
   );
 };

@@ -863,6 +863,23 @@ export const DAILY_TASKS: DailyTaskSpec[] = [
   },
 ];
 
+export interface DailyLoginRewardSpec {
+  day: number;
+  money: number;
+  xp: number;
+  label: string;
+}
+
+export const DAILY_LOGIN_REWARDS: DailyLoginRewardSpec[] = [
+  { day: 1, money: 250, xp: 40, label: 'Hoş Geldin' },
+  { day: 2, money: 400, xp: 60, label: 'Sadık Sürücü' },
+  { day: 3, money: 650, xp: 90, label: 'Çay Molası' },
+  { day: 4, money: 900, xp: 120, label: 'Mahalle Dostu' },
+  { day: 5, money: 1250, xp: 160, label: 'Hızlı Kurye' },
+  { day: 6, money: 1800, xp: 220, label: 'Gece Kuşu' },
+  { day: 7, money: 3500, xp: 400, label: 'Büyük Ödül' },
+];
+
 export const ACHIEVEMENTS: AchievementSpec[] = [
   { id: 'ach_first_mission', title: 'İlk Kazanç', description: 'İlk görevini tamamla.', rewardMoney: 300 },
   { id: 'ach_explorer', title: 'Mahalle Kâşifi', description: 'En az 4 bölgeyi keşfet.', rewardMoney: 600 },

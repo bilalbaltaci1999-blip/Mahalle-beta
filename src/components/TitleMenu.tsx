@@ -522,7 +522,7 @@ export const TitleMenu: React.FC<TitleMenuProps> = ({
             <div className="mt-3 space-y-2 text-xs text-slate-300">
               <div className="flex justify-between border-b border-white/10 pb-1.5">
                 <span className="text-slate-400">Dokunmatik</span>
-                <span className="font-semibold text-white">Sol Joystick + Sağ Pedallar</span>
+                <span className="font-semibold text-white">Sol Yön + Sinyal · Sağ Pedallar</span>
               </div>
               <div className="flex justify-between border-b border-white/10 pb-1.5">
                 <span className="text-slate-400">Kamera Bakışı</span>

@@ -1,6 +1,14 @@
-export const APP_VERSION = '2.4.2';
+export const APP_VERSION = '2.5.0';
+export const MAINTENANCE_LOCK = false;
 export const CHANGELOG_STORAGE_KEY = 'mahalle_krali_seen_version';
 export const PREVIOUS_VERSION_STORAGE_KEY = 'mahalle_krali_prev_version';
+
+export interface MaintenanceState {
+  enabled: boolean;
+  title?: string;
+  message?: string;
+  estimatedEnd?: string | null;
+}
 
 export type ChangelogTag = 'yeni' | 'iyilestirme' | 'duzeltme';
 
@@ -17,12 +25,61 @@ export interface ChangelogRelease {
   title: string;
   summary?: string;
   highlights: ChangelogHighlight[];
+  maintenance?: MaintenanceState;
 }
 
 export const CHANGELOG_RELEASES: ChangelogRelease[] = [
   {
-    version: '2.4.2',
+    version: '2.5.0',
     dateLabel: 'Güncel Sürüm',
+    title: 'Büyük Mahalle Güncellemesi: Engelsiz Yollar, Gerçekçi Ses, 7 Günlük Ödül & Evde Yaşam',
+    summary:
+      'Kapsamlı bakım tamamlandı! Mahalle yollarındaki tüm engeller kaldırıldı, zemin ve ev detayları iyileştirildi, motor sesleri dengelenip gerçekçileştirildi, kontroller sadeleştirildi, 7 günlük seri sıfırlamalı giriş ödülleri ile evde koltuğa oturma ve akşamları yatakta uyuma eklendi.',
+    highlights: [
+      {
+        category: 'Engelsiz Mahalle Yolları & Gerçekçi Zemin',
+        tag: 'iyilestirme',
+        text: 'Yollardaki tüm kasisler, rampalar ve trafik konileri kaldırıldı. Asfalt ve kaldırım dokuları daha derin, gerçekçi hale getirildi; ev girişlerine taş yürüyüş yolları ve sıcak kapı aydınlatması eklendi.',
+      },
+      {
+        category: 'Gerçekçi ve Dengeli Motor Sesleri',
+        tag: 'iyilestirme',
+        text: 'Aşırı yüksek ve tiz motor sesi düşürülerek daha tok, yumuşak ve gerçekçi egzoz tonuyla yeniden ayarlandı. Lastik kayma, rüzgâr ve korna seviyeleri dengelendi.',
+      },
+      {
+        category: 'Sadeleştirilmiş Sürüş Kontrolleri',
+        tag: 'iyilestirme',
+        text: 'Sinyaller sol yönlendirme alanının üstüne taşındı; sağ taraftaki sıkışık 3×2 düğme kutusu sade tek satır araç çubuğuna dönüştürüldü ve gaz/fren pedalları büyütülüp rahatlatıldı.',
+      },
+      {
+        category: '7 Günlük Giriş Ödülleri (Seri Sıfırlamalı)',
+        tag: 'yeni',
+        text: 'Oyuna girişte açılan 7 günlük ödül takvimiyle her gün artan para ve XP kazanırsın. Bir gün giriş yapmazsan seri 1. günden baştan başlar.',
+      },
+      {
+        category: 'Enerji Sistemi, Koltuk & Akşam Uykusu',
+        tag: 'yeni',
+        text: 'Sürüş ve koşu enerji harcar. Evlerin içindeki koltuklara oturup dinlenerek enerjini doldurabilir, sadece akşamları (18:00 sonrası) yatağa yatıp uyuyarak sabaha %100 enerjiyle uyanabilirsin.',
+      },
+    ],
+  },
+  {
+    version: '2.4.3',
+    dateLabel: 'Önceki Sürüm',
+    title: 'Canlı Bakım Modu Ekranı & Otomatik Kayıt Koruması',
+    summary:
+      'Oyun bakıma alındığında yeni giriş yapan veya halihazırda oyunda olan herkes otomatik kayıt sonrası tam ekran Bakım Ekranına yönlendirilir.',
+    highlights: [
+      {
+        category: 'Otomatik Bakım Ekranı',
+        tag: 'yeni',
+        text: 'Bakım modu açıldığında oyuna girenler doğrudan, oyunda olanlar ise oyunları güvenle duraklatılıp ilerlemeleri kaydedilerek Bakım Ekranına düşer. Bakım kapandığında herkes otomatik olarak geri döner.',
+      },
+    ],
+  },
+  {
+    version: '2.4.2',
+    dateLabel: 'Önceki Sürüm',
     title: 'Gerçekçi Gece Sokağı, Dükkan Detayları, Xenon Far Hüzmesi & Işıklı MAHALLE Plakası',
     summary:
       'Gece atmosferi, Türk mahalle dükkanları (berber direği, çizgili tenteler, manav kasaları, kepenkler, ışıklı apartman pencereleri ve klimalar) ve motosiklet far/plaka/stop ışıkları baştan aşağı güçlendirildi.',

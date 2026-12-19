@@ -261,7 +261,9 @@ export interface InteractionPrompt {
     | 'business_job'
     | 'mechanic_job'
     | 'bike'
-    | 'tea_garden';
+    | 'tea_garden'
+    | 'sit_sofa'
+    | 'sleep_bed';
   title: string;
   subtitle: string;
   actionLabel: string;
@@ -276,6 +278,9 @@ export interface HudSnapshot {
   onBike: boolean;
   nearBike: boolean;
   fuel: number;
+  energy: number;
+  isSitting: boolean;
+  isSleeping: boolean;
   bikeHealth: number;
   headlightOn: boolean;
   turnSignal: TurnSignalState;
