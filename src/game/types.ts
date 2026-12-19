@@ -142,7 +142,7 @@ export interface MissionObjective {
   title: string;
   description: string;
   giver: string;
-  type: 'delivery' | 'timetrial' | 'cleanride' | 'repair_run' | 'race' | 'mechanic';
+  type: 'delivery' | 'timetrial' | 'cleanride' | 'repair_run' | 'race' | 'mechanic' | 'taxi';
   rewardMoney: number;
   rewardXp: number;
   isChain: boolean;
@@ -263,7 +263,8 @@ export interface InteractionPrompt {
     | 'bike'
     | 'tea_garden'
     | 'sit_sofa'
-    | 'sleep_bed';
+    | 'sleep_bed'
+    | 'taxi_stand';
   title: string;
   subtitle: string;
   actionLabel: string;
@@ -281,6 +282,7 @@ export interface HudSnapshot {
   energy: number;
   isSitting: boolean;
   isSleeping: boolean;
+  inTaxi: boolean;
   bikeHealth: number;
   headlightOn: boolean;
   turnSignal: TurnSignalState;

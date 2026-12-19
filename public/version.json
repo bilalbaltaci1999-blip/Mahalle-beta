@@ -1,8 +1,8 @@
 {
-  "version": "2.5.0",
+  "version": "2.5.1",
   "dateLabel": "Güncel Sürüm",
-  "title": "Büyük Mahalle Güncellemesi: Engelsiz Yollar, Gerçekçi Ses, 7 Günlük Ödül & Evde Yaşam",
-  "summary": "Kapsamlı bakım tamamlandı! Mahalle yollarındaki tüm engeller kaldırıldı, zemin ve ev detayları iyileştirildi, motor sesleri dengelenip gerçekçileştirildi, kontroller sadeleştirildi, 7 günlük seri sıfırlamalı giriş ödülleri ile evde koltuğa oturma ve akşamları yatakta uyuma eklendi.",
+  "title": "Mahalle Taksi Durağı, Evde Oturma/Uyuma & Mobil Yatay Ekran Düzeltmeleri",
+  "summary": "Yatay ekranda kesilen Günlük Ödüller ve Duraklatma menüleri düzeltildi, BMW S 1000 RR ön tasarımı ile Garaj başlığı iyileştirildi, ev içi koltuk ve yatak konumları yenilendi, tüm semtler Mahalle olarak güncellendi ve Amca’nın sandalyede oturduğu Taksi Durağı ile sürülebilir sarı taksi eklendi.",
   "maintenance": {
     "enabled": false,
     "title": "Büyük Bakım & Güncelleme",
@@ -11,29 +11,24 @@
   },
   "highlights": [
     {
-      "category": "Engelsiz Mahalle Yolları & Gerçekçi Zemin",
-      "tag": "iyilestirme",
-      "text": "Yollardaki tüm kasisler, rampalar ve trafik konileri kaldırıldı. Asfalt ve kaldırım dokuları daha derin, gerçekçi hale getirildi; ev girişlerine taş yürüyüş yolları ve sıcak kapı aydınlatması eklendi."
-    },
-    {
-      "category": "Gerçekçi ve Dengeli Motor Sesleri",
-      "tag": "iyilestirme",
-      "text": "Aşırı yüksek ve tiz motor sesi düşürülerek daha tok, yumuşak ve gerçekçi egzoz tonuyla yeniden ayarlandı. Lastik kayma, rüzgâr ve korna seviyeleri dengelendi."
-    },
-    {
-      "category": "Sadeleştirilmiş Sürüş Kontrolleri",
-      "tag": "iyilestirme",
-      "text": "Sinyaller sol yönlendirme alanının üstüne taşındı; sağ taraftaki sıkışık 3×2 düğme kutusu sade tek satır araç çubuğuna dönüştürüldü ve gaz/fren pedalları büyütülüp rahatlatıldı."
-    },
-    {
-      "category": "7 Günlük Giriş Ödülleri (Seri Sıfırlamalı)",
+      "category": "Mahalle Taksi Durağı & Sürülebilir Sarı Taksi",
       "tag": "yeni",
-      "text": "Oyuna girişte açılan 7 günlük ödül takvimiyle her gün artan para ve XP kazanırsın. Bir gün giriş yapmazsan seri 1. günden baştan başlar."
+      "text": "Ana caddede Taksi Durağı kuruldu; durağın önündeki sandalyede çay içen Amca oturuyor. Park halindeki sarı taksiye binip mahallede yolcu taşıma görevleri yapabilirsin."
     },
     {
-      "category": "Enerji Sistemi, Koltuk & Akşam Uykusu",
-      "tag": "yeni",
-      "text": "Sürüş ve koşu enerji harcar. Evlerin içindeki koltuklara oturup dinlenerek enerjini doldurabilir, sadece akşamları (18:00 sonrası) yatağa yatıp uyuyarak sabaha %100 enerjiyle uyanabilirsin."
+      "category": "Tüm Harita Bölgeleri Mahalle Oldu",
+      "tag": "iyilestirme",
+      "text": "Haritadaki tüm bölge ve keşif noktası isimleri (Çarşı, Sanayi, Eğitim, Zeytinlik, Sahil, Villalar ve daha fazlası) Mahalle olarak düzenlendi."
+    },
+    {
+      "category": "Ev İçi Koltukta Oturma & Yatakta Uyuma",
+      "tag": "duzeltme",
+      "text": "Koltukta otururken sehpa içine girme sorunu giderildi; doğal oturma pozu, güvenli kalkma noktası ve başı yastığa gelen yatay uyuma pozu eklendi."
+    },
+    {
+      "category": "Yatay Ekran Menüleri & Garaj Motor Görünümü",
+      "tag": "duzeltme",
+      "text": "Günlük Ödüller ve Duraklatma menüleri yatay telefon ekranına taşmadan sığacak şekilde yenilendi. BMW S 1000 RR ön çamurluk, far, grenaj boşluğu ve cam hatları inceltilip düzeltildi."
     }
   ]
 }

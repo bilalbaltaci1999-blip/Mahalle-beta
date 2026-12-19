@@ -81,6 +81,7 @@ const INITIAL_HUD: HudSnapshot = {
   energy: 100,
   isSitting: false,
   isSleeping: false,
+  inTaxi: false,
 };
 
 export default function App() {
@@ -715,91 +716,100 @@ export default function App() {
         </>
       )}
 
-      {/* PAUSE MODAL */}
+      {/* PAUSE MODAL — Compact, Scrollable, Zero Clipping on Mobile Landscape */}
       {screen === 'paused' && (
-        <div className="fixed inset-0 z-30 flex items-center justify-center bg-slate-950/75 p-4">
-          <div className="w-full max-w-sm rounded-2xl border border-white/12 bg-slate-950 p-6 space-y-4">
-            <h2 className="font-display text-3xl font-bold text-white text-center">DURAKLATILDI</h2>
-            <div className="space-y-2">
+        <div className="fixed inset-0 z-30 flex items-center justify-center bg-slate-950/78 p-2.5 sm:p-4 backdrop-blur-sm safe-top safe-bottom safe-left safe-right">
+          <div className="flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-white/12 bg-slate-950 shadow-2xl">
+            <div className="shrink-0 border-b border-white/10 px-4 py-2.5 sm:px-5 sm:py-3.5 text-center">
+              <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-wide text-white leading-none">
+                DURAKLATILDI
+              </h2>
+            </div>
+
+            <div className="flex-1 overflow-y-auto px-4 py-3 sm:px-5 sm:py-4 space-y-2">
               <button
                 type="button"
                 onClick={() => setScreen('playing')}
-                className="w-full min-h-[44px] rounded-xl bg-amber-500 font-bold text-slate-950 text-sm hover:bg-amber-400"
+                className="w-full min-h-[42px] rounded-xl bg-amber-500 font-bold text-slate-950 text-sm hover:bg-amber-400 active:scale-[0.99]"
               >
                 Oyuna Devam Et
               </button>
-              <button
-                type="button"
-                onClick={() => openModalFrom('playing', 'map')}
-                className="w-full min-h-[42px] rounded-xl border border-fuchsia-400/35 bg-fuchsia-950/55 font-semibold text-fuchsia-200 text-sm hover:bg-fuchsia-900/65"
-              >
-                Şehir Haritası & GPS (M)
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  engineRef.current?.rescuePlayer();
-                  setScreen('playing');
-                }}
-                className="w-full min-h-[42px] rounded-xl border border-sky-400/35 bg-sky-950/60 font-semibold text-sky-200 text-sm hover:bg-sky-900/70"
-              >
-                Yola Çıkar / Kurtar (R)
-              </button>
-              <button
-                type="button"
-                onClick={() => openModalFrom('playing', 'progression', { progressionTab: 'daily' })}
-                className="w-full min-h-[42px] rounded-xl border border-white/10 bg-slate-900 font-semibold text-slate-100 text-sm hover:bg-slate-800"
-              >
-                Ödüller, Görevler & Profil
-              </button>
-              <button
-                type="button"
-                onClick={() => openModalFrom('playing', 'garage', { garageTab: 'bikes' })}
-                className="w-full min-h-[42px] rounded-xl border border-white/10 bg-slate-900 font-semibold text-slate-100 text-sm hover:bg-slate-800"
-              >
-                Garaj & Modifiye
-              </button>
-              <button
-                type="button"
-                onClick={() => openModalFrom('playing', 'petshop')}
-                className="w-full min-h-[42px] rounded-xl border border-white/10 bg-slate-900 font-semibold text-slate-100 text-sm hover:bg-slate-800"
-              >
-                Pet Shop & Kuşçu
-              </button>
-              <button
-                type="button"
-                onClick={() => openModalFrom('playing', 'missions')}
-                className="w-full min-h-[42px] rounded-xl border border-white/10 bg-slate-900 font-semibold text-slate-100 text-sm hover:bg-slate-800"
-              >
-                Görevler
-              </button>
-              <button
-                type="button"
-                onClick={() => openModalFrom('playing', 'settings')}
-                className="w-full min-h-[42px] rounded-xl border border-white/10 bg-slate-900 font-semibold text-slate-100 text-sm hover:bg-slate-800"
-              >
-                Ayarlar
-              </button>
-              <button
-                type="button"
-                onClick={openChangelog}
-                className={`w-full min-h-[42px] flex items-center justify-center gap-2 rounded-xl border font-semibold text-sm ${
-                  pendingUpdate
-                    ? 'border-amber-400/50 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25'
-                    : 'border-white/10 bg-slate-900 text-slate-100 hover:bg-slate-800'
-                }`}
-              >
-                <span>Güncelleme Merkezi</span>
-                {pendingUpdate && (
-                  <span className="rounded bg-amber-400 px-1.5 py-0.5 text-[10px] font-extrabold text-slate-950">
-                    v{pendingUpdate.version}
-                  </span>
-                )}
-              </button>
+
+              <div className="grid grid-cols-2 gap-1.5 sm:gap-2">
+                <button
+                  type="button"
+                  onClick={() => openModalFrom('playing', 'map')}
+                  className="min-h-[38px] rounded-xl border border-fuchsia-400/35 bg-fuchsia-950/55 px-2 font-semibold text-fuchsia-200 text-xs hover:bg-fuchsia-900/65"
+                >
+                  Mahalle Haritası (M)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    engineRef.current?.rescuePlayer();
+                    setScreen('playing');
+                  }}
+                  className="min-h-[38px] rounded-xl border border-sky-400/35 bg-sky-950/60 px-2 font-semibold text-sky-200 text-xs hover:bg-sky-900/70"
+                >
+                  Yola Çıkar / Kurtar (R)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openModalFrom('playing', 'progression', { progressionTab: 'daily' })}
+                  className="min-h-[38px] rounded-xl border border-white/10 bg-slate-900 px-2 font-semibold text-slate-100 text-xs hover:bg-slate-800"
+                >
+                  Ödüller & Profil
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openModalFrom('playing', 'garage', { garageTab: 'bikes' })}
+                  className="min-h-[38px] rounded-xl border border-white/10 bg-slate-900 px-2 font-semibold text-slate-100 text-xs hover:bg-slate-800"
+                >
+                  Garaj & Modifiye
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openModalFrom('playing', 'petshop')}
+                  className="min-h-[38px] rounded-xl border border-white/10 bg-slate-900 px-2 font-semibold text-slate-100 text-xs hover:bg-slate-800"
+                >
+                  Pet Shop & Kuşçu
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openModalFrom('playing', 'missions')}
+                  className="min-h-[38px] rounded-xl border border-white/10 bg-slate-900 px-2 font-semibold text-slate-100 text-xs hover:bg-slate-800"
+                >
+                  Görevler & Taksi
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openModalFrom('playing', 'settings')}
+                  className="min-h-[38px] rounded-xl border border-white/10 bg-slate-900 px-2 font-semibold text-slate-100 text-xs hover:bg-slate-800"
+                >
+                  Ayarlar
+                </button>
+                <button
+                  type="button"
+                  onClick={openChangelog}
+                  className={`min-h-[38px] flex items-center justify-center gap-1.5 rounded-xl border px-2 font-semibold text-xs ${
+                    pendingUpdate
+                      ? 'border-amber-400/50 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25'
+                      : 'border-white/10 bg-slate-900 text-slate-100 hover:bg-slate-800'
+                  }`}
+                >
+                  <span className="truncate">Güncelleme</span>
+                  {pendingUpdate && (
+                    <span className="rounded bg-amber-400 px-1 py-0.5 text-[9px] font-extrabold text-slate-950">
+                      v{pendingUpdate.version}
+                    </span>
+                  )}
+                </button>
+              </div>
+
               <button
                 type="button"
                 onClick={() => setScreen('title')}
-                className="w-full min-h-[42px] rounded-xl border border-white/10 bg-transparent font-semibold text-slate-400 text-sm hover:text-white"
+                className="w-full min-h-[38px] rounded-xl border border-white/10 bg-transparent font-semibold text-slate-400 text-xs hover:text-white"
               >
                 Ana Menüye Dön
               </button>

@@ -245,13 +245,12 @@ export const GarageModal: React.FC<GarageModalProps> = ({
   return (
     <div className="pointer-events-none fixed inset-0 z-30 flex flex-col gap-2 p-2 sm:p-3 safe-top safe-bottom">
       {/* Compact Single-Row Top Header */}
-      <div className="pointer-events-auto flex items-center justify-between gap-2 rounded-2xl border border-white/12 bg-slate-950/92 px-3 py-1.5 sm:px-4 sm:py-2 shrink-0">
-        <div className="flex items-center gap-2 min-w-0">
+      <div className="pointer-events-auto flex items-center justify-between gap-2 rounded-2xl border border-white/12 bg-slate-950/95 px-3 py-1.5 sm:px-4 sm:py-2 shrink-0">
+        <div className="flex items-center gap-2.5 min-w-0">
           <h2 className="font-display text-sm sm:text-xl font-bold tracking-wide text-white whitespace-nowrap truncate">
             USTA GARAJ & GALERİ
           </h2>
-          <span className="text-slate-600 hidden sm:inline" aria-hidden="true">·</span>
-          <span className="font-mono-num text-xs sm:text-sm font-bold text-emerald-400 whitespace-nowrap shrink-0">
+          <span className="font-mono-num text-xs sm:text-sm font-bold text-emerald-400 whitespace-nowrap shrink-0 rounded-lg border border-emerald-500/25 bg-emerald-950/50 px-2 py-0.5">
             {saveData.money.toLocaleString('tr-TR')} ₺
           </span>
           {onToggleFounderMode && (

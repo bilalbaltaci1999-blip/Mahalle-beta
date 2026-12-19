@@ -255,7 +255,7 @@ export interface CharacterRig {
   ) => void;
   animate: (
     dt: number,
-    state: 'idle' | 'walk' | 'run' | 'jump' | 'ride' | 'fall',
+    state: 'idle' | 'walk' | 'run' | 'jump' | 'ride' | 'fall' | 'sit' | 'sleep',
     speedFactor: number,
     leanRad: number,
     wheelieRad: number,
@@ -1895,6 +1895,57 @@ export function buildCharacterModel(
     leftArmRig.handWrist.rotation.set(0, 1.28, 0);
     rightArmRig.handWrist.rotation.set(0, -1.28, 0);
 
+    if (state === 'sit') {
+      // Natural upright seated pose for sofas & kahvehane chairs:
+      // Root Y should match the seat top surface height (~0.42..0.44m).
+      shadowPlane.visible = false;
+      bodyPivot.rotation.set(0, 0, 0);
+      bodyPivot.position.set(0, -0.84, -0.06);
+      torso.position.y = 0.9;
+      torso.rotation.set(-0.08, 0, 0);
+      head.rotation.set(0.06, Math.sin((phase += dt * 0.85)) * 0.05, 0);
+
+      leftLegRig.hip.position.set(-0.12, 0.87, 0.04);
+      rightLegRig.hip.position.set(0.12, 0.87, 0.04);
+      leftLegRig.hip.rotation.set(-Math.PI / 2 + 0.05, 0.04, 0);
+      rightLegRig.hip.rotation.set(-Math.PI / 2 + 0.05, -0.04, 0);
+      leftLegRig.knee.rotation.set(Math.PI / 2 - 0.05, 0, 0);
+      rightLegRig.knee.rotation.set(Math.PI / 2 - 0.05, 0, 0);
+      leftLegRig.footGroup.rotation.x = 0;
+      rightLegRig.footGroup.rotation.x = 0;
+
+      leftArmRig.shoulder.rotation.set(-0.58, 0, -0.14);
+      rightArmRig.shoulder.rotation.set(-0.58, 0, 0.14);
+      leftArmRig.elbow.rotation.set(-0.88, 0, 0);
+      rightArmRig.elbow.rotation.set(-0.88, 0, 0);
+      leftArmRig.handWrist.rotation.set(0, 0.4, 0);
+      rightArmRig.handWrist.rotation.set(0, -0.4, 0);
+      return;
+    }
+
+    if (state === 'sleep') {
+      // Natural horizontal sleeping pose on bed mattress (head points toward -Z in local rig space)
+      shadowPlane.visible = false;
+      bodyPivot.rotation.set(-Math.PI / 2, 0, 0);
+      bodyPivot.position.set(0, 0.12, 0.72);
+      torso.position.y = 0.92;
+      torso.rotation.set(0, 0, 0);
+      head.rotation.set(0, 0.18, 0);
+
+      leftLegRig.hip.position.set(-0.11, 0.87, 0);
+      rightLegRig.hip.position.set(0.11, 0.87, 0);
+      leftLegRig.hip.rotation.set(0.02, 0, -0.04);
+      rightLegRig.hip.rotation.set(0.04, 0, 0.05);
+      leftLegRig.knee.rotation.set(0.12, 0, 0);
+      rightLegRig.knee.rotation.set(0.18, 0, 0);
+
+      leftArmRig.shoulder.rotation.set(-0.1, 0, -0.18);
+      rightArmRig.shoulder.rotation.set(-0.22, 0, 0.22);
+      leftArmRig.elbow.rotation.set(-0.35, 0, 0);
+      rightArmRig.elbow.rotation.set(-0.55, 0, 0);
+      return;
+    }
+
     if (state === 'fall') {
       bodyPivot.rotation.set(-Math.PI / 2.15, 0, 0);
       bodyPivot.position.set(0, 0.18, 0);
@@ -3001,17 +3052,17 @@ export function buildMotorcycleModel(
   keyHead.rotation.x = -0.35;
   forkGroup.add(keyHead);
 
-  // Sleek Front Fender neatly trimmed between fork legs so chrome stanchions & calipers remain clearly visible
+  // Sleek Front Fender hugging tire tightly so stanchions & calipers look crisp and proportional
   const frontFender = new THREE.Mesh(
     new THREE.CylinderGeometry(
-      wheelR + 0.024,
-      wheelR + 0.024,
-      frontTireThick * 1.18,
-      20,
+      wheelR + (isSport ? 0.017 : 0.022),
+      wheelR + (isSport ? 0.017 : 0.022),
+      frontTireThick * (isSport ? 1.04 : 1.14),
+      22,
       1,
       true,
-      Math.PI * 0.16,
-      Math.PI * 0.54
+      Math.PI * (isSport ? 0.28 : 0.2),
+      Math.PI * (isSport ? 0.44 : 0.5)
     ),
     frontFenderMat
   );
@@ -3671,26 +3722,26 @@ export function buildMotorcycleModel(
       chassisGroup.add(intakeThroat);
     }
 
-    // Twin left & right angled LED projector optics mounted strictly PROUD of bezelNose
-    const eyeSpreadX = isBmw ? 0.072 : isSport ? 0.066 : 0.072;
+    // Twin left & right angled LED projector optics tucked neatly inside headlight cowling bay
+    const eyeSpreadX = isBmw ? 0.064 : isSport ? 0.06 : 0.07;
     let mainEyeMesh: THREE.Mesh | null = null;
     ([-1, 1] as const).forEach((side) => {
       const eyePod = new THREE.Group();
-      eyePod.position.set(side * eyeSpreadX, opticsY - 0.004, opticsZ1 - 0.014);
-      eyePod.rotation.y = side * -0.28;
-      eyePod.rotation.x = 0.12;
+      eyePod.position.set(side * eyeSpreadX, opticsY - 0.002, opticsZ1 - (isSport ? 0.026 : 0.016));
+      eyePod.rotation.y = side * (isSport ? -0.22 : -0.28);
+      eyePod.rotation.x = 0.08;
 
       const lens = new THREE.Mesh(
-        new THREE.BoxGeometry(isBmw ? 0.072 : 0.064, 0.032, 0.022),
+        new THREE.BoxGeometry(isBmw ? 0.064 : 0.06, isSport ? 0.026 : 0.032, 0.018),
         headlightMat
       );
       eyePod.add(lens);
       if (!mainEyeMesh) mainEyeMesh = lens;
 
       // Crisp swept DRL eyebrow strictly above/proud of each headlight pod
-      const brow = new THREE.Mesh(new THREE.BoxGeometry(0.078, 0.01, 0.024), drlMat);
-      brow.position.set(0, 0.024, -0.002);
-      brow.rotation.z = side * (isPcx ? 0.24 : 0.18);
+      const brow = new THREE.Mesh(new THREE.BoxGeometry(isSport ? 0.07 : 0.076, 0.009, 0.02), drlMat);
+      brow.position.set(0, isSport ? 0.019 : 0.024, 0.001);
+      brow.rotation.z = side * (isPcx ? 0.24 : 0.16);
       eyePod.add(brow);
 
       chassisGroup.add(eyePod);
@@ -4629,39 +4680,39 @@ export function buildMotorcycleModel(
         });
       }
 
-      // Integrated Flush Side Cowling Fairings tucked cleanly inward to V-hull profile (no bulging oval pods!)
+      // Integrated Flush Side Cowling Fairings closing fork-to-engine gap cleanly
       [-1, 1].forEach((side) => {
         const sideFairing = new THREE.Mesh(
           buildLoftedBody(
             [
-              { z: 0.04, yCenter: wheelR + 0.255, rx: 0.022, ry: 0.115, power: 2.5 },
-              { z: 0.24, yCenter: wheelR + 0.285, rx: 0.03, ry: 0.145, power: 2.5 },
-              { z: 0.44, yCenter: wheelR + 0.33, rx: 0.028, ry: 0.12, power: 2.4 },
-              { z: 0.57, yCenter: wheelR + 0.375, rx: 0.018, ry: 0.078, power: 2.2 },
+              { z: 0.02, yCenter: wheelR + 0.275, rx: 0.032, ry: 0.138, power: 2.5 },
+              { z: 0.24, yCenter: wheelR + 0.305, rx: isBmw ? 0.044 : 0.038, ry: 0.165, power: 2.5 },
+              { z: 0.45, yCenter: wheelR + 0.345, rx: isBmw ? 0.042 : 0.036, ry: 0.142, power: 2.4 },
+              { z: 0.6, yCenter: wheelR + 0.39, rx: 0.024, ry: 0.092, power: 2.2 },
             ],
             14
           ),
           paintMat
         );
-        sideFairing.position.x = side * (isBmw ? 0.132 : 0.122);
-        sideFairing.rotation.z = side * 0.11;
+        sideFairing.position.x = side * (isBmw ? 0.136 : 0.126);
+        sideFairing.rotation.z = side * 0.08;
         chassisGroup.add(sideFairing);
       });
 
       const windscreen = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.142, 0.168, isBmw ? 0.26 : 0.23, 16, 1, true, -Math.PI * 0.36, Math.PI * 0.72),
+        new THREE.CylinderGeometry(0.132, 0.162, isBmw ? 0.24 : 0.22, 16, 1, true, -Math.PI * 0.34, Math.PI * 0.68),
         new THREE.MeshStandardMaterial({
-          color: 0x090d16,
+          color: 0x0b1220,
           roughness: 0.08,
-          metalness: 0.15,
+          metalness: 0.2,
           transparent: true,
-          opacity: 0.26,
+          opacity: 0.36,
           depthWrite: false,
           side: THREE.DoubleSide,
         })
       );
-      windscreen.position.set(0, wheelR + 0.605, 0.47);
-      windscreen.rotation.x = -0.62;
+      windscreen.position.set(0, wheelR + 0.568, 0.495);
+      windscreen.rotation.x = -0.72;
       windscreen.renderOrder = 3;
       chassisGroup.add(windscreen);
     }
@@ -5384,4 +5435,247 @@ export function buildMotorcycleModel(
     },
   };
 }
+
+// ============================================================================
+// CLASSIC TURKISH YELLOW TAXI SEDAN (34 TKS 01)
+// ============================================================================
+export interface TaxiRig {
+  root: THREE.Group;
+  wheels: THREE.Mesh[];
+  headlightMats: THREE.MeshStandardMaterial[];
+  taillightMats: THREE.MeshStandardMaterial[];
+  roofSignMat: THREE.MeshStandardMaterial;
+  setLights: (headlightOn: boolean, braking: boolean) => void;
+  setWheelSpin: (spinRad: number) => void;
+  dispose: () => void;
+}
+
+export function buildTurkishTaxiModel(contactTex?: THREE.Texture): TaxiRig {
+  const root = new THREE.Group();
+
+  const yellowMat = new THREE.MeshStandardMaterial({
+    color: 0xfacc15,
+    roughness: 0.28,
+    metalness: 0.22,
+  });
+  const blackMat = new THREE.MeshStandardMaterial({
+    color: 0x111827,
+    roughness: 0.6,
+    metalness: 0.2,
+  });
+  const chromeMat = new THREE.MeshStandardMaterial({
+    color: 0xe2e8f0,
+    roughness: 0.22,
+    metalness: 0.85,
+  });
+  const glassMat = new THREE.MeshStandardMaterial({
+    color: 0x0f172a,
+    roughness: 0.08,
+    metalness: 0.5,
+  });
+  const tireMat = new THREE.MeshStandardMaterial({ color: 0x171717, roughness: 0.88 });
+  const rimMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.3, metalness: 0.72 });
+
+  const headlightMat = new THREE.MeshStandardMaterial({
+    color: 0xfef9c3,
+    emissive: 0xfde68a,
+    emissiveIntensity: 0.6,
+    roughness: 0.12,
+  });
+  const taillightMat = new THREE.MeshStandardMaterial({
+    color: 0x991b1b,
+    emissive: 0xef4444,
+    emissiveIntensity: 0.4,
+    roughness: 0.2,
+  });
+
+  // Ground contact shadow
+  if (contactTex) {
+    const sh = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.35, 4.9),
+      new THREE.MeshBasicMaterial({ map: contactTex, transparent: true, opacity: 0.5, depthWrite: false })
+    );
+    sh.rotation.x = -Math.PI / 2;
+    sh.position.y = 0.03;
+    root.add(sh);
+  }
+
+  // Lower body shell (forward = +Z)
+  const lowerBody = new THREE.Mesh(new THREE.BoxGeometry(1.76, 0.58, 4.18), yellowMat);
+  lowerBody.position.set(0, 0.62, 0);
+  lowerBody.castShadow = true;
+  lowerBody.receiveShadow = true;
+  root.add(lowerBody);
+
+  // Cabin greenhouse
+  const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.56, 2.05), yellowMat);
+  cabin.position.set(0, 1.15, -0.15);
+  cabin.castShadow = true;
+  root.add(cabin);
+
+  // Front & rear dark tinted windshields + side glass
+  const frontGlass = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.42, 0.08), glassMat);
+  frontGlass.position.set(0, 1.12, 0.88);
+  frontGlass.rotation.x = -0.2;
+  const rearGlass = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.4, 0.08), glassMat);
+  rearGlass.position.set(0, 1.12, -1.16);
+  rearGlass.rotation.x = 0.22;
+  const sideGlassL = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.36, 1.68), glassMat);
+  sideGlassL.position.set(-0.77, 1.14, -0.15);
+  const sideGlassR = sideGlassL.clone();
+  sideGlassR.position.x = 0.77;
+  root.add(frontGlass, rearGlass, sideGlassL, sideGlassR);
+
+  // Front grille + chrome bumpers
+  const grille = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.24, 0.08), blackMat);
+  grille.position.set(0, 0.56, 2.09);
+  const frontBumper = new THREE.Mesh(new THREE.BoxGeometry(1.82, 0.16, 0.18), blackMat);
+  frontBumper.position.set(0, 0.38, 2.08);
+  const rearBumper = new THREE.Mesh(new THREE.BoxGeometry(1.82, 0.16, 0.18), blackMat);
+  rearBumper.position.set(0, 0.38, -2.08);
+  root.add(grille, frontBumper, rearBumper);
+
+  // Black checkered taxi stripe along both doors
+  const checkerCanvas = document.createElement('canvas');
+  checkerCanvas.width = 256;
+  checkerCanvas.height = 32;
+  const cctx = checkerCanvas.getContext('2d');
+  if (cctx) {
+    cctx.fillStyle = '#facc15';
+    cctx.fillRect(0, 0, 256, 32);
+    cctx.fillStyle = '#111827';
+    for (let i = 0; i < 16; i++) {
+      cctx.fillRect(i * 16, i % 2 === 0 ? 0 : 16, 16, 16);
+    }
+  }
+  const checkerTex = new THREE.CanvasTexture(checkerCanvas);
+  checkerTex.colorSpace = THREE.SRGBColorSpace;
+  const checkerMat = new THREE.MeshStandardMaterial({ map: checkerTex, roughness: 0.45 });
+  const stripeL = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.14, 2.4), checkerMat);
+  stripeL.position.set(-0.885, 0.68, -0.05);
+  const stripeR = stripeL.clone();
+  stripeR.position.x = 0.885;
+  root.add(stripeL, stripeR);
+
+  // Side mirrors
+  ([-1, 1] as const).forEach((s) => {
+    const mirror = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.1, 0.12), blackMat);
+    mirror.position.set(s * 0.94, 0.94, 0.62);
+    root.add(mirror);
+  });
+
+  // Illuminated TAKSİ roof lightbox
+  const signCanvas = document.createElement('canvas');
+  signCanvas.width = 256;
+  signCanvas.height = 96;
+  const sctx = signCanvas.getContext('2d');
+  if (sctx) {
+    sctx.fillStyle = '#fef08a';
+    sctx.fillRect(0, 0, 256, 96);
+    sctx.strokeStyle = '#0f172a';
+    sctx.lineWidth = 8;
+    sctx.strokeRect(4, 4, 248, 88);
+    sctx.fillStyle = '#0f172a';
+    sctx.font = '900 58px sans-serif';
+    sctx.textAlign = 'center';
+    sctx.textBaseline = 'middle';
+    sctx.fillText('TAKSİ', 128, 51);
+  }
+  const signTex = new THREE.CanvasTexture(signCanvas);
+  signTex.colorSpace = THREE.SRGBColorSpace;
+  const roofSignMat = new THREE.MeshStandardMaterial({
+    map: signTex,
+    emissive: 0xfde047,
+    emissiveMap: signTex,
+    emissiveIntensity: 0.75,
+    roughness: 0.25,
+  });
+  const roofSign = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.24, 0.26), roofSignMat);
+  roofSign.position.set(0, 1.54, -0.05);
+  root.add(roofSign);
+
+  // Turkish plates (34 TKS 01)
+  const plateCanvas = document.createElement('canvas');
+  plateCanvas.width = 256;
+  plateCanvas.height = 64;
+  const pctx = plateCanvas.getContext('2d');
+  if (pctx) {
+    pctx.fillStyle = '#f8fafc';
+    pctx.fillRect(0, 0, 256, 64);
+    pctx.fillStyle = '#1d4ed8';
+    pctx.fillRect(0, 0, 32, 64);
+    pctx.fillStyle = '#ffffff';
+    pctx.font = 'bold 18px sans-serif';
+    pctx.fillText('TR', 5, 50);
+    pctx.strokeStyle = '#0f172a';
+    pctx.lineWidth = 5;
+    pctx.strokeRect(2, 2, 252, 60);
+    pctx.fillStyle = '#0f172a';
+    pctx.font = '900 32px sans-serif';
+    pctx.textAlign = 'center';
+    pctx.textBaseline = 'middle';
+    pctx.fillText('34 TKS 01', 144, 34);
+  }
+  const plateTex = new THREE.CanvasTexture(plateCanvas);
+  plateTex.colorSpace = THREE.SRGBColorSpace;
+  const plateMat = new THREE.MeshStandardMaterial({ map: plateTex, roughness: 0.35 });
+  const plateF = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.14, 0.03), plateMat);
+  plateF.position.set(0, 0.42, 2.17);
+  const plateR = plateF.clone();
+  plateR.position.z = -2.17;
+  root.add(plateF, plateR);
+
+  // Headlights & Taillights
+  ([-0.6, 0.6] as const).forEach((x) => {
+    const hl = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.16, 0.08), headlightMat);
+    hl.position.set(x, 0.62, 2.09);
+    const tl = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.16, 0.08), taillightMat);
+    tl.position.set(x, 0.66, -2.09);
+    root.add(hl, tl);
+  });
+
+  // 4 Spinning Wheels
+  const wheels: THREE.Mesh[] = [];
+  const wheelGeo = new THREE.CylinderGeometry(0.33, 0.33, 0.24, 16);
+  wheelGeo.rotateZ(Math.PI / 2);
+  const rimGeo = new THREE.CylinderGeometry(0.18, 0.18, 0.255, 10);
+  rimGeo.rotateZ(Math.PI / 2);
+  const wheelCoords: Array<[number, number, number]> = [
+    [-0.86, 0.33, 1.32],
+    [0.86, 0.33, 1.32],
+    [-0.86, 0.33, -1.32],
+    [0.86, 0.33, -1.32],
+  ];
+  wheelCoords.forEach(([wx, wy, wz]) => {
+    const w = new THREE.Mesh(wheelGeo, tireMat);
+    w.position.set(wx, wy, wz);
+    w.castShadow = true;
+    const hub = new THREE.Mesh(rimGeo, rimMat);
+    w.add(hub);
+    root.add(w);
+    wheels.push(w);
+  });
+
+  return {
+    root,
+    wheels,
+    headlightMats: [headlightMat],
+    taillightMats: [taillightMat],
+    roofSignMat,
+    setLights: (headlightOn, braking) => {
+      headlightMat.emissiveIntensity = headlightOn ? 2.4 : 0.35;
+      taillightMat.emissiveIntensity = braking ? 2.8 : headlightOn ? 1.15 : 0.3;
+      roofSignMat.emissiveIntensity = headlightOn ? 1.35 : 0.6;
+    },
+    setWheelSpin: (spinRad) => {
+      for (let i = 0; i < wheels.length; i++) {
+        wheels[i].rotation.x = spinRad;
+      }
+    },
+    dispose: () => {
+      disposeRigObject(root, contactTex);
+    },
+  };
+}
+
 

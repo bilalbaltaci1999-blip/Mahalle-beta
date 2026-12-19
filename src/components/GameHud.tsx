@@ -72,6 +72,7 @@ const RADAR_POIS: RadarPoi[] = [
   { id: 'poi_bakkal', x: -24, z: -17.5, color: '#22c55e', label: 'B' },
   { id: 'poi_kahve', x: 24, z: -19.5, color: '#22c55e', label: 'K' },
   { id: 'poi_tea', x: 58, z: 133, color: '#f87171', label: 'Ç' },
+  { id: 'poi_taxi', x: 12.6, z: 11.75, color: '#facc15', label: 'TX' },
   ...HOUSES.map((h) => ({
     id: `poi_${h.id}`,
     houseId: h.id,
@@ -615,13 +616,20 @@ export const GameHud: React.FC<GameHudProps> = ({
       <div className="flex flex-col items-center gap-1.5 pb-4 safe-bottom">
         {hud.onBike && (
           <div className="flex flex-col items-center gap-1 drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)]">
-            {(hud.wheelieAngleDeg > 8 || hud.isDrifting || hud.bikeHealth < 35) && (
+            {(hud.inTaxi || hud.wheelieAngleDeg > 8 || hud.isDrifting || hud.bikeHealth < 35) && (
               <div className="flex items-center gap-2 text-[11px] font-semibold">
-                {hud.wheelieAngleDeg > 8 && (
+                {hud.inTaxi && (
+                  <span className="rounded bg-amber-400 px-2 py-0.5 text-[10px] font-black tracking-wider text-slate-950">
+                    TAKSİ
+                  </span>
+                )}
+                {!hud.inTaxi && hud.wheelieAngleDeg > 8 && (
                   <span className="text-amber-300">Tek Teker {hud.wheelieAngleDeg}°</span>
                 )}
-                {hud.isDrifting && <span className="text-sky-300">Drift</span>}
-                {hud.bikeHealth < 35 && <span className="text-rose-400">Hasarlı %{hud.bikeHealth}</span>}
+                {!hud.inTaxi && hud.isDrifting && <span className="text-sky-300">Drift</span>}
+                {!hud.inTaxi && hud.bikeHealth < 35 && (
+                  <span className="text-rose-400">Hasarlı %{hud.bikeHealth}</span>
+                )}
               </div>
             )}
 

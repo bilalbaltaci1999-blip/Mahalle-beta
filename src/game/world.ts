@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { DISCOVERY_ZONES, HOUSES, MAX_BIRDS_PER_COOP, PET_BIRDS, ROAD_WIDTH, SPEED_TRAPS } from './config';
-import { buildLoftedBody } from './models';
+import { buildCharacterModel, buildLoftedBody, buildTurkishTaxiModel } from './models';
 import { WalkableRoofZone } from './physics';
 import {
   createAsphaltBumpTexture,
@@ -76,6 +76,7 @@ export interface NeighborhoodWorld {
   setHouseCoopVisuals: (houseId: string, coop: HouseCoopState | undefined, owned: boolean) => void;
   updateRooftopBirds: (dt: number, playerX?: number, playerZ?: number) => void;
   pulseFeedFlock: (houseId: string) => void;
+  setParkedTaxiVisible: (visible: boolean) => void;
   dispose: () => void;
 }
 
@@ -3121,8 +3122,145 @@ export function buildNeighborhoodWorld(
     id: 'hotspot_tea_garden',
     type: 'tea_garden',
     title: 'Sahil Çay Bahçesi',
-    subtitle: 'Demli Çay & Simit molası (+45 XP, aranmayı düşür) (40 ₺)',
+    subtitle: 'Demli Çay & Simit molası (+45 XP, +25 Enerji) (40 ₺)',
     actionLabel: 'Çay & Simit Al',
+  });
+
+  // --- MAHALLE TAKSİ DURAĞI (Yellow Booth, Chair, Seated Amca, Tea Stool & Parked Taxi) ---
+  const taxiGroup = new THREE.Group();
+  const txX = 12.6;
+  const txZ = 14.8;
+
+  const txYellowMat = track(new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.35, metalness: 0.15 }));
+  const txDarkMat = track(new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.65 }));
+  const txWoodMat = track(new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.85 }));
+  const txGlassMat = track(
+    new THREE.MeshStandardMaterial({ color: 0x93c5fd, roughness: 0.15, metalness: 0.4, transparent: true, opacity: 0.72 })
+  );
+
+  // Checkered floor pad under taxi stand
+  const txPad = new THREE.Mesh(track(new THREE.BoxGeometry(4.4, 0.06, 4.2)), concreteMat);
+  txPad.position.set(txX, 0.08, txZ - 0.5);
+  txPad.receiveShadow = true;
+  taxiGroup.add(txPad);
+
+  // Yellow & black kiosk booth
+  const boothBase = new THREE.Mesh(track(new THREE.BoxGeometry(2.4, 2.35, 1.8)), txYellowMat);
+  boothBase.position.set(txX, 1.26, txZ + 0.4);
+  boothBase.castShadow = true;
+  boothBase.receiveShadow = true;
+  const boothBand = new THREE.Mesh(track(new THREE.BoxGeometry(2.46, 0.3, 1.86)), txDarkMat);
+  boothBand.position.set(txX, 0.95, txZ + 0.4);
+  const boothWindow = new THREE.Mesh(track(new THREE.BoxGeometry(1.75, 0.85, 0.08)), txGlassMat);
+  boothWindow.position.set(txX, 1.62, txZ - 0.49);
+  const boothRoof = new THREE.Mesh(track(new THREE.BoxGeometry(2.9, 0.18, 2.5)), txDarkMat);
+  boothRoof.position.set(txX, 2.48, txZ + 0.25);
+  boothRoof.castShadow = true;
+
+  // Illuminated rooftop TAKSİ signboard
+  const txSignTex = track(
+    createShopSignTexture('TAKSİ DURAĞI', 'MAHALLE · 7/24', '#facc15', '#0f172a', maxAnisotropy)
+  );
+  const txSignMat = track(
+    new THREE.MeshStandardMaterial({
+      map: txSignTex,
+      emissive: 0xfde047,
+      emissiveMap: txSignTex,
+      emissiveIntensity: 0.72,
+      roughness: 0.28,
+    })
+  );
+  const txSignBoard = new THREE.Mesh(track(new THREE.BoxGeometry(2.5, 0.72, 0.22)), txSignMat);
+  txSignBoard.position.set(txX, 2.94, txZ - 0.55);
+  taxiGroup.add(boothBase, boothBand, boothWindow, boothRoof, txSignBoard);
+  colliders.push({ minX: txX - 1.28, maxX: txX + 1.28, minZ: txZ - 0.55, maxZ: txZ + 1.35, maxY: 2.7, tag: 'taxi_booth' });
+
+  // Classic Turkish wooden kahvehane chair (sandalye) directly in front of the taxi booth
+  const chairX = txX - 0.15;
+  const chairZ = txZ - 1.55;
+  const chairGroup = new THREE.Group();
+  chairGroup.position.set(chairX, 0.11, chairZ);
+  chairGroup.rotation.y = Math.PI; // Facing North (-Z) toward main avenue
+
+  const seat = new THREE.Mesh(track(new THREE.BoxGeometry(0.48, 0.05, 0.46)), txWoodMat);
+  seat.position.set(0, 0.42, 0);
+  seat.castShadow = true;
+  const backrest = new THREE.Mesh(track(new THREE.BoxGeometry(0.48, 0.48, 0.05)), txWoodMat);
+  backrest.position.set(0, 0.68, -0.2);
+  backrest.castShadow = true;
+  const legGeo = track(new THREE.BoxGeometry(0.05, 0.42, 0.05));
+  [
+    [-0.19, -0.18],
+    [0.19, -0.18],
+    [-0.19, 0.18],
+    [0.19, 0.18],
+  ].forEach(([lx, lz]) => {
+    const leg = new THREE.Mesh(legGeo, txWoodMat);
+    leg.position.set(lx, 0.21, lz);
+    leg.castShadow = true;
+    chairGroup.add(leg);
+  });
+  chairGroup.add(seat, backrest);
+  taxiGroup.add(chairGroup);
+
+  // Seated Uncle ("Taksici Amca") resting comfortably on the chair!
+  const amcaRig = buildCharacterModel(
+    {
+      jacketStyle: 'vest',
+      jacketColor: '#374151',
+      pantsColor: '#1e293b',
+      shoeColor: '#111827',
+      helmetType: 'none',
+      helmetColor: '#18181b',
+      sunglasses: false,
+    },
+    contactTex,
+    true
+  );
+  // Subtle classic Turkish mustache on Amca's head
+  const stache = new THREE.Mesh(
+    track(new THREE.BoxGeometry(0.11, 0.025, 0.025)),
+    track(new THREE.MeshStandardMaterial({ color: 0x3f3f46, roughness: 0.9 }))
+  );
+  stache.position.set(0, 0.12, 0.135);
+  amcaRig.head.add(stache);
+  // Position root directly on top of chair seat (0.11 ground + 0.42 seat height = 0.53)
+  amcaRig.root.position.set(chairX, 0.53, chairZ);
+  amcaRig.root.rotation.y = Math.PI;
+  amcaRig.animate(0.016, 'sit', 0, 0, 0);
+  taxiGroup.add(amcaRig.root);
+  disposables.push(amcaRig);
+
+  // Tiny tea stool (tabure) + tulip tea glass right beside Amca
+  const stool = new THREE.Mesh(track(new THREE.BoxGeometry(0.32, 0.34, 0.32)), txWoodMat);
+  stool.position.set(chairX + 0.55, 0.28, chairZ + 0.05);
+  stool.castShadow = true;
+  const teaGlass = new THREE.Mesh(
+    track(new THREE.CylinderGeometry(0.036, 0.026, 0.085, 8)),
+    track(new THREE.MeshStandardMaterial({ color: 0xb91c1c, emissive: 0x7f1d1d, emissiveIntensity: 0.25, roughness: 0.2 }))
+  );
+  teaGlass.position.set(chairX + 0.55, 0.49, chairZ + 0.05);
+  taxiGroup.add(stool, teaGlass);
+
+  // Parked Yellow Turkish Taxi sedan right beside the curb (hidden when player drives it)
+  const parkedTaxiRig = buildTurkishTaxiModel(contactTex);
+  parkedTaxiRig.root.position.set(14.6, 0.06, 9.65);
+  parkedTaxiRig.root.rotation.y = Math.PI / 2;
+  parkedTaxiRig.setLights(true, false);
+  taxiGroup.add(parkedTaxiRig.root);
+  disposables.push(parkedTaxiRig);
+  const setParkedTaxiVisible = (visible: boolean) => {
+    parkedTaxiRig.root.visible = visible;
+  };
+
+  group.add(taxiGroup);
+
+  addHotspot('hotspot_taxi_stand', txX, txZ - 3.05, 2.7, 0xfacc15, {
+    id: 'hotspot_taxi_stand',
+    type: 'taxi_stand',
+    title: 'Mahalle Taksi Durağı · Amca',
+    subtitle: 'Sarı taksiye bin ve mahallede yolcu taşı (+850..1.400 ₺)',
+    actionLabel: 'Taksicilik Başla',
   });
 
   const roofFeedHotspots = new Map<string, WorldHotspot>();
@@ -3203,12 +3341,12 @@ export function buildNeighborhoodWorld(
       0.11
     );
 
-    // Living Room Sofa Sit Hotspot (inside every enterable house)
+    // Living Room Sofa Sit Hotspot (on open rug right in front of sofa — NOT inside collider!)
     addHotspot(
       `hotspot_sofa_${h.id}`,
-      h.position.x - 3.65,
+      h.position.x - 2.45,
       h.position.z + 0.15,
-      1.65,
+      1.85,
       0x38bdf8,
       {
         id: `hotspot_sofa_${h.id}`,
@@ -3221,12 +3359,12 @@ export function buildNeighborhoodWorld(
       0.11
     );
 
-    // Bedroom Sleep Hotspot (strictly evening/night sleep to restore energy to 100%)
+    // Bedroom Sleep Hotspot (accessible floor right beside bed edge — strictly evening/night sleep)
     addHotspot(
       `hotspot_bed_${h.id}`,
-      h.position.x + 3.2,
+      h.position.x + 2.85,
       h.position.z - interiorFrontSign * 0.25,
-      1.85,
+      1.95,
       0xa855f7,
       {
         id: `hotspot_bed_${h.id}`,
@@ -3640,6 +3778,7 @@ export function buildNeighborhoodWorld(
     setHouseCoopVisuals,
     updateRooftopBirds,
     pulseFeedFlock,
+    setParkedTaxiVisible,
     dispose: () => {
       for (const d of disposables) d.dispose();
     },

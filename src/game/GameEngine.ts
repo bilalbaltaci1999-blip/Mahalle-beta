@@ -17,7 +17,14 @@ import {
 } from './config';
 import { GarageShowroom, GarageStageBounds } from './garageShowroom';
 import { MissionManager } from './missions';
-import { buildCharacterModel, buildMotorcycleModel, CharacterRig, MotorcycleRig } from './models';
+import {
+  buildCharacterModel,
+  buildMotorcycleModel,
+  buildTurkishTaxiModel,
+  CharacterRig,
+  MotorcycleRig,
+  TaxiRig,
+} from './models';
 import {
   BikePhysicsState,
   findNearestSafeRoadPos,
@@ -136,6 +143,9 @@ export class GameEngine {
 
   private playerRig: CharacterRig;
   private bikeRig: MotorcycleRig;
+  private taxiRig: TaxiRig;
+  private inTaxi = false;
+  private taxiMissionIndex = 0;
   private currentBikeMeshId: string;
   private garageShowroom: GarageShowroom | null = null;
 
@@ -428,6 +438,10 @@ export class GameEngine {
     this.bikeRig.forkGroup.add(this.headlightBeamMesh);
     this.bikeRig.riderSeatAnchor.add(this.playerRig.root);
     this.playerRig.root.position.set(0, 0, 0);
+
+    this.taxiRig = buildTurkishTaxiModel(this.contactTex);
+    this.taxiRig.root.visible = false;
+    this.scene.add(this.taxiRig.root);
 
     // Pooled smoke particles
     const smokeGeo = new THREE.SphereGeometry(0.18, 6, 6);
@@ -896,6 +910,7 @@ export class GameEngine {
       this.bikeRig.dispose();
 
       this.bikeRig = buildMotorcycleModel(spec.bikeClass, mods, this.contactTex, !this.isSoftwareGl, spec.id);
+      this.bikeRig.root.visible = !this.inTaxi;
       this.scene.add(this.bikeRig.root);
       this.bikeRig.forkGroup.add(this.headlightBeamMesh);
       if (wasOnBike) {
@@ -1110,6 +1125,10 @@ export class GameEngine {
     this.bikeState.tippedOver = false;
     this.bikeState.tipTimer = 0;
     this.bikeState.cleanRideAccumM = 0;
+    this.inTaxi = false;
+    this.taxiRig.root.visible = false;
+    this.bikeRig.root.visible = true;
+    this.world.setParkedTaxiVisible(true);
     this.isSitting = false;
     this.sittingHouseId = null;
     this.isSleeping = false;
@@ -1132,7 +1151,7 @@ export class GameEngine {
       ? HOUSES.find((item) => item.id === this.sittingHouseId)
       : undefined;
     if (h) {
-      this.playerState.x = h.position.x - 3.35;
+      this.playerState.x = h.position.x - 2.55;
       this.playerState.y = 0.1;
       this.playerState.z = h.position.z + 0.15;
     }
@@ -1377,6 +1396,16 @@ export class GameEngine {
       if (!hs.markerMesh.visible) continue;
       if (Math.abs((hs.y ?? 0.1) - py) > 2.2) continue;
       if (Math.hypot(hs.x - px, hs.z - pz) <= hs.radius) {
+        if (hs.prompt.type === 'taxi_stand' && this.inTaxi) {
+          return {
+            ...hs.prompt,
+            title: 'Mahalle Taksi Durağı · Amca',
+            subtitle: this.missions.activeMission
+              ? 'Taksiyi durağa bırakıp motoruna dönebilirsin'
+              : 'Sarı taksiyle sıradaki yolcuyu al (+850..1.450 ₺)',
+            actionLabel: this.missions.activeMission ? 'Taksiyi Bırak' : 'Yeni Yolcu Al',
+          };
+        }
         return hs.prompt;
       }
     }
@@ -1545,8 +1574,8 @@ export class GameEngine {
         ? HOUSES.find((item) => item.id === prompt.houseId)
         : undefined;
       if (h) {
-        this.playerState.x = h.position.x - 4.35;
-        this.playerState.y = 0.24;
+        this.playerState.x = h.position.x - 4.52;
+        this.playerState.y = 0.42;
         this.playerState.z = h.position.z + 0.15;
         this.playerState.rotY = Math.PI / 2;
       }
@@ -1574,8 +1603,8 @@ export class GameEngine {
         : undefined;
       if (h) {
         const interiorFrontSign = Math.sign(h.spawnPos.z - h.position.z) || 1;
-        this.playerState.x = h.position.x + 4.35;
-        this.playerState.y = 0.45;
+        this.playerState.x = h.position.x + 4.24;
+        this.playerState.y = 0.56;
         this.playerState.z = h.position.z - interiorFrontSign * 0.25;
         this.playerState.rotY = -Math.PI / 2;
       }
@@ -1589,6 +1618,47 @@ export class GameEngine {
       this.sleepMidApplied = false;
       this.sleepHouseId = prompt.houseId ?? null;
       this.audio.playSleepChime();
+    } else if (prompt.type === 'taxi_stand') {
+      const taxiIds = ['taxi_1_merkez', 'taxi_2_sahil', 'taxi_3_sanayi', 'taxi_4_villalar'];
+      if (!this.inTaxi) {
+        this.inTaxi = true;
+        this.world.setParkedTaxiVisible(false);
+        this.bikeRig.root.visible = false;
+        this.taxiRig.root.visible = true;
+        this.cameraMode = 'third';
+        if (!this.playerState.onBike) {
+          this.mountBike();
+        }
+        this.bikeState.x = 14.6;
+        this.bikeState.z = 9.65;
+        this.bikeState.y = groundHeightAt(14.6, 9.65);
+        this.bikeState.vx = 0;
+        this.bikeState.vy = 0;
+        this.bikeState.vz = 0;
+        this.bikeState.rotY = Math.PI / 2;
+        this.bikeState.speed = 0;
+        this.bikeState.wheelieAngle = 0;
+        this.bikeState.wheelieVel = 0;
+        this.bikeState.leanAngle = 0;
+        this.bikeState.tippedOver = false;
+        const nextId = taxiIds[this.taxiMissionIndex % taxiIds.length];
+        this.taxiMissionIndex++;
+        this.startMission(nextId);
+        this.audio.playStarter();
+        this.notify('Sarı taksiye bindin! Yolcuyu alıp mahalledeki hedefe ulaştır.', 'success');
+      } else if (!this.missions.activeMission) {
+        const nextId = taxiIds[this.taxiMissionIndex % taxiIds.length];
+        this.taxiMissionIndex++;
+        this.startMission(nextId);
+        this.notify('Yeni taksi yolcusu alındı! GPS rotasını takip et.', 'success');
+      } else {
+        this.inTaxi = false;
+        this.taxiRig.root.visible = false;
+        this.bikeRig.root.visible = true;
+        this.world.setParkedTaxiVisible(true);
+        this.missions.cancelMission();
+        this.notify('Taksiyi durağa bıraktın, motoruna döndün.', 'info');
+      }
     }
   }
 
@@ -1742,7 +1812,7 @@ export class GameEngine {
       this.signalPeakSteer = 0;
     }
     if (this.input.cameraJustPressed) {
-      if (this.playerState.onBike) {
+      if (this.playerState.onBike && !this.inTaxi) {
         this.cameraMode = this.cameraMode === 'third' ? 'first' : 'third';
         this.cameraManualOffset = 0;
       } else {
@@ -1756,7 +1826,17 @@ export class GameEngine {
     const nearBike = !this.playerState.onBike && distToBike < 3.2;
 
     if (this.input.toggleMountJustPressed) {
-      if (this.playerState.onBike) {
+      if (this.inTaxi) {
+        if (Math.abs(this.bikeState.speed) < 6.5) {
+          this.inTaxi = false;
+          this.taxiRig.root.visible = false;
+          this.bikeRig.root.visible = true;
+          this.world.setParkedTaxiVisible(true);
+          this.notify('Taksiyi bıraktın, motoruna döndün.', 'info');
+        } else {
+          this.notify('Taksiden inmek için biraz yavaşla!', 'warn');
+        }
+      } else if (this.playerState.onBike) {
         if (Math.abs(this.bikeState.speed) < 6.5) {
           this.dismountBike();
         } else {
@@ -1776,6 +1856,10 @@ export class GameEngine {
     const currentFuel = this.saveData.bikeFuelById[bikeId] ?? 100;
     const currentHealth = this.saveData.bikeHealthById[bikeId] ?? 100;
 
+    if (this.inTaxi) {
+      this.input.wheelie = false;
+    }
+
     const bikeEvents = stepMotorcyclePhysics(
       this.bikeState,
       spec,
@@ -1791,6 +1875,14 @@ export class GameEngine {
       this.bikeRig.wheelRadius,
       this.saveData.settings.suspensionMode
     );
+
+    if (this.inTaxi) {
+      this.bikeState.leanAngle = 0;
+      this.bikeState.wheelieAngle = 0;
+      this.bikeState.wheelieVel = 0;
+      this.bikeState.tippedOver = false;
+      this.bikeState.pitchAngle *= 0.35;
+    }
 
     if (this.isSleeping) {
       this.sleepTimer -= dt;
@@ -1821,7 +1913,7 @@ export class GameEngine {
           : undefined;
         if (h) {
           const interiorFrontSign = Math.sign(h.spawnPos.z - h.position.z) || 1;
-          this.playerState.x = h.position.x + 3.0;
+          this.playerState.x = h.position.x + 2.8;
           this.playerState.y = 0.1;
           this.playerState.z = h.position.z - interiorFrontSign * 0.25;
         }
@@ -1831,11 +1923,11 @@ export class GameEngine {
         this.sleepHouseId = null;
         this.notify('Günaydın! Güzel uyudun, enerjin %100 doldu.', 'success');
       }
-      this.playerRig.animate(dt, 'idle', 0, 0, 0);
+      this.playerRig.animate(dt, 'sleep', 0, 0, 0);
     } else if (this.isSitting) {
       this.energy = Math.min(100, this.energy + dt * 8.5);
       if (this.energy > 12) this.lowEnergyWarned = false;
-      this.playerRig.animate(dt, 'ride', 0, 0, 0, 'upright');
+      this.playerRig.animate(dt, 'sit', 0, 0, 0);
       if (
         Math.abs(this.input.moveX) > 0.45 ||
         Math.abs(this.input.moveY) > 0.45 ||
@@ -2246,6 +2338,7 @@ export class GameEngine {
         rpmRatio: bikeEvents.rpmRatio,
         gear: bikeEvents.gear,
         onBike: this.playerState.onBike,
+        inTaxi: this.inTaxi,
         nearBike,
         fuel: Math.round(this.saveData.bikeFuelById[bikeId] ?? 100),
         bikeHealth: Math.round(this.saveData.bikeHealthById[bikeId] ?? 100),
@@ -2332,6 +2425,14 @@ export class GameEngine {
 
   private syncVisualTransforms(dt: number): void {
     const mods = this.getActiveBikeMods();
+    this.bikeRig.root.visible = !this.inTaxi;
+    this.taxiRig.root.visible = this.inTaxi;
+    if (this.inTaxi) {
+      this.taxiRig.root.position.set(this.bikeState.x, this.bikeState.y, this.bikeState.z);
+      this.taxiRig.root.rotation.y = this.bikeState.rotY;
+      this.taxiRig.setWheelSpin(this.bikeState.wheelSpin);
+      this.taxiRig.setLights(this.headlightOn, this.input.brake);
+    }
     this.bikeRig.root.position.set(this.bikeState.x, this.bikeState.y, this.bikeState.z);
     this.bikeRig.root.rotation.y = this.bikeState.rotY;
 
@@ -2408,6 +2509,8 @@ export class GameEngine {
 
     this.playerRig.root.visible = this.previewActive
       ? true
+      : this.inTaxi
+      ? false
       : !(this.playerState.onBike && this.cameraMode === 'first');
 
     if (this.playerState.onBike) {
@@ -2475,7 +2578,7 @@ export class GameEngine {
       this.cameraShake = Math.max(0, this.cameraShake - dt * 1.8);
     }
 
-    if (this.cameraMode === 'first' && this.playerState.onBike) {
+    if (this.cameraMode === 'first' && this.playerState.onBike && !this.inTaxi) {
       this.bikeRig.root.updateMatrixWorld(true);
 
       const eyeY = this.bikeRig.forkGroup.position.y + 0.42;
@@ -2526,7 +2629,11 @@ export class GameEngine {
 
     // Third-person chase cam with indoor house awareness + multi-step wall/line-of-sight probe
     const focusX = this.playerState.onBike ? this.bikeState.x : this.playerState.x;
-    const focusY = this.playerState.onBike ? this.bikeState.y + 1.15 : this.playerState.y + 1.35;
+    const focusY = this.playerState.onBike
+      ? this.bikeState.y + (this.inTaxi ? 1.55 : 1.15)
+      : this.isSitting
+      ? this.playerState.y + 0.82
+      : this.playerState.y + 1.35;
     const focusZ = this.playerState.onBike ? this.bikeState.z : this.playerState.z;
 
     let insideHouse: (typeof this.world.houseZones)[number] | null = null;
@@ -2548,7 +2655,11 @@ export class GameEngine {
 
     const speedAbs = Math.abs(this.bikeState.speed);
     const baseDist = insideHouse
-      ? 2.65
+      ? this.isSitting
+        ? 2.05
+        : 2.65
+      : this.inTaxi
+      ? 6.9 + Math.min(1.8, speedAbs * 0.04)
       : this.playerState.onBike
       ? 5.1 + Math.min(1.7, speedAbs * 0.04)
       : 4.0;
@@ -2557,7 +2668,8 @@ export class GameEngine {
       : Math.max(2.4, Math.cos(Math.max(0, this.cameraPitch) * 0.6) * baseDist);
     const camHeight = insideHouse
       ? Math.sin(Math.max(-0.08, Math.min(0.45, this.cameraPitch))) * baseDist + 0.42
-      : Math.sin(this.cameraPitch) * baseDist * 1.15 + (this.playerState.onBike ? 0.65 : 0.75);
+      : Math.sin(this.cameraPitch) * baseDist * 1.15 +
+        (this.inTaxi ? 1.05 : this.playerState.onBike ? 0.65 : 0.75);
 
     const dirX = -Math.sin(this.cameraYaw);
     const dirZ = -Math.cos(this.cameraYaw);
@@ -2689,6 +2801,7 @@ export class GameEngine {
     this.garageShowroom = null;
     this.playerRig.dispose();
     this.bikeRig.dispose();
+    this.taxiRig.dispose();
     if (this.smokePool.length > 0) {
       this.smokePool[0].mesh.geometry.dispose();
       for (const p of this.smokePool) {

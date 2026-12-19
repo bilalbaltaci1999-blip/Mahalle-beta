@@ -60,6 +60,7 @@ export type CityPoiCategory =
   | 'shop'
   | 'tea'
   | 'park'
+  | 'taxi'
   | 'house_owned'
   | 'house_sale';
 
@@ -109,33 +110,33 @@ export const MAP_ROADS: MapRoadSegment[] = [
 // District blocks styled cleanly for City Map & Circular Radar
 export const MAP_BLOCKS: MapBlock[] = [
   // Inner 4 Mahalle blocks
-  { x: -24, z: -24, w: 36, d: 36, kind: 'commercial', label: 'ÇARŞI' },
-  { x: 24, z: -24, w: 36, d: 36, kind: 'commercial', label: 'MEYDAN' },
-  { x: -24, z: 24, w: 36, d: 36, kind: 'industrial', label: 'SANAYİ' },
-  { x: 24, z: 24, w: 36, d: 36, kind: 'park', label: 'PARK' },
+  { x: -24, z: -24, w: 36, d: 36, kind: 'commercial', label: 'ÇARŞI MAH.' },
+  { x: 24, z: -24, w: 36, d: 36, kind: 'commercial', label: 'MEYDAN MAH.' },
+  { x: -24, z: 24, w: 36, d: 36, kind: 'industrial', label: 'SANAYİ MAH.' },
+  { x: 24, z: 24, w: 36, d: 36, kind: 'park', label: 'ÇINARLI MAH.' },
 
-  // Outer Residential & Villa rings
-  { x: -80, z: -80, w: 50, d: 50, kind: 'residential', label: 'SİTELER' },
-  { x: -24, z: -80, w: 40, d: 50, kind: 'residential', label: 'MAHALLE' },
+  // Outer Residential & Villa Mahalle rings
+  { x: -80, z: -80, w: 50, d: 50, kind: 'residential', label: 'SİTELER MAH.' },
+  { x: -24, z: -80, w: 40, d: 50, kind: 'residential', label: 'MERKEZ MAH.' },
   { x: 24, z: -80, w: 40, d: 50, kind: 'park' },
-  { x: 80, z: -80, w: 50, d: 50, kind: 'park', label: 'VİLLALAR' },
+  { x: 80, z: -80, w: 50, d: 50, kind: 'park', label: 'VİLLALAR MAH.' },
 
   { x: -80, z: -24, w: 50, d: 36, kind: 'residential' },
   { x: -80, z: 24, w: 50, d: 36, kind: 'residential' },
   { x: 80, z: -24, w: 50, d: 36, kind: 'residential' },
   { x: 80, z: 24, w: 50, d: 36, kind: 'residential' },
 
-  { x: -80, z: 86, w: 50, d: 62, kind: 'lot', label: 'EĞİTİM PİSTİ' },
+  { x: -80, z: 86, w: 50, d: 62, kind: 'lot', label: 'EĞİTİM MAH.' },
   { x: -24, z: 86, w: 40, d: 62, kind: 'residential' },
   { x: 24, z: 86, w: 40, d: 62, kind: 'park' },
   { x: 80, z: 86, w: 50, d: 62, kind: 'residential' },
 
-  // Outer Districts
-  { x: 0, z: -135, w: 196, d: 28, kind: 'commercial', label: 'ŞEHİR MERKEZİ' },
-  { x: -146, z: -72, w: 56, d: 48, kind: 'lot', label: 'OTOPARK' },
-  { x: -146, z: 24, w: 54, d: 50, kind: 'industrial', label: 'BÜYÜK SANAYİ' },
-  { x: 140, z: -12, w: 44, d: 96, kind: 'park', label: 'KIRSAL' },
-  { x: 0, z: 141, w: 280, d: 16, kind: 'beach', label: 'SAHİL KORDON' },
+  // Outer Mahalle Districts
+  { x: 0, z: -135, w: 196, d: 28, kind: 'commercial', label: 'KUZEY ÇARŞI MAH.' },
+  { x: -146, z: -72, w: 56, d: 48, kind: 'lot', label: 'OTOPARK MAH.' },
+  { x: -146, z: 24, w: 54, d: 50, kind: 'industrial', label: 'BATI SANAYİ MAH.' },
+  { x: 140, z: -12, w: 44, d: 96, kind: 'park', label: 'ZEYTİNLİK MAH.' },
+  { x: 0, z: 141, w: 280, d: 16, kind: 'beach', label: 'SAHİL MAH.' },
 ];
 
 // Accurate 2D building footprints mirroring 3D world placement
@@ -199,8 +200,9 @@ export function buildCityPois(ownedHouseIds: string[]): CityPoi[] {
     { id: 'poi_bakkal', name: 'Yıldız Bakkal', subtitle: 'İş İlanı & Erzak', x: -24, z: -17.5, category: 'shop', color: '#22c55e' },
     { id: 'poi_kahve', name: 'Çınar Kıraathanesi', subtitle: 'Sohbet & Görev', x: 24, z: -19.5, category: 'shop', color: '#22c55e' },
     { id: 'poi_market', name: 'Mahalle Market', subtitle: 'Teslimat Noktası', x: 24, z: 11.5, category: 'shop', color: '#22c55e' },
+    { id: 'poi_taxi', name: 'Mahalle Taksi Durağı', subtitle: 'Amca · Taksicilik İşleri', x: 12.6, z: 11.75, category: 'taxi', color: '#facc15' },
     { id: 'poi_tea', name: 'Sahil Çay Bahçesi', subtitle: 'Çay & Simit Molası', x: 58, z: 133, category: 'tea', color: '#f87171' },
-    { id: 'poi_park', name: 'Mahalle Parkı', subtitle: 'Dinlenme Meydanı', x: 28, z: 32, category: 'park', color: '#10b981' },
+    { id: 'poi_park', name: 'Çınarlı Mahalle Parkı', subtitle: 'Dinlenme Meydanı', x: 28, z: 32, category: 'park', color: '#10b981' },
   ];
 
   const housePois: CityPoi[] = HOUSES.map((h) => {

@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bike,
   Bird,
+  Car,
   Coffee,
   Compass,
   Flag,
@@ -58,6 +59,8 @@ function poiIcon(cat: CityPoiCategory) {
       return Coffee;
     case 'park':
       return Trees;
+    case 'taxi':
+      return Car;
     default:
       return Store;
   }
@@ -80,6 +83,8 @@ function poiGlyph(cat: CityPoiCategory): string {
       return 'K';
     case 'tea':
       return 'Ç';
+    case 'taxi':
+      return 'TX';
     case 'park':
       return '♣';
     default:

@@ -1,4 +1,4 @@
-export const APP_VERSION = '2.5.0';
+export const APP_VERSION = '2.5.1';
 export const MAINTENANCE_LOCK = false;
 export const CHANGELOG_STORAGE_KEY = 'mahalle_krali_seen_version';
 export const PREVIOUS_VERSION_STORAGE_KEY = 'mahalle_krali_prev_version';
@@ -30,8 +30,37 @@ export interface ChangelogRelease {
 
 export const CHANGELOG_RELEASES: ChangelogRelease[] = [
   {
-    version: '2.5.0',
+    version: '2.5.1',
     dateLabel: 'Güncel Sürüm',
+    title: 'Mahalle Taksi Durağı, Evde Oturma/Uyuma & Mobil Yatay Ekran Düzeltmeleri',
+    summary:
+      'Yatay ekranda kesilen Günlük Ödüller ve Duraklatma menüleri düzeltildi, BMW S 1000 RR ön tasarımı ile Garaj başlığı iyileştirildi, ev içi koltuk ve yatak konumları yenilendi, tüm semtler Mahalle olarak güncellendi ve Amca’nın sandalyede oturduğu Taksi Durağı ile sürülebilir sarı taksi eklendi.',
+    highlights: [
+      {
+        category: 'Mahalle Taksi Durağı & Sürülebilir Sarı Taksi',
+        tag: 'yeni',
+        text: 'Ana caddede Taksi Durağı kuruldu; durağın önündeki sandalyede çay içen Amca oturuyor. Park halindeki sarı taksiye binip mahallede yolcu taşıma görevleri yapabilirsin.',
+      },
+      {
+        category: 'Tüm Harita Bölgeleri Mahalle Oldu',
+        tag: 'iyilestirme',
+        text: 'Haritadaki tüm bölge ve keşif noktası isimleri (Çarşı, Sanayi, Eğitim, Zeytinlik, Sahil, Villalar ve daha fazlası) Mahalle olarak düzenlendi.',
+      },
+      {
+        category: 'Ev İçi Koltukta Oturma & Yatakta Uyuma',
+        tag: 'duzeltme',
+        text: 'Koltukta otururken sehpa içine girme sorunu giderildi; doğal oturma pozu, güvenli kalkma noktası ve başı yastığa gelen yatay uyuma pozu eklendi.',
+      },
+      {
+        category: 'Yatay Ekran Menüleri & Garaj Motor Görünümü',
+        tag: 'duzeltme',
+        text: 'Günlük Ödüller ve Duraklatma menüleri yatay telefon ekranına taşmadan sığacak şekilde yenilendi. BMW S 1000 RR ön çamurluk, far, grenaj boşluğu ve cam hatları inceltilip düzeltildi.',
+      },
+    ],
+  },
+  {
+    version: '2.5.0',
+    dateLabel: 'Önceki Sürüm',
     title: 'Büyük Mahalle Güncellemesi: Engelsiz Yollar, Gerçekçi Ses, 7 Günlük Ödül & Evde Yaşam',
     summary:
       'Kapsamlı bakım tamamlandı! Mahalle yollarındaki tüm engeller kaldırıldı, zemin ve ev detayları iyileştirildi, motor sesleri dengelenip gerçekçileştirildi, kontroller sadeleştirildi, 7 günlük seri sıfırlamalı giriş ödülleri ile evde koltuğa oturma ve akşamları yatakta uyuma eklendi.',
