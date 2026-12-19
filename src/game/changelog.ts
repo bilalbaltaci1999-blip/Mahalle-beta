@@ -1,4 +1,4 @@
-export const APP_VERSION = '2.5.1';
+export const APP_VERSION = '2.5.2';
 export const MAINTENANCE_LOCK = false;
 export const CHANGELOG_STORAGE_KEY = 'mahalle_krali_seen_version';
 export const PREVIOUS_VERSION_STORAGE_KEY = 'mahalle_krali_prev_version';
@@ -30,8 +30,27 @@ export interface ChangelogRelease {
 
 export const CHANGELOG_RELEASES: ChangelogRelease[] = [
   {
-    version: '2.5.1',
+    version: '2.5.2',
     dateLabel: 'Güncel Sürüm',
+    title: 'Nuri Baba Taksi Durağı & Tamamen Engelsiz Ağaçsız Harita',
+    summary:
+      'Taksi durağı tuğla duvarlı, kırmızı-beyaz çizgili tenteli, sarı NURİ BABA TAKSİ tabelalı, kırmızı halılı, radyolu sehpalı ve kasketli Nuri Baba’lı yeni tasarıma kavuştu. Haritadaki ağaçlar dahil tüm engeller tamamen kaldırıldı.',
+    highlights: [
+      {
+        category: 'Nuri Baba Taksi Durağı (Açık Meydan)',
+        tag: 'yeni',
+        text: 'Ana caddenin hemen kenarındaki tamamen açık alanda tuğla duvar, kırmızı-beyaz çizgili tente, sarı NURİ BABA TAKSİ tabelası, koltukta oturan kasketli ve bıyıklı Nuri Baba, kırmızı halı, radyolu sehpa, mavi kasa, variller ve tabureyle yenilendi. Sarı taksi engelsiz düz yolda hazır bekliyor.',
+      },
+      {
+        category: 'Ağaçlar Dahil Tüm Engeller Kaldırıldı',
+        tag: 'iyilestirme',
+        text: 'Tüm ağaçlar, palmiyeler, selviler, çalılar, çiçeklikler, fıskiye, kamelya, banklar, otobüs durakları, sokak direkleri, hız radarı direkleri, konteynerler, çöp kutuları, variller, kasalar, saman balyaları ve kayalar haritadan ve şehir haritasından tamamen kaldırıldı.',
+      },
+    ],
+  },
+  {
+    version: '2.5.1',
+    dateLabel: 'Önceki Sürüm',
     title: 'Mahalle Taksi Durağı, Evde Oturma/Uyuma & Mobil Yatay Ekran Düzeltmeleri',
     summary:
       'Yatay ekranda kesilen Günlük Ödüller ve Duraklatma menüleri düzeltildi, BMW S 1000 RR ön tasarımı ile Garaj başlığı iyileştirildi, ev içi koltuk ve yatak konumları yenilendi, tüm semtler Mahalle olarak güncellendi ve Amca’nın sandalyede oturduğu Taksi Durağı ile sürülebilir sarı taksi eklendi.',

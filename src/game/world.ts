@@ -1173,23 +1173,7 @@ export function buildNeighborhoodWorld(
     tag: 'market',
   });
 
-  // Park Fountain + Gazebo at (28, 32)
-  const parkFountain = new THREE.Group();
-  parkFountain.position.set(28, 0.08, 32);
-  const basin = new THREE.Mesh(track(new THREE.CylinderGeometry(3.1, 3.3, 0.65, 18)), concreteMat);
-  basin.position.y = 0.32;
-  basin.castShadow = true;
-  basin.receiveShadow = true;
-  const water = new THREE.Mesh(
-    track(new THREE.CylinderGeometry(2.7, 2.7, 0.55, 18)),
-    track(new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.15, metalness: 0.3 }))
-  );
-  water.position.y = 0.38;
-  const spire = new THREE.Mesh(track(new THREE.CylinderGeometry(0.35, 0.55, 1.6, 12)), concreteMat);
-  spire.position.y = 0.9;
-  parkFountain.add(basin, water, spire);
-  group.add(parkFountain);
-  colliders.push({ minX: 25, maxX: 31, minZ: 29, maxZ: 35, maxY: 1.5 });
+  // Open plaza space cleared (no fountain or obstacles)
 
   // --- 6 PURCHASABLE HOUSES (Zero Z-Fighting Rooftops + Solid Parapets + Detailed Coops + Anatomical Pigeons) ---
   const houseColors = ['#fef3c7', '#fde68a', '#e0f2fe', '#fed7aa', '#ede9fe', '#dbeafe'];
@@ -2390,20 +2374,7 @@ export function buildNeighborhoodWorld(
     colorHex: '#64748b',
     sign: { title: 'OTOSAN TAMİR', subtitle: 'MOTOR & LASTİK', bg: '#0369a1', fg: '#f8fafc', face: 'east' },
   });
-  const containerColors = [0xb91c1c, 0x0284c7, 0xca8a04];
-  containerColors.forEach((cHex, idx) => {
-    const cx = -132 - idx * 8.5;
-    const cz = 36 - idx * 1.5;
-    const cont = new THREE.Mesh(
-      track(new THREE.BoxGeometry(6.2, 2.7, 2.6)),
-      track(new THREE.MeshStandardMaterial({ color: cHex, roughness: 0.6, metalness: 0.35 }))
-    );
-    cont.position.set(cx, 1.38, cz);
-    cont.castShadow = true;
-    cont.receiveShadow = true;
-    group.add(cont);
-    colliders.push({ minX: cx - 3.1, maxX: cx + 3.1, minZ: cz - 1.3, maxZ: cz + 1.3, maxY: 2.8 });
-  });
+  // Western industrial yard kept completely open (no container obstacles)
 
   // Eastern Countryside Rustic Village Houses & East Petrol Station #2
   addBuilding({
@@ -2457,52 +2428,10 @@ export function buildNeighborhoodWorld(
   });
   group.add(eastCanopy);
 
-  // --- STREET FURNITURE: Benches, Trash Bins, Bus Stops, Parked Cars ---
+  // --- CLEAN OBSTACLE-FREE MAP: All street props, poles, arches, rocks, bushes & trees removed ---
   const woodMat = track(new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.85 }));
-  const addBench = (x: number, z: number, rotY: number) => {
-    const bg = new THREE.Group();
-    bg.position.set(x, 0.08, z);
-    bg.rotation.y = rotY;
-    const seat = new THREE.Mesh(track(new THREE.BoxGeometry(1.8, 0.1, 0.55)), woodMat);
-    seat.position.y = 0.45;
-    const back = new THREE.Mesh(track(new THREE.BoxGeometry(1.8, 0.45, 0.08)), woodMat);
-    back.position.set(0, 0.72, -0.24);
-    bg.add(seat, back);
-    group.add(bg);
-  };
-  addBench(22, 32, Math.PI / 2);
-  addBench(34, 32, -Math.PI / 2);
-  addBench(18, -16, 0);
-  addBench(28, -16, 0);
-  // Coastal promenade benches
-  [-60, -20, 20, 60].forEach((bx) => addBench(bx, 144, Math.PI));
 
-  // Bus Stop (Otobüs Durağı) at (7.5, -18), (-7.5, 18), and North Blvd
-  const addBusStop = (x: number, z: number, rotY: number) => {
-    const bs = new THREE.Group();
-    bs.position.set(x, 0.08, z);
-    bs.rotation.y = rotY;
-    const backWall = new THREE.Mesh(
-      track(new THREE.BoxGeometry(3.4, 2.3, 0.12)),
-      track(new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.3, transparent: true, opacity: 0.6 }))
-    );
-    backWall.position.y = 1.15;
-    const roof = new THREE.Mesh(track(new THREE.BoxGeometry(3.6, 0.14, 1.3)), darkMetalMat);
-    roof.position.set(0, 2.35, 0.5);
-    const signTex = track(createShopSignTexture('DURAK', 'MAHALLE HATTI', '#0284c7', '#ffffff', maxAnisotropy));
-    const sign = new THREE.Mesh(
-      track(new THREE.BoxGeometry(1.1, 0.45, 0.08)),
-      track(new THREE.MeshStandardMaterial({ map: signTex }))
-    );
-    sign.position.set(1.9, 2.2, 0);
-    bs.add(backWall, roof, sign);
-    group.add(bs);
-  };
-  addBusStop(7.5, -18, -Math.PI / 2);
-  addBusStop(-7.5, 18, Math.PI / 2);
-  addBusStop(18, -119.5, 0);
-
-  // --- SAHİL ÇAY BAHÇESİ (Coastal Tea Garden Gazebo at x=58, z=139) ---
+  // Keep coastal Tea Garden gazebo open-access for tea & energy refill
   const teaGazebo = new THREE.Group();
   teaGazebo.position.set(58, 0.08, 139);
   const deck = new THREE.Mesh(track(new THREE.BoxGeometry(8.5, 0.2, 6.2)), woodMat);
@@ -2530,77 +2459,9 @@ export function buildNeighborhoodWorld(
       teaGazebo.add(post);
     });
   });
-  [-1.8, 1.8].forEach((tx) => {
-    const tbl = new THREE.Mesh(track(new THREE.CylinderGeometry(0.65, 0.65, 0.08, 12)), woodMat);
-    tbl.position.set(tx, 0.85, 0);
-    const leg = new THREE.Mesh(track(new THREE.CylinderGeometry(0.08, 0.12, 0.75, 8)), darkMetalMat);
-    leg.position.set(tx, 0.45, 0);
-    teaGazebo.add(tbl, leg);
-  });
   group.add(teaGazebo);
-  colliders.push({ minX: 53.7, maxX: 62.3, minZ: 135.8, maxZ: 142.2, maxY: 3.5 });
 
-  // --- RADAR HIZ KAPILARI (3D Speed Trap Arches) ---
-  SPEED_TRAPS.forEach((trap) => {
-    const arch = new THREE.Group();
-    arch.position.set(trap.x, 0.08, trap.z);
-    const leftP = new THREE.Mesh(track(new THREE.CylinderGeometry(0.16, 0.2, 5.8, 10)), darkMetalMat);
-    leftP.position.set(0, 2.9, -6.8);
-    const rightP = new THREE.Mesh(track(new THREE.CylinderGeometry(0.16, 0.2, 5.8, 10)), darkMetalMat);
-    rightP.position.set(0, 2.9, 6.8);
-    const beam = new THREE.Mesh(track(new THREE.BoxGeometry(0.35, 0.35, 14.0)), darkMetalMat);
-    beam.position.set(0, 5.7, 0);
-
-    const rTex = track(
-      createShopSignTexture(
-        `RADAR ${trap.limitKmh} KM/S`,
-        trap.isHighway ? 'SAHİL HIZ ÖLÇÜMÜ' : 'ŞEHİR RADARI',
-        '#0f172a',
-        '#38bdf8',
-        maxAnisotropy
-      )
-    );
-    const rBoard = new THREE.Mesh(
-      track(new THREE.BoxGeometry(0.45, 1.0, 4.4)),
-      track(new THREE.MeshStandardMaterial({ map: rTex, emissive: 0x0284c7, emissiveIntensity: 0.45 }))
-    );
-    rBoard.position.set(0, 5.5, 0);
-    arch.add(leftP, rightP, beam, rBoard);
-    group.add(arch);
-    colliders.push(
-      { minX: trap.x - 0.35, maxX: trap.x + 0.35, minZ: trap.z - 7.1, maxZ: trap.z - 6.5, maxY: 6.0 },
-      { minX: trap.x - 0.35, maxX: trap.x + 0.35, minZ: trap.z + 6.5, maxZ: trap.z + 7.1, maxY: 6.0 }
-    );
-  });
-
-  // --- STREET LAMPS (Batched via 4 InstancedMeshes for ~25x fewer draw calls!) ---
-  const poleGeo = track(new THREE.CylinderGeometry(0.08, 0.12, 5.2, 8));
-  const armGeo = track(new THREE.BoxGeometry(1.1, 0.08, 0.08));
-  const bulbGeo = track(new THREE.BoxGeometry(0.38, 0.1, 0.22));
-  const lampPositions: Array<[number, number, number]> = [
-    [-7.5, -14, 0],
-    [7.5, -14, Math.PI],
-    [-7.5, 14, 0],
-    [7.5, 14, Math.PI],
-    [-26, -7.5, -Math.PI / 2],
-    [26, -7.5, -Math.PI / 2],
-    [-26, 7.5, Math.PI / 2],
-    [26, 7.5, Math.PI / 2],
-    [-42, -32, 0],
-    [42, -32, Math.PI],
-    [-42, 32, 0],
-    [42, 32, Math.PI],
-    [-60, -119, -Math.PI / 2],
-    [0, -119, -Math.PI / 2],
-    [60, -119, -Math.PI / 2],
-    [-70, 134, Math.PI / 2],
-    [0, 134, Math.PI / 2],
-    [70, 134, Math.PI / 2],
-    [-119, -40, 0],
-    [119, -40, Math.PI],
-  ];
-
-  const lampPoolGeo = track(new THREE.CircleGeometry(3.4, 14));
+  // Subtle ambient night light pool helper (no lamp poles obstructing the map)
   const lampPoolMat = track(
     new THREE.MeshBasicMaterial({
       color: 0xfef08a,
@@ -2610,52 +2471,7 @@ export function buildNeighborhoodWorld(
       depthWrite: false,
     })
   );
-  const sharedLampBulbMat = track(
-    new THREE.MeshStandardMaterial({ color: 0xfef3c7, emissive: 0xfde047, emissiveIntensity: 0 })
-  );
-  lampEmissives.push(sharedLampBulbMat);
-
-  const lampPolesInst = new THREE.InstancedMesh(poleGeo, darkMetalMat, lampPositions.length);
-  const lampArmsInst = new THREE.InstancedMesh(armGeo, darkMetalMat, lampPositions.length);
-  const lampBulbsInst = new THREE.InstancedMesh(bulbGeo, sharedLampBulbMat, lampPositions.length);
-  const lampPoolsInst = new THREE.InstancedMesh(lampPoolGeo, lampPoolMat, lampPositions.length);
   const lampCoords: Array<{ x: number; z: number }> = [];
-  const lampDummy = new THREE.Object3D();
-
-  lampPositions.forEach(([lx, lz, lrot], idx) => {
-    const c = Math.cos(lrot);
-    const s = Math.sin(lrot);
-
-    lampDummy.position.set(lx, 2.68, lz);
-    lampDummy.rotation.set(0, lrot, 0);
-    lampDummy.scale.set(1, 1, 1);
-    lampDummy.updateMatrix();
-    lampPolesInst.setMatrixAt(idx, lampDummy.matrix);
-
-    lampDummy.position.set(lx + c * 0.5, 5.23, lz - s * 0.5);
-    lampDummy.updateMatrix();
-    lampArmsInst.setMatrixAt(idx, lampDummy.matrix);
-
-    const bx = lx + c * 0.95;
-    const bz = lz - s * 0.95;
-    lampDummy.position.set(bx, 5.16, bz);
-    lampDummy.updateMatrix();
-    lampBulbsInst.setMatrixAt(idx, lampDummy.matrix);
-
-    lampCoords.push({ x: lx + c * 0.9, z: lz - s * 0.9 });
-
-    lampDummy.position.set(lx + c * 0.9, 0.045, lz - s * 0.9);
-    lampDummy.rotation.set(-Math.PI / 2, 0, 0);
-    lampDummy.updateMatrix();
-    lampPoolsInst.setMatrixAt(idx, lampDummy.matrix);
-  });
-  [lampPolesInst, lampArmsInst, lampBulbsInst, lampPoolsInst].forEach((inst) => {
-    inst.instanceMatrix.needsUpdate = true;
-    inst.computeBoundingSphere();
-  });
-  group.add(lampPolesInst, lampArmsInst, lampBulbsInst, lampPoolsInst);
-
-  // Single pooled nearest streetlamp PointLight (saves 6-10 full-scene shader light loops per pixel!)
   const nearestLampLight = graphicsQuality !== 'low' ? new THREE.PointLight(0xffd27d, 0, 28, 1.65) : null;
   if (nearestLampLight) {
     nearestLampLight.position.set(-7.5, 4.8, -14);
@@ -2668,8 +2484,7 @@ export function buildNeighborhoodWorld(
     group.add(interiorRoomLight);
   }
 
-  // --- MAP BEAUTIFICATION: HARBOR PIER, LIGHTHOUSE, BOATS, PARK PERGOLA, PROPS & RURAL ---
-  // 1) Coastal Timber Harbor Pier ("Sahil İskelesi") at (0, 148..171)
+  // Coastal harbor pier, lighthouse & boats stay strictly over the sea (zero road/land obstacles)
   const pierGroup = new THREE.Group();
   pierGroup.position.set(0, 0, 148);
   const pierDeck = new THREE.Mesh(track(new THREE.BoxGeometry(7.2, 0.34, 24)), woodPlankMat);
@@ -2680,9 +2495,7 @@ export function buildNeighborhoodWorld(
     [-3.1, 3.1].forEach((px) => {
       const piling = new THREE.Mesh(track(new THREE.CylinderGeometry(0.18, 0.2, 2.2, 8)), coopTrimMat);
       piling.position.set(px, 0.15, pz);
-      const bollard = new THREE.Mesh(track(new THREE.CylinderGeometry(0.14, 0.16, 0.42, 8)), darkMetalMat);
-      bollard.position.set(px, 1.0, pz);
-      pierGroup.add(piling, bollard);
+      pierGroup.add(piling);
     });
   }
   const pierSignTex = track(createShopSignTexture('SAHİL İSKELESİ', 'BALIKÇI BARINAĞI', '#0f172a', '#38bdf8', maxAnisotropy));
@@ -2694,7 +2507,6 @@ export function buildNeighborhoodWorld(
   pierGroup.add(pierSign);
   group.add(pierGroup);
 
-  // 2) Coastal Lighthouse ("Deniz Feneri") on stone mole at (120, 154)
   const lhGroup = new THREE.Group();
   lhGroup.position.set(120, 0, 154);
   const lhMole = new THREE.Mesh(track(new THREE.CylinderGeometry(5.2, 6.2, 1.5, 12)), copingMat);
@@ -2715,7 +2527,6 @@ export function buildNeighborhoodWorld(
   lhGroup.add(lhMole, lhBase, lhStripe, lhTop, lhGallery, lhLantern, lhDome);
   group.add(lhGroup);
 
-  // 3) 3 Bobbing Coastal Fishing Boats
   const boatHullMat = track(new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.55 }));
   const boatTrimMat = track(new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.5 }));
   const boatGroups: Array<{ group: THREE.Group; baseY: number; phase: number }> = [];
@@ -2748,277 +2559,6 @@ export function buildNeighborhoodWorld(
     group.add(bg);
     boatGroups.push({ group: bg, baseY: 0.08, phase: bSpec.phase });
   });
-
-  // 4) Seawall Promenade Railings & Coastal Rocks (InstancedMesh)
-  const railPostGeo = track(new THREE.BoxGeometry(0.12, 0.85, 0.12));
-  const railBarGeo = track(new THREE.BoxGeometry(12.0, 0.08, 0.08));
-  const railCount = 22;
-  const railPostInst = new THREE.InstancedMesh(railPostGeo, darkMetalMat, railCount);
-  const railBarInst = new THREE.InstancedMesh(railBarGeo, darkMetalMat, railCount - 1);
-  for (let i = 0; i < railCount; i++) {
-    const rx = -126 + i * 12;
-    lampDummy.position.set(rx, 1.5, 148.5);
-    lampDummy.rotation.set(0, 0, 0);
-    lampDummy.scale.set(1, 1, 1);
-    lampDummy.updateMatrix();
-    railPostInst.setMatrixAt(i, lampDummy.matrix);
-    if (i < railCount - 1) {
-      lampDummy.position.set(rx + 6, 1.88, 148.5);
-      lampDummy.updateMatrix();
-      railBarInst.setMatrixAt(i, lampDummy.matrix);
-    }
-  }
-  railPostInst.instanceMatrix.needsUpdate = true;
-  railBarInst.instanceMatrix.needsUpdate = true;
-  railPostInst.computeBoundingSphere();
-  railBarInst.computeBoundingSphere();
-  group.add(railPostInst, railBarInst);
-
-  const rockGeo = track(new THREE.DodecahedronGeometry(1.1, 0));
-  const rockMat = track(new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.92 }));
-  const rockCoords: Array<[number, number, number]> = [
-    [-122, 151, 1.3], [-98, 152, 1.6], [-62, 150.5, 1.2], [-18, 151, 1.1],
-    [16, 151, 1.4], [52, 151.5, 1.5], [96, 151, 1.7], [116, 153, 1.9],
-  ];
-  const rockInst = new THREE.InstancedMesh(rockGeo, rockMat, rockCoords.length);
-  rockCoords.forEach(([rx, rz, rs], i) => {
-    lampDummy.position.set(rx, -0.1, rz);
-    lampDummy.rotation.set(i * 0.6, i * 1.1, 0);
-    lampDummy.scale.set(rs * 1.4, rs * 0.75, rs * 1.1);
-    lampDummy.updateMatrix();
-    rockInst.setMatrixAt(i, lampDummy.matrix);
-  });
-  rockInst.instanceMatrix.needsUpdate = true;
-  rockInst.computeBoundingSphere();
-  group.add(rockInst);
-
-  // 5) Park Pergola ("Kamelya") & Colorful Flowerbeds around SE Fountain (28, 32)
-  const parkPergola = new THREE.Group();
-  parkPergola.position.set(36, 0.08, 22);
-  const pergDeck = new THREE.Mesh(track(new THREE.BoxGeometry(4.4, 0.14, 4.4)), woodPlankMat);
-  pergDeck.position.y = 0.07;
-  const pergRoof = new THREE.Mesh(track(createHippedRoofGeometry(4.2, 4.2, 0.35, 1.2)), terracottaMat);
-  pergRoof.position.y = 2.7;
-  pergRoof.castShadow = true;
-  parkPergola.add(pergDeck, pergRoof);
-  [-1.85, 1.85].forEach((px) => {
-    [-1.85, 1.85].forEach((pz) => {
-      const post = new THREE.Mesh(track(new THREE.CylinderGeometry(0.1, 0.11, 2.7, 8)), coopTrimMat);
-      post.position.set(px, 1.35, pz);
-      parkPergola.add(post);
-    });
-  });
-  group.add(parkPergola);
-  colliders.push({ minX: 33.8, maxX: 38.2, minZ: 19.8, maxZ: 24.2, maxY: 3.0 });
-
-  const hedgeGeo = track(new THREE.BoxGeometry(3.2, 0.45, 1.1));
-  const hedgeMat = track(new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.88 }));
-  const bloomGeo = track(new THREE.SphereGeometry(0.2, 6, 5));
-  const bloomMat = track(new THREE.MeshStandardMaterial({ color: 0xf43f5e, roughness: 0.7 }));
-  const flowerBeds: Array<[number, number, number]> = [
-    [28, 26, 0], [28, 38, 0], [22, 32, Math.PI / 2], [34, 32, Math.PI / 2],
-    [0, -112, 0], [-36, -112, 0], [36, -112, 0],
-  ];
-  const hedgeInst = new THREE.InstancedMesh(hedgeGeo, hedgeMat, flowerBeds.length);
-  const bloomInst = new THREE.InstancedMesh(bloomGeo, bloomMat, flowerBeds.length * 3);
-  const bloomTint = new THREE.Color();
-  const bloomPalette = [0xf43f5e, 0xfacc15, 0xa855f7, 0xfb923c];
-  flowerBeds.forEach(([fx, fz, frot], i) => {
-    lampDummy.position.set(fx, 0.28, fz);
-    lampDummy.rotation.set(0, frot, 0);
-    lampDummy.scale.set(1, 1, 1);
-    lampDummy.updateMatrix();
-    hedgeInst.setMatrixAt(i, lampDummy.matrix);
-    for (let k = -1; k <= 1; k++) {
-      const bx = fx + Math.cos(frot) * k * 0.9;
-      const bz = fz - Math.sin(frot) * k * 0.9;
-      lampDummy.position.set(bx, 0.56, bz);
-      lampDummy.scale.set(1.2, 0.85, 1.2);
-      lampDummy.updateMatrix();
-      bloomInst.setMatrixAt(i * 3 + (k + 1), lampDummy.matrix);
-      bloomTint.setHex(bloomPalette[(i + k + 4) % bloomPalette.length]);
-      bloomInst.setColorAt(i * 3 + (k + 1), bloomTint);
-    }
-  });
-  hedgeInst.instanceMatrix.needsUpdate = true;
-  bloomInst.instanceMatrix.needsUpdate = true;
-  if (bloomInst.instanceColor) bloomInst.instanceColor.needsUpdate = true;
-  group.add(hedgeInst, bloomInst);
-
-  // 6) Neighborhood Storefront Crates, Garage Oil Drums, Café Tables & Trash Bins (Instanced)
-  const crateGeo = track(new THREE.BoxGeometry(0.75, 0.52, 0.58));
-  const crateInst = new THREE.InstancedMesh(crateGeo, woodPlankMat, 5);
-  [[-26.5, -18.8], [-25.5, -18.8], [-21.5, -18.8], [-22.5, -18.8], [21.5, 13.0]].forEach(([cx, cz], i) => {
-    lampDummy.position.set(cx, 0.34, cz);
-    lampDummy.rotation.set(0, i * 0.15, 0);
-    lampDummy.scale.set(1, 1, 1);
-    lampDummy.updateMatrix();
-    crateInst.setMatrixAt(i, lampDummy.matrix);
-  });
-  crateInst.instanceMatrix.needsUpdate = true;
-  group.add(crateInst);
-
-  const drumGeo = track(new THREE.CylinderGeometry(0.32, 0.32, 0.92, 10));
-  const drumMat = track(new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.45, metalness: 0.45 }));
-  const drumInst = new THREE.InstancedMesh(drumGeo, drumMat, 5);
-  [[-33.2, 15.0], [-32.4, 15.0], [-149, 29], [-148, 29], [-147, 29.8]].forEach(([dx, dz], i) => {
-    lampDummy.position.set(dx, 0.54, dz);
-    lampDummy.rotation.set(0, 0, 0);
-    lampDummy.scale.set(1, 1, 1);
-    lampDummy.updateMatrix();
-    drumInst.setMatrixAt(i, lampDummy.matrix);
-  });
-  drumInst.instanceMatrix.needsUpdate = true;
-  group.add(drumInst);
-
-  // Trash Bins along sidewalks (InstancedMesh)
-  const binGeo = track(new THREE.CylinderGeometry(0.24, 0.2, 0.78, 8));
-  const binMat = track(new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.55 }));
-  const binCoords: Array<[number, number]> = [
-    [-8.5, -16], [8.5, -16], [-8.5, 16], [8.5, 16],
-    [20, -21], [28, -21], [-35, 138], [35, 138], [0, -121],
-  ];
-  const binInst = new THREE.InstancedMesh(binGeo, binMat, binCoords.length);
-  binCoords.forEach(([bx, bz], i) => {
-    lampDummy.position.set(bx, 0.47, bz);
-    lampDummy.rotation.set(0, 0, 0);
-    lampDummy.scale.set(1, 1, 1);
-    lampDummy.updateMatrix();
-    binInst.setMatrixAt(i, lampDummy.matrix);
-  });
-  binInst.instanceMatrix.needsUpdate = true;
-  group.add(binInst);
-
-  // Rural wooden split-rail fences & golden hay bales in East Countryside
-  const hayGeo = track(new THREE.CylinderGeometry(0.68, 0.68, 1.15, 10));
-  const hayMat = track(new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.94 }));
-  const hayCoords: Array<[number, number, number]> = [
-    [135, -31, 0.4], [136.5, -30.5, 1.2], [156, 20, -0.5], [157.5, 21.5, 0.8],
-    [154, -12, 0.2], [155.5, -10.5, 1.1],
-  ];
-  const hayInst = new THREE.InstancedMesh(hayGeo, hayMat, hayCoords.length);
-  hayCoords.forEach(([hx, hz, rot], i) => {
-    lampDummy.position.set(hx, 0.64, hz);
-    lampDummy.rotation.set(Math.PI / 2, rot, 0);
-    lampDummy.scale.set(1, 1, 1);
-    lampDummy.updateMatrix();
-    hayInst.setMatrixAt(i, lampDummy.matrix);
-  });
-  hayInst.instanceMatrix.needsUpdate = true;
-  group.add(hayInst);
-
-  // --- INSTANCED TREES (Split Shadow-Casting Inner Trees + Non-Shadow Perimeter + Palms & Cypresses) ---
-  const innerTreePositions: Array<[number, number]> = [
-    [-12, -12], [12, -12], [-12, 12], [12, 12],
-    [22, 26], [34, 26], [22, 38], [34, 38],
-    [-38, -14], [-38, 14], [38, -38], [-38, 38],
-    [-54, -40], [54, -40], [54, 40],
-    [-26, -86], [26, -86],
-    [136, -42], [156, -44], [134, -10], [156, 14],
-  ];
-  const outerTreePositions: Array<[number, number]> = [
-    [178, -30], [178, 15], [142, 62], [164, 64],
-  ];
-  for (let i = -188; i <= 188; i += 26) {
-    outerTreePositions.push([i, -186]);
-    if (i < 135) {
-      outerTreePositions.push([-186, i], [186, i]);
-    }
-  }
-
-  const trunkGeo = track(new THREE.CylinderGeometry(0.16, 0.28, 2.4, 8));
-  const trunkMat = track(new THREE.MeshStandardMaterial({ color: 0x6b3b19, roughness: 0.92 }));
-  const lobeA = new THREE.DodecahedronGeometry(1.38, 1);
-  lobeA.scale(1.08, 0.92, 1.04);
-  const lobeB = new THREE.DodecahedronGeometry(1.02, 1);
-  lobeB.translate(0.62, 0.42, -0.35);
-  const lobeC = new THREE.DodecahedronGeometry(0.95, 1);
-  lobeC.translate(-0.58, 0.28, 0.42);
-  const canopyGeo = track(mergeGeometries([lobeA, lobeB, lobeC]) ?? lobeA);
-  lobeA.dispose();
-  lobeB.dispose();
-  lobeC.dispose();
-  const canopyMat = track(new THREE.MeshStandardMaterial({ color: 0x3f7d20, roughness: 0.85 }));
-
-  const buildTreeInstGroup = (coords: Array<[number, number]>, castShadows: boolean) => {
-    const tInst = new THREE.InstancedMesh(trunkGeo, trunkMat, coords.length);
-    const cInst = new THREE.InstancedMesh(canopyGeo, canopyMat, coords.length);
-    tInst.castShadow = castShadows;
-    cInst.castShadow = castShadows;
-    const dummy = new THREE.Object3D();
-    const tint = new THREE.Color();
-    coords.forEach(([tx, tz], i) => {
-      const gy = groundHeightAt(tx, tz);
-      const s = 0.85 + ((i * 37) % 30) / 100;
-      dummy.position.set(tx, gy + 1.15 * s, tz);
-      dummy.scale.set(s, s, s);
-      dummy.rotation.y = i * 1.1;
-      dummy.updateMatrix();
-      tInst.setMatrixAt(i, dummy.matrix);
-
-      dummy.position.set(tx, gy + 2.9 * s, tz);
-      dummy.scale.set(s * 1.05, s * 1.15, s * 1.05);
-      dummy.updateMatrix();
-      cInst.setMatrixAt(i, dummy.matrix);
-
-      tint.setHSL(0.26 + ((i * 13) % 10) * 0.005, 0.45, 0.34 + ((i * 7) % 10) * 0.015);
-      cInst.setColorAt(i, tint);
-    });
-    tInst.instanceMatrix.needsUpdate = true;
-    cInst.instanceMatrix.needsUpdate = true;
-    if (cInst.instanceColor) cInst.instanceColor.needsUpdate = true;
-    tInst.computeBoundingSphere();
-    cInst.computeBoundingSphere();
-    group.add(tInst, cInst);
-  };
-  buildTreeInstGroup(innerTreePositions, true);
-  buildTreeInstGroup(outerTreePositions, false);
-
-  // Coastal Mediterranean Palm Trees along Sahil Kordon (InstancedMesh)
-  const palmPositions: Array<[number, number]> = [
-    [-108, 136], [-85, 136], [-56, 136], [-32, 136], [-12, 136],
-    [12, 136], [35, 136], [85, 136], [108, 136],
-  ];
-  const palmTrunkGeo = track(new THREE.CylinderGeometry(0.14, 0.24, 5.2, 7));
-  const palmFrondGeo = track(new THREE.ConeGeometry(1.85, 0.55, 6));
-  const palmTrunkInst = new THREE.InstancedMesh(palmTrunkGeo, trunkMat, palmPositions.length);
-  const palmCrownInst = new THREE.InstancedMesh(palmFrondGeo, hedgeMat, palmPositions.length);
-  palmPositions.forEach(([px, pz], i) => {
-    lampDummy.position.set(px, 2.6, pz);
-    lampDummy.rotation.set(0.05 * Math.sin(i), i * 0.9, 0.04 * Math.cos(i));
-    lampDummy.scale.set(1, 1, 1);
-    lampDummy.updateMatrix();
-    palmTrunkInst.setMatrixAt(i, lampDummy.matrix);
-
-    lampDummy.position.set(px, 5.2, pz);
-    lampDummy.rotation.set(0, i * 0.9, 0);
-    lampDummy.scale.set(1.15, 1, 1.15);
-    lampDummy.updateMatrix();
-    palmCrownInst.setMatrixAt(i, lampDummy.matrix);
-  });
-  palmTrunkInst.instanceMatrix.needsUpdate = true;
-  palmCrownInst.instanceMatrix.needsUpdate = true;
-  group.add(palmTrunkInst, palmCrownInst);
-
-  // East Countryside & North Hills Mediterranean Cypresses ("Selvi", InstancedMesh)
-  const cypressPositions: Array<[number, number]> = [
-    [126, -34], [126, -18], [126, 2], [152, -56], [160, -28], [160, 4], [174, -52], [174, 34],
-    [-44, -92], [44, -92], [-76, -92], [76, -92],
-  ];
-  const cypressGeo = track(new THREE.ConeGeometry(0.92, 6.2, 7));
-  const cypressMat = track(new THREE.MeshStandardMaterial({ color: 0x14532d, roughness: 0.88 }));
-  const cypressInst = new THREE.InstancedMesh(cypressGeo, cypressMat, cypressPositions.length);
-  cypressPositions.forEach(([cx, cz], i) => {
-    const gy = groundHeightAt(cx, cz);
-    const s = 0.9 + (i % 3) * 0.18;
-    lampDummy.position.set(cx, gy + 3.2 * s, cz);
-    lampDummy.rotation.set(0, i * 0.7, 0);
-    lampDummy.scale.set(s, s, s);
-    lampDummy.updateMatrix();
-    cypressInst.setMatrixAt(i, lampDummy.matrix);
-  });
-  cypressInst.instanceMatrix.needsUpdate = true;
-  group.add(cypressInst);
 
   // --- INTERACTION HOTSPOTS (Visible 3D Ground & Rooftop Rings) ---
   const addHotspot = (
@@ -3126,141 +2666,303 @@ export function buildNeighborhoodWorld(
     actionLabel: 'Çay & Simit Al',
   });
 
-  // --- MAHALLE TAKSİ DURAĞI (Yellow Booth, Chair, Seated Amca, Tea Stool & Parked Taxi) ---
-  const taxiGroup = new THREE.Group();
-  const txX = 12.6;
-  const txZ = 14.8;
+  // --- NURİ BABA TAKSİ DURAĞI (Exact brick-wall + red/white striped awning + yellow sign + seated Nuri Baba + rug + radio table + crates/barrels + wide-open parked taxi) ---
+  const txX = 14.2;
+  const txZ = 31.5;
+  const taxiStandGroup = new THREE.Group();
+  taxiStandGroup.position.set(txX, 0.08, txZ);
+  taxiStandGroup.rotation.y = -Math.PI / 2; // Front (+Z) faces West (-X) straight toward Main NS Avenue (x = 0)
 
-  const txYellowMat = track(new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.35, metalness: 0.15 }));
-  const txDarkMat = track(new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.65 }));
-  const txWoodMat = track(new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.85 }));
-  const txGlassMat = track(
-    new THREE.MeshStandardMaterial({ color: 0x93c5fd, roughness: 0.15, metalness: 0.4, transparent: true, opacity: 0.72 })
-  );
+  // Procedural Red-Brick Wall Texture matching reference photo
+  const brickCanvas = document.createElement('canvas');
+  brickCanvas.width = 512;
+  brickCanvas.height = 256;
+  const bCtx = brickCanvas.getContext('2d')!;
+  bCtx.fillStyle = '#5c4b40';
+  bCtx.fillRect(0, 0, 512, 256);
+  const brickRows = 12;
+  const brickCols = 10;
+  const bh = 256 / brickRows;
+  const bw = 512 / brickCols;
+  const brickPalette = ['#9e3b24', '#8f331e', '#b0482b', '#7c2d19', '#a64126', '#6e2817'];
+  for (let r = 0; r < brickRows; r++) {
+    const offset = r % 2 === 0 ? 0 : bw * 0.5;
+    for (let c = -1; c <= brickCols; c++) {
+      const idx = Math.abs(r * 17 + c * 31) % brickPalette.length;
+      bCtx.fillStyle = brickPalette[idx];
+      const bx = c * bw + offset + 2;
+      const by = r * bh + 2;
+      bCtx.fillRect(bx, by, bw - 4, bh - 4);
+      // Subtle top highlight for mortar depth
+      bCtx.fillStyle = 'rgba(255,220,190,0.08)';
+      bCtx.fillRect(bx, by, bw - 4, 3);
+      bCtx.fillStyle = 'rgba(20,10,5,0.18)';
+      bCtx.fillRect(bx, by + bh - 7, bw - 4, 3);
+    }
+  }
+  const brickTex = track(new THREE.CanvasTexture(brickCanvas));
+  brickTex.colorSpace = THREE.SRGBColorSpace;
+  brickTex.wrapS = THREE.RepeatWrapping;
+  brickTex.wrapT = THREE.RepeatWrapping;
+  brickTex.repeat.set(2.2, 1.5);
+  brickTex.anisotropy = maxAnisotropy;
 
-  // Checkered floor pad under taxi stand
-  const txPad = new THREE.Mesh(track(new THREE.BoxGeometry(4.4, 0.06, 4.2)), concreteMat);
-  txPad.position.set(txX, 0.08, txZ - 0.5);
-  txPad.receiveShadow = true;
-  taxiGroup.add(txPad);
+  // Procedural Yellow "NURİ BABA / TAKSİ" Signboard Texture
+  const nuriCanvas = document.createElement('canvas');
+  nuriCanvas.width = 512;
+  nuriCanvas.height = 256;
+  const nCtx = nuriCanvas.getContext('2d')!;
+  nCtx.fillStyle = '#fde047';
+  nCtx.fillRect(0, 0, 512, 256);
+  nCtx.strokeStyle = '#ca8a04';
+  nCtx.lineWidth = 8;
+  nCtx.strokeRect(6, 6, 500, 244);
+  nCtx.fillStyle = '#3b2f1e';
+  nCtx.textAlign = 'center';
+  nCtx.textBaseline = 'middle';
+  nCtx.font = 'bold 46px system-ui, Arial, sans-serif';
+  nCtx.fillText('NURİ BABA', 256, 78);
+  nCtx.font = '900 112px system-ui, Arial, sans-serif';
+  nCtx.fillText('TAKSİ', 256, 174);
+  const nuriSignTex = track(new THREE.CanvasTexture(nuriCanvas));
+  nuriSignTex.colorSpace = THREE.SRGBColorSpace;
+  nuriSignTex.anisotropy = maxAnisotropy;
 
-  // Yellow & black kiosk booth
-  const boothBase = new THREE.Mesh(track(new THREE.BoxGeometry(2.4, 2.35, 1.8)), txYellowMat);
-  boothBase.position.set(txX, 1.26, txZ + 0.4);
-  boothBase.castShadow = true;
-  boothBase.receiveShadow = true;
-  const boothBand = new THREE.Mesh(track(new THREE.BoxGeometry(2.46, 0.3, 1.86)), txDarkMat);
-  boothBand.position.set(txX, 0.95, txZ + 0.4);
-  const boothWindow = new THREE.Mesh(track(new THREE.BoxGeometry(1.75, 0.85, 0.08)), txGlassMat);
-  boothWindow.position.set(txX, 1.62, txZ - 0.49);
-  const boothRoof = new THREE.Mesh(track(new THREE.BoxGeometry(2.9, 0.18, 2.5)), txDarkMat);
-  boothRoof.position.set(txX, 2.48, txZ + 0.25);
-  boothRoof.castShadow = true;
-
-  // Illuminated rooftop TAKSİ signboard
-  const txSignTex = track(
-    createShopSignTexture('TAKSİ DURAĞI', 'MAHALLE · 7/24', '#facc15', '#0f172a', maxAnisotropy)
-  );
-  const txSignMat = track(
+  const taxiBrickMat = track(new THREE.MeshStandardMaterial({ map: brickTex, roughness: 0.9 }));
+  const nuriSignMat = track(
     new THREE.MeshStandardMaterial({
-      map: txSignTex,
+      map: nuriSignTex,
       emissive: 0xfde047,
-      emissiveMap: txSignTex,
-      emissiveIntensity: 0.72,
-      roughness: 0.28,
+      emissiveMap: nuriSignTex,
+      emissiveIntensity: 0.25,
+      roughness: 0.35,
     })
   );
-  const txSignBoard = new THREE.Mesh(track(new THREE.BoxGeometry(2.5, 0.72, 0.22)), txSignMat);
-  txSignBoard.position.set(txX, 2.94, txZ - 0.55);
-  taxiGroup.add(boothBase, boothBand, boothWindow, boothRoof, txSignBoard);
-  colliders.push({ minX: txX - 1.28, maxX: txX + 1.28, minZ: txZ - 0.55, maxZ: txZ + 1.35, maxY: 2.7, tag: 'taxi_booth' });
+  const awningStripeTex = track(createAwningStripeTexture('#dc2626', '#f8fafc', maxAnisotropy));
+  awningStripeTex.repeat.set(2.5, 1);
+  const awningMat = track(new THREE.MeshStandardMaterial({ map: awningStripeTex, roughness: 0.65 }));
+  const poleDarkMat = track(new THREE.MeshStandardMaterial({ color: 0x1e1b18, roughness: 0.55, metalness: 0.65 }));
+  const redCarpetMat = track(new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.95 }));
+  const txWoodMat = track(new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.85 }));
+  const armchairFabricMat = track(new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.88 }));
+  const whiteTableMat = track(new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35 }));
+  const blueCrateMat = track(new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.6 }));
+  const barrelDarkMat = track(new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.5, metalness: 0.65 }));
 
-  // Classic Turkish wooden kahvehane chair (sandalye) directly in front of the taxi booth
-  const chairX = txX - 0.15;
-  const chairZ = txZ - 1.55;
-  const chairGroup = new THREE.Group();
-  chairGroup.position.set(chairX, 0.11, chairZ);
-  chairGroup.rotation.y = Math.PI; // Facing North (-Z) toward main avenue
-
-  const seat = new THREE.Mesh(track(new THREE.BoxGeometry(0.48, 0.05, 0.46)), txWoodMat);
-  seat.position.set(0, 0.42, 0);
-  seat.castShadow = true;
-  const backrest = new THREE.Mesh(track(new THREE.BoxGeometry(0.48, 0.48, 0.05)), txWoodMat);
-  backrest.position.set(0, 0.68, -0.2);
-  backrest.castShadow = true;
-  const legGeo = track(new THREE.BoxGeometry(0.05, 0.42, 0.05));
-  [
-    [-0.19, -0.18],
-    [0.19, -0.18],
-    [-0.19, 0.18],
-    [0.19, 0.18],
-  ].forEach(([lx, lz]) => {
-    const leg = new THREE.Mesh(legGeo, txWoodMat);
-    leg.position.set(lx, 0.21, lz);
-    leg.castShadow = true;
-    chairGroup.add(leg);
+  // 1) Red-brick back wall behind the stand
+  const backWall = new THREE.Mesh(track(new THREE.BoxGeometry(7.2, 4.1, 0.44)), taxiBrickMat);
+  backWall.position.set(0, 2.05, -1.68);
+  backWall.castShadow = true;
+  backWall.receiveShadow = true;
+  taxiStandGroup.add(backWall);
+  // Wall coping cap
+  const wallCap = new THREE.Mesh(track(new THREE.BoxGeometry(7.35, 0.14, 0.56)), copingMat);
+  wallCap.position.set(0, 4.14, -1.68);
+  taxiStandGroup.add(wallCap);
+  // Thin back wall collider only (wide open front, left, right & taxi area)
+  colliders.push({
+    minX: txX + 1.44,
+    maxX: txX + 1.94,
+    minZ: txZ - 3.65,
+    maxZ: txZ + 3.65,
+    maxY: 4.2,
+    tag: 'taxi_wall',
   });
-  chairGroup.add(seat, backrest);
-  taxiGroup.add(chairGroup);
 
-  // Seated Uncle ("Taksici Amca") resting comfortably on the chair!
+  // 2) Burgundy woven carpet under Nuri Baba
+  const carpet = new THREE.Mesh(track(new THREE.BoxGeometry(3.4, 0.03, 2.15)), redCarpetMat);
+  carpet.position.set(0, 0.015, -0.35);
+  carpet.receiveShadow = true;
+  taxiStandGroup.add(carpet);
+
+  // 3) Four thin dark metal awning poles + slanted red-and-white striped awning
+  const poleGeoA = track(new THREE.CylinderGeometry(0.038, 0.042, 2.45, 8));
+  [
+    [-1.95, 0.92, 2.3],
+    [1.95, 0.92, 2.3],
+    [-1.95, -1.25, 2.65],
+    [1.95, -1.25, 2.65],
+  ].forEach(([px, pz, ph]) => {
+    const p = new THREE.Mesh(poleGeoA, poleDarkMat);
+    p.scale.y = ph / 2.45;
+    p.position.set(px, ph * 0.5, pz);
+    p.castShadow = true;
+    taxiStandGroup.add(p);
+  });
+
+  const awningCanopy = new THREE.Mesh(track(new THREE.BoxGeometry(4.2, 0.16, 2.45)), awningMat);
+  awningCanopy.position.set(0, 2.48, -0.15);
+  awningCanopy.rotation.x = 0.16;
+  awningCanopy.castShadow = true;
+  taxiStandGroup.add(awningCanopy);
+  const awningValance = new THREE.Mesh(track(new THREE.BoxGeometry(4.2, 0.28, 0.08)), awningMat);
+  awningValance.position.set(0, 2.26, 1.05);
+  taxiStandGroup.add(awningValance);
+
+  // 4) Iconic Yellow "NURİ BABA / TAKSİ" sign perched centered above awning
+  const nuriSignBoard = new THREE.Mesh(track(new THREE.BoxGeometry(2.15, 0.95, 0.12)), nuriSignMat);
+  nuriSignBoard.position.set(0, 3.06, 0.12);
+  nuriSignBoard.castShadow = true;
+  taxiStandGroup.add(nuriSignBoard);
+
+  // 5) Vintage wooden armchair centered on the carpet
+  const armChair = new THREE.Group();
+  armChair.position.set(0, 0.03, -0.68);
+  const acSeat = new THREE.Mesh(track(new THREE.BoxGeometry(0.76, 0.16, 0.68)), armchairFabricMat);
+  acSeat.position.set(0, 0.36, 0);
+  acSeat.castShadow = true;
+  const acBack = new THREE.Mesh(track(new THREE.BoxGeometry(0.76, 0.62, 0.16)), armchairFabricMat);
+  acBack.position.set(0, 0.72, -0.28);
+  acBack.castShadow = true;
+  const acArmL = new THREE.Mesh(track(new THREE.BoxGeometry(0.14, 0.22, 0.64)), txWoodMat);
+  acArmL.position.set(-0.4, 0.56, -0.02);
+  const acArmR = new THREE.Mesh(track(new THREE.BoxGeometry(0.14, 0.22, 0.64)), txWoodMat);
+  acArmR.position.set(0.4, 0.56, -0.02);
+  const acLegGeo = track(new THREE.BoxGeometry(0.08, 0.32, 0.08));
+  [
+    [-0.36, -0.28],
+    [0.36, -0.28],
+    [-0.36, 0.28],
+    [0.36, 0.28],
+  ].forEach(([lx, lz]) => {
+    const leg = new THREE.Mesh(acLegGeo, txWoodMat);
+    leg.position.set(lx, 0.16, lz);
+    armChair.add(leg);
+  });
+  armChair.add(acSeat, acBack, acArmL, acArmR);
+  taxiStandGroup.add(armChair);
+
+  // 6) Seated "Nuri Baba" (light blue shirt, brown vest, dark trousers, gray mustache, flat cap kasket!)
   const amcaRig = buildCharacterModel(
     {
       jacketStyle: 'vest',
-      jacketColor: '#374151',
-      pantsColor: '#1e293b',
+      jacketColor: '#7c4a21',
+      pantsColor: '#1f2937',
       shoeColor: '#111827',
       helmetType: 'none',
-      helmetColor: '#18181b',
+      helmetColor: '#3f3f46',
       sunglasses: false,
     },
     contactTex,
     true
   );
-  // Subtle classic Turkish mustache on Amca's head
+  // Light blue sleeves / shirt collar accent to match reference photo
+  const shirtAccent = new THREE.Mesh(
+    track(new THREE.BoxGeometry(0.24, 0.36, 0.22)),
+    track(new THREE.MeshStandardMaterial({ color: 0x93c5fd, roughness: 0.78 }))
+  );
+  shirtAccent.position.set(0, 0.1, 0.08);
+  amcaRig.torso.add(shirtAccent);
+
+  // Classic Turkish flat cap ("kasket") + gray mustache
+  const capMat = track(new THREE.MeshStandardMaterial({ color: 0x374151, roughness: 0.85 }));
+  const capCrown = new THREE.Mesh(track(new THREE.CylinderGeometry(0.16, 0.155, 0.09, 12)), capMat);
+  capCrown.position.set(0, 0.255, 0.01);
+  const capBrim = new THREE.Mesh(track(new THREE.BoxGeometry(0.22, 0.028, 0.13)), capMat);
+  capBrim.position.set(0, 0.225, 0.14);
+  capBrim.rotation.x = 0.12;
   const stache = new THREE.Mesh(
-    track(new THREE.BoxGeometry(0.11, 0.025, 0.025)),
-    track(new THREE.MeshStandardMaterial({ color: 0x3f3f46, roughness: 0.9 }))
+    track(new THREE.BoxGeometry(0.13, 0.032, 0.032)),
+    track(new THREE.MeshStandardMaterial({ color: 0x9ca3af, roughness: 0.9 }))
   );
   stache.position.set(0, 0.12, 0.135);
-  amcaRig.head.add(stache);
-  // Position root directly on top of chair seat (0.11 ground + 0.42 seat height = 0.53)
-  amcaRig.root.position.set(chairX, 0.53, chairZ);
-  amcaRig.root.rotation.y = Math.PI;
+  amcaRig.head.add(capCrown, capBrim, stache);
+  // Seat height = 0.03 carpet + 0.36 + 0.08 seat top = 0.47
+  amcaRig.root.position.set(0, 0.47, -0.68);
   amcaRig.animate(0.016, 'sit', 0, 0, 0);
-  taxiGroup.add(amcaRig.root);
+  taxiStandGroup.add(amcaRig.root);
   disposables.push(amcaRig);
 
-  // Tiny tea stool (tabure) + tulip tea glass right beside Amca
-  const stool = new THREE.Mesh(track(new THREE.BoxGeometry(0.32, 0.34, 0.32)), txWoodMat);
-  stool.position.set(chairX + 0.55, 0.28, chairZ + 0.05);
-  stool.castShadow = true;
+  // 7) Left side: round white pedestal table + black vintage radio with antenna + tea glass
+  const sideTable = new THREE.Group();
+  sideTable.position.set(-0.98, 0.03, -0.22);
+  const stBase = new THREE.Mesh(track(new THREE.CylinderGeometry(0.26, 0.28, 0.04, 12)), poleDarkMat);
+  stBase.position.y = 0.02;
+  const stStem = new THREE.Mesh(track(new THREE.CylinderGeometry(0.035, 0.04, 0.54, 8)), poleDarkMat);
+  stStem.position.y = 0.29;
+  const stTop = new THREE.Mesh(track(new THREE.CylinderGeometry(0.38, 0.38, 0.045, 16)), whiteTableMat);
+  stTop.position.y = 0.58;
+  stTop.castShadow = true;
+  // Black vintage radio + thin antenna on table
+  const radioBody = new THREE.Mesh(track(new THREE.BoxGeometry(0.28, 0.18, 0.14)), barrelDarkMat);
+  radioBody.position.set(-0.08, 0.69, -0.02);
+  radioBody.rotation.y = 0.35;
+  const radioDial = new THREE.Mesh(
+    track(new THREE.BoxGeometry(0.11, 0.06, 0.02)),
+    track(new THREE.MeshBasicMaterial({ color: 0xfde68a }))
+  );
+  radioDial.position.set(-0.04, 0.71, 0.055);
+  radioDial.rotation.y = 0.35;
+  const radioAnt = new THREE.Mesh(track(new THREE.CylinderGeometry(0.006, 0.008, 0.58, 6)), poleDarkMat);
+  radioAnt.position.set(-0.18, 1.0, -0.05);
+  radioAnt.rotation.z = 0.14;
+  // Classic red Turkish tulip tea glass
   const teaGlass = new THREE.Mesh(
     track(new THREE.CylinderGeometry(0.036, 0.026, 0.085, 8)),
     track(new THREE.MeshStandardMaterial({ color: 0xb91c1c, emissive: 0x7f1d1d, emissiveIntensity: 0.25, roughness: 0.2 }))
   );
-  teaGlass.position.set(chairX + 0.55, 0.49, chairZ + 0.05);
-  taxiGroup.add(stool, teaGlass);
+  teaGlass.position.set(0.18, 0.645, 0.1);
+  sideTable.add(stBase, stStem, stTop, radioBody, radioDial, radioAnt, teaGlass);
+  taxiStandGroup.add(sideTable);
 
-  // Parked Yellow Turkish Taxi sedan right beside the curb (hidden when player drives it)
+  // 8) Background crates & dark barrels matching reference photo
+  const blueBox = new THREE.Mesh(track(new THREE.BoxGeometry(0.68, 0.66, 0.56)), blueCrateMat);
+  blueBox.position.set(-1.38, 0.33, -1.02);
+  blueBox.castShadow = true;
+  const barrelLeft = new THREE.Mesh(track(new THREE.CylinderGeometry(0.28, 0.28, 0.96, 12)), barrelDarkMat);
+  barrelLeft.position.set(-1.18, 0.48, -1.32);
+  barrelLeft.castShadow = true;
+  const barrelRight = new THREE.Mesh(track(new THREE.CylinderGeometry(0.32, 0.32, 0.98, 12)), barrelDarkMat);
+  barrelRight.position.set(1.18, 0.49, -1.16);
+  barrelRight.castShadow = true;
+  taxiStandGroup.add(blueBox, barrelLeft, barrelRight);
+
+  // 9) Right side: small wooden stool (tabure)
+  const stoolGroup = new THREE.Group();
+  stoolGroup.position.set(1.06, 0.03, -0.26);
+  const sTop = new THREE.Mesh(track(new THREE.BoxGeometry(0.42, 0.05, 0.36)), txWoodMat);
+  sTop.position.y = 0.36;
+  const sLegGeo = track(new THREE.BoxGeometry(0.05, 0.36, 0.05));
+  [
+    [-0.16, -0.13],
+    [0.16, -0.13],
+    [-0.16, 0.13],
+    [0.16, 0.13],
+  ].forEach(([lx, lz]) => {
+    const leg = new THREE.Mesh(sLegGeo, txWoodMat);
+    leg.position.set(lx, 0.18, lz);
+    stoolGroup.add(leg);
+  });
+  stoolGroup.add(sTop);
+  taxiStandGroup.add(stoolGroup);
+
+  // Warm soft glow under awning at night
+  const awningGlow = new THREE.Mesh(
+    track(new THREE.SphereGeometry(0.08, 8, 6)),
+    track(new THREE.MeshBasicMaterial({ color: 0xfef3c7 }))
+  );
+  awningGlow.position.set(0, 2.34, -0.35);
+  taxiStandGroup.add(awningGlow);
+
+  group.add(taxiStandGroup);
+
+  // Parked Yellow Turkish Taxi sedan in completely open unobstructed space beside Main NS Avenue
   const parkedTaxiRig = buildTurkishTaxiModel(contactTex);
-  parkedTaxiRig.root.position.set(14.6, 0.06, 9.65);
-  parkedTaxiRig.root.rotation.y = Math.PI / 2;
+  parkedTaxiRig.root.position.set(8.8, 0.06, 24.5);
+  parkedTaxiRig.root.rotation.y = 0; // Facing South straight down the wide open avenue
   parkedTaxiRig.setLights(true, false);
-  taxiGroup.add(parkedTaxiRig.root);
+  group.add(parkedTaxiRig.root);
   disposables.push(parkedTaxiRig);
   const setParkedTaxiVisible = (visible: boolean) => {
     parkedTaxiRig.root.visible = visible;
   };
 
-  group.add(taxiGroup);
-
-  addHotspot('hotspot_taxi_stand', txX, txZ - 3.05, 2.7, 0xfacc15, {
+  addHotspot('hotspot_taxi_stand', 10.6, 31.5, 3.0, 0xfacc15, {
     id: 'hotspot_taxi_stand',
     type: 'taxi_stand',
-    title: 'Mahalle Taksi Durağı · Amca',
-    subtitle: 'Sarı taksiye bin ve mahallede yolcu taşı (+850..1.400 ₺)',
-    actionLabel: 'Taksicilik Başla',
+    title: 'Nuri Baba Taksi Durağı',
+    subtitle: 'Sarı taksiye bin ve mahallede yolcu taşı (+850..1.450 ₺)',
+    actionLabel: 'Taksiye Bin',
   });
 
   const roofFeedHotspots = new Map<string, WorldHotspot>();

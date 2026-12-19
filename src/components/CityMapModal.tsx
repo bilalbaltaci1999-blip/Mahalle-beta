@@ -92,28 +92,8 @@ function poiGlyph(cat: CityPoiCategory): string {
   }
 }
 
-// Deterministic park tree positions inside park blocks
-const MAP_TREES: Array<{ x: number; z: number; r: number }> = (() => {
-  const out: Array<{ x: number; z: number; r: number }> = [];
-  MAP_BLOCKS.forEach((b, bi) => {
-    if (b.kind !== 'park') return;
-    const cols = Math.max(2, Math.floor(b.w / 14));
-    const rows = Math.max(2, Math.floor(b.d / 14));
-    for (let cx = 0; cx < cols; cx++) {
-      for (let rz = 0; rz < rows; rz++) {
-        const seed = bi * 73 + cx * 19 + rz * 31;
-        const jx = (((seed * 17) % 10) - 5) * 0.6;
-        const jz = (((seed * 23) % 10) - 5) * 0.6;
-        const tx = b.x - b.w * 0.34 + (cols > 1 ? (cx / (cols - 1)) * b.w * 0.68 : 0) + jx;
-        const tz = b.z - b.d * 0.34 + (rows > 1 ? (rz / (rows - 1)) * b.d * 0.68 : 0) + jz;
-        // Keep clear of park center fountain/label
-        if (Math.hypot(tx - b.x, tz - b.z) < 7) continue;
-        out.push({ x: tx, z: tz, r: 2.2 + (seed % 3) * 0.7 });
-      }
-    }
-  });
-  return out;
-})();
+// Clean treeless map matching the obstacle-free neighborhood
+const MAP_TREES: Array<{ x: number; z: number; r: number }> = [];
 
 export const CityMapModal: React.FC<CityMapModalProps> = ({
   hud,
@@ -295,19 +275,17 @@ export const CityMapModal: React.FC<CityMapModalProps> = ({
       }
     }
 
-    // 5. Park Trees
-    for (const tr of MAP_TREES) {
-      const tx = toSX(tr.x);
-      const ty = toSY(tr.z);
-      const rad = Math.max(1.8, tr.r * cam.zoom);
-      ctx.fillStyle = 'rgba(20, 83, 45, 0.16)';
-      ctx.beginPath();
-      ctx.arc(tx + 1.2, ty + 1.4, rad, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#5a9c4b';
-      ctx.beginPath();
-      ctx.arc(tx, ty, rad, 0, Math.PI * 2);
-      ctx.fill();
+    // 5. Park Trees removed for clean open map
+    if (MAP_TREES.length > 0) {
+      for (const tr of MAP_TREES) {
+        const tx = toSX(tr.x);
+        const ty = toSY(tr.z);
+        const rad = Math.max(1.8, tr.r * cam.zoom);
+        ctx.fillStyle = '#5a9c4b';
+        ctx.beginPath();
+        ctx.arc(tx, ty, rad, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
 
     // 6. 2D Shaded Building Footprints

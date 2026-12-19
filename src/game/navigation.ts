@@ -200,7 +200,7 @@ export function buildCityPois(ownedHouseIds: string[]): CityPoi[] {
     { id: 'poi_bakkal', name: 'Yıldız Bakkal', subtitle: 'İş İlanı & Erzak', x: -24, z: -17.5, category: 'shop', color: '#22c55e' },
     { id: 'poi_kahve', name: 'Çınar Kıraathanesi', subtitle: 'Sohbet & Görev', x: 24, z: -19.5, category: 'shop', color: '#22c55e' },
     { id: 'poi_market', name: 'Mahalle Market', subtitle: 'Teslimat Noktası', x: 24, z: 11.5, category: 'shop', color: '#22c55e' },
-    { id: 'poi_taxi', name: 'Mahalle Taksi Durağı', subtitle: 'Amca · Taksicilik İşleri', x: 12.6, z: 11.75, category: 'taxi', color: '#facc15' },
+    { id: 'poi_taxi', name: 'Nuri Baba Taksi Durağı', subtitle: 'Sarı Taksi · Yolcu Taşıma', x: 10.6, z: 31.5, category: 'taxi', color: '#facc15' },
     { id: 'poi_tea', name: 'Sahil Çay Bahçesi', subtitle: 'Çay & Simit Molası', x: 58, z: 133, category: 'tea', color: '#f87171' },
     { id: 'poi_park', name: 'Çınarlı Mahalle Parkı', subtitle: 'Dinlenme Meydanı', x: 28, z: 32, category: 'park', color: '#10b981' },
   ];

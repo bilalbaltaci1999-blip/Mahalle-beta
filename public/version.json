@@ -1,8 +1,8 @@
 {
-  "version": "2.5.1",
+  "version": "2.5.2",
   "dateLabel": "Güncel Sürüm",
-  "title": "Mahalle Taksi Durağı, Evde Oturma/Uyuma & Mobil Yatay Ekran Düzeltmeleri",
-  "summary": "Yatay ekranda kesilen Günlük Ödüller ve Duraklatma menüleri düzeltildi, BMW S 1000 RR ön tasarımı ile Garaj başlığı iyileştirildi, ev içi koltuk ve yatak konumları yenilendi, tüm semtler Mahalle olarak güncellendi ve Amca’nın sandalyede oturduğu Taksi Durağı ile sürülebilir sarı taksi eklendi.",
+  "title": "Nuri Baba Taksi Durağı & Tamamen Engelsiz Ağaçsız Harita",
+  "summary": "Taksi durağı tuğla duvarlı, kırmızı-beyaz çizgili tenteli, sarı NURİ BABA TAKSİ tabelalı, kırmızı halılı, radyolu sehpalı ve kasketli Nuri Baba’lı yeni tasarıma kavuştu. Haritadaki ağaçlar dahil tüm engeller tamamen kaldırıldı.",
   "maintenance": {
     "enabled": false,
     "title": "Büyük Bakım & Güncelleme",
@@ -11,24 +11,14 @@
   },
   "highlights": [
     {
-      "category": "Mahalle Taksi Durağı & Sürülebilir Sarı Taksi",
+      "category": "Nuri Baba Taksi Durağı (Açık Meydan)",
       "tag": "yeni",
-      "text": "Ana caddede Taksi Durağı kuruldu; durağın önündeki sandalyede çay içen Amca oturuyor. Park halindeki sarı taksiye binip mahallede yolcu taşıma görevleri yapabilirsin."
+      "text": "Ana caddenin hemen kenarındaki tamamen açık alanda tuğla duvar, kırmızı-beyaz çizgili tente, sarı NURİ BABA TAKSİ tabelası, koltukta oturan kasketli ve bıyıklı Nuri Baba, kırmızı halı, radyolu sehpa, mavi kasa, variller ve tabureyle yenilendi. Sarı taksi engelsiz düz yolda hazır bekliyor."
     },
     {
-      "category": "Tüm Harita Bölgeleri Mahalle Oldu",
+      "category": "Ağaçlar Dahil Tüm Engeller Kaldırıldı",
       "tag": "iyilestirme",
-      "text": "Haritadaki tüm bölge ve keşif noktası isimleri (Çarşı, Sanayi, Eğitim, Zeytinlik, Sahil, Villalar ve daha fazlası) Mahalle olarak düzenlendi."
-    },
-    {
-      "category": "Ev İçi Koltukta Oturma & Yatakta Uyuma",
-      "tag": "duzeltme",
-      "text": "Koltukta otururken sehpa içine girme sorunu giderildi; doğal oturma pozu, güvenli kalkma noktası ve başı yastığa gelen yatay uyuma pozu eklendi."
-    },
-    {
-      "category": "Yatay Ekran Menüleri & Garaj Motor Görünümü",
-      "tag": "duzeltme",
-      "text": "Günlük Ödüller ve Duraklatma menüleri yatay telefon ekranına taşmadan sığacak şekilde yenilendi. BMW S 1000 RR ön çamurluk, far, grenaj boşluğu ve cam hatları inceltilip düzeltildi."
+      "text": "Tüm ağaçlar, palmiyeler, selviler, çalılar, çiçeklikler, fıskiye, kamelya, banklar, otobüs durakları, sokak direkleri, hız radarı direkleri, konteynerler, çöp kutuları, variller, kasalar, saman balyaları ve kayalar haritadan ve şehir haritasından tamamen kaldırıldı."
     }
   ]
 }

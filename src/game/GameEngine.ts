@@ -1399,7 +1399,7 @@ export class GameEngine {
         if (hs.prompt.type === 'taxi_stand' && this.inTaxi) {
           return {
             ...hs.prompt,
-            title: 'Mahalle Taksi Durağı · Amca',
+            title: 'Nuri Baba Taksi Durağı',
             subtitle: this.missions.activeMission
               ? 'Taksiyi durağa bırakıp motoruna dönebilirsin'
               : 'Sarı taksiyle sıradaki yolcuyu al (+850..1.450 ₺)',
@@ -1629,13 +1629,13 @@ export class GameEngine {
         if (!this.playerState.onBike) {
           this.mountBike();
         }
-        this.bikeState.x = 14.6;
-        this.bikeState.z = 9.65;
-        this.bikeState.y = groundHeightAt(14.6, 9.65);
+        this.bikeState.x = 8.8;
+        this.bikeState.z = 24.5;
+        this.bikeState.y = groundHeightAt(8.8, 24.5);
         this.bikeState.vx = 0;
         this.bikeState.vy = 0;
         this.bikeState.vz = 0;
-        this.bikeState.rotY = Math.PI / 2;
+        this.bikeState.rotY = 0;
         this.bikeState.speed = 0;
         this.bikeState.wheelieAngle = 0;
         this.bikeState.wheelieVel = 0;

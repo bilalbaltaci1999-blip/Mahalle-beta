@@ -72,7 +72,7 @@ const RADAR_POIS: RadarPoi[] = [
   { id: 'poi_bakkal', x: -24, z: -17.5, color: '#22c55e', label: 'B' },
   { id: 'poi_kahve', x: 24, z: -19.5, color: '#22c55e', label: 'K' },
   { id: 'poi_tea', x: 58, z: 133, color: '#f87171', label: 'Ç' },
-  { id: 'poi_taxi', x: 12.6, z: 11.75, color: '#facc15', label: 'TX' },
+  { id: 'poi_taxi', x: 10.6, z: 31.5, color: '#facc15', label: 'TX' },
   ...HOUSES.map((h) => ({
     id: `poi_${h.id}`,
     houseId: h.id,
