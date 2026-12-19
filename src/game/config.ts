@@ -1,5 +1,6 @@
 import {
   AchievementSpec,
+  BarberHairstyleSpec,
   BikeMods,
   BirdSpeciesSpec,
   ClothingConfig,
@@ -10,6 +11,8 @@ import {
   GarageTheme,
   HouseDecor,
   HouseSpec,
+  InteractiveNpcSpec,
+  MarketItemSpec,
   MissionObjective,
   MotorcycleSpec,
   SpeedTrapZone,
@@ -185,6 +188,26 @@ export const MOTORCYCLES: MotorcycleSpec[] = [
   },
 ];
 
+export const DEFAULT_PLATE_TEXT = '34 MK 01';
+export const PLATE_PRICE = 250;
+export const PLATE_PRESETS = ['34 MK 01', '06 KRL 06', '35 EGE 35', '34 IST 34', 'MAHALLE'];
+
+export function normalizePlateText(raw?: string): string {
+  const upper = (raw ?? '')
+    .toLocaleUpperCase('tr-TR')
+    .replace(/İ/g, 'I')
+    .replace(/Ğ/g, 'G')
+    .replace(/Ü/g, 'U')
+    .replace(/Ş/g, 'S')
+    .replace(/Ö/g, 'O')
+    .replace(/Ç/g, 'C')
+    .replace(/[^A-Z0-9 ]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 10);
+  return upper || DEFAULT_PLATE_TEXT;
+}
+
 export const DEFAULT_BIKE_MODS = (color: string): BikeMods => ({
   paintColor: color,
   seatColor: '#1f2937',
@@ -198,6 +221,7 @@ export const DEFAULT_BIKE_MODS = (color: string): BikeMods => ({
   brakeLevel: 0,
   suspensionLevel: 0,
   tireLevel: 0,
+  plateText: DEFAULT_PLATE_TEXT,
 });
 
 export const EXHAUST_OPTIONS: Array<{
@@ -951,3 +975,241 @@ export const ACHIEVEMENTS: AchievementSpec[] = [
 export const WORLD_HALF_SIZE = 205;
 export const ROAD_WIDTH = 12;
 export const SIDEWALK_WIDTH = 3.2;
+
+export const MARKET_ITEMS: MarketItemSpec[] = [
+  {
+    id: 'water',
+    name: 'Doğal Kaynak Suyu',
+    subtitle: 'Serinletir · +20 Enerji',
+    price: 15,
+    energyRestore: 20,
+    icon: 'water',
+    consumable: true,
+  },
+  {
+    id: 'simit',
+    name: 'Susamlı Mahalle Simidi',
+    subtitle: 'Taze fırından · +25 Enerji',
+    price: 20,
+    energyRestore: 25,
+    icon: 'simit',
+    consumable: true,
+  },
+  {
+    id: 'ayran',
+    name: 'Soğuk Ayran',
+    subtitle: 'Köpüklü & ferahlatıcı · +22 Enerji',
+    price: 20,
+    energyRestore: 22,
+    icon: 'ayran',
+    consumable: true,
+  },
+  {
+    id: 'toast',
+    name: 'Kaşarlı Tost',
+    subtitle: 'Sıcak ve doyurucu · +45 Enerji',
+    price: 45,
+    energyRestore: 45,
+    icon: 'toast',
+    consumable: true,
+  },
+  {
+    id: 'chocolate',
+    name: 'Fındıklı Çikolata',
+    subtitle: 'Hızlı tatlı enerji · +30 Enerji',
+    price: 30,
+    energyRestore: 30,
+    icon: 'chocolate',
+    consumable: true,
+  },
+  {
+    id: 'energy_drink',
+    name: 'Enerji İçeceği',
+    subtitle: 'Uzun sürüşler için · +65 Enerji',
+    price: 65,
+    energyRestore: 65,
+    icon: 'energy',
+    consumable: true,
+  },
+  {
+    id: 'medkit',
+    name: 'İlk Yardım Kiti',
+    subtitle: 'Tam toparlanma · +100 Enerji',
+    price: 120,
+    energyRestore: 100,
+    icon: 'medkit',
+    consumable: true,
+  },
+];
+
+export const BARBER_HAIRSTYLES: BarberHairstyleSpec[] = [
+  { id: 'fade', name: 'Klasik Fade', subtitle: 'Yanlar kısa, üstler hacimli mahalle tarzı', price: 0 },
+  { id: 'buzz', name: 'Kısa Asker', subtitle: 'Sade, temiz ve ferah kısa kesim', price: 80 },
+  { id: 'wavy', name: 'Dalgalı Şık', subtitle: 'Üstler uzun ve modern dalgalı stil', price: 140 },
+  { id: 'cap', name: 'Sokak Şapkalı', subtitle: 'Sportif şapka ve klasik mahalle duruşu', price: 180 },
+  { id: 'ponytail', name: 'Uzun Topuz', subtitle: 'Arkadan bağlı iddialı uzun kesim', price: 240 },
+];
+
+export const BARBER_HAIR_COLORS: Array<{ label: string; hex: string }> = [
+  { label: 'Kuzgun Siyah', hex: '#181412' },
+  { label: 'Koyu Kahve', hex: '#3b2416' },
+  { label: 'Kestane', hex: '#6c3b20' },
+  { label: 'Kumral', hex: '#9b7346' },
+  { label: 'Sarışın', hex: '#c8a86b' },
+  { label: 'Gümüş Gri', hex: '#94a3b8' },
+  { label: 'Bordo', hex: '#6e1f2d' },
+];
+
+export const INTERACTIVE_NPCS: InteractiveNpcSpec[] = [
+  {
+    id: 'npc_halil',
+    name: 'Halil Abi',
+    role: 'Market Esnafı',
+    x: 20.6,
+    z: 11.4,
+    rotY: Math.PI,
+    jacketStyle: 'vest',
+    jacketColor: '#166534',
+    pantsColor: '#1f2937',
+    shoeColor: '#3f3f46',
+    hairStyle: 'buzz',
+    hairColor: '#3b2416',
+    skinColor: '#dfb08f',
+    faceVariant: 1,
+    greeting: 'Hoş geldin genç! Bugün mahallede hareket var.',
+    dialogLines: [
+      'Su, simit, ayran hepsi taze. Uzun yola çıkmadan çantana bir şeyler at.',
+      'Sağ tarafta yeni ATM açıldı, nakitini üstünde fazla taşıma derim.',
+    ],
+    quest: {
+      id: 'q_market_water',
+      title: 'Taze Su Molası',
+      description: 'Mahalle Market’ten en az 1 Doğal Kaynak Suyu satın al ve Halil Abi’ye uğra.',
+      flagKey: 'bought_water',
+      hint: 'Marketin önündeki yeşil etkileşim noktasına gidip su al.',
+      rewardMoney: 180,
+      rewardXp: 60,
+    },
+  },
+  {
+    id: 'npc_kenan',
+    name: 'Berber Kenan',
+    role: 'Makas Berber',
+    x: 28.4,
+    z: -12.6,
+    rotY: -Math.PI * 0.6,
+    jacketStyle: 'tshirt',
+    jacketColor: '#e2e8f0',
+    pantsColor: '#0f172a',
+    shoeColor: '#1e293b',
+    hairStyle: 'wavy',
+    hairColor: '#181412',
+    skinColor: '#e5b89a',
+    faceVariant: 0,
+    greeting: 'Selamünaleyküm delikanlı! Bir tıraş yakışır mı?',
+    dialogLines: [
+      'Kasktan saçlar bozulmuş olabilir, içeri gel yeni tarzına birlikte bakalım.',
+      'Seçtiğin model ve renk hemen üzerine uygulanır, kayıtlı kalır.',
+    ],
+    quest: {
+      id: 'q_barber_cut',
+      title: 'Yeni Mahalle Tarzı',
+      description: 'Makas Berber’de saç modelini veya rengini değiştir.',
+      flagKey: 'visited_barber',
+      hint: 'Makas Berber kapısına yaklaşıp “Berbere Gir” seç.',
+      rewardMoney: 220,
+      rewardXp: 70,
+    },
+  },
+  {
+    id: 'npc_necmi',
+    name: 'Muhtar Necmi',
+    role: 'Mahalle Muhtarı',
+    x: 19.6,
+    z: -18.8,
+    rotY: Math.PI * 0.15,
+    jacketStyle: 'leather',
+    jacketColor: '#451a03',
+    pantsColor: '#334155',
+    shoeColor: '#0f172a',
+    hairStyle: 'fade',
+    hairColor: '#94a3b8',
+    skinColor: '#d9a484',
+    faceVariant: 2,
+    greeting: 'Merhaba evladım, mahallenin huzuru senden de sorulur.',
+    dialogLines: [
+      'Akşam olunca sokak lambaları kendiliğinden yanıyor, gece sürüşleri çok keyifli.',
+      'Kazandığın parayı ATM’ye yatırıp güvende tutmayı ihmal etme.',
+    ],
+    quest: {
+      id: 'q_atm_deposit',
+      title: 'Güvenli Hesap',
+      description: 'Mahalle ATM’sinden banka hesabına para yatır.',
+      flagKey: 'atm_deposited',
+      hint: 'Marketin sol tarafındaki ATM noktasına git ve para yatır.',
+      rewardMoney: 250,
+      rewardXp: 85,
+    },
+  },
+  {
+    id: 'npc_elif',
+    name: 'Elif Teyze',
+    role: 'Park Komşusu',
+    x: 33.4,
+    z: 27.6,
+    rotY: -Math.PI * 0.75,
+    jacketStyle: 'hoodie',
+    jacketColor: '#7e22ce',
+    pantsColor: '#1e293b',
+    shoeColor: '#475569',
+    hairStyle: 'ponytail',
+    hairColor: '#6c3b20',
+    skinColor: '#e8c1a5',
+    faceVariant: 3,
+    greeting: 'Oh, ne güzel hava değil mi yavrum?',
+    dialogLines: [
+      'Yorulduysan şu parktaki bankta biraz otur, nefesin yerine gelsin.',
+      'Elindeki boş paketleri yere değil, çöp kutusuna atmayı unutma lütfen.',
+    ],
+    quest: {
+      id: 'q_park_rest',
+      title: 'Temiz ve Dinç Mahalle',
+      description: 'Bir park bankına oturup dinlen ya da çöp kutusuyla etkileşime geç.',
+      flagKey: 'rested_or_cleaned',
+      hint: 'Parktaki bankta “Otur” veya çöp kutusunda “Etkileşim” kullan.',
+      rewardMoney: 160,
+      rewardXp: 55,
+    },
+  },
+  {
+    id: 'npc_riza',
+    name: 'Kapıcı Rıza',
+    role: 'Çınar Apartmanı',
+    x: 38.6,
+    z: 20.6,
+    rotY: -Math.PI * 0.5,
+    jacketStyle: 'hoodie',
+    jacketColor: '#0f766e',
+    pantsColor: '#1e293b',
+    shoeColor: '#18181b',
+    hairStyle: 'cap',
+    hairColor: '#181412',
+    capColor: '#1e3a8a',
+    skinColor: '#d7a280',
+    faceVariant: 1,
+    greeting: 'Kolay gelsin komşu! Çınar Apartmanı girişindeyim.',
+    dialogLines: [
+      'Kapının koluna yaklaşırsan açıp kapatabilirsin, zile de basabilirsin.',
+      'İstersen apartman içine girip lobiye bir göz at.',
+    ],
+    quest: {
+      id: 'q_apt_visit',
+      title: 'Komşuya Selam',
+      description: 'Bir apartman ziline bas veya Çınar Apartmanı’na gir.',
+      flagKey: 'visited_apartment',
+      hint: 'Çınar Apartmanı kapısındaki zili çal ya da “İçeri Gir” seç.',
+      rewardMoney: 170,
+      rewardXp: 60,
+    },
+  },
+];

@@ -6,6 +6,13 @@ import { GarageModal } from './components/GarageModal';
 import { MaintenanceScreen } from './components/MaintenanceScreen';
 import { MobileControls } from './components/MobileControls';
 import {
+  AtmModal,
+  BarberModal,
+  MarketModal,
+  NpcDialogModal,
+  TrashModal,
+} from './components/NeighborhoodModals';
+import {
   ChangelogModal,
   OfflineIndicator,
   useChangelogModal,
@@ -45,8 +52,10 @@ import {
   GameScreen,
   GameSettings,
   GarageTheme,
+  HairStyleId,
   HouseDecor,
   HudSnapshot,
+  MarketItemSpec,
   SaveData,
 } from './game/types';
 
@@ -62,6 +71,8 @@ const INITIAL_HUD: HudSnapshot = {
   turnSignal: 'off',
   wheelieAngleDeg: 0,
   isDrifting: false,
+  isBurnout: false,
+  isRevving: false,
   wantedStars: 0,
   wantedCooldownPct: 0,
   money: 1500,
@@ -160,7 +171,7 @@ export default function App() {
         const msg = err instanceof Error ? err.message : '3D grafik motoru başlatılamadı.';
         setEngineError(msg);
         setEngineReady(true);
-        console.error('[MAHALLE KRALİ] Grafik motoru başlatma hatası:', err);
+        console.error('[MAHALLE KRALI] Grafik motoru başlatma hatası:', err);
       }
     });
 
@@ -268,22 +279,26 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, [screen, showSplash, changelogOpen, isMaintenanceActive, dailyRewardsOpen]);
 
-  // Toggle City Map with M key during gameplay (and Escape to close)
+  // Toggle City Map with M key during gameplay (and Escape to close modals)
   useEffect(() => {
     if (showSplash || changelogOpen || isMaintenanceActive) return;
-    if (screen !== 'playing' && screen !== 'map') return;
+    const closableScreens: GameScreen[] = ['map', 'market', 'atm', 'barber', 'npc_dialog', 'trash'];
+    if (screen !== 'playing' && !closableScreens.includes(screen)) return;
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
         return;
       }
-      if (e.code === 'KeyM') {
+      if (e.code === 'KeyM' && (screen === 'playing' || screen === 'map')) {
         e.preventDefault();
         engineRef.current?.audio.playUiClick();
         setScreen((prev) => (prev === 'map' ? 'playing' : 'map'));
-      } else if (e.code === 'Escape' && screen === 'map') {
+      } else if (e.code === 'Escape' && closableScreens.includes(screen)) {
         e.preventDefault();
         engineRef.current?.audio.playUiClick();
+        if (screen === 'barber') {
+          engineRef.current?.endBarberPreview();
+        }
         setScreen('playing');
       }
     };
@@ -314,13 +329,37 @@ export default function App() {
     engineRef.current?.setSaveData(next);
   };
 
+  const tryEnterAndroidFullscreen = () => {
+    try {
+      if (!/android/i.test(navigator.userAgent)) return;
+      const root = document.documentElement;
+      if (!document.fullscreenElement && typeof root.requestFullscreen === 'function') {
+        void root
+          .requestFullscreen({ navigationUI: 'hide' } as FullscreenOptions)
+          .then(() => {
+            const orientation = window.screen.orientation as ScreenOrientation & {
+              lock?: (mode: string) => Promise<void>;
+            };
+            if (orientation && typeof orientation.lock === 'function') {
+              void orientation.lock('landscape').catch(() => {});
+            }
+          })
+          .catch(() => {});
+      }
+    } catch {
+      // Gracefully ignore in embedded frames or restricted browsers
+    }
+  };
+
   const handleStartGame = () => {
+    tryEnterAndroidFullscreen();
     engineRef.current?.audio.unlock();
     engineRef.current?.audio.playStarter();
     setScreen('playing');
   };
 
   const handleNewGame = () => {
+    tryEnterAndroidFullscreen();
     engineRef.current?.audio.unlock();
     const fresh = resetSaveData();
     saveDataRef.current = fresh;
@@ -674,6 +713,180 @@ export default function App() {
     engineRef.current?.notify('Kayıt sıfırlandı.', 'info');
   };
 
+  // --- NEIGHBORHOOD INTERACTION HANDLERS ---
+  const handleMarketBuy = (item: MarketItemSpec): { ok: boolean; msg: string } => {
+    const latest = getLatestSave();
+    const price = latest.founderMode ? 0 : item.price;
+    if (latest.money < price) {
+      engineRef.current?.audio.playAtmBeep(false);
+      return {
+        ok: false,
+        msg: `Yetersiz nakit! ${item.name} için ${price} ₺ gerekli (Üstünde: ${latest.money} ₺).`,
+      };
+    }
+    const prevQty = latest.inventory?.[item.id] ?? 0;
+    if (prevQty >= 99) {
+      return { ok: false, msg: `${item.name} için çanta kapasitesi doldu (maks. 99).` };
+    }
+    commitSave((s) => ({
+      ...s,
+      money: s.money - price,
+      inventory: {
+        ...(s.inventory ?? {}),
+        [item.id]: Math.min(99, (s.inventory?.[item.id] ?? 0) + 1),
+      },
+      npcQuestFlags:
+        item.id === 'water'
+          ? { ...(s.npcQuestFlags ?? {}), bought_water: true }
+          : s.npcQuestFlags,
+    }));
+    engineRef.current?.audio.playCashRegister();
+    return {
+      ok: true,
+      msg: `${item.name} satın alındı! Çantanda şimdi ${prevQty + 1} adet var.`,
+    };
+  };
+
+  const handleUseInventoryItem = (item: MarketItemSpec): { ok: boolean; msg: string } => {
+    const latest = getLatestSave();
+    const qty = latest.inventory?.[item.id] ?? 0;
+    if (qty <= 0) {
+      return { ok: false, msg: `Çantanda ${item.name} kalmadı.` };
+    }
+    commitSave((s) => {
+      const nextInv = { ...(s.inventory ?? {}) };
+      const cur = nextInv[item.id] ?? 0;
+      if (cur <= 1) delete nextInv[item.id];
+      else nextInv[item.id] = cur - 1;
+      return { ...s, inventory: nextInv };
+    });
+    engineRef.current?.restoreEnergy(item.energyRestore);
+    engineRef.current?.audio.playUiClick();
+    return { ok: true, msg: `${item.name} tüketildi (+${item.energyRestore} Enerji).` };
+  };
+
+  const handleAtmDeposit = (amount: number): { ok: boolean; msg: string } => {
+    if (!Number.isFinite(amount) || !Number.isInteger(amount) || amount <= 0) {
+      engineRef.current?.audio.playAtmBeep(false);
+      return { ok: false, msg: 'Geçersiz tutar. Sıfırdan büyük tam sayı gir.' };
+    }
+    const latest = getLatestSave();
+    if (amount > latest.money) {
+      engineRef.current?.audio.playAtmBeep(false);
+      return {
+        ok: false,
+        msg: `Yetersiz nakit! Üstünde en fazla ${latest.money.toLocaleString('tr-TR')} ₺ var.`,
+      };
+    }
+    commitSave((s) => ({
+      ...s,
+      money: Math.max(0, s.money - amount),
+      bankBalance: Math.max(0, (s.bankBalance ?? 0) + amount),
+      npcQuestFlags: { ...(s.npcQuestFlags ?? {}), atm_deposited: true },
+    }));
+    engineRef.current?.audio.playAtmBeep(true);
+    return { ok: true, msg: `${amount.toLocaleString('tr-TR')} ₺ banka hesabına yatırıldı.` };
+  };
+
+  const handleAtmWithdraw = (amount: number): { ok: boolean; msg: string } => {
+    if (!Number.isFinite(amount) || !Number.isInteger(amount) || amount <= 0) {
+      engineRef.current?.audio.playAtmBeep(false);
+      return { ok: false, msg: 'Geçersiz tutar. Sıfırdan büyük tam sayı gir.' };
+    }
+    const latest = getLatestSave();
+    const bank = latest.bankBalance ?? 0;
+    if (amount > bank) {
+      engineRef.current?.audio.playAtmBeep(false);
+      return {
+        ok: false,
+        msg: `Yetersiz banka bakiyesi! Hesabında ${bank.toLocaleString('tr-TR')} ₺ var.`,
+      };
+    }
+    commitSave((s) => ({
+      ...s,
+      money: Math.max(0, s.money + amount),
+      bankBalance: Math.max(0, (s.bankBalance ?? 0) - amount),
+    }));
+    engineRef.current?.audio.playAtmBeep(true);
+    return { ok: true, msg: `${amount.toLocaleString('tr-TR')} ₺ nakit olarak çekildi.` };
+  };
+
+  const handleApplyBarberHair = (
+    style: HairStyleId,
+    color: string,
+    cost: number
+  ): { ok: boolean; msg: string } => {
+    const latest = getLatestSave();
+    const owned = (latest.ownedHairStyles ?? ['fade']).includes(style);
+    const charge = latest.founderMode || owned ? 0 : cost;
+    if (latest.money < charge) {
+      engineRef.current?.audio.playAtmBeep(false);
+      return { ok: false, msg: `Yetersiz nakit! Bu saç modeli için ${charge} ₺ gerekli.` };
+    }
+    commitSave((s) => {
+      const ownedList = Array.from(new Set([...(s.ownedHairStyles ?? ['fade']), style]));
+      return {
+        ...s,
+        money: s.money - charge,
+        ownedHairStyles: ownedList,
+        clothing: {
+          ...s.clothing,
+          hairStyle: style,
+          hairColor: color,
+        },
+        npcQuestFlags: { ...(s.npcQuestFlags ?? {}), visited_barber: true },
+      };
+    });
+    engineRef.current?.audio.playCashRegister();
+    engineRef.current?.notify('Yeni saç tarzın uygulandı ve kaydedildi!', 'success');
+    return {
+      ok: true,
+      msg: charge > 0 ? `Uygulandı (-${charge} ₺) ve kaydedildi.` : 'Uygulandı ve kaydedildi.',
+    };
+  };
+
+  const handleAcceptNpcQuest = (questId: string) => {
+    commitSave((s) => ({
+      ...s,
+      acceptedNpcQuestIds: Array.from(new Set([...(s.acceptedNpcQuestIds ?? []), questId])),
+    }));
+    engineRef.current?.audio.playUiClick();
+    engineRef.current?.notify('Görev kabul edildi! Görev açıklamasını takip et.', 'info');
+  };
+
+  const handleCompleteNpcQuest = (questId: string, rewardMoney: number, rewardXp: number) => {
+    const latest = getLatestSave();
+    if ((latest.completedNpcQuestIds ?? []).includes(questId)) return;
+    commitSave((s) => {
+      const xpRes = applyXpGain(
+        {
+          ...s,
+          money: s.money + rewardMoney,
+          completedNpcQuestIds: Array.from(new Set([...(s.completedNpcQuestIds ?? []), questId])),
+        },
+        rewardXp
+      );
+      return xpRes.next;
+    });
+    engineRef.current?.audio.playCashRegister();
+    engineRef.current?.notify(`Görev tamamlandı! +${rewardMoney} ₺ · +${rewardXp} XP`, 'success');
+  };
+
+  const handleDiscardInventoryItem = (item: MarketItemSpec) => {
+    commitSave((s) => {
+      const nextInv = { ...(s.inventory ?? {}) };
+      const cur = nextInv[item.id] ?? 0;
+      if (cur <= 1) delete nextInv[item.id];
+      else nextInv[item.id] = cur - 1;
+      return { ...s, inventory: nextInv };
+    });
+    engineRef.current?.triggerTrashToss();
+  };
+
+  const handleTossStreetLitter = () => {
+    engineRef.current?.triggerTrashToss();
+  };
+
   const toggleMute = () => {
     engineRef.current?.audio.unlock();
     const nextMuted = !getLatestSave().settings.muted;
@@ -860,10 +1073,31 @@ export default function App() {
                 </button>
                 <button
                   type="button"
+                  onClick={() => openModalFrom('playing', 'clothes')}
+                  className="min-h-[38px] rounded-xl border border-white/10 bg-slate-900 px-2 font-semibold text-slate-100 text-xs hover:bg-slate-800"
+                >
+                  Kıyafet &amp; Moda
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openModalFrom('playing', 'houses')}
+                  className="min-h-[38px] rounded-xl border border-white/10 bg-slate-900 px-2 font-semibold text-slate-100 text-xs hover:bg-slate-800"
+                >
+                  Evler &amp; Emlak
+                </button>
+                <button
+                  type="button"
                   onClick={() => openModalFrom('playing', 'missions')}
                   className="min-h-[38px] rounded-xl border border-white/10 bg-slate-900 px-2 font-semibold text-slate-100 text-xs hover:bg-slate-800"
                 >
                   Görevler & Taksi
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openModalFrom('playing', 'market')}
+                  className="min-h-[38px] rounded-xl border border-emerald-500/30 bg-emerald-500/15 px-2 font-semibold text-emerald-200 text-xs hover:bg-emerald-500/25"
+                >
+                  Market &amp; Çanta
                 </button>
                 <button
                   type="button"
@@ -974,6 +1208,62 @@ export default function App() {
           onBuildCoop={handleBuildCoop}
           onBuyBird={handleBuyBird}
           onGoToRoof={handleGoToHouseRoof}
+        />
+      )}
+
+      {/* MARKET & INVENTORY MODAL */}
+      {screen === 'market' && (
+        <MarketModal
+          saveData={saveData}
+          energy={hud.energy}
+          onBuy={handleMarketBuy}
+          onUseItem={handleUseInventoryItem}
+          onClose={() => setScreen('playing')}
+        />
+      )}
+
+      {/* ATM BANKING MODAL */}
+      {screen === 'atm' && (
+        <AtmModal
+          saveData={saveData}
+          onDeposit={handleAtmDeposit}
+          onWithdraw={handleAtmWithdraw}
+          onClose={() => setScreen('playing')}
+        />
+      )}
+
+      {/* BARBER LIVE 3D PREVIEW MODAL */}
+      {screen === 'barber' && (
+        <BarberModal
+          saveData={saveData}
+          onPreviewHair={(style, color) => engineRef.current?.previewBarberHair(style, color)}
+          onOrbit={(dx) => engineRef.current?.orbitBarberCamera(dx)}
+          onApplyHair={handleApplyBarberHair}
+          onClose={() => {
+            engineRef.current?.endBarberPreview();
+            setScreen('playing');
+          }}
+        />
+      )}
+
+      {/* NPC DIALOGUE & QUEST MODAL */}
+      {screen === 'npc_dialog' && (
+        <NpcDialogModal
+          npcId={engineRef.current?.getActiveNpcId() ?? 'npc_halil'}
+          saveData={saveData}
+          onAcceptQuest={handleAcceptNpcQuest}
+          onCompleteQuest={handleCompleteNpcQuest}
+          onClose={() => setScreen('playing')}
+        />
+      )}
+
+      {/* TRASH BIN MODAL (WITH CONFIRMATION) */}
+      {screen === 'trash' && (
+        <TrashModal
+          saveData={saveData}
+          onDiscardItem={handleDiscardInventoryItem}
+          onTossStreetLitter={handleTossStreetLitter}
+          onClose={() => setScreen('playing')}
         />
       )}
 

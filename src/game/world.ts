@@ -1,7 +1,15 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { DISCOVERY_ZONES, HOUSES, MAX_BIRDS_PER_COOP, PET_BIRDS, ROAD_WIDTH, SPEED_TRAPS } from './config';
-import { buildCharacterModel, buildLoftedBody, buildTurkishTaxiModel } from './models';
+import {
+  DISCOVERY_ZONES,
+  HOUSES,
+  INTERACTIVE_NPCS,
+  MAX_BIRDS_PER_COOP,
+  PET_BIRDS,
+  ROAD_WIDTH,
+  SPEED_TRAPS,
+} from './config';
+import { buildCharacterModel, buildLoftedBody, buildTurkishTaxiModel, CharacterRig } from './models';
 import { WalkableRoofZone } from './physics';
 import {
   createAsphaltBumpTexture,
@@ -50,6 +58,60 @@ export interface WalkableHouseZone {
   centerZ: number;
 }
 
+export interface InteractiveDoor {
+  id: string;
+  label: string;
+  pivotL: THREE.Group;
+  pivotR?: THREE.Group;
+  openRotL: number;
+  openRotR?: number;
+  isOpen: boolean;
+  progress: number; // 0 = closed, 1 = open
+  collider: AABB;
+  x: number;
+  z: number;
+}
+
+export interface InteractiveDoorbell {
+  id: string;
+  ledMat: THREE.MeshStandardMaterial;
+  pulseTimer: number;
+  ownerLabel: string;
+}
+
+export interface InteractiveBench {
+  id: string;
+  name: string;
+  seatX: number;
+  seatY: number;
+  seatZ: number;
+  seatRotY: number;
+  standX: number;
+  standZ: number;
+}
+
+export interface EnterableApartment {
+  id: string;
+  name: string;
+  enterX: number;
+  enterY: number;
+  enterZ: number;
+  enterRotY: number;
+  exitX: number;
+  exitY: number;
+  exitZ: number;
+  exitRotY: number;
+}
+
+export interface InteractiveNpcInstance {
+  id: string;
+  name: string;
+  x: number;
+  z: number;
+  baseRotY: number;
+  rig: CharacterRig;
+}
+
 export interface NeighborhoodWorld {
   group: THREE.Group;
   colliders: AABB[];
@@ -58,6 +120,11 @@ export interface NeighborhoodWorld {
   hotspots: WorldHotspot[];
   lampLights: THREE.PointLight[];
   lampEmissives: THREE.MeshStandardMaterial[];
+  doors: InteractiveDoor[];
+  doorbells: InteractiveDoorbell[];
+  benches: InteractiveBench[];
+  apartments: EnterableApartment[];
+  interactiveNpcs: InteractiveNpcInstance[];
   roadMaterial: THREE.MeshStandardMaterial;
   roadMaterialNS: THREE.MeshStandardMaterial;
   trafficLoops: Array<Array<{ x: number; z: number }>>;
@@ -71,6 +138,9 @@ export interface NeighborhoodWorld {
     dt: number,
     playerY?: number
   ) => void;
+  updateInteractiveWorld: (dt: number, playerX: number, playerZ: number) => void;
+  toggleDoor: (doorId: string) => InteractiveDoor | null;
+  pulseDoorbell: (bellId: string) => InteractiveDoorbell | null;
   syncDiscoveries: (discoveredIds: string[]) => void;
   applyHouseDecor: (houseId: string, decor: HouseDecor) => void;
   setHouseCoopVisuals: (houseId: string, coop: HouseCoopState | undefined, owned: boolean) => void;
@@ -1400,6 +1470,12 @@ export function buildNeighborhoodWorld(
   const roofShrubGeo = track(new THREE.DodecahedronGeometry(0.26, 0));
   const roofFlowerGeo = track(new THREE.SphereGeometry(0.075, 6, 5));
 
+  const doors: InteractiveDoor[] = [];
+  const doorbells: InteractiveDoorbell[] = [];
+  const benches: InteractiveBench[] = [];
+  const apartments: EnterableApartment[] = [];
+  const interactiveNpcs: InteractiveNpcInstance[] = [];
+
   const houseVisuals: Record<
     string,
     {
@@ -1528,14 +1604,69 @@ export function buildNeighborhoodWorld(
     const jambTop = new THREE.Mesh(track(new THREE.BoxGeometry(2.86, 0.14, 0.54)), interiorTrimMat);
     jambTop.position.set(0, 2.96, frontSign * 4.775);
 
+    // Interactive double-leaf wooden entry door swung inward smoothly with dynamic collider
     const doorPivot = new THREE.Group();
     doorPivot.position.set(-1.28, 1.45, frontSign * 4.58);
-    doorPivot.rotation.y = faceSouth ? -1.32 : 1.32;
+    doorPivot.rotation.y = 0;
     const doorLeaf = new THREE.Mesh(sharedDoorLeafGeo, interiorDoorMat);
-    doorLeaf.position.set(0.68, 0, 0);
+    doorLeaf.position.set(0.66, 0, 0);
     const doorHandle = new THREE.Mesh(sharedDoorHandleGeo, copingMat);
-    doorHandle.position.set(1.2, -0.05, 0);
+    doorHandle.position.set(1.16, -0.05, 0);
     doorPivot.add(doorLeaf, doorHandle);
+
+    const doorPivotR = new THREE.Group();
+    doorPivotR.position.set(1.28, 1.45, frontSign * 4.58);
+    doorPivotR.rotation.y = 0;
+    const doorLeafR = new THREE.Mesh(sharedDoorLeafGeo, interiorDoorMat);
+    doorLeafR.position.set(-0.66, 0, 0);
+    const doorHandleR = new THREE.Mesh(sharedDoorHandleGeo, copingMat);
+    doorHandleR.position.set(-1.16, -0.05, 0);
+    doorPivotR.add(doorLeafR, doorHandleR);
+
+    const doorCollider: AABB = {
+      minX: hSpec.position.x - 1.34,
+      maxX: hSpec.position.x + 1.34,
+      minZ: hSpec.position.z + frontSign * 4.58 - 0.24,
+      maxZ: hSpec.position.z + frontSign * 4.58 + 0.24,
+      maxY: 2.95,
+      disabled: false,
+      tag: `door_${hSpec.id}`,
+    };
+    colliders.push(doorCollider);
+    doors.push({
+      id: `door_${hSpec.id}`,
+      label: `${hSpec.name} Kapısı`,
+      pivotL: doorPivot,
+      pivotR: doorPivotR,
+      openRotL: faceSouth ? 1.32 : -1.32,
+      openRotR: faceSouth ? -1.32 : 1.32,
+      isOpen: false,
+      progress: 0,
+      collider: doorCollider,
+      x: hSpec.position.x,
+      z: hSpec.position.z + frontSign * 4.58,
+    });
+
+    // Wall-mounted doorbell panel beside right jamb
+    const bellPlate = new THREE.Mesh(track(new THREE.BoxGeometry(0.16, 0.24, 0.06)), darkMetalMat);
+    bellPlate.position.set(1.62, 1.38, frontSign * 5.02);
+    const bellLedMat = track(
+      new THREE.MeshStandardMaterial({
+        color: 0xfef3c7,
+        emissive: 0x38bdf8,
+        emissiveIntensity: 0.55,
+        roughness: 0.25,
+      })
+    );
+    const bellBtn = new THREE.Mesh(track(new THREE.CylinderGeometry(0.04, 0.04, 0.04, 10)), bellLedMat);
+    bellBtn.rotation.x = Math.PI / 2;
+    bellBtn.position.set(1.62, 1.38, frontSign * 5.055);
+    doorbells.push({
+      id: `bell_${hSpec.id}`,
+      ledMat: bellLedMat,
+      pulseTimer: 0,
+      ownerLabel: hSpec.name,
+    });
 
     // Hanging ceiling pendant chandelier + warm exterior porch sconce
     const pendantCord = new THREE.Mesh(track(new THREE.CylinderGeometry(0.018, 0.018, 0.65, 6)), darkMetalMat);
@@ -1566,6 +1697,9 @@ export function buildNeighborhoodWorld(
       jambR,
       jambTop,
       doorPivot,
+      doorPivotR,
+      bellPlate,
+      bellBtn,
       pendantCord,
       pendantShade,
       pendantBulb,
@@ -2461,7 +2595,7 @@ export function buildNeighborhoodWorld(
   });
   group.add(teaGazebo);
 
-  // Subtle ambient night light pool helper (no lamp poles obstructing the map)
+  // Optimized sidewalk street lamps (zero road obstruction; shared geometries + emissives + 2 pooled point lights)
   const lampPoolMat = track(
     new THREE.MeshBasicMaterial({
       color: 0xfef08a,
@@ -2471,12 +2605,78 @@ export function buildNeighborhoodWorld(
       depthWrite: false,
     })
   );
-  const lampCoords: Array<{ x: number; z: number }> = [];
+  const lampBulbMat = track(
+    new THREE.MeshStandardMaterial({
+      color: 0xfef9c3,
+      emissive: 0xffd27d,
+      emissiveIntensity: 0,
+      roughness: 0.2,
+    })
+  );
+  lampEmissives.push(lampBulbMat);
+
+  const lampCoords: Array<{ x: number; z: number }> = [
+    { x: 7.4, z: 18 },
+    { x: -7.4, z: 18 },
+    { x: 7.4, z: -18 },
+    { x: -7.4, z: -18 },
+    { x: 18, z: 7.4 },
+    { x: -18, z: 7.4 },
+    { x: 18, z: -7.4 },
+    { x: -18, z: -7.4 },
+    { x: 7.4, z: 34 },
+    { x: -7.4, z: 34 },
+    { x: 7.4, z: -34 },
+    { x: -7.4, z: -34 },
+    { x: 34, z: 7.4 },
+    { x: -34, z: 7.4 },
+    { x: 34, z: -7.4 },
+    { x: -34, z: -7.4 },
+    { x: 26.2, z: 27.6 },
+    { x: 27.8, z: -19.2 },
+  ];
+  const lampPoleGeo = track(new THREE.CylinderGeometry(0.065, 0.095, 4.4, 8));
+  const lampBaseGeo = track(new THREE.CylinderGeometry(0.16, 0.2, 0.35, 8));
+  const lampArmGeo = track(new THREE.BoxGeometry(0.75, 0.08, 0.08));
+  const lampGlobeGeo = track(new THREE.SphereGeometry(0.22, 10, 8));
+  const lampPoolGeo = track(new THREE.CircleGeometry(3.8, 18));
+  lampCoords.forEach((lc) => {
+    const pole = new THREE.Group();
+    pole.position.set(lc.x, 0.08, lc.z);
+    const base = new THREE.Mesh(lampBaseGeo, darkMetalMat);
+    base.position.y = 0.175;
+    const shaft = new THREE.Mesh(lampPoleGeo, darkMetalMat);
+    shaft.position.y = 2.3;
+    const arm = new THREE.Mesh(lampArmGeo, darkMetalMat);
+    arm.position.set(lc.x > 0 ? -0.32 : 0.32, 4.45, 0);
+    const globe = new THREE.Mesh(lampGlobeGeo, lampBulbMat);
+    globe.position.set(lc.x > 0 ? -0.62 : 0.62, 4.28, 0);
+    const pool = new THREE.Mesh(lampPoolGeo, lampPoolMat);
+    pool.rotation.x = -Math.PI / 2;
+    pool.position.set(lc.x > 0 ? -0.62 : 0.62, 0.025, 0);
+    pole.add(base, shaft, arm, globe, pool);
+    group.add(pole);
+    colliders.push({
+      minX: lc.x - 0.18,
+      maxX: lc.x + 0.18,
+      minZ: lc.z - 0.18,
+      maxZ: lc.z + 0.18,
+      maxY: 4.5,
+      tag: 'street_lamp',
+    });
+  });
+
   const nearestLampLight = graphicsQuality !== 'low' ? new THREE.PointLight(0xffd27d, 0, 28, 1.65) : null;
   if (nearestLampLight) {
-    nearestLampLight.position.set(-7.5, 4.8, -14);
+    nearestLampLight.position.set(-7.4, 4.6, -18);
     group.add(nearestLampLight);
     lampLights.push(nearestLampLight);
+  }
+  const secondLampLight = graphicsQuality === 'high' ? new THREE.PointLight(0xffd27d, 0, 24, 1.65) : null;
+  if (secondLampLight) {
+    secondLampLight.position.set(7.4, 4.6, 18);
+    group.add(secondLampLight);
+    lampLights.push(secondLampLight);
   }
   const interiorRoomLight = graphicsQuality !== 'low' ? new THREE.PointLight(0xffedd5, 0, 17, 1.25) : null;
   if (interiorRoomLight) {
@@ -2664,6 +2864,372 @@ export function buildNeighborhoodWorld(
     title: 'Sahil Çay Bahçesi',
     subtitle: 'Demli Çay & Simit molası (+45 XP, +25 Enerji) (40 ₺)',
     actionLabel: 'Çay & Simit Al',
+  });
+
+  // --- NEW: MARKET & BARBER INTERACTION HOTSPOTS ---
+  addHotspot('hotspot_market_main', 24, 11.4, 2.35, 0x10b981, {
+    id: 'hotspot_market_main',
+    type: 'market',
+    title: 'Mahalle Market',
+    subtitle: 'Su, simit, ayran ve günlük ihtiyaçlar',
+    actionLabel: 'Markete Gir',
+  });
+  addHotspot('hotspot_market_bakkal', -19.8, -17.5, 2.0, 0x10b981, {
+    id: 'hotspot_market_bakkal',
+    type: 'market',
+    title: 'Yıldız Bakkal',
+    subtitle: 'Hızlı market alışverişi ve enerji ürünleri',
+    actionLabel: 'Alışveriş Yap',
+  });
+  addHotspot('hotspot_barber_main', 28.5, -16, 2.3, 0x38bdf8, {
+    id: 'hotspot_barber_main',
+    type: 'barber',
+    title: 'Makas Berber',
+    subtitle: 'Saç modelini ve rengini canlı önizleyerek değiştir',
+    actionLabel: 'Berbere Gir',
+  });
+
+  // --- NEW: MAHALLE BANK ATM KIOSK (Sidewalk beside Market) ---
+  const atmGroup = new THREE.Group();
+  atmGroup.position.set(14.2, 0.08, 13.6);
+  const atmBodyMat = track(new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.35, metalness: 0.45 }));
+  const atmAccentMat = track(new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.3, metalness: 0.25 }));
+  const atmScreenMat = track(
+    new THREE.MeshStandardMaterial({
+      color: 0x38bdf8,
+      emissive: 0x0ea5e9,
+      emissiveIntensity: 1.35,
+      roughness: 0.15,
+    })
+  );
+  nightEmissiveMats.push(atmScreenMat);
+  const atmBody = new THREE.Mesh(track(new THREE.BoxGeometry(1.3, 2.25, 0.92)), atmBodyMat);
+  atmBody.position.y = 1.125;
+  atmBody.castShadow = true;
+  const atmTop = new THREE.Mesh(track(new THREE.BoxGeometry(1.42, 0.48, 1.08)), atmAccentMat);
+  atmTop.position.set(0, 2.28, -0.06);
+  const atmSignTex = track(createShopSignTexture('MAHALLE BANK', '7/24 ATM', '#0c4a6e', '#7dd3fc', maxAnisotropy));
+  const atmSign = new THREE.Mesh(
+    track(new THREE.BoxGeometry(1.34, 0.36, 0.08)),
+    track(new THREE.MeshStandardMaterial({ map: atmSignTex, roughness: 0.35 }))
+  );
+  atmSign.position.set(0, 2.28, -0.61);
+  const atmScreen = new THREE.Mesh(track(new THREE.BoxGeometry(0.68, 0.5, 0.04)), atmScreenMat);
+  atmScreen.position.set(0, 1.48, -0.47);
+  const atmKeypad = new THREE.Mesh(track(new THREE.BoxGeometry(0.62, 0.1, 0.22)), darkMetalMat);
+  atmKeypad.position.set(0, 1.08, -0.5);
+  atmKeypad.rotation.x = -0.35;
+  const atmSlot = new THREE.Mesh(track(new THREE.BoxGeometry(0.28, 0.05, 0.05)), atmScreenMat);
+  atmSlot.position.set(0.32, 1.24, -0.47);
+  atmGroup.add(atmBody, atmTop, atmSign, atmScreen, atmKeypad, atmSlot);
+  group.add(atmGroup);
+  colliders.push({ minX: 13.45, maxX: 14.95, minZ: 13.05, maxZ: 14.15, maxY: 2.5, tag: 'atm' });
+  addHotspot('hotspot_atm_main', 14.2, 11.4, 2.1, 0x38bdf8, {
+    id: 'hotspot_atm_main',
+    type: 'atm',
+    title: 'Mahalle Bank ATM',
+    subtitle: 'Nakit yatır, çek ve banka bakiyeni yönet',
+    actionLabel: 'ATM Kullan',
+  });
+
+  // --- NEW: 6 PARK & SIDEWALK BENCHES (Proper Seat Height + Facing + Otur / Ayağa Kalk) ---
+  const benchWoodMat = track(new THREE.MeshStandardMaterial({ map: woodPlankTex, color: 0x9a5b2d, roughness: 0.78 }));
+  const benchSeatGeo = track(new THREE.BoxGeometry(1.9, 0.08, 0.54));
+  const benchBackGeo = track(new THREE.BoxGeometry(1.9, 0.44, 0.07));
+  const benchLegGeo = track(new THREE.BoxGeometry(0.08, 0.42, 0.5));
+  const benchDefs: Array<{ id: string; name: string; x: number; z: number; rotY: number }> = [
+    { id: 'bench_park_1', name: 'Çınarlı Park Bankı', x: 28.0, z: 31.2, rotY: 0 },
+    { id: 'bench_park_2', name: 'Çınarlı Park Bankı', x: 28.0, z: 36.2, rotY: Math.PI },
+    { id: 'bench_market', name: 'Market Önü Bankı', x: 27.6, z: 10.6, rotY: Math.PI },
+    { id: 'bench_kahve', name: 'Kıraathane Bankı', x: 21.0, z: -18.8, rotY: 0 },
+    { id: 'bench_sahil_1', name: 'Sahil Kordon Bankı', x: -10.0, z: 141.5, rotY: 0 },
+    { id: 'bench_sahil_2', name: 'Sahil Kordon Bankı', x: 10.0, z: 141.5, rotY: 0 },
+  ];
+  benchDefs.forEach((bd) => {
+    const bg = new THREE.Group();
+    bg.position.set(bd.x, 0.08, bd.z);
+    bg.rotation.y = bd.rotY;
+    const seat = new THREE.Mesh(benchSeatGeo, benchWoodMat);
+    seat.position.set(0, 0.42, 0);
+    seat.castShadow = true;
+    seat.receiveShadow = true;
+    const back = new THREE.Mesh(benchBackGeo, benchWoodMat);
+    back.position.set(0, 0.72, -0.24);
+    back.rotation.x = -0.14;
+    back.castShadow = true;
+    const legL = new THREE.Mesh(benchLegGeo, darkMetalMat);
+    legL.position.set(-0.78, 0.21, 0);
+    const legR = new THREE.Mesh(benchLegGeo, darkMetalMat);
+    legR.position.set(0.78, 0.21, 0);
+    bg.add(seat, back, legL, legR);
+    group.add(bg);
+
+    const fwdX = Math.sin(bd.rotY);
+    const fwdZ = Math.cos(bd.rotY);
+    benches.push({
+      id: bd.id,
+      name: bd.name,
+      seatX: bd.x + fwdX * 0.05,
+      seatY: 0.48,
+      seatZ: bd.z + fwdZ * 0.05,
+      seatRotY: bd.rotY,
+      standX: bd.x + fwdX * 1.15,
+      standZ: bd.z + fwdZ * 1.15,
+    });
+    colliders.push({
+      minX: bd.x - 0.92,
+      maxX: bd.x + 0.92,
+      minZ: bd.z - 0.34,
+      maxZ: bd.z + 0.34,
+      maxY: 0.92,
+      tag: bd.id,
+    });
+    addHotspot(`hotspot_${bd.id}`, bd.x + fwdX * 0.95, bd.z + fwdZ * 0.95, 1.55, 0x38bdf8, {
+      id: `hotspot_${bd.id}`,
+      type: 'bench_sit',
+      title: bd.name,
+      subtitle: 'Oturup dinlenirken enerjin yenilenir',
+      actionLabel: 'Otur',
+      benchId: bd.id,
+      footOnly: true,
+    });
+  });
+
+  // --- NEW: 6 TURKISH STREET TRASH BINS ---
+  const binBodyMat = track(new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.6, metalness: 0.25 }));
+  const binLidMat = track(new THREE.MeshStandardMaterial({ color: 0x14532d, roughness: 0.55, metalness: 0.3 }));
+  const binBodyGeo = track(new THREE.CylinderGeometry(0.28, 0.23, 0.82, 12));
+  const binLidGeo = track(new THREE.CylinderGeometry(0.31, 0.29, 0.1, 12));
+  const binCoords: Array<{ id: string; x: number; z: number; label: string }> = [
+    { id: 'trash_market', x: 29.8, z: 12.2, label: 'Market Çöp Kutusu' },
+    { id: 'trash_bakkal', x: -18.2, z: -18.4, label: 'Bakkal Çöp Kutusu' },
+    { id: 'trash_berber', x: 29.2, z: -19.2, label: 'Berber Çöp Kutusu' },
+    { id: 'trash_kahve', x: 17.8, z: -20.6, label: 'Kıraathane Çöp Kutusu' },
+    { id: 'trash_park', x: 31.6, z: 31.2, label: 'Park Çöp Kutusu' },
+    { id: 'trash_apt', x: 33.0, z: 20.4, label: 'Apartman Çöp Kutusu' },
+  ];
+  binCoords.forEach((tb) => {
+    const tbg = new THREE.Group();
+    tbg.position.set(tb.x, 0.08, tb.z);
+    const body = new THREE.Mesh(binBodyGeo, binBodyMat);
+    body.position.y = 0.41;
+    body.castShadow = true;
+    const lid = new THREE.Mesh(binLidGeo, binLidMat);
+    lid.position.y = 0.86;
+    const rim = new THREE.Mesh(track(new THREE.CylinderGeometry(0.2, 0.2, 0.06, 10)), darkMetalMat);
+    rim.position.y = 0.92;
+    tbg.add(body, lid, rim);
+    group.add(tbg);
+    colliders.push({ minX: tb.x - 0.3, maxX: tb.x + 0.3, minZ: tb.z - 0.3, maxZ: tb.z + 0.3, maxY: 1.0, tag: tb.id });
+    addHotspot(`hotspot_${tb.id}`, tb.x, tb.z, 1.85, 0x22c55e, {
+      id: `hotspot_${tb.id}`,
+      type: 'trash_bin',
+      title: tb.label,
+      subtitle: 'Çantandaki eşyayı onayla at veya çöp bırak',
+      actionLabel: 'Etkileşim',
+      footOnly: true,
+    });
+  });
+
+  // --- NEW: ENTERABLE CENTRAL APARTMENT ("Çınar Apartmanı") + SECLUDED FURNISHED LOBBY ---
+  const aptX = 36.2;
+  const aptZ = 15.2;
+  const aptW = 7.2;
+  const aptD = 7.6;
+  const aptH = 12.2;
+  const aptGroup = new THREE.Group();
+  aptGroup.position.set(aptX, 0.08, aptZ);
+  const aptWallMat = track(getFacadeMat('#e6d5c3', true).clone());
+  const aptShell = new THREE.Mesh(track(new THREE.BoxGeometry(aptW, aptH, aptD)), aptWallMat);
+  aptShell.position.y = aptH * 0.5;
+  aptShell.castShadow = true;
+  aptShell.receiveShadow = true;
+  const aptRoof = new THREE.Mesh(track(new THREE.BoxGeometry(aptW + 0.3, 0.35, aptD + 0.3)), copingMat);
+  aptRoof.position.y = aptH + 0.16;
+  const aptSignTex = track(createShopSignTexture('ÇINAR APARTMANI', 'NO: 12 · GİRİŞ', '#334155', '#fde047', maxAnisotropy));
+  const aptSign = new THREE.Mesh(
+    track(new THREE.BoxGeometry(4.0, 0.85, 0.14)),
+    track(new THREE.MeshStandardMaterial({ map: aptSignTex, roughness: 0.4 }))
+  );
+  aptSign.position.set(0, 3.6, aptD * 0.5 + 0.08);
+  const aptCanopy = new THREE.Mesh(track(new THREE.BoxGeometry(3.2, 0.18, 1.35)), darkMetalMat);
+  aptCanopy.position.set(0, 3.05, aptD * 0.5 + 0.65);
+  const aptDoorFrame = new THREE.Mesh(track(new THREE.BoxGeometry(2.2, 2.8, 0.16)), darkMetalMat);
+  aptDoorFrame.position.set(0, 1.4, aptD * 0.5 + 0.04);
+  const aptDoorGlass = new THREE.Mesh(track(new THREE.BoxGeometry(1.88, 2.52, 0.06)), storeGlassMat);
+  aptDoorGlass.position.set(0, 1.35, aptD * 0.5 + 0.11);
+  const aptBellPlate = new THREE.Mesh(track(new THREE.BoxGeometry(0.18, 0.34, 0.06)), darkMetalMat);
+  aptBellPlate.position.set(1.38, 1.38, aptD * 0.5 + 0.08);
+  const aptBellLedMat = track(
+    new THREE.MeshStandardMaterial({ color: 0xfef3c7, emissive: 0xf59e0b, emissiveIntensity: 0.65, roughness: 0.25 })
+  );
+  const aptBellBtn = new THREE.Mesh(track(new THREE.CylinderGeometry(0.042, 0.042, 0.04, 10)), aptBellLedMat);
+  aptBellBtn.rotation.x = Math.PI / 2;
+  aptBellBtn.position.set(1.38, 1.38, aptD * 0.5 + 0.115);
+  aptGroup.add(aptShell, aptRoof, aptSign, aptCanopy, aptDoorFrame, aptDoorGlass, aptBellPlate, aptBellBtn);
+  group.add(aptGroup);
+  colliders.push({
+    minX: aptX - aptW * 0.5,
+    maxX: aptX + aptW * 0.5,
+    minZ: aptZ - aptD * 0.5,
+    maxZ: aptZ + aptD * 0.5,
+    maxY: aptH,
+    tag: 'cinar_apartmani',
+  });
+  doorbells.push({
+    id: 'bell_cinar_apt',
+    ledMat: aptBellLedMat,
+    pulseTimer: 0,
+    ownerLabel: 'Çınar Apartmanı',
+  });
+
+  // Secluded Furnished Apartment Interior Lobby at (235, 235)
+  const lobX = 235;
+  const lobZ = 235;
+  const lobW = 10;
+  const lobD = 9;
+  const lobH = 3.9;
+  const lobGroup = new THREE.Group();
+  lobGroup.position.set(lobX, 0, lobZ);
+  const lobFloor = new THREE.Mesh(track(new THREE.PlaneGeometry(lobW, lobD)), interiorParquetMat);
+  lobFloor.rotation.x = -Math.PI / 2;
+  lobFloor.position.y = 0.02;
+  const lobCeil = new THREE.Mesh(track(new THREE.BoxGeometry(lobW + 0.4, 0.18, lobD + 0.4)), interiorCeilingMat);
+  lobCeil.position.y = lobH;
+  const lobWallL = new THREE.Mesh(track(new THREE.BoxGeometry(0.24, lobH, lobD)), interiorWallMat);
+  lobWallL.position.set(-lobW * 0.5, lobH * 0.5, 0);
+  const lobWallR = new THREE.Mesh(track(new THREE.BoxGeometry(0.24, lobH, lobD)), interiorWallMat);
+  lobWallR.position.set(lobW * 0.5, lobH * 0.5, 0);
+  const lobWallB = new THREE.Mesh(track(new THREE.BoxGeometry(lobW, lobH, 0.24)), interiorWallMat);
+  lobWallB.position.set(0, lobH * 0.5, -lobD * 0.5);
+  const lobWallF = new THREE.Mesh(track(new THREE.BoxGeometry(lobW, lobH, 0.24)), interiorWallMat);
+  lobWallF.position.set(0, lobH * 0.5, lobD * 0.5);
+  const lobRug = new THREE.Mesh(track(new THREE.BoxGeometry(3.2, 0.025, 4.4)), doorMatRug);
+  lobRug.position.set(0, 0.032, 0.4);
+  const mailboxBank = new THREE.Mesh(track(new THREE.BoxGeometry(2.6, 1.35, 0.26)), darkMetalMat);
+  mailboxBank.position.set(-3.1, 1.5, -lobD * 0.5 + 0.25);
+  const stairBlock = new THREE.Mesh(track(new THREE.BoxGeometry(2.8, 1.6, 2.2)), concreteMat);
+  stairBlock.position.set(2.4, 0.8, -2.8);
+  const lobExitDoor = new THREE.Mesh(track(new THREE.BoxGeometry(1.8, 2.5, 0.14)), interiorDoorMat);
+  lobExitDoor.position.set(0, 1.25, lobD * 0.5 - 0.16);
+  const lobPendant = new THREE.Mesh(track(new THREE.SphereGeometry(0.18, 10, 8)), interiorBulbMat);
+  lobPendant.position.set(0, lobH - 0.45, 0);
+  lobGroup.add(lobFloor, lobCeil, lobWallL, lobWallR, lobWallB, lobWallF, lobRug, mailboxBank, stairBlock, lobExitDoor, lobPendant);
+  group.add(lobGroup);
+
+  houseZones.push({
+    id: 'apt_cinar_lobby',
+    minX: lobX - lobW * 0.48,
+    maxX: lobX + lobW * 0.48,
+    minZ: lobZ - lobD * 0.48,
+    maxZ: lobZ + lobD * 0.48,
+    ceilingY: lobH,
+    lightY: lobH - 0.55,
+    centerX: lobX,
+    centerZ: lobZ,
+  });
+  colliders.push(
+    { minX: lobX - lobW * 0.5 - 0.3, maxX: lobX - lobW * 0.5 + 0.25, minZ: lobZ - lobD * 0.5, maxZ: lobZ + lobD * 0.5, maxY: lobH },
+    { minX: lobX + lobW * 0.5 - 0.25, maxX: lobX + lobW * 0.5 + 0.3, minZ: lobZ - lobD * 0.5, maxZ: lobZ + lobD * 0.5, maxY: lobH },
+    { minX: lobX - lobW * 0.5, maxX: lobX + lobW * 0.5, minZ: lobZ - lobD * 0.5 - 0.3, maxZ: lobZ - lobD * 0.5 + 0.25, maxY: lobH },
+    { minX: lobX - lobW * 0.5, maxX: lobX + lobW * 0.5, minZ: lobZ + lobD * 0.5 - 0.25, maxZ: lobZ + lobD * 0.5 + 0.3, maxY: lobH },
+    { minX: lobX + 1.0, maxX: lobX + 3.9, minZ: lobZ - 4.0, maxZ: lobZ - 1.6, maxY: 1.8 }
+  );
+
+  apartments.push({
+    id: 'apt_cinar',
+    name: 'Çınar Apartmanı',
+    enterX: lobX,
+    enterY: 0.08,
+    enterZ: lobZ + 2.4,
+    enterRotY: Math.PI,
+    exitX: aptX,
+    exitY: 0.08,
+    exitZ: aptZ + aptD * 0.5 + 1.8,
+    exitRotY: 0,
+  });
+  addHotspot('hotspot_apt_enter_cinar', aptX, aptZ + aptD * 0.5 + 1.45, 1.8, 0x14b8a6, {
+    id: 'hotspot_apt_enter_cinar',
+    type: 'apt_enter',
+    title: 'Çınar Apartmanı',
+    subtitle: 'Apartman lobisine giriş yap',
+    actionLabel: 'İçeri Gir',
+    apartmentId: 'apt_cinar',
+    footOnly: true,
+  });
+  addHotspot('hotspot_bell_cinar_apt', aptX + 1.6, aptZ + aptD * 0.5 + 0.85, 1.25, 0xf59e0b, {
+    id: 'hotspot_bell_cinar_apt',
+    type: 'doorbell',
+    title: 'Çınar Apartmanı Zili',
+    subtitle: 'Kapı ziline bas (No: 12)',
+    actionLabel: 'Zili Çal',
+    apartmentId: 'bell_cinar_apt',
+    footOnly: true,
+  });
+  addHotspot('hotspot_apt_exit_cinar', lobX, lobZ + lobD * 0.5 - 1.0, 1.85, 0x14b8a6, {
+    id: 'hotspot_apt_exit_cinar',
+    type: 'apt_exit',
+    title: 'Çınar Apartmanı Çıkışı',
+    subtitle: 'Sokağa geri çık',
+    actionLabel: 'Dışarı Çık',
+    apartmentId: 'apt_cinar',
+    footOnly: true,
+  });
+
+  // --- NEW: 5 INTERACTIVE NEIGHBORHOOD NPCs (Distinct outfits, idle + head-turn, zero overlap) ---
+  INTERACTIVE_NPCS.forEach((npcSpec) => {
+    const npcRig = buildCharacterModel(
+      {
+        jacketStyle: npcSpec.jacketStyle,
+        jacketColor: npcSpec.jacketColor,
+        pantsColor: npcSpec.pantsColor,
+        shoeColor: npcSpec.shoeColor,
+        helmetType: 'none',
+        helmetColor: '#111827',
+        sunglasses: Boolean(npcSpec.sunglasses),
+        hairStyle: npcSpec.hairStyle,
+        hairColor: npcSpec.hairColor,
+      },
+      contactTex,
+      true,
+      {
+        faceVariant: npcSpec.faceVariant,
+        hairStyle: npcSpec.hairStyle,
+        hairColor: npcSpec.hairColor,
+        skinColor: npcSpec.skinColor,
+        sunglasses: npcSpec.sunglasses,
+        capColor: npcSpec.capColor,
+      }
+    );
+    npcRig.root.position.set(npcSpec.x, 0.08, npcSpec.z);
+    npcRig.root.rotation.y = npcSpec.rotY;
+    group.add(npcRig.root);
+    disposables.push({ dispose: () => npcRig.dispose() });
+    interactiveNpcs.push({
+      id: npcSpec.id,
+      name: npcSpec.name,
+      x: npcSpec.x,
+      z: npcSpec.z,
+      baseRotY: npcSpec.rotY,
+      rig: npcRig,
+    });
+    colliders.push({
+      minX: npcSpec.x - 0.34,
+      maxX: npcSpec.x + 0.34,
+      minZ: npcSpec.z - 0.34,
+      maxZ: npcSpec.z + 0.34,
+      maxY: 1.8,
+      tag: npcSpec.id,
+    });
+    addHotspot(`hotspot_${npcSpec.id}`, npcSpec.x, npcSpec.z, 2.25, 0xa855f7, {
+      id: `hotspot_${npcSpec.id}`,
+      type: 'npc_talk',
+      title: `${npcSpec.name}`,
+      subtitle: `${npcSpec.role} · Sohbet ve görev`,
+      actionLabel: 'Konuş',
+      npcId: npcSpec.id,
+      footOnly: true,
+    });
   });
 
   // --- NURİ BABA TAKSİ DURAĞI (Exact brick-wall + red/white striped awning + yellow sign + seated Nuri Baba + rug + radio table + crates/barrels + wide-open parked taxi) ---
@@ -3078,6 +3644,46 @@ export function buildNeighborhoodWorld(
       },
       0.11
     );
+
+    // Interactive hinged front door toggle (independent per house, blocks passage when closed)
+    addHotspot(
+      `hotspot_door_${h.id}`,
+      h.position.x,
+      h.position.z + interiorFrontSign * 4.7,
+      1.65,
+      0xf97316,
+      {
+        id: `hotspot_door_${h.id}`,
+        type: 'door_toggle',
+        title: `${h.name} Kapısı`,
+        subtitle: 'Kapıyı aç veya kapat',
+        actionLabel: 'Aç / Kapat',
+        doorId: `door_${h.id}`,
+        houseId: h.id,
+        footOnly: true,
+      },
+      0.11
+    );
+
+    // Doorbell panel outside right jamb
+    addHotspot(
+      `hotspot_bell_${h.id}`,
+      h.position.x + 1.65,
+      h.position.z + interiorFrontSign * 5.65,
+      1.15,
+      0xf59e0b,
+      {
+        id: `hotspot_bell_${h.id}`,
+        type: 'doorbell',
+        title: `${h.name} Zili`,
+        subtitle: 'Kapı ziline bas',
+        actionLabel: 'Zili Çal',
+        apartmentId: `bell_${h.id}`,
+        houseId: h.id,
+        footOnly: true,
+      },
+      0.11
+    );
   });
 
   // --- 3D TRAFFIC LIGHTS AT CENTRAL INTERSECTION ---
@@ -3418,21 +4024,31 @@ export function buildNeighborhoodWorld(
     cloudGroup.rotation.y += dt * 0.008;
     cloudMat.opacity = Math.max(0.08, 0.52 * (1 - nightFactor * 0.8));
 
-    lampPoolMat.opacity = nightFactor > 0.2 ? Math.min(0.28, nightFactor * 0.3) : 0;
+    lampPoolMat.opacity = nightFactor > 0.15 ? Math.min(0.32, nightFactor * 0.34) : 0;
     if (nearestLampLight && nearestLampLight.intensity > 0.05 && lampCoords.length > 0) {
       let bestDistSq = Infinity;
+      let secondDistSq = Infinity;
       let best = lampCoords[0];
+      let second = lampCoords[0];
       for (let i = 0; i < lampCoords.length; i++) {
         const lc = lampCoords[i];
         const dx = lc.x - playerX;
         const dz = lc.z - playerZ;
         const dSq = dx * dx + dz * dz;
         if (dSq < bestDistSq) {
+          secondDistSq = bestDistSq;
+          second = best;
           bestDistSq = dSq;
           best = lc;
+        } else if (dSq < secondDistSq) {
+          secondDistSq = dSq;
+          second = lc;
         }
       }
-      nearestLampLight.position.set(best.x, 4.8, best.z);
+      nearestLampLight.position.set(best.x, 4.6, best.z);
+      if (secondLampLight) {
+        secondLampLight.position.set(second.x, 4.6, second.z);
+      }
     }
 
     if (interiorRoomLight) {
@@ -3459,6 +4075,60 @@ export function buildNeighborhoodWorld(
     }
   };
 
+  const updateInteractiveWorld = (dt: number, playerX: number, playerZ: number) => {
+    // Animate independent hinged doors smoothly
+    for (let i = 0; i < doors.length; i++) {
+      const d = doors[i];
+      const target = d.isOpen ? 1 : 0;
+      if (Math.abs(d.progress - target) > 0.002) {
+        d.progress = THREE.MathUtils.lerp(d.progress, target, Math.min(1, dt * 6.5));
+        const eased = d.progress * d.progress * (3 - 2 * d.progress);
+        d.pivotL.rotation.y = d.openRotL * eased;
+        if (d.pivotR && typeof d.openRotR === 'number') {
+          d.pivotR.rotation.y = d.openRotR * eased;
+        }
+      }
+    }
+    // Pulse doorbell LEDs
+    for (let i = 0; i < doorbells.length; i++) {
+      const b = doorbells[i];
+      if (b.pulseTimer > 0) {
+        b.pulseTimer = Math.max(0, b.pulseTimer - dt);
+        b.ledMat.emissiveIntensity = 0.6 + Math.abs(Math.sin(b.pulseTimer * 16)) * 2.6;
+        b.ledMat.emissive.setHex(0x22c55e);
+      } else {
+        b.ledMat.emissiveIntensity = 0.55;
+        b.ledMat.emissive.setHex(0xf59e0b);
+      }
+    }
+    // Idle breathing + gentle face turn for stationary interactive neighborhood NPCs
+    for (let i = 0; i < interactiveNpcs.length; i++) {
+      const npc = interactiveNpcs[i];
+      npc.rig.animate(dt, 'idle', 0, 0, 0);
+      const dist = Math.hypot(playerX - npc.x, playerZ - npc.z);
+      const desiredRot = dist < 5.2 ? Math.atan2(playerX - npc.x, playerZ - npc.z) : npc.baseRotY;
+      let diff = desiredRot - npc.rig.root.rotation.y;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      npc.rig.root.rotation.y += diff * Math.min(1, dt * 4.5);
+    }
+  };
+
+  const toggleDoor = (doorId: string): InteractiveDoor | null => {
+    const found = doors.find((d) => d.id === doorId);
+    if (!found) return null;
+    found.isOpen = !found.isOpen;
+    found.collider.disabled = found.isOpen;
+    return found;
+  };
+
+  const pulseDoorbell = (bellId: string): InteractiveDoorbell | null => {
+    const found = doorbells.find((b) => b.id === bellId);
+    if (!found) return null;
+    found.pulseTimer = 1.6;
+    return found;
+  };
+
   void contactTex;
 
   return {
@@ -3469,12 +4139,20 @@ export function buildNeighborhoodWorld(
     hotspots,
     lampLights,
     lampEmissives,
+    doors,
+    doorbells,
+    benches,
+    apartments,
+    interactiveNpcs,
     roadMaterial: roadMat,
     roadMaterialNS: roadMatNS,
     trafficLoops,
     pedestrianLoops,
     updateTrafficLights,
     updateAtmosphereVisuals,
+    updateInteractiveWorld,
+    toggleDoor,
+    pulseDoorbell,
     syncDiscoveries,
     applyHouseDecor,
     setHouseCoopVisuals,

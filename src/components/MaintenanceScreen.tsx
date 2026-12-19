@@ -53,7 +53,7 @@ export const MaintenanceScreen: React.FC<MaintenanceScreenProps> = ({
             <Wrench className="h-8 w-8" />
           </div>
           <div className="text-[11px] font-bold tracking-[0.22em] text-amber-400 uppercase">
-            MAHALLE KRALİ · v{APP_VERSION}
+            MAHALLE KRALI · v{APP_VERSION}
           </div>
           <h1
             id="maintenance-title"

@@ -12,16 +12,25 @@ export default defineConfig(() => {
       tailwindcss(),
       VitePWA({
         registerType: 'prompt',
-        includeAssets: ['apple-touch-icon.png', 'icon.svg'],
+        includeAssets: [
+          'apple-touch-icon.png',
+          'icon.svg',
+          'pwa-192x192.png',
+          'pwa-512x512.png',
+          'pwa-maskable-512x512.png',
+        ],
         manifest: {
           id: '/',
           lang: 'tr',
-          name: 'MAHALLE KRALİ',
+          name: 'MAHALLE KRALI',
           short_name: 'MahalleKralı',
           description: '3D Türk mahalle yaşamı, motosiklet fiziği, modifiye, görevler ve açık dünya simülasyonu.',
+          categories: ['games'],
+          prefer_related_applications: false,
           theme_color: '#020617',
           background_color: '#020617',
-          display: 'standalone',
+          display: 'fullscreen',
+          display_override: ['fullscreen', 'standalone'],
           orientation: 'landscape',
           start_url: '/',
           scope: '/',
@@ -49,7 +58,7 @@ export default defineConfig(() => {
         workbox: {
           cleanupOutdatedCaches: true,
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
+          globPatterns: ['**/*.{js,css,html,ico,png,jpg,jpeg,webp,svg,woff,woff2}'],
           runtimeCaching: [
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,

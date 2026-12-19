@@ -60,22 +60,23 @@ export function usePWAInstall() {
   );
   const [isInstalled, setIsInstalled] = useState(false);
   const [isIOS, setIsIOS] = useState(false);
+  const [isAndroid, setIsAndroid] = useState(false);
 
   useEffect(() => {
-    const isStandalone =
+    const checkInstalled = () =>
       window.matchMedia('(display-mode: standalone)').matches ||
+      window.matchMedia('(display-mode: fullscreen)').matches ||
       (window.navigator as unknown as { standalone?: boolean }).standalone === true;
-    setIsInstalled(isStandalone);
+
+    setIsInstalled(checkInstalled());
 
     const ua = window.navigator.userAgent.toLowerCase();
     setIsIOS(/iphone|ipad|ipod/.test(ua));
+    setIsAndroid(/android/.test(ua));
 
     const syncPrompt = () => {
       setDeferredPrompt(sharedDeferredPrompt);
-      const standaloneNow =
-        window.matchMedia('(display-mode: standalone)').matches ||
-        (window.navigator as unknown as { standalone?: boolean }).standalone === true;
-      if (standaloneNow) setIsInstalled(true);
+      if (checkInstalled()) setIsInstalled(true);
     };
 
     const handleAppInstalled = () => {
@@ -113,6 +114,7 @@ export function usePWAInstall() {
     isInstallable: Boolean(deferredPrompt),
     isInstalled,
     isIOS,
+    isAndroid,
     install,
   };
 }
@@ -769,8 +771,9 @@ export const ChangelogModal: React.FC<{
 };
 
 export const PWAInstallButton: React.FC = () => {
-  const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
+  const { isInstallable, isInstalled, isIOS, isAndroid, install } = usePWAInstall();
   const [showIOSGuide, setShowIOSGuide] = useState(false);
+  const [showAndroidGuide, setShowAndroidGuide] = useState(false);
 
   if (isInstalled) return null;
 
@@ -781,8 +784,58 @@ export const PWAInstallButton: React.FC = () => {
         onClick={install}
         className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-emerald-400/40 bg-emerald-950/75 px-3.5 py-2 text-xs font-semibold text-emerald-200 hover:bg-emerald-900/80 whitespace-nowrap"
       >
-        <Download className="h-3.5 w-3.5 text-emerald-400" /> Ana Ekrana Kur
+        <Download className="h-3.5 w-3.5 text-emerald-400" />{' '}
+        {isAndroid ? "Android'e Kur" : 'Ana Ekrana Kur'}
       </button>
+    );
+  }
+
+  if (isAndroid) {
+    return (
+      <>
+        <button
+          type="button"
+          onClick={() => setShowAndroidGuide(true)}
+          className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-emerald-400/35 bg-emerald-950/70 px-3.5 py-2 text-xs font-semibold text-emerald-200 hover:bg-emerald-900/80 whitespace-nowrap"
+        >
+          <Download className="h-3.5 w-3.5 text-emerald-400" /> Android&apos;e Ekle
+        </button>
+
+        {showAndroidGuide && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 p-4">
+            <div className="w-full max-w-sm rounded-2xl border border-emerald-400/30 bg-slate-900 p-5 shadow-2xl">
+              <div className="flex items-center justify-between">
+                <h3 className="font-display text-xl font-bold text-white">
+                  Android Telefona / Tablete Kur
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setShowAndroidGuide(false)}
+                  aria-label="Kapat"
+                  className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <ol className="mt-3 space-y-2 text-xs leading-relaxed text-slate-300">
+                <li>1. Chrome sağ üstteki <strong>⋮ (Üç Nokta)</strong> menüsüne dokun.</li>
+                <li>2. <strong>Uygulamayı yükle</strong> veya <strong>Ana ekrana ekle</strong> seçeneğini seç.</li>
+                <li>3. Onayla; oyun tam ekran Android uygulaması gibi açılır ve çevrimdışı çalışır.</li>
+              </ol>
+              <p className="mt-3 rounded-lg border border-amber-400/25 bg-amber-500/10 px-3 py-2 text-[11px] leading-relaxed text-amber-200">
+                Instagram / WhatsApp içinden açtıysan önce sağ üst menüden <strong>Chrome&apos;da aç</strong> seçeneğini kullan.
+              </p>
+              <button
+                type="button"
+                onClick={() => setShowAndroidGuide(false)}
+                className="mt-4 w-full min-h-[40px] rounded-xl bg-amber-500 text-xs font-bold text-slate-950 hover:bg-amber-400"
+              >
+                Anladım
+              </button>
+            </div>
+          </div>
+        )}
+      </>
     );
   }
 

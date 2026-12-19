@@ -23,7 +23,7 @@ export class ErrorBoundary extends React.Component<
   }
 
   public componentDidCatch(error: Error, info: React.ErrorInfo): void {
-    console.error('[MAHALLE KRALİ] Kritik arayüz hatası:', error, info.componentStack);
+    console.error('[MAHALLE KRALI] Kritik arayüz hatası:', error, info.componentStack);
   }
 
   private handleReload = (): void => {

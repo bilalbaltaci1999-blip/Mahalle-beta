@@ -5,8 +5,10 @@ import {
   getSharedFabricBumpTexture,
   getSharedFaceTexture,
   getSharedHairTexture,
+  getSharedNpcFaceTexture,
   getSharedTireBumpTexture,
 } from './textures';
+import { normalizePlateText } from './config';
 import { BikeModelId, BikeMods, ClothingConfig, MotorcycleClass } from './types';
 
 export type RidePoseStyle =
@@ -255,13 +257,41 @@ export interface CharacterRig {
   ) => void;
   animate: (
     dt: number,
-    state: 'idle' | 'walk' | 'run' | 'jump' | 'ride' | 'fall' | 'sit' | 'sleep',
+    state:
+      | 'idle'
+      | 'walk'
+      | 'run'
+      | 'jump'
+      | 'ride'
+      | 'fall'
+      | 'stagger'
+      | 'getup'
+      | 'guard'
+      | 'sit'
+      | 'sleep'
+      | 'punch'
+      | 'kick'
+      | 'toss',
     speedFactor: number,
     leanRad: number,
     wheelieRad: number,
-    rideStyle?: RidePoseStyle
+    rideStyle?: RidePoseStyle,
+    attackProgress?: number,
+    attackVariant?: number
   ) => void;
   dispose: () => void;
+}
+
+export interface NpcAppearanceOptions {
+  faceVariant?: number;
+  skinColor?: string;
+  hairColor?: string;
+  hairStyle?: 'fade' | 'buzz' | 'wavy' | 'cap' | 'ponytail';
+  capColor?: string;
+  heightScale?: number;
+  buildScale?: number;
+  sunglasses?: boolean;
+  isFemale?: boolean;
 }
 
 const _ikLocal = new THREE.Vector3();
@@ -316,76 +346,96 @@ function disposeRigObject(root: THREE.Object3D, protectedTex?: THREE.Texture): v
   materials.forEach((m) => m.dispose());
 }
 
-function createPlateTexture(): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 320;
+function drawPlateCanvas(canvas: HTMLCanvasElement, plateText?: string): void {
   const ctx = canvas.getContext('2d');
-  if (ctx) {
-    // High-contrast reflective white aluminum plate
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, 512, 320);
+  if (!ctx) return;
+  const w = canvas.width;
+  const h = canvas.height;
+  const cleaned = normalizePlateText(plateText);
 
-    // Outer embossed black plate rim + crisp inner bevel
-    ctx.strokeStyle = '#050811';
-    ctx.lineWidth = 14;
-    ctx.strokeRect(7, 7, 498, 306);
-    ctx.strokeStyle = 'rgba(100, 116, 139, 0.45)';
-    ctx.lineWidth = 3;
-    ctx.strokeRect(18, 18, 476, 284);
+  // Split Turkish format cleanly: leading 2-digit city code on top, remainder bold below
+  const trW = 92;
+  const maxTextW = w - 36 - trW - 28;
+  const match = cleaned.match(/^(\d{2})\s*(.+)$/);
 
-    // Left blue Turkish TR strip
-    ctx.fillStyle = '#1d4ed8';
-    ctx.fillRect(14, 14, 68, 292);
+  // Crisp pure white reflective plate
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, w, h);
 
-    // Stylized crescent & star emblem at top of TR band
-    ctx.fillStyle = '#dc2626';
-    ctx.beginPath();
-    ctx.arc(48, 70, 19, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.arc(51, 70, 11, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#dc2626';
-    ctx.beginPath();
-    ctx.arc(54.8, 70, 8.8, 0, Math.PI * 2);
-    ctx.fill();
+  // Bold embossed black plate frame
+  ctx.strokeStyle = '#000000';
+  ctx.lineWidth = 18;
+  ctx.strokeRect(9, 9, w - 18, h - 18);
 
-    ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 40px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('TR', 48, 236);
+  // Left blue Turkish TR strip
+  ctx.fillStyle = '#1d4ed8';
+  ctx.fillRect(18, 18, trW, h - 36);
 
-    // Subtle crisp top divider badge + ultra-bold readable "MAHALLE" lettering
-    const centerX = 294;
-    ctx.fillStyle = '#050811';
-    ctx.font = '900 72px "Barlow Condensed", "Arial Narrow", sans-serif';
-    ctx.fillText('34', centerX, 94);
+  // Crisp Turkish flag emblem (red rounded square + white crescent & star)
+  ctx.fillStyle = '#dc2626';
+  ctx.fillRect(28, 34, 72, 48);
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(58, 58, 13, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#dc2626';
+  ctx.beginPath();
+  ctx.arc(62, 58, 10.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(73, 58, 4.2, 0, Math.PI * 2);
+  ctx.fill();
 
-    // Thin underline bar for Turkish custom plate balance
-    ctx.fillStyle = '#1e293b';
-    ctx.fillRect(114, 134, 360, 5);
+  // Bold white TR letters
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '900 46px "Arial Black", Impact, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('TR', 18 + trW / 2, h - 78);
 
-    ctx.fillStyle = '#050811';
-    ctx.font = '900 102px "Barlow Condensed", "Arial Narrow", sans-serif';
-    ctx.fillText('MAHALLE', centerX, 214);
+  const centerX = 18 + trW + (w - 36 - trW) / 2;
 
-    // Mounting rivet bolts
-    ctx.fillStyle = '#64748b';
-    [104, 474].forEach((rx) => {
-      ctx.beginPath();
-      ctx.arc(rx, 40, 6.5, 0, Math.PI * 2);
-      ctx.fill();
-    });
+  if (match && match[2].trim().length > 0) {
+    const topLine = match[1];
+    const bottomLine = match[2].trim();
+
+    // Ultra-bold city code on top
+    ctx.fillStyle = '#000000';
+    ctx.font = '900 112px "Arial Black", "Barlow Condensed", Impact, sans-serif';
+    ctx.fillText(topLine, centerX, 110, maxTextW);
+
+    // Crisp divider line
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(140, 172, w - 178, 8);
+
+    // Huge ultra-bold bottom letters/numbers (always fits cleanly)
+    const bottomFontSize =
+      bottomLine.length <= 5 ? 148 : bottomLine.length <= 7 ? 122 : bottomLine.length <= 9 ? 98 : 84;
+    ctx.fillStyle = '#000000';
+    ctx.font = `900 ${bottomFontSize}px "Arial Black", "Barlow Condensed", Impact, sans-serif`;
+    ctx.fillText(bottomLine, centerX, 276, maxTextW);
+  } else {
+    // Custom word plate (e.g. MAHALLE): center boldly across full plate height
+    const singleSize =
+      cleaned.length <= 5 ? 156 : cleaned.length <= 7 ? 124 : cleaned.length <= 9 ? 98 : 80;
+    ctx.fillStyle = '#000000';
+    ctx.font = `900 ${singleSize}px "Arial Black", "Barlow Condensed", Impact, sans-serif`;
+    ctx.fillText(cleaned, centerX, h / 2 + 6, maxTextW);
   }
+}
+
+function createPlateTexture(plateText?: string): { tex: THREE.CanvasTexture; canvas: HTMLCanvasElement } {
+  const canvas = document.createElement('canvas');
+  canvas.width = 640;
+  canvas.height = 384;
+  drawPlateCanvas(canvas, plateText);
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 16;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
   tex.magFilter = THREE.LinearFilter;
-  return tex;
+  return { tex, canvas };
 }
 
 interface LiveDashboardController {
@@ -1067,7 +1117,8 @@ function getSharedNpcResources(): SharedNpcResources {
 export function buildCharacterModel(
   initialClothing: ClothingConfig,
   contactTex: THREE.Texture,
-  isNpc = false
+  isNpc = false,
+  npcAppearance?: NpcAppearanceOptions
 ): CharacterRig {
   const root = new THREE.Group();
 
@@ -1087,26 +1138,32 @@ export function buildCharacterModel(
   root.add(shadowPlane);
 
   const bodyPivot = new THREE.Group();
+  if (isNpc && npcAppearance) {
+    const hs = npcAppearance.heightScale ?? 1.0;
+    const bs = npcAppearance.buildScale ?? 1.0;
+    bodyPivot.scale.set(bs, hs, bs);
+  }
   root.add(bodyPivot);
 
   const fabricBump = isNpc ? null : getSharedFabricBumpTexture();
-  const faceTex = isNpc ? null : getSharedFaceTexture();
+  const faceTex = isNpc
+    ? getSharedNpcFaceTexture(npcAppearance?.faceVariant ?? 0)
+    : getSharedFaceTexture();
   const hairTex = isNpc ? null : getSharedHairTexture();
 
-  const skinMat = npcRes
-    ? npcRes.mats.skin
-    : new THREE.MeshStandardMaterial({
-        color: 0xe3b191,
-        roughness: 0.56,
-        metalness: 0.02,
-      });
-  const faceMat = npcRes
-    ? npcRes.mats.face
-    : new THREE.MeshStandardMaterial({
-        map: faceTex,
-        roughness: 0.52,
-        metalness: 0.02,
-      });
+  const skinMat =
+    npcRes && !npcAppearance?.skinColor
+      ? npcRes.mats.skin
+      : new THREE.MeshStandardMaterial({
+          color: npcAppearance?.skinColor ?? 0xe3b191,
+          roughness: 0.56,
+          metalness: 0.02,
+        });
+  const faceMat = new THREE.MeshStandardMaterial({
+    map: faceTex,
+    roughness: 0.52,
+    metalness: 0.02,
+  });
   const jacketMat = isNpc
     ? new THREE.MeshStandardMaterial({
         color: initialClothing.jacketColor,
@@ -1170,14 +1227,17 @@ export function buildCharacterModel(
         transparent: true,
         opacity: 0.88,
       });
-  const hairMat = npcRes
-    ? npcRes.mats.hair
-    : new THREE.MeshStandardMaterial({
-        map: hairTex,
-        color: 0xffffff,
-        roughness: 0.82,
-        metalness: 0.04,
-      });
+  const hairMat =
+    npcRes && !npcAppearance?.hairColor
+      ? npcRes.mats.hair
+      : new THREE.MeshStandardMaterial({
+          map: isNpc ? hairTex : null,
+          bumpMap: isNpc ? null : fabricBump,
+          bumpScale: 0.008,
+          color: npcAppearance?.hairColor ?? initialClothing.hairColor ?? '#181412',
+          roughness: 0.82,
+          metalness: 0.04,
+        });
   const trimMat = npcRes
     ? npcRes.mats.trim
     : new THREE.MeshStandardMaterial({
@@ -1395,31 +1455,31 @@ export function buildCharacterModel(
   headMesh.castShadow = !isNpc;
   head.add(headMesh);
 
-  if (!isNpc) {
-    // Subtle 3D sculpted nose bridge & ears (no cone pyramid!)
-    const noseBridge = new THREE.Mesh(
-      buildLoftedY(
-        [
-          { y: 0.145, zCenter: 0.102, rx: 0.014, rz: 0.018, power: 2.0 },
-          { y: 0.158, zCenter: 0.112, rx: 0.016, rz: 0.018, power: 2.0 },
-          { y: 0.195, zCenter: 0.102, rx: 0.01, rz: 0.012, power: 2.0 },
-        ],
-        10
-      ),
-      skinMat
-    );
-    head.add(noseBridge);
+  // Sculpted 3D nose bridge & ears for ALL humans (player & NPCs alike)
+  const noseBridge = new THREE.Mesh(
+    buildLoftedY(
+      [
+        { y: 0.145, zCenter: 0.102, rx: 0.013, rz: 0.017, power: 2.0 },
+        { y: 0.158, zCenter: 0.112, rx: 0.015, rz: 0.018, power: 2.0 },
+        { y: 0.195, zCenter: 0.102, rx: 0.01, rz: 0.012, power: 2.0 },
+      ],
+      8
+    ),
+    skinMat
+  );
+  head.add(noseBridge);
 
-    [-0.098, 0.098].forEach((xOff) => {
-      const ear = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 8), skinMat);
-      ear.scale.set(0.42, 1.2, 0.78);
-      ear.position.set(xOff, 0.174, -0.008);
-      head.add(ear);
-    });
-  }
+  [-0.098, 0.098].forEach((xOff) => {
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.022, 7, 6), skinMat);
+    ear.scale.set(0.42, 1.2, 0.78);
+    ear.position.set(xOff, 0.174, -0.008);
+    head.add(ear);
+  });
 
-  // Sculpted Textured Fade Hairstyle (when helmetType === 'none')
+  // Sculpted Hairstyle (fade, wavy, buzz, cap, or ponytail)
   const hairGroup = new THREE.Group();
+  const chosenHairStyle = isNpc ? (npcAppearance?.hairStyle ?? 'fade') : 'fade';
+
   const hairCap = new THREE.Mesh(
     npcRes
       ? npcRes.geos.hairCap
@@ -1436,22 +1496,145 @@ export function buildCharacterModel(
   );
   hairGroup.add(hairCap);
 
-  // Sculpted swept textured top volume
-  const hairTop = new THREE.Mesh(
-    npcRes
-      ? npcRes.geos.hairTop
-      : buildLoftedBody(
-          [
-            { z: -0.08, yCenter: 0.278, rx: 0.072, ry: 0.024, power: 2.2 },
-            { z: 0.01, yCenter: 0.295, rx: 0.082, ry: 0.032, power: 2.2, topPinch: 0.85 },
-            { z: 0.085, yCenter: 0.282, rx: 0.068, ry: 0.028, power: 2.2, topPinch: 0.8 },
-            { z: 0.115, yCenter: 0.268, rx: 0.036, ry: 0.014, power: 2.0 },
-          ],
-          14
-        ),
-    hairMat
-  );
-  hairGroup.add(hairTop);
+  let playerFadeGroup: THREE.Group | null = null;
+  let playerWavyGroup: THREE.Group | null = null;
+  let playerPonyGroup: THREE.Group | null = null;
+  let playerCapGroup: THREE.Group | null = null;
+
+  if (!isNpc) {
+    playerFadeGroup = new THREE.Group();
+    const fadeTop = new THREE.Mesh(
+      buildLoftedBody(
+        [
+          { z: -0.08, yCenter: 0.278, rx: 0.072, ry: 0.024, power: 2.2 },
+          { z: 0.01, yCenter: 0.295, rx: 0.082, ry: 0.032, power: 2.2, topPinch: 0.85 },
+          { z: 0.085, yCenter: 0.282, rx: 0.068, ry: 0.028, power: 2.2, topPinch: 0.8 },
+          { z: 0.115, yCenter: 0.268, rx: 0.036, ry: 0.014, power: 2.0 },
+        ],
+        14
+      ),
+      hairMat
+    );
+    playerFadeGroup.add(fadeTop);
+    hairGroup.add(playerFadeGroup);
+
+    playerWavyGroup = new THREE.Group();
+    const wavyTop = new THREE.Mesh(fadeTop.geometry, hairMat);
+    wavyTop.scale.set(1.22, 1.48, 1.08);
+    wavyTop.position.y = -0.016;
+    const waveL = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), hairMat);
+    waveL.scale.set(0.85, 0.72, 1.35);
+    waveL.position.set(-0.072, 0.265, 0.01);
+    const waveR = waveL.clone();
+    waveR.position.x = 0.072;
+    playerWavyGroup.add(wavyTop, waveL, waveR);
+    hairGroup.add(playerWavyGroup);
+
+    playerPonyGroup = new THREE.Group();
+    const backHair = new THREE.Mesh(new THREE.SphereGeometry(0.112, 10, 8), hairMat);
+    backHair.scale.set(0.95, 1.05, 0.92);
+    backHair.position.set(0, 0.23, -0.022);
+    const pony = new THREE.Mesh(
+      buildLoftedY(
+        [
+          { y: -0.18, zCenter: -0.02, rx: 0.022, rz: 0.024, power: 2.0 },
+          { y: -0.09, zCenter: -0.01, rx: 0.038, rz: 0.04, power: 2.0 },
+          { y: 0.0, zCenter: 0, rx: 0.042, rz: 0.042, power: 2.0 },
+        ],
+        10
+      ),
+      hairMat
+    );
+    pony.position.set(0, 0.22, -0.125);
+    pony.rotation.x = 0.3;
+    playerPonyGroup.add(backHair, pony);
+    hairGroup.add(playerPonyGroup);
+
+    playerCapGroup = new THREE.Group();
+    const capMat = new THREE.MeshStandardMaterial({
+      color: '#1e293b',
+      roughness: 0.78,
+      metalness: 0.05,
+    });
+    const capCrown = new THREE.Mesh(
+      new THREE.SphereGeometry(0.116, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.56),
+      capMat
+    );
+    capCrown.position.set(0, 0.218, -0.008);
+    capCrown.scale.set(0.96, 0.88, 1.05);
+    const brim = new THREE.Mesh(new THREE.BoxGeometry(0.155, 0.012, 0.11), capMat);
+    brim.position.set(0, 0.22, 0.13);
+    brim.rotation.x = 0.08;
+    playerCapGroup.add(capCrown, brim);
+    hairGroup.add(playerCapGroup);
+  } else if (chosenHairStyle === 'fade' || chosenHairStyle === 'wavy') {
+    const hairTop = new THREE.Mesh(
+      npcRes
+        ? npcRes.geos.hairTop
+        : buildLoftedBody(
+            [
+              { z: -0.08, yCenter: 0.278, rx: 0.072, ry: 0.024, power: 2.2 },
+              { z: 0.01, yCenter: 0.295, rx: 0.082, ry: 0.032, power: 2.2, topPinch: 0.85 },
+              { z: 0.085, yCenter: 0.282, rx: 0.068, ry: 0.028, power: 2.2, topPinch: 0.8 },
+              { z: 0.115, yCenter: 0.268, rx: 0.036, ry: 0.014, power: 2.0 },
+            ],
+            14
+          ),
+      hairMat
+    );
+    if (chosenHairStyle === 'wavy') {
+      hairTop.scale.set(1.16, 1.35, 1.05);
+      hairTop.position.y = -0.02;
+    }
+    hairGroup.add(hairTop);
+  } else if (chosenHairStyle === 'ponytail') {
+    const backHair = new THREE.Mesh(new THREE.SphereGeometry(0.112, 10, 8), hairMat);
+    backHair.scale.set(0.95, 1.05, 0.92);
+    backHair.position.set(0, 0.23, -0.022);
+    hairGroup.add(backHair);
+
+    const pony = new THREE.Mesh(
+      buildLoftedY(
+        [
+          { y: -0.17, zCenter: -0.02, rx: 0.022, rz: 0.024, power: 2.0 },
+          { y: -0.09, zCenter: -0.01, rx: 0.038, rz: 0.04, power: 2.0 },
+          { y: 0.0, zCenter: 0, rx: 0.042, rz: 0.042, power: 2.0 },
+        ],
+        10
+      ),
+      hairMat
+    );
+    pony.position.set(0, 0.22, -0.125);
+    pony.rotation.x = 0.28;
+    hairGroup.add(pony);
+  } else if (chosenHairStyle === 'cap') {
+    const capMat = new THREE.MeshStandardMaterial({
+      color: npcAppearance?.capColor ?? '#1e293b',
+      roughness: 0.78,
+      metalness: 0.05,
+    });
+    const capCrown = new THREE.Mesh(
+      new THREE.SphereGeometry(0.116, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.56),
+      capMat
+    );
+    capCrown.position.set(0, 0.218, -0.008);
+    capCrown.scale.set(0.96, 0.88, 1.05);
+    hairGroup.add(capCrown);
+
+    const brim = new THREE.Mesh(new THREE.BoxGeometry(0.155, 0.012, 0.11), capMat);
+    brim.position.set(0, 0.22, 0.13);
+    brim.rotation.x = 0.08;
+    hairGroup.add(brim);
+  }
+
+  if (isNpc && npcAppearance?.sunglasses) {
+    const shadesLens = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.112, 0.112, 0.03, 12, 1, true, -Math.PI * 0.28, Math.PI * 0.56),
+      visorMat
+    );
+    shadesLens.position.set(0, 0.186, 0.004);
+    head.add(shadesLens);
+  }
   head.add(hairGroup);
 
   // Aerodynamic Motorcycle Helmet (Open 3/4 + Full Race)
@@ -1757,6 +1940,14 @@ export function buildCharacterModel(
         visor.position.y = cfg.helmetType === 'full' ? 0.184 : 0.204;
       }
       glassesGroup.visible = cfg.sunglasses && cfg.helmetType !== 'full';
+      const activeHair = cfg.hairStyle ?? 'fade';
+      if (playerFadeGroup) playerFadeGroup.visible = activeHair === 'fade';
+      if (playerWavyGroup) playerWavyGroup.visible = activeHair === 'wavy';
+      if (playerPonyGroup) playerPonyGroup.visible = activeHair === 'ponytail';
+      if (playerCapGroup) playerCapGroup.visible = activeHair === 'cap';
+      if (cfg.hairColor) {
+        hairMat.color.set(cfg.hairColor);
+      }
     }
     hairGroup.visible = cfg.helmetType === 'none' || isNpc;
   };
@@ -1771,7 +1962,9 @@ export function buildCharacterModel(
     speedFactor,
     leanRad,
     wheelieRad,
-    rideStyle = 'city'
+    rideStyle = 'city',
+    attackProgress = 0,
+    attackVariant = 0
   ) => {
     shadowPlane.visible = state !== 'ride';
 
@@ -1779,6 +1972,7 @@ export function buildCharacterModel(
       // Hips rest directly on bike riderSeatAnchor
       bodyPivot.position.set(0, -0.79, 0);
       bodyPivot.rotation.set(0, 0, 0);
+      torso.rotation.y = 0;
 
       const isSport = rideStyle === 'sport' || rideStyle === 'superbike';
       const isScooter = rideStyle === 'scooter' || rideStyle === 'retro_scooter';
@@ -1947,24 +2141,220 @@ export function buildCharacterModel(
     }
 
     if (state === 'fall') {
-      bodyPivot.rotation.set(-Math.PI / 2.15, 0, 0);
-      bodyPivot.position.set(0, 0.18, 0);
-      leftArmRig.shoulder.rotation.set(-0.7, 0, -0.4);
-      rightArmRig.shoulder.rotation.set(-0.5, 0, 0.45);
-      leftArmRig.elbow.rotation.set(-0.5, 0, 0);
-      rightArmRig.elbow.rotation.set(-0.6, 0, 0);
-      leftLegRig.knee.rotation.set(0.35, 0, 0);
-      rightLegRig.knee.rotation.set(0.55, 0, 0);
+      const p = Math.max(0, Math.min(1, attackProgress));
+      // Smooth knockdown arc: tumble back (0..0.28) -> stunned sprawl (0.28..1)
+      const fallEase = p <= 0 ? 1 : p < 0.28 ? 1 - Math.pow(1 - p / 0.28, 3) : 1;
+      const bounce = p > 0.28 && p < 0.42 ? Math.sin(((p - 0.28) / 0.14) * Math.PI) * 0.12 : 0;
+      const groan = p > 0.42 ? Math.sin(p * 28) * 0.04 : 0;
+
+      bodyPivot.rotation.set(-fallEase * (Math.PI / 2.08), 0, fallEase * 0.08);
+      bodyPivot.position.set(0, 0.16 * fallEase + bounce, -0.18 * fallEase);
+      torso.position.y = 0.92;
+      torso.rotation.set(groan, 0, groan * 0.5);
+      head.rotation.set(0.18 * fallEase + groan * 1.4, groan * 2.2, 0.14 * fallEase);
+
+      leftArmRig.shoulder.rotation.set(-0.65 * fallEase, 0, -0.68 * fallEase);
+      rightArmRig.shoulder.rotation.set(-0.48 * fallEase, 0, 0.72 * fallEase);
+      leftArmRig.elbow.rotation.set(-0.42 * fallEase, 0, 0);
+      rightArmRig.elbow.rotation.set(-0.68 * fallEase, 0, 0);
+      leftLegRig.hip.rotation.set(-0.18 * fallEase, 0, -0.14 * fallEase);
+      rightLegRig.hip.rotation.set(-0.24 * fallEase, 0, 0.18 * fallEase);
+      leftLegRig.knee.rotation.set(0.32 * fallEase, 0, 0);
+      rightLegRig.knee.rotation.set(0.62 * fallEase, 0, 0);
+      return;
+    }
+
+    if (state === 'stagger') {
+      const p = Math.max(0, Math.min(1, attackProgress));
+      // Snap back on impact, recover smoothly
+      const whip = Math.sin(Math.min(1, p * 1.45) * Math.PI);
+      const twistDir = attackVariant % 2 === 1 ? -1 : 1;
+
+      bodyPivot.rotation.set(-whip * 0.22, 0, 0);
+      bodyPivot.position.set(0, -whip * 0.04, -whip * 0.12);
+      torso.position.y = 0.92;
+      torso.rotation.set(-whip * 0.34, twistDir * whip * 0.35, -twistDir * whip * 0.14);
+      head.rotation.set(-whip * 0.42, -twistDir * whip * 0.45, twistDir * whip * 0.2);
+
+      // Defensive arms flare upward near chest/face
+      leftArmRig.shoulder.rotation.set(-1.1 * whip - 0.25, 0, -0.35 * whip);
+      rightArmRig.shoulder.rotation.set(-0.95 * whip - 0.25, 0, 0.42 * whip);
+      leftArmRig.elbow.rotation.set(-1.35 * whip - 0.35, 0, 0);
+      rightArmRig.elbow.rotation.set(-1.25 * whip - 0.35, 0, 0);
+      leftLegRig.hip.rotation.set(-0.18 * whip, 0, -0.05);
+      rightLegRig.hip.rotation.set(0.24 * whip, 0, 0.06);
+      leftLegRig.knee.rotation.set(0.38 * whip, 0, 0);
+      rightLegRig.knee.rotation.set(0.22 * whip, 0, 0);
+      return;
+    }
+
+    if (state === 'getup') {
+      const p = Math.max(0, Math.min(1, attackProgress));
+      const lie = 1 - p * p * (3 - 2 * p);
+      const crouch = Math.sin(p * Math.PI);
+
+      bodyPivot.rotation.set(-lie * (Math.PI / 2.08), 0, lie * 0.08);
+      bodyPivot.position.set(0, 0.16 * lie - 0.1 * crouch, -0.18 * lie);
+      torso.position.y = 0.92;
+      torso.rotation.set(0.55 * crouch, 0, 0);
+      head.rotation.set(-0.35 * crouch, 0, 0);
+
+      rightArmRig.shoulder.rotation.set(-0.95 * crouch - 0.4 * lie, 0, 0.25 * lie);
+      rightArmRig.elbow.rotation.set(-0.6 * crouch, 0, 0);
+      leftArmRig.shoulder.rotation.set(-0.55 * crouch - 0.5 * lie, 0, -0.35 * lie);
+      leftArmRig.elbow.rotation.set(-0.85 * crouch, 0, 0);
+      leftLegRig.hip.rotation.set(-0.9 * crouch, 0, -0.08 * crouch);
+      rightLegRig.hip.rotation.set(-0.45 * crouch, 0, 0.08 * crouch);
+      leftLegRig.knee.rotation.set(1.25 * crouch, 0, 0);
+      rightLegRig.knee.rotation.set(0.95 * crouch, 0, 0);
       return;
     }
 
     bodyPivot.rotation.set(0, 0, 0);
     bodyPivot.position.set(0, 0, 0);
     torso.position.y = 0.92;
+    torso.rotation.y = 0;
     torso.rotation.z = 0;
     leftLegRig.hip.position.set(-0.11, 0.87, 0);
     rightLegRig.hip.position.set(0.11, 0.87, 0);
     head.rotation.set(0, 0, 0);
+
+    if (state === 'guard') {
+      phase += dt * 3.8;
+      const bob = Math.sin(phase) * 0.025;
+      bodyPivot.position.y = -0.04 + bob;
+      torso.rotation.set(0.12, -0.22, 0);
+      head.rotation.set(-0.08, 0.2, 0);
+
+      leftArmRig.shoulder.rotation.set(-0.98, 0.14, -0.18);
+      leftArmRig.elbow.rotation.set(-1.55, 0, 0);
+      rightArmRig.shoulder.rotation.set(-0.86, -0.12, 0.16);
+      rightArmRig.elbow.rotation.set(-1.68, 0, 0);
+
+      leftLegRig.hip.rotation.set(-0.24, 0, -0.06);
+      rightLegRig.hip.rotation.set(0.22, 0, 0.06);
+      leftLegRig.knee.rotation.set(0.32, 0, 0);
+      rightLegRig.knee.rotation.set(0.26, 0, 0);
+      return;
+    }
+
+    if (state === 'punch') {
+      const p = Math.max(0, Math.min(1, attackProgress));
+      const comboVariant = ((attackVariant % 3) + 3) % 3;
+      const isHookFinisher = comboVariant === 2;
+      const isLeft = comboVariant !== 1; // 0: left jab, 1: right cross, 2: heavy left hook/uppercut
+      const sideSign = isLeft ? -1 : 1;
+      const strikeArm = isLeft ? leftArmRig : rightArmRig;
+      const guardArm = isLeft ? rightArmRig : leftArmRig;
+
+      let thrust = 0;
+      if (p < 0.2) {
+        thrust = -0.42 * Math.sin((p / 0.2) * (Math.PI * 0.5));
+      } else if (p < 0.4) {
+        const k = (p - 0.2) / 0.2;
+        thrust = -0.42 + 1.42 * (1 - Math.pow(1 - k, 3));
+      } else if (p < 0.56) {
+        thrust = 1.0;
+      } else {
+        const k = (p - 0.56) / 0.44;
+        thrust = 1.0 - k * k * (3 - 2 * k);
+      }
+
+      const ext = Math.max(0, thrust);
+      bodyPivot.position.z = ext * (isHookFinisher ? 0.16 : 0.11);
+      bodyPivot.position.y = -ext * (isHookFinisher ? 0.05 : 0.032);
+
+      if (isHookFinisher) {
+        // Explosive wide hook / uppercut whip
+        torso.rotation.set(0.18 + ext * 0.14, sideSign * (0.34 - thrust * 0.88), -sideSign * ext * 0.12);
+        head.rotation.set(-0.12, -sideSign * (0.18 - thrust * 0.52), 0);
+        strikeArm.shoulder.rotation.set(-1.15 - ext * 0.55, sideSign * (0.55 - ext * 1.15), sideSign * (0.58 - ext * 0.32));
+        strikeArm.elbow.rotation.set(-1.42 + ext * 0.58, 0, 0);
+        strikeArm.handWrist.rotation.set(0.15 * ext, sideSign * ext * 1.4, 0);
+      } else {
+        // Crisp jab / right cross
+        torso.rotation.set(0.14 + ext * 0.14, sideSign * (0.24 - thrust * 0.68), -sideSign * ext * 0.06);
+        head.rotation.set(-0.08, -sideSign * (0.14 - thrust * 0.45), 0);
+        strikeArm.shoulder.rotation.set(-0.92 - thrust * 0.72, -sideSign * thrust * 0.1, sideSign * 0.08);
+        strikeArm.elbow.rotation.set(-1.38 + ext * 1.28, 0, 0);
+        strikeArm.handWrist.rotation.set(0, sideSign * ext * 1.35, 0);
+      }
+
+      // Tight off-hand boxing guard
+      guardArm.shoulder.rotation.set(-0.82 + ext * 0.28, 0, -sideSign * 0.18);
+      guardArm.elbow.rotation.set(-1.68, 0, 0);
+
+      // Grounded boxing split step
+      leftLegRig.hip.rotation.set(-0.26 - ext * 0.16, 0, -0.05);
+      rightLegRig.hip.rotation.set(0.2 + ext * 0.18, 0, 0.05);
+      leftLegRig.knee.rotation.set(0.3 + ext * 0.08, 0, 0);
+      rightLegRig.knee.rotation.set(0.24, 0, 0);
+      return;
+    }
+
+    if (state === 'kick') {
+      const p = Math.max(0, Math.min(1, attackProgress));
+      const isRoundhouse = attackVariant % 2 === 1;
+      let lift = 0;
+      let ext = 0;
+      if (p < 0.22) {
+        const k = p / 0.22;
+        lift = Math.sin(k * Math.PI * 0.5);
+        ext = 0.08 * lift;
+      } else if (p < 0.42) {
+        const k = (p - 0.22) / 0.2;
+        lift = 1.0;
+        ext = 0.08 + 0.92 * (1 - Math.pow(1 - k, 3));
+      } else if (p < 0.58) {
+        lift = 1.0;
+        ext = 1.0;
+      } else {
+        const k = (p - 0.58) / 0.42;
+        const ease = 1 - k * k * (3 - 2 * k);
+        lift = ease;
+        ext = ease;
+      }
+
+      if (isRoundhouse) {
+        // High sweeping roundhouse kick (döner tekme)
+        bodyPivot.rotation.y = -0.35 * lift + ext * 0.85;
+        bodyPivot.position.y = -0.02 * lift;
+        bodyPivot.position.z = 0.08 * ext;
+        torso.rotation.set(-0.14 * ext, -0.38 * ext, -0.34 * ext);
+        head.rotation.set(0.12 * ext, -0.22 * ext, 0.18 * ext);
+
+        rightLegRig.hip.rotation.set(-lift * 1.05 - ext * 0.58, -0.25 * lift, 0.72 * lift);
+        rightLegRig.knee.rotation.set(1.62 * lift * (1 - ext * 0.94), 0, 0);
+        rightLegRig.footGroup.rotation.x = 0.28 * ext;
+
+        leftLegRig.hip.rotation.set(0.12 * ext, 0, -0.1 * ext);
+        leftLegRig.knee.rotation.set(0.18 * lift, 0, 0);
+
+        leftArmRig.shoulder.rotation.set(-0.45, 0, -0.58 * lift);
+        rightArmRig.shoulder.rotation.set(0.32 * ext, 0, 0.52 * lift);
+        leftArmRig.elbow.rotation.set(-1.15, 0, 0);
+        rightArmRig.elbow.rotation.set(-0.78, 0, 0);
+      } else {
+        // Explosive front push kick (teep)
+        torso.rotation.set(-0.24 * ext - 0.06 * lift, -0.24 * lift, -0.06 * ext);
+        head.rotation.set(0.18 * ext, 0.14 * lift, 0);
+        bodyPivot.position.y = -0.025 * lift;
+        bodyPivot.position.z = 0.08 * ext;
+
+        rightLegRig.hip.rotation.set(-lift * 1.2 - ext * 0.55, -0.06 * lift, 0.05 * lift);
+        rightLegRig.knee.rotation.set(1.58 * lift * (1 - ext * 0.95), 0, 0);
+        rightLegRig.footGroup.rotation.x = -0.36 * ext;
+
+        leftLegRig.hip.rotation.set(0.15 * ext, 0, -0.04);
+        leftLegRig.knee.rotation.set(0.18 * lift, 0, 0);
+
+        leftArmRig.shoulder.rotation.set(-0.55 - 0.3 * ext, 0, -0.34 * lift);
+        rightArmRig.shoulder.rotation.set(-0.25 + 0.45 * ext, 0, 0.4 * lift);
+        leftArmRig.elbow.rotation.set(-1.1, 0, 0);
+        rightArmRig.elbow.rotation.set(-0.85, 0, 0);
+      }
+      return;
+    }
 
     if (state === 'walk' || state === 'run') {
       const rate = state === 'run' ? 11.5 : 7.4;
@@ -1998,6 +2388,19 @@ export function buildCharacterModel(
       leftArmRig.elbow.rotation.set(-0.4, 0, 0);
       rightArmRig.elbow.rotation.set(-0.4, 0, 0);
       torso.rotation.x = 0.12;
+    } else if (state === 'toss') {
+      const p = Math.max(0, Math.min(1, attackProgress));
+      const swing = Math.sin(p * Math.PI);
+      leftLegRig.hip.rotation.set(-0.08 * swing, 0, 0);
+      rightLegRig.hip.rotation.set(0.12 * swing, 0, 0);
+      leftLegRig.knee.rotation.set(0.08, 0, 0);
+      rightLegRig.knee.rotation.set(0.08, 0, 0);
+      torso.rotation.set(0.22 * swing, -0.24 * swing, 0);
+      head.rotation.set(0.14 * swing, 0, 0);
+      rightArmRig.shoulder.rotation.set(-1.35 * swing, -0.15 * swing, 0.12 * swing);
+      rightArmRig.elbow.rotation.set(-0.45 + 0.35 * swing, 0, 0);
+      leftArmRig.shoulder.rotation.set(-0.18 * swing, 0, -0.08);
+      leftArmRig.elbow.rotation.set(-0.24, 0, 0);
     } else {
       phase += dt * 2.0;
       leftLegRig.hip.rotation.set(0, 0, 0);
@@ -5128,29 +5531,29 @@ export function buildMotorcycleModel(
   );
   chassisGroup.add(taillightMesh);
 
-  // Rear Fender / Tail-Tidy Bracket, Blinkers & Prominent Illuminated TR MAHALLE License Plate
-  // Positioned cleanly behind every rear fender, hugger & tire crown across all 8 models
+  // Rear Fender / Tail-Tidy Bracket, Blinkers & Prominent Illuminated TR License Plate
+  // Positioned cleanly behind EVERY rear fender, hugger & tire crown across all 8 models
   const plateY = isSmallScooter
-    ? wheelR + 0.22
+    ? wheelR + 0.255
     : isMaxiScooter
-    ? wheelR + 0.25
+    ? wheelR + 0.285
     : isYbr
-    ? wheelR + 0.27
-    : wheelR + 0.34;
+    ? wheelR + 0.31
+    : wheelR + 0.355;
   const plateZ = isSmallScooter || isMaxiScooter || isYbr
-    ? rearZ - wheelR - 0.085
-    : rearZ - wheelR + 0.015;
+    ? rearZ - wheelR - 0.115
+    : rearZ - wheelR - 0.075;
 
   [-1, 1].forEach((side) => {
     const strut = new THREE.Mesh(
       new THREE.TubeGeometry(
         new THREE.CatmullRomCurve3([
-          new THREE.Vector3(side * 0.044, tailLightY - 0.015, tailLightZ + 0.05),
-          new THREE.Vector3(side * 0.036, Math.max(plateY + 0.055, tailLightY - 0.055), (tailLightZ + plateZ) * 0.5),
-          new THREE.Vector3(side * 0.042, plateY + 0.03, plateZ + 0.015),
+          new THREE.Vector3(side * 0.048, tailLightY - 0.015, tailLightZ + 0.05),
+          new THREE.Vector3(side * 0.042, Math.max(plateY + 0.07, tailLightY - 0.05), (tailLightZ + plateZ) * 0.5),
+          new THREE.Vector3(side * 0.048, plateY + 0.05, plateZ + 0.018),
         ]),
         8,
-        0.01,
+        0.011,
         6,
         false
       ),
@@ -5159,68 +5562,73 @@ export function buildMotorcycleModel(
     chassisGroup.add(strut);
   });
 
-  // Compact Swept Rear Arrow Blinkers flanking enlarged MAHALLE license plate (+X = left, -X = right)
+  // Compact Swept Rear Arrow Blinkers cleanly flanking the enlarged Turkish license plate
   ([-1, 1] as const).forEach((side) => {
     const mat = side === 1 ? leftSignalMat : rightSignalMat;
     const arm = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.01, 0.012), matteBlackMat);
-    arm.position.set(side * 0.132, plateY + 0.046, plateZ + 0.014);
-    arm.rotation.z = side * 0.16;
+    arm.position.set(side * 0.188, plateY + 0.06, plateZ + 0.012);
+    arm.rotation.z = side * 0.12;
     chassisGroup.add(arm);
 
-    const rearBlinker = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.02, 0.02), mat);
-    rearBlinker.position.set(side * 0.162, plateY + 0.05, plateZ + 0.012);
-    rearBlinker.rotation.z = side * 0.16;
+    const rearBlinker = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.022, 0.02), mat);
+    rearBlinker.position.set(side * 0.22, plateY + 0.064, plateZ + 0.01);
+    rearBlinker.rotation.z = side * 0.12;
     chassisGroup.add(rearBlinker);
   });
 
   const plateGroup = new THREE.Group();
   plateGroup.position.set(0, plateY, plateZ);
-  plateGroup.rotation.x = 0.24;
+  plateGroup.rotation.x = 0.16;
   chassisGroup.add(plateGroup);
 
-  const plateBacker = new THREE.Mesh(new THREE.BoxGeometry(0.244, 0.154, 0.012), matteBlackMat);
+  const plateBacker = new THREE.Mesh(new THREE.BoxGeometry(0.352, 0.214, 0.014), matteBlackMat);
   plateGroup.add(plateBacker);
 
-  const plateLightHousing = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.016, 0.024), matteBlackMat);
-  plateLightHousing.position.set(0, 0.082, -0.008);
+  const plateLightHousing = new THREE.Mesh(new THREE.BoxGeometry(0.088, 0.018, 0.028), matteBlackMat);
+  plateLightHousing.position.set(0, 0.114, -0.01);
   plateGroup.add(plateLightHousing);
 
   const plateLightLedMat = new THREE.MeshStandardMaterial({
-    color: 0xf8fafc,
-    emissive: 0xe0f2fe,
-    emissiveIntensity: 1.8,
+    color: 0xffffff,
+    emissive: 0xf0f9ff,
+    emissiveIntensity: 2.0,
   });
   const plateLightLed = new THREE.Mesh(
-    new THREE.BoxGeometry(0.056, 0.008, 0.012),
+    new THREE.BoxGeometry(0.072, 0.008, 0.012),
     plateLightLedMat
   );
-  plateLightLed.position.set(0, 0.075, -0.016);
+  plateLightLed.position.set(0, 0.106, -0.018);
   plateGroup.add(plateLightLed);
 
-  const plateTex = createPlateTexture();
+  const { tex: plateTex, canvas: plateCanvas } = createPlateTexture(initialMods.plateText);
+  let lastPlateText = normalizePlateText(initialMods.plateText);
   const plateMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
     map: plateTex,
     emissiveMap: plateTex,
-    emissive: 0xe2e8f0,
-    emissiveIntensity: 0.45,
-    roughness: 0.24,
-    metalness: 0.12,
+    emissive: 0xffffff,
+    emissiveIntensity: 0.72,
+    roughness: 0.45,
+    metalness: 0.02,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
   });
-  const plateFace = new THREE.Mesh(new THREE.PlaneGeometry(0.242, 0.146), plateMat);
-  plateFace.position.set(0, 0.001, -0.008);
+  const plateFace = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.204), plateMat);
+  plateFace.position.set(0, 0, -0.012);
   plateFace.rotation.y = Math.PI;
   plateGroup.add(plateFace);
 
-  // Subtle additive taillight night glow halo for crisp rear presence
+  // Subtle additive taillight night glow halo kept above the plate so it never washes out plate lettering
   const tailGlowMat = new THREE.MeshBasicMaterial({
     color: 0xef4444,
     transparent: true,
-    opacity: 0.24,
+    opacity: 0.2,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
   });
-  const tailGlowMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.12), tailGlowMat);
-  tailGlowMesh.position.set(0, tailLightY, tailLightZ - 0.05);
+  const tailGlowMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.08), tailGlowMat);
+  tailGlowMesh.position.set(0, tailLightY + 0.045, tailLightZ - 0.048);
   tailGlowMesh.rotation.y = Math.PI;
   chassisGroup.add(tailGlowMesh);
 
@@ -5300,6 +5708,13 @@ export function buildMotorcycleModel(
         ? 0xd97706
         : 0x475569
     );
+
+    const nextPlate = normalizePlateText(mods.plateText);
+    if (nextPlate !== lastPlateText) {
+      lastPlateText = nextPlate;
+      drawPlateCanvas(plateCanvas, nextPlate);
+      plateTex.needsUpdate = true;
+    }
   };
 
   const updateSuspension = (frontComp: number, rearComp: number) => {
@@ -5333,9 +5748,9 @@ export function buildMotorcycleModel(
       headlightSpot.intensity = headlightOn ? 7.5 : 0;
     }
     taillightMat.emissiveIntensity = braking ? 3.8 : headlightOn ? 1.35 : 0.3;
-    tailGlowMat.opacity = braking ? 0.56 : headlightOn ? 0.26 : 0.04;
-    plateLightLedMat.emissiveIntensity = headlightOn ? 2.4 : 0.3;
-    plateMat.emissiveIntensity = headlightOn ? 0.72 : 0.18;
+    tailGlowMat.opacity = braking ? 0.36 : headlightOn ? 0.2 : 0.04;
+    plateLightLedMat.emissiveIntensity = headlightOn ? 2.4 : 0.6;
+    plateMat.emissiveIntensity = headlightOn ? 1.05 : 0.72;
   };
 
   const setSignals = (leftLit: boolean, rightLit: boolean) => {
@@ -5355,10 +5770,11 @@ export function buildMotorcycleModel(
     stockExhaust.flame.visible = show;
     leftExhaust.flame.visible = show && leftExhaust.group.visible;
     if (show) {
-      flameMat.opacity = Math.min(0.95, intensity);
-      const s = 0.75 + intensity * 0.55;
-      stockExhaust.flame.scale.set(s, s, s);
-      leftExhaust.flame.scale.set(s, s, s);
+      flameMat.opacity = Math.min(0.98, intensity);
+      const base = 0.8 + intensity * 0.65;
+      const flickerLen = base * (0.9 + Math.random() * 0.35);
+      stockExhaust.flame.scale.set(base * 0.92, flickerLen, base * 0.92);
+      leftExhaust.flame.scale.set(base * 0.92, flickerLen, base * 0.92);
     }
   };
 

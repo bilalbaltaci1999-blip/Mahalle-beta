@@ -748,6 +748,185 @@ export function getSharedFaceTexture(): THREE.CanvasTexture {
   return _faceTex;
 }
 
+const _npcFaceTexCache = new Map<number, THREE.CanvasTexture>();
+
+export interface NpcFaceProfile {
+  skinTop: string;
+  skinMid: string;
+  skinBot: string;
+  iris: string;
+  brow: string;
+  lip: string;
+  facialHair: 'none' | 'stubble' | 'mustache' | 'beard';
+  isFemale?: boolean;
+}
+
+const NPC_FACE_PROFILES: NpcFaceProfile[] = [
+  // 0: Mahalle delikanlısı (light olive, light stubble)
+  { skinTop: '#dfad8c', skinMid: '#e6b898', skinBot: '#cf9f80', iris: '#3b2314', brow: '#1c1917', lip: '#b4695a', facialHair: 'stubble' },
+  // 1: Esnaf amca (warm tan, classic mustache)
+  { skinTop: '#ce9572', skinMid: '#d9a17f', skinBot: '#be8968', iris: '#2e1d12', brow: '#292524', lip: '#a35d4e', facialHair: 'mustache' },
+  // 2: Genç kadın (fair warm, soft brows/lips)
+  { skinTop: '#ecc1a5', skinMid: '#f2ccb2', skinBot: '#dfb294', iris: '#3f6212', brow: '#2c1e16', lip: '#c66c6c', facialHair: 'none', isFemale: true },
+  // 3: Kavgacı / Sporcu (bronze tan, trimmed beard)
+  { skinTop: '#c48662', skinMid: '#ce916d', skinBot: '#b37958', iris: '#1f1510', brow: '#18181b', lip: '#9c5749', facialHair: 'beard' },
+  // 4: Genç adam (fair olive, clean-shaven)
+  { skinTop: '#e3b596', skinMid: '#eac0a2', skinBot: '#d4a687', iris: '#3b5266', brow: '#29201a', lip: '#b86f60', facialHair: 'none' },
+  // 5: Mahalle kadını (olive warm, hazel eyes)
+  { skinTop: '#dda786', skinMid: '#e4b293', skinBot: '#cf9b7c', iris: '#543518', brow: '#1f1612', lip: '#be5f61', facialHair: 'none', isFemale: true },
+];
+
+export function getSharedNpcFaceTexture(variantIdx: number): THREE.CanvasTexture {
+  const idx = ((variantIdx % NPC_FACE_PROFILES.length) + NPC_FACE_PROFILES.length) % NPC_FACE_PROFILES.length;
+  const cached = _npcFaceTexCache.get(idx);
+  if (cached) return cached;
+
+  const profile = NPC_FACE_PROFILES[idx];
+  const W = 256;
+  const H = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d')!;
+
+  const baseGrad = ctx.createLinearGradient(0, 0, 0, H);
+  baseGrad.addColorStop(0.0, profile.skinTop);
+  baseGrad.addColorStop(0.55, profile.skinMid);
+  baseGrad.addColorStop(1.0, profile.skinBot);
+  ctx.fillStyle = baseGrad;
+  ctx.fillRect(0, 0, W, H);
+
+  for (let i = 0; i < 650; i++) {
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(255,235,220,0.05)' : 'rgba(110,60,40,0.045)';
+    ctx.fillRect(hash2(i * 2, 410 + idx * 13) * W, hash2(i * 2 + 1, 410 + idx * 13) * H, 2, 2);
+  }
+
+  const cx = W * 0.5;
+
+  // Neck shadow
+  const neckShadow = ctx.createLinearGradient(0, H * 0.72, 0, H);
+  neckShadow.addColorStop(0, 'rgba(95, 48, 32, 0)');
+  neckShadow.addColorStop(1, 'rgba(95, 48, 32, 0.34)');
+  ctx.fillStyle = neckShadow;
+  ctx.fillRect(0, H * 0.72, W, H * 0.28);
+
+  // Facial hair styles
+  if (profile.facialHair === 'stubble') {
+    const g = ctx.createRadialGradient(cx, H * 0.7, 6, cx, H * 0.7, 48);
+    g.addColorStop(0, 'rgba(38, 28, 22, 0.24)');
+    g.addColorStop(1, 'rgba(38, 28, 22, 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(cx - 56, H * 0.55, 112, 82);
+  } else if (profile.facialHair === 'beard') {
+    ctx.fillStyle = 'rgba(28, 20, 16, 0.72)';
+    ctx.beginPath();
+    ctx.ellipse(cx, H * 0.72, 44, 34, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Sideburn cheeks
+    ctx.fillRect(cx - 46, H * 0.55, 12, 34);
+    ctx.fillRect(cx + 34, H * 0.55, 12, 34);
+    // Mustache strip
+    ctx.fillStyle = 'rgba(24, 18, 14, 0.85)';
+    ctx.beginPath();
+    ctx.ellipse(cx, H * 0.618, 18, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (profile.facialHair === 'mustache') {
+    ctx.fillStyle = 'rgba(32, 24, 20, 0.88)';
+    ctx.beginPath();
+    ctx.ellipse(cx - 9, H * 0.618, 11, 5.2, -0.14, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(cx + 9, H * 0.618, 11, 5.2, 0.14, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Cheek warmth
+  [-26, 26].forEach((dx) => {
+    const blush = ctx.createRadialGradient(cx + dx, H * 0.55, 2, cx + dx, H * 0.55, 18);
+    blush.addColorStop(0, profile.isFemale ? 'rgba(224, 108, 116, 0.28)' : 'rgba(204, 108, 92, 0.18)');
+    blush.addColorStop(1, 'rgba(204, 108, 92, 0)');
+    ctx.fillStyle = blush;
+    ctx.beginPath();
+    ctx.arc(cx + dx, H * 0.55, 18, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  // Detailed eyes & brows
+  [-17, 17].forEach((dx) => {
+    const ex = cx + dx;
+    const ey = H * 0.45;
+    const sock = ctx.createRadialGradient(ex, ey, 2, ex, ey, 12);
+    sock.addColorStop(0, 'rgba(110, 62, 42, 0.24)');
+    sock.addColorStop(1, 'rgba(110, 62, 42, 0)');
+    ctx.fillStyle = sock;
+    ctx.beginPath();
+    ctx.arc(ex, ey, 12, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath();
+    ctx.ellipse(ex, ey, 7.2, profile.isFemale ? 4.4 : 3.8, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = profile.iris;
+    ctx.beginPath();
+    ctx.arc(ex, ey, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#090d16';
+    ctx.beginPath();
+    ctx.arc(ex, ey, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(ex - 1, ey - 1, 0.85, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Lashes
+    ctx.strokeStyle = '#18181b';
+    ctx.lineWidth = profile.isFemale ? 2.1 : 1.4;
+    ctx.beginPath();
+    ctx.ellipse(ex, ey - 0.5, 7.6, profile.isFemale ? 4.5 : 3.8, 0, Math.PI * 1.05, Math.PI * 1.95);
+    ctx.stroke();
+
+    // Brow
+    ctx.strokeStyle = profile.brow;
+    ctx.lineWidth = profile.isFemale ? 2.1 : 2.9;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(ex - 8 * Math.sign(dx || 1), ey - 7.5);
+    ctx.quadraticCurveTo(ex, ey - (profile.isFemale ? 11 : 10), ex + 7.5 * Math.sign(dx || 1), ey - 8);
+    ctx.stroke();
+  });
+
+  // Subtle nose shading
+  const noseGrad = ctx.createLinearGradient(cx - 5, H * 0.44, cx + 5, H * 0.44);
+  noseGrad.addColorStop(0, 'rgba(120, 68, 44, 0.16)');
+  noseGrad.addColorStop(0.5, 'rgba(255, 235, 218, 0.24)');
+  noseGrad.addColorStop(1, 'rgba(120, 68, 44, 0.16)');
+  ctx.fillStyle = noseGrad;
+  ctx.fillRect(cx - 5, H * 0.46, 10, 24);
+
+  // Mouth / lips
+  ctx.fillStyle = profile.lip;
+  ctx.beginPath();
+  ctx.ellipse(cx, H * 0.655, profile.isFemale ? 9.5 : 10, profile.isFemale ? 3.2 : 2.6, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(72, 28, 22, 0.55)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(cx - 9, H * 0.654);
+  ctx.lineTo(cx + 9, H * 0.654);
+  ctx.stroke();
+
+  const tex = finalizeTexture(canvas, 4, 1, 1, true, true);
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  _npcFaceTexCache.set(idx, tex);
+  return tex;
+}
+
 let _hairTex: THREE.CanvasTexture | null = null;
 export function getSharedHairTexture(): THREE.CanvasTexture {
   if (_hairTex) return _hairTex;

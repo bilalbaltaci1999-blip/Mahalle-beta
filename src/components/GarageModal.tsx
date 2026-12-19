@@ -4,7 +4,10 @@ import {
   DEFAULT_BIKE_MODS,
   EXHAUST_OPTIONS,
   MOTORCYCLES,
+  normalizePlateText,
   PAINT_PALETTE,
+  PLATE_PRESETS,
+  PLATE_PRICE,
   RIM_COLORS,
   SEAT_COLORS,
 } from '../game/config';
@@ -150,6 +153,9 @@ export const GarageModal: React.FC<GarageModalProps> = ({
     if (draftMods.decalType !== savedMods.decalType) {
       cost += draftMods.decalType === 'none' ? 0 : 280;
     }
+    if (normalizePlateText(draftMods.plateText) !== normalizePlateText(savedMods.plateText)) {
+      cost += PLATE_PRICE;
+    }
     const perfDiff =
       Math.max(0, draftMods.engineLevel - savedMods.engineLevel) * 650 +
       Math.max(0, draftMods.brakeLevel - savedMods.brakeLevel) * 420 +
@@ -168,6 +174,7 @@ export const GarageModal: React.FC<GarageModalProps> = ({
     draftMods.mirrorType !== savedMods.mirrorType ||
     draftMods.headlightType !== savedMods.headlightType ||
     draftMods.decalType !== savedMods.decalType ||
+    normalizePlateText(draftMods.plateText) !== normalizePlateText(savedMods.plateText) ||
     draftMods.engineLevel !== savedMods.engineLevel ||
     draftMods.brakeLevel !== savedMods.brakeLevel ||
     draftMods.suspensionLevel !== savedMods.suspensionLevel ||
@@ -700,6 +707,69 @@ export const GarageModal: React.FC<GarageModalProps> = ({
                           />
                         ))}
                       </div>
+                    </div>
+                  </div>
+
+                  {/* Custom Turkish License Plate Editor */}
+                  <div className="rounded-xl border border-white/10 bg-slate-900/65 p-2.5 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="text-xs font-semibold text-slate-200">
+                        Özel Türk Plakası
+                      </div>
+                      <span className="font-mono-num text-[10px] font-bold text-emerald-400">
+                        {isFounder ? '0 ₺' : `${PLATE_PRICE} ₺`}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      {/* Live miniature TR plate preview */}
+                      <div className="flex h-9 shrink-0 overflow-hidden rounded-md border-2 border-slate-950 bg-white shadow-inner">
+                        <div className="flex w-5 flex-col items-center justify-end bg-[#1d4ed8] pb-0.5 text-[9px] font-extrabold text-white">
+                          TR
+                        </div>
+                        <div className="flex items-center px-2 font-display text-base font-extrabold tracking-wider text-slate-950 whitespace-nowrap">
+                          {normalizePlateText(draftMods.plateText)}
+                        </div>
+                      </div>
+
+                      <input
+                        type="text"
+                        maxLength={10}
+                        value={draftMods.plateText ?? ''}
+                        placeholder="34 MK 01"
+                        onFocus={() => onSetGaragePreset('rear')}
+                        onChange={(e) => {
+                          const raw = e.target.value
+                            .toLocaleUpperCase('tr-TR')
+                            .replace(/[^A-Z0-9İĞÜŞÖÇ ]/g, '')
+                            .slice(0, 10);
+                          updateDraft({ plateText: raw });
+                        }}
+                        className="min-w-0 flex-1 rounded-lg border border-white/15 bg-slate-950 px-2.5 py-1.5 font-mono-num text-xs font-bold uppercase tracking-wider text-white placeholder:text-slate-500 focus:border-amber-400 focus:outline-none"
+                      />
+                    </div>
+
+                    <div className="flex flex-wrap gap-1">
+                      {PLATE_PRESETS.map((preset) => {
+                        const active = normalizePlateText(draftMods.plateText) === preset;
+                        return (
+                          <button
+                            key={preset}
+                            type="button"
+                            onClick={() => {
+                              onSetGaragePreset('rear');
+                              updateDraft({ plateText: preset });
+                            }}
+                            className={`rounded-md border px-2 py-0.5 font-mono-num text-[10px] font-bold transition-colors ${
+                              active
+                                ? 'border-amber-400 bg-amber-500/20 text-amber-200'
+                                : 'border-white/10 bg-slate-950/70 text-slate-300 hover:bg-slate-800'
+                            }`}
+                          >
+                            {preset}
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
 

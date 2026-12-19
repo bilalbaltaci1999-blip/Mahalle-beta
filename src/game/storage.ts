@@ -1,20 +1,23 @@
 import {
   ACHIEVEMENTS,
+  BARBER_HAIRSTYLES,
   DEFAULT_BIKE_MODS,
   DEFAULT_CLOTHING,
   DEFAULT_HOUSE_DECOR,
   DEFAULT_SETTINGS,
   DISCOVERY_ZONES,
   HOUSES,
+  MARKET_ITEMS,
   MAX_BIRDS_PER_COOP,
   MISSIONS,
   MOTORCYCLES,
+  normalizePlateText,
   PET_BIRDS,
   SAVE_STORAGE_KEY,
   SAVE_VERSION,
   xpForNextLevel,
 } from './config';
-import { BikeMods, GarageTheme, HouseCoopState, HouseDecor, SaveData } from './types';
+import { BikeMods, GarageTheme, HairStyleId, HouseCoopState, HouseDecor, SaveData } from './types';
 
 function formatLocalDateKey(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -115,6 +118,12 @@ export function createInitialSaveData(): SaveData {
     totalMissionsCompleted: 0,
     totalDistanceKm: 0,
     founderMode: false,
+    bankBalance: 500,
+    inventory: { water: 1, simit: 1 },
+    acceptedNpcQuestIds: [],
+    completedNpcQuestIds: [],
+    npcQuestFlags: {},
+    ownedHairStyles: ['fade'],
     settings: { ...DEFAULT_SETTINGS },
   };
 }
@@ -207,6 +216,7 @@ export function validateSaveData(raw: unknown): SaveData {
           brakeLevel: Math.round(clampNumber(m.brakeLevel, 0, 3, 0)),
           suspensionLevel: Math.round(clampNumber(m.suspensionLevel, 0, 3, 0)),
           tireLevel: Math.round(clampNumber(m.tireLevel, 0, 3, 0)),
+          plateText: typeof m.plateText === 'string' ? normalizePlateText(m.plateText) : normalizePlateText(),
         };
       }
     }
@@ -375,6 +385,17 @@ export function validateSaveData(raw: unknown): SaveData {
           : 'open',
       helmetColor: typeof rawClothing.helmetColor === 'string' ? rawClothing.helmetColor : base.clothing.helmetColor,
       sunglasses: Boolean(rawClothing.sunglasses),
+      hairStyle:
+        rawClothing.hairStyle === 'buzz' ||
+        rawClothing.hairStyle === 'wavy' ||
+        rawClothing.hairStyle === 'cap' ||
+        rawClothing.hairStyle === 'ponytail'
+          ? rawClothing.hairStyle
+          : 'fade',
+      hairColor:
+        typeof rawClothing.hairColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(rawClothing.hairColor)
+          ? rawClothing.hairColor
+          : '#181412',
     },
     ownedClothingIds: Array.isArray(obj.ownedClothingIds) ? ownedClothingIds : base.ownedClothingIds,
     ownedHouseIds,
@@ -418,6 +439,37 @@ export function validateSaveData(raw: unknown): SaveData {
     totalMissionsCompleted: Math.round(clampNumber(obj.totalMissionsCompleted, 0, 99999, 0)),
     totalDistanceKm: clampNumber(obj.totalDistanceKm, 0, 999999, 0),
     founderMode: Boolean(obj.founderMode),
+    bankBalance: Math.round(clampNumber(obj.bankBalance, 0, 99999999, base.bankBalance)),
+    inventory: (() => {
+      const validItemIds = new Set(MARKET_ITEMS.map((i) => i.id));
+      const clean: Record<string, number> = {};
+      if (obj.inventory && typeof obj.inventory === 'object' && !Array.isArray(obj.inventory)) {
+        for (const [k, v] of Object.entries(obj.inventory as Record<string, unknown>)) {
+          if (validItemIds.has(k) && typeof v === 'number' && Number.isFinite(v) && v > 0) {
+            clean[k] = Math.min(99, Math.floor(v));
+          }
+        }
+        return clean;
+      }
+      return { ...base.inventory };
+    })(),
+    acceptedNpcQuestIds: uniqueValidIds(obj.acceptedNpcQuestIds),
+    completedNpcQuestIds: uniqueValidIds(obj.completedNpcQuestIds),
+    npcQuestFlags: (() => {
+      const clean: Record<string, boolean> = {};
+      if (obj.npcQuestFlags && typeof obj.npcQuestFlags === 'object' && !Array.isArray(obj.npcQuestFlags)) {
+        for (const [k, v] of Object.entries(obj.npcQuestFlags as Record<string, unknown>)) {
+          if (v === true) clean[k] = true;
+        }
+      }
+      return clean;
+    })(),
+    ownedHairStyles: (() => {
+      const validHairIds = new Set<string>(BARBER_HAIRSTYLES.map((h) => h.id));
+      const out = uniqueValidIds(obj.ownedHairStyles, validHairIds) as HairStyleId[];
+      if (!out.includes('fade')) out.unshift('fade');
+      return out;
+    })(),
     settings: {
       masterVolume: clampNumber(rawSettings.masterVolume, 0, 1, base.settings.masterVolume),
       sfxVolume: clampNumber(rawSettings.sfxVolume, 0, 1, base.settings.sfxVolume),

@@ -1,18 +1,11 @@
 import React, { useMemo } from 'react';
 import {
-  Pause,
   Wrench,
-  Briefcase,
-  Shirt,
-  Home,
   Fuel,
   ShieldAlert,
   MapPin,
-  Award,
   Zap,
-  Bird,
   Crown,
-  RefreshCw,
   CornerUpRight,
   CornerUpLeft,
   ArrowUp,
@@ -48,7 +41,7 @@ interface GameHudProps {
 const RADAR_SIZE = 104;
 const RADAR_CENTER = RADAR_SIZE / 2;
 const RADAR_RADIUS = 49;
-const RADAR_RANGE_M = 112; // Visible radius in world meters
+const RADAR_RANGE_M = 112;
 const RADAR_SCALE = RADAR_RADIUS / RADAR_RANGE_M;
 
 interface RadarPoi {
@@ -109,6 +102,54 @@ function clampToRadarEdge(wx: number, wz: number, px: number, pz: number, inset 
   };
 }
 
+function chipFillColor(pct: number): string {
+  if (pct <= 22) return 'bg-rose-500';
+  if (pct <= 48) return 'bg-amber-400';
+  return 'bg-emerald-500';
+}
+
+const StatusChip: React.FC<{
+  pct: number;
+  label: string;
+  children: React.ReactNode;
+}> = ({ pct, label, children }) => {
+  const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+  return (
+    <div
+      title={`${label}: %${clamped}`}
+      aria-label={`${label} yüzde ${clamped}`}
+      className="relative flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center overflow-hidden rounded-lg border-2 border-white/85 bg-slate-950/65 shadow-md"
+    >
+      <div
+        className={`absolute inset-x-0 bottom-0 transition-all duration-300 ${chipFillColor(clamped)}`}
+        style={{ height: `${clamped}%` }}
+      />
+      <div className="relative z-10 text-white drop-shadow-[0_1px_2px_rgba(2,6,23,0.9)]">
+        {children}
+      </div>
+    </div>
+  );
+};
+
+const NotebookMenuIcon: React.FC = () => (
+  <svg
+    viewBox="0 0 28 28"
+    className="h-5 w-5 sm:h-6 sm:w-6"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <rect x="5" y="4" width="14" height="20" rx="2" fill="rgba(255,255,255,0.95)" stroke="rgba(15,23,42,0.85)" strokeWidth="1.5" />
+    <line x1="8.5" y1="9" x2="15.5" y2="9" stroke="#334155" strokeWidth="1.6" />
+    <line x1="8.5" y1="13" x2="15.5" y2="13" stroke="#334155" strokeWidth="1.6" />
+    <line x1="8.5" y1="17" x2="13" y2="17" stroke="#334155" strokeWidth="1.6" />
+    <path d="M16.5 19.5l5.5-5.5 2.2 2.2-5.5 5.5-3 .8.8-3z" fill="#facc15" stroke="#0f172a" strokeWidth="1.4" />
+  </svg>
+);
+
 export const GameHud: React.FC<GameHudProps> = ({
   hud,
   ownedHouseIds = [],
@@ -117,7 +158,6 @@ export const GameHud: React.FC<GameHudProps> = ({
   customWaypoint = null,
   onClearWaypoint,
   onOpenMap,
-  onOpenUpdateCenter,
   onOpenMenu,
   onCancelMission,
   onAcceptDynamicEvent,
@@ -143,7 +183,6 @@ export const GameHud: React.FC<GameHudProps> = ({
         }
       : null;
 
-  // Quantize position to 2m steps for fast memoized road routing
   const qpx = Math.round(px * 0.5) * 2;
   const qpz = Math.round(pz * 0.5) * 2;
   const navRoute = useMemo(() => {
@@ -172,439 +211,345 @@ export const GameHud: React.FC<GameHudProps> = ({
 
   return (
     <div className="pointer-events-none fixed inset-0 z-10 flex flex-col justify-between">
-      {/* Top Perimeter Bar */}
+      {/* TOP PERIMETER: Clean Left Cluster (Radar + Status Chips + Compact Lines) & Minimal Right Cluster */}
       <div className="flex items-start justify-between gap-2 px-3 pt-2.5 sm:px-4 sm:pt-3 safe-top safe-left safe-right">
-        {/* Top-Left: Economy Strip + Interactive Circular Mini-Map + Turn-by-Turn GPS */}
-        <div className="flex flex-col gap-2 min-w-0 max-w-[calc(100vw-142px)] sm:max-w-lg">
-          <div className="pointer-events-auto inline-flex w-fit max-w-full flex-wrap items-center gap-x-2 gap-y-0.5 rounded-xl border border-white/12 bg-slate-950/88 px-2.5 py-1.5 sm:px-3.5 sm:py-2 text-[11px] sm:text-sm shadow-lg">
-            <span className="font-mono-num font-bold text-emerald-400 text-xs sm:text-base">
-              {hud.money.toLocaleString('tr-TR')} ₺
-            </span>
-            <span className="text-slate-600" aria-hidden="true">·</span>
-            <span className="font-mono-num font-semibold text-amber-400">
-              Sv.{hud.level}
-            </span>
-            <span className="hidden sm:inline font-mono-num text-[11px] text-slate-400">
-              ({hud.xp}/{hud.nextLevelXp})
-            </span>
-            <span className="text-slate-600" aria-hidden="true">·</span>
-            <span className="font-mono-num text-[11px] sm:text-xs text-slate-200">{hud.timeLabel}</span>
-            <span className="hidden min-[400px]:inline text-slate-600" aria-hidden="true">·</span>
-            <span className="hidden min-[400px]:inline text-[11px] sm:text-xs text-sky-300">{hud.weatherLabel}</span>
-            <span className="text-slate-600" aria-hidden="true">·</span>
+        {/* TOP-LEFT */}
+        <div className="flex flex-col items-start gap-2 min-w-0 max-w-[calc(100vw-136px)] sm:max-w-sm">
+          {/* Clickable Circular Mini-Map Radar */}
+          <button
+            type="button"
+            onClick={onOpenMap}
+            title="Şehir Haritasını Aç (M)"
+            aria-label="Şehir Haritasını Aç"
+            className="pointer-events-auto relative shrink-0 h-[96px] w-[96px] sm:h-[104px] sm:w-[104px] rounded-full border-2 border-white/60 bg-slate-950/90 shadow-xl transition-transform active:scale-95 hover:border-amber-300/80"
+          >
             <span
-              title="Enerji"
-              className={`inline-flex items-center gap-1 font-mono-num text-[11px] sm:text-xs font-bold ${
-                hud.energy <= 20
-                  ? 'text-rose-400'
-                  : hud.energy <= 45
-                    ? 'text-amber-300'
-                    : 'text-sky-300'
-              }`}
+              aria-hidden="true"
+              className="absolute -top-2 left-1/2 -translate-x-1/2 z-10 flex h-4 w-4 items-center justify-center rounded-full border border-white/65 bg-slate-950 text-[9px] font-extrabold text-white shadow"
             >
-              <Zap className="h-3 w-3 shrink-0" />
-              %{Math.max(0, Math.min(100, hud.energy))}
+              K
             </span>
-            {founderMode && (
-              <>
-                <span className="text-slate-600" aria-hidden="true">·</span>
-                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-300">
-                  <Crown className="h-3 w-3" />
-                  <span className="hidden sm:inline">KURUCU</span>
-                </span>
-              </>
-            )}
-            {hud.wantedStars > 0 && (
-              <>
-                <span className="text-slate-600" aria-hidden="true">·</span>
-                <span className="inline-flex items-center gap-0.5 text-[11px] sm:text-xs font-semibold text-rose-400">
-                  <ShieldAlert className="h-3.5 w-3.5" />
-                  {'★'.repeat(hud.wantedStars)}
-                </span>
-              </>
-            )}
-          </div>
 
-          <div className="flex flex-row items-start gap-2">
-            {/* Clickable Circular Mini-Map Radar (tapping opens full interactive Şehir Haritası) */}
-            <button
-              type="button"
-              onClick={onOpenMap}
-              title="Şehir Haritasını Aç (M)"
-              aria-label="Şehir Haritasını Aç"
-              className="pointer-events-auto relative shrink-0 h-[104px] w-[104px] rounded-full border-2 border-white/30 bg-slate-950/92 shadow-xl transition-transform active:scale-95 hover:border-fuchsia-400/70"
+            <svg
+              width="100%"
+              height="100%"
+              viewBox={`0 0 ${RADAR_SIZE} ${RADAR_SIZE}`}
+              className="rounded-full block"
             >
-              {/* North Badge centered cleanly at top rim */}
-              <span
-                aria-hidden="true"
-                className="absolute -top-2 left-1/2 -translate-x-1/2 z-10 flex h-4 w-4 items-center justify-center rounded-full border border-white/35 bg-slate-900 text-[9px] font-extrabold text-white shadow"
-              >
-                K
-              </span>
+              <defs>
+                <clipPath id="hudRadarClip">
+                  <circle cx={RADAR_CENTER} cy={RADAR_CENTER} r={RADAR_RADIUS} />
+                </clipPath>
+              </defs>
 
-              <svg width={RADAR_SIZE} height={RADAR_SIZE} viewBox={`0 0 ${RADAR_SIZE} ${RADAR_SIZE}`} className="rounded-full block">
-                <defs>
-                  <clipPath id="hudRadarClip">
-                    <circle cx={RADAR_CENTER} cy={RADAR_CENTER} r={RADAR_RADIUS} />
-                  </clipPath>
-                </defs>
+              <circle cx={RADAR_CENTER} cy={RADAR_CENTER} r={RADAR_RADIUS} fill="#182334" />
 
-                <circle cx={RADAR_CENTER} cy={RADAR_CENTER} r={RADAR_RADIUS} fill="#172133" />
+              <g clipPath="url(#hudRadarClip)">
+                <g transform={`translate(${worldOffsetX}, ${worldOffsetY}) scale(${RADAR_SCALE})`}>
+                  <rect x={-260} y={148} width={520} height={140} fill="#0c4a6e" opacity="0.85" />
 
-                <g clipPath="url(#hudRadarClip)">
-                  {/* Moving World Map Layer */}
-                  <g transform={`translate(${worldOffsetX}, ${worldOffsetY}) scale(${RADAR_SCALE})`}>
-                    {/* Southern Sea Strip */}
-                    <rect x={-260} y={148} width={520} height={140} fill="#0c4a6e" opacity="0.82" />
+                  {MAP_ROADS.map((r, i) => (
+                    <line
+                      key={`rr_${i}`}
+                      x1={r.x1}
+                      y1={r.z1}
+                      x2={r.x2}
+                      y2={r.z2}
+                      stroke={r.surface === 'dirt' ? '#92673a' : '#64748b'}
+                      strokeWidth={r.width + 1}
+                      strokeLinecap="round"
+                    />
+                  ))}
 
-                    {/* Roads */}
-                    {MAP_ROADS.map((r, i) => (
-                      <line
-                        key={`rr_${i}`}
-                        x1={r.x1}
-                        y1={r.z1}
-                        x2={r.x2}
-                        y2={r.z2}
-                        stroke={r.surface === 'dirt' ? '#92673a' : '#64748b'}
-                        strokeWidth={r.width + 1}
-                        strokeLinecap="round"
-                      />
-                    ))}
+                  {MAP_BLOCKS.map((b, i) => (
+                    <rect
+                      key={`rb_${i}`}
+                      x={b.x - b.w * 0.5}
+                      y={b.z - b.d * 0.5}
+                      width={b.w}
+                      height={b.d}
+                      rx={1.5}
+                      fill={
+                        b.kind === 'park'
+                          ? '#14532d'
+                          : b.kind === 'commercial'
+                            ? '#363022'
+                            : b.kind === 'lot'
+                              ? '#1e3a5f'
+                              : '#1e293b'
+                      }
+                      opacity={0.82}
+                    />
+                  ))}
 
-                    {/* District Blocks */}
-                    {MAP_BLOCKS.map((b, i) => (
-                      <rect
-                        key={`rb_${i}`}
-                        x={b.x - b.w * 0.5}
-                        y={b.z - b.d * 0.5}
-                        width={b.w}
-                        height={b.d}
-                        rx={1.5}
-                        fill={
-                          b.kind === 'park'
-                            ? '#14532d'
-                            : b.kind === 'commercial'
-                              ? '#363022'
-                              : b.kind === 'lot'
-                                ? '#1e3a5f'
-                                : '#1e293b'
-                        }
-                        opacity={0.78}
-                      />
-                    ))}
+                  {MAP_BUILDINGS.map((bld, i) => (
+                    <rect
+                      key={`bd_${i}`}
+                      x={bld.x - bld.w * 0.5}
+                      y={bld.z - bld.d * 0.5}
+                      width={bld.w}
+                      height={bld.d}
+                      fill={bld.tone === 'house' ? '#475569' : '#334155'}
+                    />
+                  ))}
 
-                    {/* Building Footprints */}
-                    {MAP_BUILDINGS.map((bld, i) => (
-                      <rect
-                        key={`bd_${i}`}
-                        x={bld.x - bld.w * 0.5}
-                        y={bld.z - bld.d * 0.5}
-                        width={bld.w}
-                        height={bld.d}
-                        fill={bld.tone === 'house' ? '#475569' : '#334155'}
-                      />
-                    ))}
-
-                    {/* Bright Magenta/Purple GPS Road Route */}
-                    {routeSvgPoints && (
-                      <>
-                        <polyline
-                          points={routeSvgPoints}
-                          fill="none"
-                          stroke="#ffffff"
-                          strokeWidth={8.5}
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          opacity={0.85}
-                        />
-                        <polyline
-                          points={routeSvgPoints}
-                          fill="none"
-                          stroke="#d946ef"
-                          strokeWidth={5.2}
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        />
-                      </>
-                    )}
-                  </g>
-
-                  {/* Undiscovered Zones */}
-                  {DISCOVERY_ZONES.map((z) => {
-                    if (hud.discoveredZoneIds.includes(z.id)) return null;
-                    const pt = worldToRadar(z.x, z.z, px, pz);
-                    if (pt.distPx > RADAR_RADIUS - 2) return null;
-                    return (
-                      <circle
-                        key={z.id}
-                        cx={pt.x}
-                        cy={pt.y}
-                        r={2.2}
-                        fill="#f59e0b"
-                        stroke="#090d16"
-                        strokeWidth="0.6"
-                      />
-                    );
-                  })}
-
-                  {/* Static Neighborhood POIs + Owned (Blue) / For-Sale (Red) Houses */}
-                  {RADAR_POIS.map((poi) => {
-                    const pt = worldToRadar(poi.x, poi.z, px, pz);
-                    if (pt.distPx > RADAR_RADIUS - 3) return null;
-                    if (poi.isHouse) {
-                      const owned = poi.houseId ? ownedHouseIds.includes(poi.houseId) : false;
-                      return (
-                        <circle
-                          key={poi.id}
-                          cx={pt.x}
-                          cy={pt.y}
-                          r={3}
-                          fill={owned ? '#3b82f6' : '#ef4444'}
-                          stroke="#ffffff"
-                          strokeWidth="0.7"
-                        />
-                      );
-                    }
-                    return (
-                      <g key={poi.id} transform={`translate(${pt.x}, ${pt.y})`}>
-                        <circle r={3.8} fill={poi.color} stroke="#090d16" strokeWidth="0.8" />
-                        <text
-                          y={1.5}
-                          textAnchor="middle"
-                          fontSize="4.6"
-                          fontWeight="800"
-                          fontFamily="sans-serif"
-                          fill="#090d16"
-                        >
-                          {poi.label}
-                        </text>
-                      </g>
-                    );
-                  })}
-
-                  {/* Parked Bike Marker when on foot */}
-                  {!hud.onBike && (
-                    <g transform={`translate(${bikePt.x}, ${bikePt.y})`}>
-                      <rect
-                        x={-3.4}
-                        y={-3.4}
-                        width={6.8}
-                        height={6.8}
-                        rx={1.5}
-                        fill="#38bdf8"
+                  {routeSvgPoints && (
+                    <>
+                      <polyline
+                        points={routeSvgPoints}
+                        fill="none"
                         stroke="#ffffff"
-                        strokeWidth="0.9"
+                        strokeWidth={8.5}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        opacity={0.88}
                       />
-                    </g>
+                      <polyline
+                        points={routeSvgPoints}
+                        fill="none"
+                        stroke="#d946ef"
+                        strokeWidth={5.2}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </>
                   )}
-
-                  {/* Active Mission or Waypoint Pin */}
-                  {targetPt && (
-                    <g transform={`translate(${targetPt.x}, ${targetPt.y})`}>
-                      <circle r={targetPt.clamped ? 4.8 : 5.6} fill="rgba(217,70,239,0.28)" stroke="#f0abfc" strokeWidth="1.4" />
-                      <circle r={2.6} fill="#e879f9" />
-                    </g>
-                  )}
-
-                  {/* Player Centered Directional Arrow */}
-                  <g transform={`translate(${RADAR_CENTER}, ${RADAR_CENTER}) rotate(${rotDeg})`}>
-                    <polygon points="0,6 -4.2,-4 0,-1.6 4.2,-4" fill="#ef4444" stroke="#ffffff" strokeWidth="1.1" />
-                  </g>
                 </g>
 
-                <circle cx={RADAR_CENTER} cy={RADAR_CENTER} r={RADAR_RADIUS} fill="none" stroke="rgba(255,255,255,0.16)" strokeWidth="1" />
-              </svg>
-            </button>
+                {DISCOVERY_ZONES.map((z) => {
+                  if (hud.discoveredZoneIds.includes(z.id)) return null;
+                  const pt = worldToRadar(z.x, z.z, px, pz);
+                  if (pt.distPx > RADAR_RADIUS - 2) return null;
+                  return (
+                    <circle
+                      key={z.id}
+                      cx={pt.x}
+                      cy={pt.y}
+                      r={2.2}
+                      fill="#f59e0b"
+                      stroke="#090d16"
+                      strokeWidth="0.6"
+                    />
+                  );
+                })}
 
-            {/* Right next to radar: Turn-by-Turn GPS Banner + Mission/Event Card */}
-            <div className="flex flex-col gap-1.5 min-w-0 max-w-[210px] sm:max-w-[250px]">
-              {/* Turn-by-Turn GPS Navigation Banner (appears when mission or map waypoint is active) */}
-              {navTarget && navRoute && (
-                <div className="pointer-events-auto flex items-center gap-2 rounded-xl border border-fuchsia-400/45 bg-slate-950/92 px-2.5 py-1.5 shadow-lg">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-fuchsia-500/25 border border-fuchsia-400/40 text-fuchsia-300">
-                    <TurnIcon className="h-4.5 w-4.5" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="text-xs sm:text-[13px] font-extrabold leading-tight text-white truncate">
-                      {navRoute.nextTurn.instruction}
-                    </div>
-                    <div className="mt-0.5 flex items-center gap-1 text-[10px] sm:text-[11px] text-fuchsia-200/90 truncate">
-                      <span className="truncate">{navTarget.label}</span>
-                      <span className="font-mono-num shrink-0">· {navRoute.totalDistanceM} m</span>
-                    </div>
-                  </div>
-                  {!navTarget.isMission && onClearWaypoint && (
-                    <button
-                      type="button"
-                      aria-label="Hedefi Kaldır"
-                      onClick={onClearWaypoint}
-                      className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-slate-400 hover:bg-white/10 hover:text-white"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  )}
-                </div>
-              )}
-
-              {hud.activeMission && (
-                <div className="pointer-events-auto rounded-xl border border-emerald-500/35 bg-slate-950/90 px-2.5 py-1.5 sm:px-3 sm:py-2 text-xs shadow-lg">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-emerald-400 truncate">
-                      {hud.activeMission.title}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={onCancelMission}
-                      className="text-[11px] text-slate-400 hover:text-rose-400 shrink-0"
-                    >
-                      İptal
-                    </button>
-                  </div>
-                  <div className="mt-0.5 flex items-center gap-1.5 text-slate-200">
-                    <MapPin className="h-3 w-3 text-emerald-400 shrink-0" />
-                    <span className="truncate text-[11px]">{hud.activeMission.objectiveText}</span>
-                    {hud.activeMission.timeRemainingSec !== null && (
-                      <span
-                        className={`font-mono-num font-semibold shrink-0 text-[11px] ${
-                          hud.activeMission.timeRemainingSec <= 15
-                            ? 'text-rose-400'
-                            : 'text-amber-300'
-                        }`}
+                {RADAR_POIS.map((poi) => {
+                  const pt = worldToRadar(poi.x, poi.z, px, pz);
+                  if (pt.distPx > RADAR_RADIUS - 3) return null;
+                  if (poi.isHouse) {
+                    const owned = poi.houseId ? ownedHouseIds.includes(poi.houseId) : false;
+                    return (
+                      <circle
+                        key={poi.id}
+                        cx={pt.x}
+                        cy={pt.y}
+                        r={3.2}
+                        fill={owned ? '#22c55e' : '#ef4444'}
+                        stroke="#ffffff"
+                        strokeWidth="0.8"
+                      />
+                    );
+                  }
+                  return (
+                    <g key={poi.id} transform={`translate(${pt.x}, ${pt.y})`}>
+                      <circle r={4} fill={poi.color} stroke="#090d16" strokeWidth="0.8" />
+                      <text
+                        y={1.6}
+                        textAnchor="middle"
+                        fontSize="4.6"
+                        fontWeight="800"
+                        fontFamily="sans-serif"
+                        fill="#090d16"
                       >
-                        · {hud.activeMission.timeRemainingSec}s
-                      </span>
-                    )}
-                  </div>
-                </div>
-              )}
+                        {poi.label}
+                      </text>
+                    </g>
+                  );
+                })}
 
-              {!hud.activeMission && hud.dynamicEvent && (
-                <div className="pointer-events-auto rounded-xl border border-amber-400/40 bg-slate-950/92 px-2.5 py-1.5 sm:px-3 sm:py-2 text-xs shadow-lg">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1 font-semibold text-amber-300 truncate">
-                      <Zap className="h-3.5 w-3.5 shrink-0" />
-                      {hud.dynamicEvent.title}
-                    </span>
-                    <span className="font-mono-num text-slate-400 shrink-0">
-                      {hud.dynamicEvent.expiresInSec}s
-                    </span>
-                  </div>
-                  <div className="mt-1.5 flex items-center justify-between gap-2">
-                    <span className="font-mono-num font-bold text-emerald-400">
-                      +{hud.dynamicEvent.rewardMoney} ₺
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => onAcceptDynamicEvent(hud.dynamicEvent!.missionId)}
-                      className="rounded-lg bg-amber-500 hover:bg-amber-400 px-2.5 py-1 text-[11px] font-bold text-slate-950"
+                {!hud.onBike && (
+                  <g transform={`translate(${bikePt.x}, ${bikePt.y})`}>
+                    <rect
+                      x={-3.4}
+                      y={-3.4}
+                      width={6.8}
+                      height={6.8}
+                      rx={1.5}
+                      fill="#38bdf8"
+                      stroke="#ffffff"
+                      strokeWidth="0.9"
+                    />
+                  </g>
+                )}
+
+                {targetPt && (
+                  <g transform={`translate(${targetPt.x}, ${targetPt.y})`}>
+                    <circle r={targetPt.clamped ? 4.8 : 5.6} fill="rgba(217,70,239,0.3)" stroke="#f0abfc" strokeWidth="1.4" />
+                    <circle r={2.6} fill="#e879f9" />
+                  </g>
+                )}
+
+                <g transform={`translate(${RADAR_CENTER}, ${RADAR_CENTER}) rotate(${rotDeg})`}>
+                  <polygon points="0,6 -4.2,-4 0,-1.6 4.2,-4" fill="#ef4444" stroke="#ffffff" strokeWidth="1.1" />
+                </g>
+              </g>
+
+              <circle cx={RADAR_CENTER} cy={RADAR_CENTER} r={RADAR_RADIUS} fill="none" stroke="rgba(255,255,255,0.22)" strokeWidth="1" />
+            </svg>
+          </button>
+
+          {/* Compact Visual Status Icon Chips (Energy / Fuel / Bike Health) */}
+          <div className="flex items-center gap-1.5 pl-0.5">
+            <StatusChip pct={hud.energy} label="Enerji">
+              <Zap className="h-3.5 w-3.5 sm:h-4 sm:w-4 fill-current" />
+            </StatusChip>
+            <StatusChip pct={hud.fuel} label="Yakıt">
+              <Fuel className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+            </StatusChip>
+            <StatusChip pct={hud.bikeHealth} label="Motor Sağlığı">
+              <Wrench className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+            </StatusChip>
+          </div>
+
+          {/* Minimal Floating Outlined Objective / Tip Strips (No bulky card boxes) */}
+          <div className="flex flex-col items-start gap-1.5 pl-0.5">
+            {navTarget && navRoute && (
+              <div className="pointer-events-auto flex items-center gap-2 max-w-full">
+                <span className="flex h-5 w-5 sm:h-6 sm:w-6 shrink-0 items-center justify-center rounded-full bg-fuchsia-500 text-white shadow ring-1 ring-white/75">
+                  <TurnIcon className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                </span>
+                <span className="truncate text-[11px] sm:text-xs font-extrabold text-white hud-outline-sm">
+                  {navRoute.nextTurn.instruction} · {navTarget.label} ({navRoute.totalDistanceM} m)
+                </span>
+                {!navTarget.isMission && onClearWaypoint && (
+                  <button
+                    type="button"
+                    aria-label="Hedefi Kaldır"
+                    onClick={onClearWaypoint}
+                    className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-950/75 text-white/90 hover:bg-slate-800"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                )}
+              </div>
+            )}
+
+            {hud.activeMission && (
+              <div className="pointer-events-auto flex items-center gap-2 max-w-full">
+                <span className="flex h-5 w-5 sm:h-6 sm:w-6 shrink-0 items-center justify-center rounded-full bg-emerald-500 text-slate-950 shadow ring-1 ring-white/75">
+                  <MapPin className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                </span>
+                <span className="truncate text-[11px] sm:text-xs font-extrabold text-amber-300 hud-outline-sm">
+                  {hud.activeMission.title}: {hud.activeMission.objectiveText}
+                  {hud.activeMission.timeRemainingSec !== null && (
+                    <span
+                      className={`ml-1 font-mono-num ${
+                        hud.activeMission.timeRemainingSec <= 15 ? 'text-rose-400' : 'text-white'
+                      }`}
                     >
-                      Kabul Et
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
+                      · {hud.activeMission.timeRemainingSec}s
+                    </span>
+                  )}
+                </span>
+                <button
+                  type="button"
+                  onClick={onCancelMission}
+                  className="shrink-0 rounded-full bg-slate-950/70 border border-white/25 px-2 py-0.5 text-[10px] font-bold text-slate-200 hover:bg-rose-600/80 hover:text-white"
+                >
+                  İptal
+                </button>
+              </div>
+            )}
+
+            {!hud.activeMission && hud.dynamicEvent && (
+              <div className="pointer-events-auto flex items-center gap-2 max-w-full">
+                <span className="flex h-5 w-5 sm:h-6 sm:w-6 shrink-0 items-center justify-center rounded-full bg-amber-400 text-slate-950 shadow ring-1 ring-white/75">
+                  <Flag className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                </span>
+                <span className="truncate text-[11px] sm:text-xs font-extrabold text-amber-200 hud-outline-sm">
+                  {hud.dynamicEvent.title} · +{hud.dynamicEvent.rewardMoney} ₺ ({hud.dynamicEvent.expiresInSec}s)
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onAcceptDynamicEvent(hud.dynamicEvent!.missionId)}
+                  className="shrink-0 rounded-full bg-amber-400 hover:bg-amber-300 px-2.5 py-0.5 text-[10px] font-extrabold text-slate-950 shadow"
+                >
+                  Kabul Et
+                </button>
+              </div>
+            )}
+
+            {!hud.activeMission && !hud.dynamicEvent && !navTarget && hud.onBike && (
+              <div className="flex items-center gap-2 max-w-[260px] sm:max-w-sm">
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-amber-400 text-slate-950 shadow ring-1 ring-white/75">
+                  <Zap className="h-3 w-3 fill-current" />
+                </span>
+                <span className="text-[11px] sm:text-xs font-extrabold leading-tight text-amber-300 hud-outline-sm">
+                  Gaz ver, ara gaz patlat, tek teker kaldır: mahalle izler, para gelir
+                </span>
+              </div>
+            )}
           </div>
         </div>
 
-        {/* Top-Right: Responsive Quick Menu Strip */}
-        <div className="pointer-events-auto grid grid-cols-4 sm:flex items-center gap-1 sm:gap-1.5 shrink-0">
-          {pendingUpdateVersion && onOpenUpdateCenter && (
-            <button
-              type="button"
-              onClick={onOpenUpdateCenter}
-              title={`Güncelleme Hazır (v${pendingUpdateVersion})`}
-              aria-label="Güncelleme Merkezi"
-              className="flex h-9 w-9 sm:h-10 sm:w-auto items-center justify-center gap-1.5 rounded-xl border border-amber-400/60 bg-amber-500/20 sm:px-2.5 text-xs font-bold text-amber-200 hover:bg-amber-500/30 whitespace-nowrap"
-            >
-              <RefreshCw className="h-4 w-4 text-amber-300" />
-              <span className="hidden md:inline">v{pendingUpdateVersion}</span>
-            </button>
+        {/* TOP-RIGHT: Minimal Outlined Time / Level / Vivid Green Money + Single Circular Menu Button */}
+        <div className="pointer-events-auto flex flex-col items-end gap-1 shrink-0 text-right">
+          <div className="flex items-baseline gap-2.5 font-display text-lg sm:text-xl font-extrabold tracking-wide text-white leading-none hud-outline">
+            <span>Sv.{hud.level}</span>
+            <span className="font-mono-num text-base sm:text-lg">{hud.timeLabel}</span>
+          </div>
+
+          <div className="font-display text-[26px] sm:text-[32px] font-extrabold tracking-wide leading-none text-[#4ade80] hud-outline">
+            ₺{hud.money.toLocaleString('tr-TR')}
+          </div>
+
+          {(founderMode || hud.wantedStars > 0) && (
+            <div className="flex items-center gap-2 text-[11px] font-extrabold hud-outline-sm">
+              {founderMode && (
+                <span className="inline-flex items-center gap-1 text-amber-300">
+                  <Crown className="h-3 w-3" />
+                  KURUCU
+                </span>
+              )}
+              {hud.wantedStars > 0 && (
+                <span className="inline-flex items-center gap-0.5 text-rose-400">
+                  <ShieldAlert className="h-3.5 w-3.5" />
+                  {'★'.repeat(hud.wantedStars)}
+                </span>
+              )}
+            </div>
           )}
-          <button
-            type="button"
-            onClick={() => onOpenMenu('progression')}
-            title="Ödüller & Profil"
-            aria-label="Ödüller ve Profil"
-            className="flex h-9 w-9 sm:h-10 sm:w-auto items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-slate-950/88 sm:px-2.5 text-xs font-medium text-slate-200 hover:bg-slate-900 whitespace-nowrap"
-          >
-            <Award className="h-4 w-4 text-amber-400" />
-            <span className="hidden lg:inline">Ödüller</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => onOpenMenu('missions')}
-            title="Görevler"
-            aria-label="Görevler"
-            className="flex h-9 w-9 sm:h-10 sm:w-auto items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-slate-950/88 sm:px-2.5 text-xs font-medium text-slate-200 hover:bg-slate-900 whitespace-nowrap"
-          >
-            <Briefcase className="h-4 w-4 text-emerald-400" />
-            <span className="hidden md:inline">Görevler</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => onOpenMenu('petshop')}
-            title="Kuşçu & Kümes"
-            aria-label="Kuşçu"
-            className="flex h-9 w-9 sm:h-10 sm:w-auto items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-slate-950/88 sm:px-2.5 text-xs font-medium text-slate-200 hover:bg-slate-900 whitespace-nowrap"
-          >
-            <Bird className="h-4 w-4 text-pink-400" />
-            <span className="hidden lg:inline">Kuşçu</span>
-          </button>
+
           <button
             type="button"
             onClick={() => onOpenMenu('paused')}
-            aria-label="Duraklat"
+            aria-label="Menü ve Duraklat"
             title="Menü / Duraklat"
-            className="flex h-9 w-9 sm:h-10 sm:w-10 sm:order-last items-center justify-center rounded-xl border border-white/15 bg-slate-950/92 text-slate-100 hover:bg-slate-900"
+            className="relative mt-1 flex h-11 w-11 sm:h-12 sm:w-12 items-center justify-center rounded-full border-2 border-white/85 bg-slate-950/38 text-white shadow-lg backdrop-blur-[2px] transition-all hover:bg-slate-900/55 active:scale-95 cursor-pointer"
           >
-            <Pause className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => onOpenMenu('garage')}
-            title="Garaj & Modifiye"
-            aria-label="Garaj"
-            className="flex h-9 w-9 sm:h-10 sm:w-auto items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-slate-950/88 sm:px-2.5 text-xs font-medium text-slate-200 hover:bg-slate-900 whitespace-nowrap"
-          >
-            <Wrench className="h-4 w-4 text-amber-400" />
-            <span className="hidden md:inline">Garaj</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => onOpenMenu('clothes')}
-            title="Kıyafet"
-            aria-label="Kıyafet"
-            className="flex h-9 w-9 sm:h-10 sm:w-auto items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-slate-950/88 sm:px-2.5 text-xs font-medium text-slate-200 hover:bg-slate-900 whitespace-nowrap"
-          >
-            <Shirt className="h-4 w-4 text-sky-400" />
-            <span className="hidden lg:inline">Kıyafet</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => onOpenMenu('houses')}
-            title="Evler"
-            aria-label="Evler"
-            className="flex h-9 w-9 sm:h-10 sm:w-auto items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-slate-950/88 sm:px-2.5 text-xs font-medium text-slate-200 hover:bg-slate-900 whitespace-nowrap"
-          >
-            <Home className="h-4 w-4 text-teal-400" />
-            <span className="hidden lg:inline">Evler</span>
+            <NotebookMenuIcon />
+            {pendingUpdateVersion && (
+              <span
+                aria-hidden="true"
+                className="absolute top-0 right-0 h-3 w-3 rounded-full border border-slate-950 bg-amber-400"
+              />
+            )}
           </button>
         </div>
       </div>
 
-      {/* Toast Notification (Top-Center, non-blocking) */}
+      {/* TOAST NOTIFICATION */}
       {hud.notification && (
-        <div className="pointer-events-none fixed top-24 sm:top-16 left-1/2 -translate-x-1/2 z-30 max-w-[90vw]">
+        <div className="pointer-events-none fixed top-20 sm:top-16 left-1/2 -translate-x-1/2 z-30 max-w-[88vw]">
           <div
-            className={`rounded-xl border px-4 py-2 text-xs sm:text-sm font-medium shadow-xl text-center ${
+            className={`rounded-full border px-4 py-1.5 text-xs sm:text-sm font-bold shadow-xl text-center backdrop-blur-sm ${
               hud.notification.tone === 'success'
-                ? 'border-emerald-500/40 bg-slate-950/92 text-emerald-300'
+                ? 'border-emerald-400/55 bg-slate-950/88 text-emerald-300'
                 : hud.notification.tone === 'error'
-                ? 'border-rose-500/40 bg-slate-950/92 text-rose-300'
-                : hud.notification.tone === 'warn'
-                ? 'border-amber-500/40 bg-slate-950/92 text-amber-300'
-                : 'border-white/15 bg-slate-950/92 text-slate-100'
+                  ? 'border-rose-400/55 bg-slate-950/88 text-rose-300'
+                  : hud.notification.tone === 'warn'
+                    ? 'border-amber-400/55 bg-slate-950/88 text-amber-300'
+                    : 'border-white/25 bg-slate-950/88 text-slate-100'
             }`}
           >
             {hud.notification.text}
@@ -612,57 +557,97 @@ export const GameHud: React.FC<GameHudProps> = ({
         </div>
       )}
 
-      {/* Bottom Center: Clean Floating Speedometer & Fuel Bar (when riding) */}
-      <div className="flex flex-col items-center gap-1.5 pb-4 safe-bottom">
+      {/* BOTTOM-CENTER: Crisp Outlined Speedometer + Slim Fuel Bar */}
+      <div className="flex flex-col items-center gap-1 pb-2.5 sm:pb-3.5 safe-bottom">
         {hud.onBike && (
-          <div className="flex flex-col items-center gap-1 drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)]">
-            {(hud.inTaxi || hud.wheelieAngleDeg > 8 || hud.isDrifting || hud.bikeHealth < 35) && (
-              <div className="flex items-center gap-2 text-[11px] font-semibold">
+          <div className="flex flex-col items-center gap-1">
+            {(hud.inTaxi || hud.isBurnout || hud.isRevving || hud.wheelieAngleDeg > 8 || hud.isDrifting || hud.bikeHealth < 35) && (
+              <div className="flex items-center gap-2 text-xs font-extrabold hud-outline-sm">
                 {hud.inTaxi && (
                   <span className="rounded bg-amber-400 px-2 py-0.5 text-[10px] font-black tracking-wider text-slate-950">
                     TAKSİ
                   </span>
                 )}
-                {!hud.inTaxi && hud.wheelieAngleDeg > 8 && (
+                {!hud.inTaxi && hud.isBurnout && (
+                  <span className="rounded bg-orange-500/95 px-2 py-0.5 text-[10px] font-black tracking-wider text-white shadow">
+                    LASTİK YAKMA
+                  </span>
+                )}
+                {!hud.inTaxi && !hud.isBurnout && hud.isRevving && (
+                  <span className="rounded bg-amber-500/95 px-2 py-0.5 text-[10px] font-black tracking-wider text-slate-950 shadow">
+                    {hud.rpmRatio > 0.93 ? 'KESİCİ · ARA GAZ' : 'ARA GAZ'}
+                  </span>
+                )}
+                {!hud.inTaxi && !hud.isBurnout && !hud.isRevving && hud.wheelieAngleDeg > 8 && (
                   <span className="text-amber-300">Tek Teker {hud.wheelieAngleDeg}°</span>
                 )}
-                {!hud.inTaxi && hud.isDrifting && <span className="text-sky-300">Kaydırma</span>}
+                {!hud.inTaxi && !hud.isBurnout && hud.isDrifting && <span className="text-sky-300">Kaydırma</span>}
                 {!hud.inTaxi && hud.bikeHealth < 35 && (
                   <span className="text-rose-400">Hasarlı %{hud.bikeHealth}</span>
                 )}
               </div>
             )}
 
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2.5">
               <span
                 aria-label="Sol Sinyal Göstergesi"
                 className={`text-sm font-bold transition-opacity ${
-                  hud.turnSignal === 'left' ? 'text-amber-400 animate-pulse opacity-100' : 'text-slate-500/30 opacity-40'
+                  hud.turnSignal === 'left'
+                    ? 'text-amber-400 animate-pulse opacity-100 hud-outline-sm'
+                    : 'text-white/20 opacity-40'
                 }`}
               >
                 ◄
               </span>
-              <div className="flex items-baseline gap-1">
-                <span className="font-mono-num text-3xl sm:text-4xl font-extrabold leading-none text-white">
+              <div className="flex items-baseline gap-1 hud-outline">
+                <span className="font-mono-num text-[34px] sm:text-[42px] font-extrabold leading-none text-white">
                   {hud.speedKmh}
                 </span>
-                <span className="text-xs font-semibold text-slate-200/90">km/sa</span>
+                <div className="flex flex-col leading-none">
+                  <span className="text-[10px] font-black text-amber-300">
+                    {hud.isRevving || hud.gear === 0 ? 'N' : `V${hud.gear}`}
+                  </span>
+                  <span className="text-[10px] sm:text-[11px] font-extrabold text-white/95">km/sa</span>
+                </div>
               </div>
               <span
                 aria-label="Sağ Sinyal Göstergesi"
                 className={`text-sm font-bold transition-opacity ${
-                  hud.turnSignal === 'right' ? 'text-amber-400 animate-pulse opacity-100' : 'text-slate-500/30 opacity-40'
+                  hud.turnSignal === 'right'
+                    ? 'text-amber-400 animate-pulse opacity-100 hud-outline-sm'
+                    : 'text-white/20 opacity-40'
                 }`}
               >
                 ►
               </span>
             </div>
 
+            {/* Live RPM / Kesici Rev Bar */}
+            <div
+              aria-label="Motor Devri"
+              className="h-1.5 w-28 sm:w-32 overflow-hidden rounded-full border border-white/50 bg-slate-950/65 shadow"
+            >
+              <div
+                className={`h-full rounded-full transition-all duration-75 ${
+                  hud.rpmRatio > 0.9
+                    ? 'bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.95)]'
+                    : hud.rpmRatio > 0.72
+                      ? 'bg-amber-400'
+                      : 'bg-emerald-400'
+                }`}
+                style={{ width: `${Math.max(4, Math.min(100, Math.round(hud.rpmRatio * 100)))}%` }}
+              />
+            </div>
+
             <div className="flex items-center gap-1.5">
-              <Fuel className={`h-3.5 w-3.5 ${hud.fuel < 20 ? 'text-rose-400' : 'text-slate-200/90'}`} />
-              <div className="h-1.5 w-20 overflow-hidden rounded-full bg-slate-900/80 ring-1 ring-white/25">
+              <Fuel
+                className={`h-3.5 w-3.5 drop-shadow-[0_1px_2px_rgba(2,6,23,0.95)] ${
+                  hud.fuel < 20 ? 'text-rose-400' : 'text-white'
+                }`}
+              />
+              <div className="h-2 w-24 sm:w-28 overflow-hidden rounded-full border border-white/75 bg-slate-950/60 shadow">
                 <div
-                  className={`h-full rounded-full transition-all ${
+                  className={`h-full rounded-full transition-all duration-150 ${
                     hud.fuel < 20 ? 'bg-rose-400' : 'bg-white'
                   }`}
                   style={{ width: `${Math.max(0, Math.min(100, hud.fuel))}%` }}
@@ -672,18 +657,53 @@ export const GameHud: React.FC<GameHudProps> = ({
           </div>
         )}
 
-        <p className="hidden lg:[@media(hover:hover)_and_(pointer:fine)]:block text-[11px] text-slate-300/75 bg-slate-950/60 px-3 py-1 rounded-lg">
-          WASD Sürüş · Boşluk Kaydırma/Zıpla · Shift Tek Teker · Z/X Sinyal · F Bin/İn · E Etkileşim · M Harita · H Korna · L Far · C Kamera · R Kurtar
+        {!hud.onBike && (hud.comboCount ?? 0) > 0 && hud.comboLabel && (
+          <div className="mb-2 flex items-center gap-2 rounded-full border-2 border-amber-300/90 bg-slate-950/82 px-4 py-1 shadow-xl">
+            <span className="font-display text-xl font-black tracking-wide text-amber-300">
+              {hud.comboLabel}
+            </span>
+            {(hud.comboCount ?? 0) > 1 && (
+              <span className="rounded bg-rose-500 px-1.5 py-0.5 font-mono-num text-xs font-black text-white">
+                {hud.comboCount}x
+              </span>
+            )}
+          </div>
+        )}
+
+        {hud.interaction && !hud.isSitting && (
+          <div className="hidden lg:[@media(hover:hover)_and_(pointer:fine)]:flex mb-2 items-center gap-2 rounded-xl border border-emerald-400/60 bg-slate-950/88 px-3.5 py-2 shadow-xl">
+            <span className="rounded-md bg-emerald-500 px-2 py-0.5 font-mono-num text-xs font-black text-slate-950">
+              E
+            </span>
+            <div className="leading-tight">
+              <div className="text-xs font-extrabold text-white">{hud.interaction.actionLabel}</div>
+              <div className="text-[10px] text-emerald-200/90">{hud.interaction.title}</div>
+            </div>
+          </div>
+        )}
+
+        <p className="hidden lg:[@media(hover:hover)_and_(pointer:fine)]:block text-[11px] font-medium text-white/80 hud-outline-sm">
+          {hud.onBike
+            ? 'WASD Sürüş · G Ara Gaz · W+S / B Lastik Yakma · Boşluk Kaydırma/Zıpla · Shift Tek Teker · Z/X Sinyal · F Bin/İn · E Etkileşim · M Harita · H Korna · L Far · C Kamera · R Kurtar'
+            : 'WASD Yürü · Shift Koş · Boşluk Zıpla · Sol Tık / J / Q Yumruk · Sağ Tık / K / V Tekme · F Motora Bin · E Etkileşim · M Harita · C Kamera · R Kurtar'}
         </p>
       </div>
 
-      {/* Sitting Rest Indicator */}
+      {/* Sitting Rest Indicator (Sofa & Park Bench) */}
       {hud.isSitting && !hud.isSleeping && (
         <div className="pointer-events-none fixed bottom-24 left-1/2 -translate-x-1/2 z-20">
-          <div className="rounded-full border border-sky-400/45 bg-slate-950/88 px-4 py-1.5 text-xs font-semibold text-sky-200 shadow-lg">
-            Koltukta dinleniyorsun · Enerji: %{hud.energy} · Kalkmak için hareket et veya E
+          <div className="rounded-full border border-sky-400/50 bg-slate-950/88 px-4 py-1.5 text-xs font-semibold text-sky-200 shadow-lg">
+            {hud.sittingTarget === 'bench' ? 'Bankta dinleniyorsun' : 'Koltukta dinleniyorsun'} · Enerji: %{hud.energy} · Kalkmak için hareket et veya E
           </div>
         </div>
+      )}
+
+      {/* Smooth Apartment Enter / Exit Fade Overlay */}
+      {(hud.transitionFade ?? 0) > 0.01 && (
+        <div
+          className="pointer-events-none fixed inset-0 z-40 bg-slate-950"
+          style={{ opacity: Math.min(1, hud.transitionFade ?? 0) }}
+        />
       )}
 
       {/* Calm Full-Screen Sleep Transition Overlay */}

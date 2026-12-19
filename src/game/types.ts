@@ -7,6 +7,11 @@ export type GameScreen =
   | 'clothes'
   | 'houses'
   | 'petshop'
+  | 'market'
+  | 'atm'
+  | 'barber'
+  | 'npc_dialog'
+  | 'trash'
   | 'missions'
   | 'progression'
   | 'map'
@@ -46,6 +51,7 @@ export interface BikeMods {
   brakeLevel: number; // 0..3
   suspensionLevel: number; // 0..3
   tireLevel: number; // 0..3
+  plateText?: string;
 }
 
 export interface MotorcycleSpec {
@@ -69,6 +75,8 @@ export interface MotorcycleSpec {
   defaultColor: string;
 }
 
+export type HairStyleId = 'fade' | 'buzz' | 'wavy' | 'cap' | 'ponytail';
+
 export interface ClothingConfig {
   jacketStyle: 'hoodie' | 'leather' | 'vest' | 'tshirt';
   jacketColor: string;
@@ -77,6 +85,55 @@ export interface ClothingConfig {
   helmetType: 'none' | 'open' | 'full';
   helmetColor: string;
   sunglasses: boolean;
+  hairStyle?: HairStyleId;
+  hairColor?: string;
+}
+
+export interface MarketItemSpec {
+  id: string;
+  name: string;
+  subtitle: string;
+  price: number;
+  energyRestore: number;
+  icon: 'water' | 'simit' | 'ayran' | 'toast' | 'chocolate' | 'energy' | 'medkit';
+  consumable: boolean;
+}
+
+export interface BarberHairstyleSpec {
+  id: HairStyleId;
+  name: string;
+  subtitle: string;
+  price: number;
+}
+
+export interface InteractiveNpcSpec {
+  id: string;
+  name: string;
+  role: string;
+  x: number;
+  z: number;
+  rotY: number;
+  jacketStyle: ClothingConfig['jacketStyle'];
+  jacketColor: string;
+  pantsColor: string;
+  shoeColor: string;
+  hairStyle: HairStyleId;
+  hairColor: string;
+  skinColor: string;
+  faceVariant: number;
+  sunglasses?: boolean;
+  capColor?: string;
+  greeting: string;
+  dialogLines: string[];
+  quest?: {
+    id: string;
+    title: string;
+    description: string;
+    flagKey: string;
+    hint: string;
+    rewardMoney: number;
+    rewardXp: number;
+  };
 }
 
 export interface HouseDecor {
@@ -241,6 +298,12 @@ export interface SaveData {
   totalMissionsCompleted: number;
   totalDistanceKm: number;
   founderMode: boolean;
+  bankBalance: number;
+  inventory: Record<string, number>;
+  acceptedNpcQuestIds: string[];
+  completedNpcQuestIds: string[];
+  npcQuestFlags: Record<string, boolean>;
+  ownedHairStyles: HairStyleId[];
   settings: GameSettings;
 }
 
@@ -264,12 +327,27 @@ export interface InteractionPrompt {
     | 'tea_garden'
     | 'sit_sofa'
     | 'sleep_bed'
-    | 'taxi_stand';
+    | 'taxi_stand'
+    | 'market'
+    | 'atm'
+    | 'barber'
+    | 'bench_sit'
+    | 'door_toggle'
+    | 'doorbell'
+    | 'apt_enter'
+    | 'apt_exit'
+    | 'npc_talk'
+    | 'trash_bin';
   title: string;
   subtitle: string;
   actionLabel: string;
   houseId?: string;
   jobId?: string;
+  benchId?: string;
+  doorId?: string;
+  apartmentId?: string;
+  npcId?: string;
+  footOnly?: boolean;
 }
 
 export interface HudSnapshot {
@@ -281,13 +359,17 @@ export interface HudSnapshot {
   fuel: number;
   energy: number;
   isSitting: boolean;
+  sittingTarget?: 'sofa' | 'bench' | null;
   isSleeping: boolean;
   inTaxi: boolean;
+  transitionFade?: number;
   bikeHealth: number;
   headlightOn: boolean;
   turnSignal: TurnSignalState;
   wheelieAngleDeg: number;
   isDrifting: boolean;
+  isBurnout: boolean;
+  isRevving: boolean;
   wantedStars: number;
   wantedCooldownPct: number;
   money: number;
@@ -319,6 +401,8 @@ export interface HudSnapshot {
   playerPos: { x: number; z: number; rotY: number };
   bikePos: { x: number; z: number };
   discoveredZoneIds: string[];
+  comboCount?: number;
+  comboLabel?: string;
 }
 
 export interface InputState {
@@ -328,6 +412,8 @@ export interface InputState {
   brake: boolean;
   drift: boolean;
   wheelie: boolean;
+  burnout?: boolean;
+  rev?: boolean;
   jump: boolean;
   sprint: boolean;
   hornJustPressed: boolean;
@@ -337,6 +423,8 @@ export interface InputState {
   cameraJustPressed: boolean;
   signalLeftJustPressed: boolean;
   signalRightJustPressed: boolean;
+  punchJustPressed?: boolean;
+  kickJustPressed?: boolean;
 }
 
 export interface AABB {
@@ -347,5 +435,6 @@ export interface AABB {
   minY?: number;
   maxY: number;
   bikeOnly?: boolean;
+  disabled?: boolean;
   tag?: string;
 }

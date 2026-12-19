@@ -347,7 +347,7 @@ export class GarageShowroom {
 
     // Illuminated Showroom Back Wall Header Sign
     const bannerTex = createBannerSignTexture(
-      'MAHALLE KRALİ GALERİ',
+      'MAHALLE KRALI GALERİ',
       '8 ÖZEL MOTOSİKLET · SERVİS & MODİFİYE'
     );
     this.ownedTextures.push(bannerTex);
@@ -685,10 +685,10 @@ export class GarageShowroom {
       this.targetPitch = 0.12;
       this.targetDistance = 2.9;
     } else {
-      // rear
-      this.targetYaw = Math.PI - 0.18;
-      this.targetPitch = 0.2;
-      this.targetDistance = 2.75;
+      // rear (close, readable framing for license plate customization)
+      this.targetYaw = Math.PI - 0.12;
+      this.targetPitch = 0.14;
+      this.targetDistance = 2.15;
     }
   }
 

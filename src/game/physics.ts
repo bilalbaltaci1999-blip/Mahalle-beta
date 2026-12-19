@@ -36,7 +36,10 @@ export interface BikePhysicsState {
   rearCompVel: number;
   pitchAngle: number; // rad (+ = brake nose-dive, - = throttle squat)
   wheelSpin: number;
+  rearWheelSpin?: number;
   isDrifting: boolean;
+  isBurnout?: boolean;
+  isRevving?: boolean;
   driftIntensity: number;
   grounded: boolean;
   tippedOver: boolean;
@@ -51,6 +54,8 @@ export interface PhysicsStepEvents {
   fuelUsed: number;
   distanceDeltaM: number;
   skidIntensity: number;
+  isBurnout: boolean;
+  isRevving: boolean;
   rpmRatio: number;
   gear: number;
   surfaceType: 'asphalt' | 'dirt' | 'offroad';
@@ -80,6 +85,7 @@ export function resolveCircleAABB(
 
   for (let i = 0; i < colliders.length; i++) {
     const box = colliders[i];
+    if (box.disabled) continue;
     if (box.bikeOnly && !isBike) continue;
     if (
       typeof entityY === 'number' &&
@@ -312,6 +318,8 @@ export function stepMotorcyclePhysics(
     fuelUsed: 0,
     distanceDeltaM: 0,
     skidIntensity: 0,
+    isBurnout: false,
+    isRevving: false,
     rpmRatio: 0.15,
     gear: 1,
     surfaceType: initialSurface,
@@ -377,11 +385,42 @@ export function stepMotorcyclePhysics(
   let fwdVel = bike.vx * fwdX + bike.vz * fwdZ;
   let latVel = bike.vx * rightX + bike.vz * rightZ;
 
-  const wantsWheelieDrive = playerOnBike && input.wheelie && !input.brake;
-  const effectiveThrottle = (input.throttle || wantsWheelieDrive) && !input.brake;
+  const wantsWheelieDrive = playerOnBike && input.wheelie && !input.brake && !input.burnout && !input.rev;
+  const wantsBurnout =
+    playerOnBike &&
+    bike.grounded &&
+    Math.abs(fwdVel) < 5.5 &&
+    ((input.throttle && input.brake) ||
+      (input.throttle && input.drift) ||
+      Boolean(input.burnout));
+  const wantsRev =
+    playerOnBike &&
+    !wantsBurnout &&
+    bike.grounded &&
+    Math.abs(fwdVel) < 6.5 &&
+    Boolean(input.rev);
+  const effectiveThrottle = !wantsBurnout && !wantsRev && (input.throttle || wantsWheelieDrive) && !input.brake;
+  bike.isBurnout = wantsBurnout;
+  bike.isRevving = wantsRev;
+  events.isBurnout = wantsBurnout;
+  events.isRevving = wantsRev;
 
   if (playerOnBike) {
-    if (effectiveThrottle) {
+    if (wantsBurnout) {
+      // Standing burnout: hold bike planted while rear tire screams & spins fast
+      fwdVel *= Math.max(0, 1 - dt * 11);
+      latVel *= Math.max(0, 1 - dt * 11);
+      if (Math.abs(fwdVel) < 0.08) fwdVel = 0;
+      if (Math.abs(latVel) < 0.08) latVel = 0;
+      events.fuelUsed = dt * 0.42;
+    } else if (wantsRev) {
+      // Clutch-pulled neutral ara gaz: bike coasts/sits naturally while engine hits redline
+      fwdVel *= Math.max(0, 1 - dt * 2.2);
+      latVel *= Math.max(0, 1 - dt * 10);
+      if (Math.abs(fwdVel) < 0.18) fwdVel = 0;
+      if (Math.abs(latVel) < 0.15) latVel = 0;
+      events.fuelUsed = dt * 0.22;
+    } else if (effectiveThrottle) {
       // Torque boost at low speed shaped by model throttleResponse & weight
       const launchBoost = Math.abs(fwdVel) < 8 ? 1.15 + throttleResp * 0.14 : 1.0;
       const respScale = 0.72 + throttleResp * 0.28;
@@ -426,14 +465,17 @@ export function stepMotorcyclePhysics(
     const yawRate =
       bike.steerAngle * spec.handling * (0.72 + speedRatio * 0.55) * driftTurnMult * reverseSign;
 
-    if (speedAbs > 0.15) {
+    if (wantsBurnout && Math.abs(bike.steerAngle) > 0.08) {
+      // Allow spinning a doughnut / swinging the tail in place during burnout
+      bike.rotY += bike.steerAngle * spec.handling * 0.72 * dt;
+    } else if (speedAbs > 0.15) {
       bike.rotY += yawRate * dt;
     } else if (Math.abs(bike.steerAngle) > 0.12 && (effectiveThrottle || input.brake)) {
       bike.rotY += bike.steerAngle * spec.handling * 0.42 * (input.brake ? -1 : 1) * dt;
     }
 
     // Drift / Controlled Slide physics
-    const wantsDrift = input.drift && Math.abs(fwdVel) > 6.5 && Math.abs(bike.steerAngle) > 0.08;
+    const wantsDrift = !wantsBurnout && input.drift && Math.abs(fwdVel) > 6.5 && Math.abs(bike.steerAngle) > 0.08;
     bike.isDrifting = wantsDrift;
     const latGrip = wantsDrift ? 2.4 * surfaceGrip : 9.8 * surfaceGrip * stabilityFactor;
     latVel *= Math.max(0, 1 - latGrip * dt);
@@ -444,7 +486,7 @@ export function stepMotorcyclePhysics(
     }
 
     // Wheelie (Tek Teker): holding Wheelie auto-engages forward drive & lifts smoothly (also works with Gaz held)
-    if (wantsWheelieDrive && bike.grounded && fwdVel >= -0.25) {
+    if (wantsWheelieDrive && !wantsBurnout && bike.grounded && fwdVel >= -0.25) {
       const targetAngle = 1.24; // ~71 deg crisp vertical balance point
       const liftGain = 1.5 + Math.min(1.5, spec.acceleration / 16);
       const angleErr = targetAngle - bike.wheelieAngle;
@@ -463,14 +505,19 @@ export function stepMotorcyclePhysics(
       if (bike.wheelieVel > 0) bike.wheelieVel = 0;
     }
 
-    // Lean angle into turns
-    const targetLean =
-      Math.abs(fwdVel) > 1.2
-        ? -bike.steerAngle * Math.min(1, Math.abs(fwdVel) / 18) * (wantsDrift ? 1.15 : 0.88)
-        : 0;
+    // Lean angle into turns (+ gentle engine torque rock during burnout / ara gaz)
+    const targetLean = wantsBurnout
+      ? Math.sin(performance.now() * 0.032) * 0.014 - bike.steerAngle * 0.22
+      : wantsRev
+      ? Math.sin(performance.now() * 0.048) * 0.012
+      : Math.abs(fwdVel) > 1.2
+      ? -bike.steerAngle * Math.min(1, Math.abs(fwdVel) / 18) * (wantsDrift ? 1.15 : 0.88)
+      : 0;
     bike.leanAngle += (targetLean - bike.leanAngle) * Math.min(1, dt * (8.5 + stabilityFactor * 2.0));
 
-    events.skidIntensity = wantsDrift
+    events.skidIntensity = wantsBurnout
+      ? 1.0
+      : wantsDrift
       ? Math.min(1, Math.abs(latVel) / 6 + 0.35)
       : input.brake && fwdVel > 10
       ? 0.55
@@ -487,6 +534,8 @@ export function stepMotorcyclePhysics(
     bike.leanAngle += (0 - bike.leanAngle) * Math.min(1, dt * 8);
     bike.wheelieAngle = Math.max(0, bike.wheelieAngle - dt * 2.5);
     bike.isDrifting = false;
+    bike.isBurnout = false;
+    bike.isRevving = false;
   }
 
   // Anti-creep stationary lock when no drive input and grounded
@@ -614,8 +663,8 @@ export function stepMotorcyclePhysics(
   const frontRipple = Math.sin(ripplePhase) * rippleAmp;
   const rearRipple = Math.sin(ripplePhase - 1.35) * rippleAmp;
 
-  const frontTarget = brakeDiveTarget + wheelieFrontExtend - accelSquatTarget * 0.42 + frontRipple;
-  const rearTarget = accelSquatTarget + wheelieRearSquat - brakeDiveTarget * 0.34 + rearRipple;
+  const frontTarget = (wantsBurnout ? 0.032 : brakeDiveTarget) + wheelieFrontExtend - accelSquatTarget * 0.42 + frontRipple;
+  const rearTarget = (wantsBurnout ? 0.012 + Math.sin(performance.now() * 0.05) * 0.008 : wantsRev ? 0.006 + Math.sin(performance.now() * 0.065) * 0.005 : accelSquatTarget) + wheelieRearSquat - brakeDiveTarget * 0.34 + rearRipple;
 
   const kFront = 110 * spec.suspensionStiffness * suspMult * suspModeStiffness;
   const cFront = 15.5 * suspModeDamping * (0.9 + weightRatio * 0.1);
@@ -645,8 +694,10 @@ export function stepMotorcyclePhysics(
   bike.suspensionOffset += bike.suspensionVel * dt;
   bike.suspensionOffset = Math.max(-0.12, Math.min(0.1, bike.suspensionOffset - avgShockDrop * 0.04));
 
-  // Wheel rotation scaled accurately by tire radius
-  bike.wheelSpin += (fwdVel / Math.max(0.22, wheelRadius)) * dt;
+  // Wheel rotation scaled accurately by tire radius; rear wheel spins furiously during standing burnout
+  const spinDelta = (fwdVel / Math.max(0.22, wheelRadius)) * dt;
+  bike.wheelSpin += spinDelta;
+  bike.rearWheelSpin = (bike.rearWheelSpin ?? bike.wheelSpin) + (wantsBurnout ? (42 + Math.sin(performance.now() * 0.04) * 8) * dt : spinDelta);
 
   // Distance & RPM telemetry
   const moved = Math.hypot(bike.x - prevX, bike.z - prevZ);
@@ -657,14 +708,25 @@ export function stepMotorcyclePhysics(
 
   const absSpeed = Math.abs(fwdVel);
   const speedNorm = Math.min(1, absSpeed / Math.max(1, maxFwdSpeed));
-  const gear = Math.min(5, Math.max(1, Math.ceil(speedNorm * 5) || 1));
-  const gearMin = (gear - 1) / 5;
-  const gearMax = gear / 5;
+  const gear = wantsBurnout ? 1 : wantsRev ? 0 : Math.min(5, Math.max(1, Math.ceil(speedNorm * 5) || 1));
+  const gearMin = (Math.max(1, gear) - 1) / 5;
+  const gearMax = Math.max(1, gear) / 5;
   const inGear = (speedNorm - gearMin) / Math.max(0.01, gearMax - gearMin);
   events.gear = gear;
-  events.rpmRatio = playerOnBike
-    ? Math.max(0.16, Math.min(0.98, 0.22 + inGear * 0.72 + (effectiveThrottle ? 0.08 : 0)))
-    : 0;
+  if (wantsBurnout) {
+    // High-rev ara gaz + rev-limiter bounce during standing burnout
+    const limiterBounce = 0.86 + Math.sin(performance.now() * 0.036) * 0.09;
+    events.rpmRatio = Math.max(0.76, Math.min(1.0, limiterBounce));
+  } else if (wantsRev) {
+    // Punchy neutral kesici / ara gaz rev-limiter bounce
+    const t = performance.now() * 0.001;
+    const kesici = 0.9 + Math.sin(t * 42) * 0.075 + Math.cos(t * 19) * 0.035;
+    events.rpmRatio = Math.max(0.79, Math.min(1.0, kesici));
+  } else {
+    events.rpmRatio = playerOnBike
+      ? Math.max(0.16, Math.min(0.98, 0.22 + inGear * 0.72 + (effectiveThrottle ? 0.08 : 0)))
+      : 0;
+  }
 
   return events;
 }
