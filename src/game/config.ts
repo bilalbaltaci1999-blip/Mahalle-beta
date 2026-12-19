@@ -309,6 +309,17 @@ export const DEFAULT_CLOTHING: ClothingConfig = {
   sunglasses: false,
 };
 
+export const HOUSE_GROUND_OFFSET = 0.08;
+export const HOUSE_BODY_W = 12;
+export const HOUSE_BODY_D = 10;
+export const HOUSE_ROOF_W = 16.0;
+export const HOUSE_ROOF_D = 13.4;
+export const HOUSE_ROOF_DECK_THICKNESS = 0.28;
+
+export function getHouseRoofSurfaceY(roofHeight: number): number {
+  return HOUSE_GROUND_OFFSET + roofHeight + HOUSE_ROOF_DECK_THICKNESS;
+}
+
 export const HOUSES: HouseSpec[] = [
   {
     id: 'ev_kose',
