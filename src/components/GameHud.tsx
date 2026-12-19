@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
   Pause,
   Wrench,
@@ -13,24 +13,41 @@ import {
   Bird,
   Crown,
   RefreshCw,
+  CornerUpRight,
+  CornerUpLeft,
+  ArrowUp,
+  Undo2,
+  Flag,
+  X,
 } from 'lucide-react';
 import { DISCOVERY_ZONES, HOUSES } from '../game/config';
+import {
+  CityWaypoint,
+  computeRoadRoute,
+  MAP_BLOCKS,
+  MAP_BUILDINGS,
+  MAP_ROADS,
+} from '../game/navigation';
 import { GameScreen, HudSnapshot } from '../game/types';
 
 interface GameHudProps {
   hud: HudSnapshot;
+  ownedHouseIds?: string[];
   founderMode?: boolean;
   pendingUpdateVersion?: string | null;
+  customWaypoint?: CityWaypoint | null;
+  onClearWaypoint?: () => void;
+  onOpenMap?: () => void;
   onOpenUpdateCenter?: () => void;
   onOpenMenu: (screen: GameScreen) => void;
   onCancelMission: () => void;
   onAcceptDynamicEvent: (missionId: string) => void;
 }
 
-const RADAR_SIZE = 96;
+const RADAR_SIZE = 104;
 const RADAR_CENTER = RADAR_SIZE / 2;
-const RADAR_RADIUS = 45;
-const RADAR_RANGE_M = 115; // Visible radius in world meters
+const RADAR_RADIUS = 49;
+const RADAR_RANGE_M = 112; // Visible radius in world meters
 const RADAR_SCALE = RADAR_RADIUS / RADAR_RANGE_M;
 
 interface RadarPoi {
@@ -40,6 +57,7 @@ interface RadarPoi {
   color: string;
   label?: string;
   isHouse?: boolean;
+  houseId?: string;
 }
 
 const RADAR_POIS: RadarPoi[] = [
@@ -55,9 +73,10 @@ const RADAR_POIS: RadarPoi[] = [
   { id: 'poi_tea', x: 58, z: 133, color: '#f87171', label: 'Ç' },
   ...HOUSES.map((h) => ({
     id: `poi_${h.id}`,
+    houseId: h.id,
     x: h.spawnPos.x,
     z: h.spawnPos.z,
-    color: '#14b8a6',
+    color: '#ef4444',
     isHouse: true,
   })),
 ];
@@ -90,8 +109,12 @@ function clampToRadarEdge(wx: number, wz: number, px: number, pz: number, inset 
 
 export const GameHud: React.FC<GameHudProps> = ({
   hud,
+  ownedHouseIds = [],
   founderMode = false,
   pendingUpdateVersion = null,
+  customWaypoint = null,
+  onClearWaypoint,
+  onOpenMap,
   onOpenUpdateCenter,
   onOpenMenu,
   onCancelMission,
@@ -101,19 +124,56 @@ export const GameHud: React.FC<GameHudProps> = ({
   const pz = hud.playerPos.z;
   const rotDeg = (-hud.playerPos.rotY * 180) / Math.PI;
   const bikePt = clampToRadarEdge(hud.bikePos.x, hud.bikePos.z, px, pz, 5);
-  const missionPt = hud.activeMission?.targetPos
-    ? clampToRadarEdge(hud.activeMission.targetPos.x, hud.activeMission.targetPos.z, px, pz, 5)
-    : null;
 
+  const navTarget = hud.activeMission?.targetPos
+    ? {
+        x: hud.activeMission.targetPos.x,
+        z: hud.activeMission.targetPos.z,
+        label: hud.activeMission.title,
+        isMission: true,
+      }
+    : customWaypoint
+      ? {
+          x: customWaypoint.x,
+          z: customWaypoint.z,
+          label: customWaypoint.label,
+          isMission: false,
+        }
+      : null;
+
+  // Quantize position to 2m steps for fast memoized road routing
+  const qpx = Math.round(px * 0.5) * 2;
+  const qpz = Math.round(pz * 0.5) * 2;
+  const navRoute = useMemo(() => {
+    if (!navTarget) return null;
+    return computeRoadRoute(qpx, qpz, navTarget.x, navTarget.z);
+  }, [qpx, qpz, navTarget?.x, navTarget?.z]);
+
+  const targetPt = navTarget ? clampToRadarEdge(navTarget.x, navTarget.z, px, pz, 5) : null;
   const worldOffsetX = RADAR_CENTER - px * RADAR_SCALE;
   const worldOffsetY = RADAR_CENTER - pz * RADAR_SCALE;
+
+  const routeSvgPoints = navRoute
+    ? navRoute.points.map((pt) => `${pt.x},${pt.z}`).join(' ')
+    : '';
+
+  const TurnIcon =
+    navRoute?.nextTurn.kind === 'right'
+      ? CornerUpRight
+      : navRoute?.nextTurn.kind === 'left'
+        ? CornerUpLeft
+        : navRoute?.nextTurn.kind === 'uturn'
+          ? Undo2
+          : navRoute?.nextTurn.kind === 'arrive'
+            ? Flag
+            : ArrowUp;
 
   return (
     <div className="pointer-events-none fixed inset-0 z-10 flex flex-col justify-between">
       {/* Top Perimeter Bar */}
       <div className="flex items-start justify-between gap-2 px-3 pt-2.5 sm:px-4 sm:pt-3 safe-top safe-left safe-right">
-        {/* Top-Left: Economy Strip + Circular Mini-Radar + Mission */}
-        <div className="flex flex-col gap-2 min-w-0 max-w-[calc(100vw-142px)] sm:max-w-md">
+        {/* Top-Left: Economy Strip + Interactive Circular Mini-Map + Turn-by-Turn GPS */}
+        <div className="flex flex-col gap-2 min-w-0 max-w-[calc(100vw-142px)] sm:max-w-lg">
           <div className="pointer-events-auto inline-flex w-fit max-w-full flex-wrap items-center gap-x-2 gap-y-0.5 rounded-xl border border-white/12 bg-slate-950/88 px-2.5 py-1.5 sm:px-3.5 sm:py-2 text-[11px] sm:text-sm shadow-lg">
             <span className="font-mono-num font-bold text-emerald-400 text-xs sm:text-base">
               {hud.money.toLocaleString('tr-TR')} ₺
@@ -149,59 +209,108 @@ export const GameHud: React.FC<GameHudProps> = ({
             )}
           </div>
 
-          <div className="flex flex-col sm:flex-row items-start gap-2">
-            {/* Circular Mini-Map Radar */}
-            <div
-              className="pointer-events-auto relative shrink-0 h-[96px] w-[96px] rounded-full border-2 border-white/25 bg-slate-950/92 shadow-xl"
-              aria-label="Mahalle Mini Harita"
+          <div className="flex flex-row items-start gap-2">
+            {/* Clickable Circular Mini-Map Radar (tapping opens full interactive Şehir Haritası) */}
+            <button
+              type="button"
+              onClick={onOpenMap}
+              title="Şehir Haritasını Aç (M)"
+              aria-label="Şehir Haritasını Aç"
+              className="pointer-events-auto relative shrink-0 h-[104px] w-[104px] rounded-full border-2 border-white/30 bg-slate-950/92 shadow-xl transition-transform active:scale-95 hover:border-fuchsia-400/70"
             >
               {/* North Badge centered cleanly at top rim */}
               <span
                 aria-hidden="true"
-                className="absolute -top-2 left-1/2 -translate-x-1/2 z-10 flex h-4 w-4 items-center justify-center rounded-full border border-white/30 bg-slate-900 text-[9px] font-extrabold text-white shadow"
+                className="absolute -top-2 left-1/2 -translate-x-1/2 z-10 flex h-4 w-4 items-center justify-center rounded-full border border-white/35 bg-slate-900 text-[9px] font-extrabold text-white shadow"
               >
                 K
               </span>
 
-              <svg width={RADAR_SIZE} height={RADAR_SIZE} viewBox={`0 0 ${RADAR_SIZE} ${RADAR_SIZE}`} className="rounded-full">
+              <svg width={RADAR_SIZE} height={RADAR_SIZE} viewBox={`0 0 ${RADAR_SIZE} ${RADAR_SIZE}`} className="rounded-full block">
                 <defs>
                   <clipPath id="hudRadarClip">
                     <circle cx={RADAR_CENTER} cy={RADAR_CENTER} r={RADAR_RADIUS} />
                   </clipPath>
                 </defs>
 
-                <circle cx={RADAR_CENTER} cy={RADAR_CENTER} r={RADAR_RADIUS} fill="#0f172a" />
+                <circle cx={RADAR_CENTER} cy={RADAR_CENTER} r={RADAR_RADIUS} fill="#172133" />
 
                 <g clipPath="url(#hudRadarClip)">
                   {/* Moving World Map Layer */}
                   <g transform={`translate(${worldOffsetX}, ${worldOffsetY}) scale(${RADAR_SCALE})`}>
                     {/* Southern Sea Strip */}
-                    <rect x={-260} y={148} width={520} height={140} fill="#0c4a6e" opacity="0.75" />
-                    {/* Parks & Sidewalk Blocks */}
-                    <rect x={-42} y={-42} width={36} height={36} rx={2} fill="#1e293b" />
-                    <rect x={6} y={-42} width={36} height={36} rx={2} fill="#1e293b" />
-                    <rect x={-42} y={6} width={36} height={36} rx={2} fill="#1e293b" />
-                    <rect x={6} y={6} width={36} height={36} rx={2} fill="#14532d" opacity="0.55" />
+                    <rect x={-260} y={148} width={520} height={140} fill="#0c4a6e" opacity="0.82" />
 
-                    {/* Outer Boulevard & Eastern Dirt Loop */}
-                    <line x1={-130} y1={-112} x2={130} y2={-112} stroke="#475569" strokeWidth={11} />
-                    <line x1={-138} y1={126} x2={138} y2={126} stroke="#64748b" strokeWidth={13} />
-                    <line x1={-112} y1={-118} x2={-112} y2={132} stroke="#475569" strokeWidth={11} />
-                    <line x1={112} y1={-118} x2={112} y2={132} stroke="#475569" strokeWidth={11} />
-                    <polyline
-                      points="112,-68 166,-68 166,44 112,44"
-                      fill="none"
-                      stroke="#855e36"
-                      strokeWidth={8}
-                    />
-                    <line x1={112} y1={0} x2={166} y2={0} stroke="#855e36" strokeWidth={8} />
+                    {/* Roads */}
+                    {MAP_ROADS.map((r, i) => (
+                      <line
+                        key={`rr_${i}`}
+                        x1={r.x1}
+                        y1={r.z1}
+                        x2={r.x2}
+                        y2={r.z2}
+                        stroke={r.surface === 'dirt' ? '#92673a' : '#64748b'}
+                        strokeWidth={r.width + 1}
+                        strokeLinecap="round"
+                      />
+                    ))}
 
-                    {/* Main Cross Roads & Inner Ring */}
-                    <line x1={-160} y1={0} x2={120} y2={0} stroke="#64748b" strokeWidth={12} />
-                    <line x1={0} y1={-120} x2={0} y2={132} stroke="#64748b" strokeWidth={12} />
-                    <rect x={-48} y={-48} width={96} height={96} fill="none" stroke="#475569" strokeWidth={9} />
-                    {/* Training Pad */}
-                    <rect x={-172} y={-96} width={54} height={48} rx={3} fill="#334155" />
+                    {/* District Blocks */}
+                    {MAP_BLOCKS.map((b, i) => (
+                      <rect
+                        key={`rb_${i}`}
+                        x={b.x - b.w * 0.5}
+                        y={b.z - b.d * 0.5}
+                        width={b.w}
+                        height={b.d}
+                        rx={1.5}
+                        fill={
+                          b.kind === 'park'
+                            ? '#14532d'
+                            : b.kind === 'commercial'
+                              ? '#363022'
+                              : b.kind === 'lot'
+                                ? '#1e3a5f'
+                                : '#1e293b'
+                        }
+                        opacity={0.78}
+                      />
+                    ))}
+
+                    {/* Building Footprints */}
+                    {MAP_BUILDINGS.map((bld, i) => (
+                      <rect
+                        key={`bd_${i}`}
+                        x={bld.x - bld.w * 0.5}
+                        y={bld.z - bld.d * 0.5}
+                        width={bld.w}
+                        height={bld.d}
+                        fill={bld.tone === 'house' ? '#475569' : '#334155'}
+                      />
+                    ))}
+
+                    {/* Bright Magenta/Purple GPS Road Route */}
+                    {routeSvgPoints && (
+                      <>
+                        <polyline
+                          points={routeSvgPoints}
+                          fill="none"
+                          stroke="#ffffff"
+                          strokeWidth={8.5}
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          opacity={0.85}
+                        />
+                        <polyline
+                          points={routeSvgPoints}
+                          fill="none"
+                          stroke="#d946ef"
+                          strokeWidth={5.2}
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                      </>
+                    )}
                   </g>
 
                   {/* Undiscovered Zones */}
@@ -222,30 +331,31 @@ export const GameHud: React.FC<GameHudProps> = ({
                     );
                   })}
 
-                  {/* Static Neighborhood POIs (Compact labeled service pins + subtle house dots) */}
+                  {/* Static Neighborhood POIs + Owned (Blue) / For-Sale (Red) Houses */}
                   {RADAR_POIS.map((poi) => {
                     const pt = worldToRadar(poi.x, poi.z, px, pz);
                     if (pt.distPx > RADAR_RADIUS - 3) return null;
                     if (poi.isHouse) {
+                      const owned = poi.houseId ? ownedHouseIds.includes(poi.houseId) : false;
                       return (
                         <circle
                           key={poi.id}
                           cx={pt.x}
                           cy={pt.y}
-                          r={2.5}
-                          fill={poi.color}
-                          stroke="#090d16"
+                          r={3}
+                          fill={owned ? '#3b82f6' : '#ef4444'}
+                          stroke="#ffffff"
                           strokeWidth="0.7"
                         />
                       );
                     }
                     return (
                       <g key={poi.id} transform={`translate(${pt.x}, ${pt.y})`}>
-                        <circle r={3.6} fill={poi.color} stroke="#090d16" strokeWidth="0.8" />
+                        <circle r={3.8} fill={poi.color} stroke="#090d16" strokeWidth="0.8" />
                         <text
                           y={1.5}
                           textAnchor="middle"
-                          fontSize="4.5"
+                          fontSize="4.6"
                           fontWeight="800"
                           fontFamily="sans-serif"
                           fill="#090d16"
@@ -260,38 +370,66 @@ export const GameHud: React.FC<GameHudProps> = ({
                   {!hud.onBike && (
                     <g transform={`translate(${bikePt.x}, ${bikePt.y})`}>
                       <rect
-                        x={-3.2}
-                        y={-3.2}
-                        width={6.4}
-                        height={6.4}
+                        x={-3.4}
+                        y={-3.4}
+                        width={6.8}
+                        height={6.8}
                         rx={1.5}
                         fill="#38bdf8"
-                        stroke="#090d16"
+                        stroke="#ffffff"
                         strokeWidth="0.9"
                       />
                     </g>
                   )}
 
-                  {/* Active Mission Target (clamps cleanly to radar perimeter when far) */}
-                  {missionPt && (
-                    <g transform={`translate(${missionPt.x}, ${missionPt.y})`}>
-                      <circle r={missionPt.clamped ? 4.5 : 5.5} fill="none" stroke="#10b981" strokeWidth="1.5" />
-                      <circle r={2.5} fill="#34d399" />
+                  {/* Active Mission or Waypoint Pin */}
+                  {targetPt && (
+                    <g transform={`translate(${targetPt.x}, ${targetPt.y})`}>
+                      <circle r={targetPt.clamped ? 4.8 : 5.6} fill="rgba(217,70,239,0.28)" stroke="#f0abfc" strokeWidth="1.4" />
+                      <circle r={2.6} fill="#e879f9" />
                     </g>
                   )}
 
                   {/* Player Centered Directional Arrow */}
                   <g transform={`translate(${RADAR_CENTER}, ${RADAR_CENTER}) rotate(${rotDeg})`}>
-                    <polygon points="0,5.5 -4,-3.8 0,-1.5 4,-3.8" fill="#ffffff" stroke="#090d16" strokeWidth="0.9" />
+                    <polygon points="0,6 -4.2,-4 0,-1.6 4.2,-4" fill="#ef4444" stroke="#ffffff" strokeWidth="1.1" />
                   </g>
                 </g>
 
-                <circle cx={RADAR_CENTER} cy={RADAR_CENTER} r={RADAR_RADIUS} fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="1" />
+                <circle cx={RADAR_CENTER} cy={RADAR_CENTER} r={RADAR_RADIUS} fill="none" stroke="rgba(255,255,255,0.16)" strokeWidth="1" />
               </svg>
-            </div>
+            </button>
 
-            {/* Active Mission or Dynamic Event Card */}
-            <div className="flex flex-col gap-1.5 min-w-0 max-w-full sm:max-w-[260px]">
+            {/* Right next to radar: Turn-by-Turn GPS Banner + Mission/Event Card */}
+            <div className="flex flex-col gap-1.5 min-w-0 max-w-[210px] sm:max-w-[250px]">
+              {/* Turn-by-Turn GPS Navigation Banner (appears when mission or map waypoint is active) */}
+              {navTarget && navRoute && (
+                <div className="pointer-events-auto flex items-center gap-2 rounded-xl border border-fuchsia-400/45 bg-slate-950/92 px-2.5 py-1.5 shadow-lg">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-fuchsia-500/25 border border-fuchsia-400/40 text-fuchsia-300">
+                    <TurnIcon className="h-4.5 w-4.5" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-xs sm:text-[13px] font-extrabold leading-tight text-white truncate">
+                      {navRoute.nextTurn.instruction}
+                    </div>
+                    <div className="mt-0.5 flex items-center gap-1 text-[10px] sm:text-[11px] text-fuchsia-200/90 truncate">
+                      <span className="truncate">{navTarget.label}</span>
+                      <span className="font-mono-num shrink-0">· {navRoute.totalDistanceM} m</span>
+                    </div>
+                  </div>
+                  {!navTarget.isMission && onClearWaypoint && (
+                    <button
+                      type="button"
+                      aria-label="Hedefi Kaldır"
+                      onClick={onClearWaypoint}
+                      className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-slate-400 hover:bg-white/10 hover:text-white"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+              )}
+
               {hud.activeMission && (
                 <div className="pointer-events-auto rounded-xl border border-emerald-500/35 bg-slate-950/90 px-2.5 py-1.5 sm:px-3 sm:py-2 text-xs shadow-lg">
                   <div className="flex items-center justify-between gap-2">
@@ -306,17 +444,12 @@ export const GameHud: React.FC<GameHudProps> = ({
                       İptal
                     </button>
                   </div>
-                  <div className="mt-1 flex items-center gap-1.5 text-slate-200">
-                    <MapPin className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
-                    <span className="truncate">{hud.activeMission.objectiveText}</span>
-                    {hud.activeMission.distanceToTargetM > 0 && (
-                      <span className="font-mono-num text-slate-400 shrink-0">
-                        · {hud.activeMission.distanceToTargetM}m
-                      </span>
-                    )}
+                  <div className="mt-0.5 flex items-center gap-1.5 text-slate-200">
+                    <MapPin className="h-3 w-3 text-emerald-400 shrink-0" />
+                    <span className="truncate text-[11px]">{hud.activeMission.objectiveText}</span>
                     {hud.activeMission.timeRemainingSec !== null && (
                       <span
-                        className={`font-mono-num font-semibold shrink-0 ${
+                        className={`font-mono-num font-semibold shrink-0 text-[11px] ${
                           hud.activeMission.timeRemainingSec <= 15
                             ? 'text-rose-400'
                             : 'text-amber-300'

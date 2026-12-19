@@ -1,32 +1,27 @@
 {
-  "version": "2.4.0",
+  "version": "2.4.1",
   "dateLabel": "Güncel Sürüm",
-  "title": "Güncelleme Merkezi, Geniş Çatı Terasları, Girilebilir Evler & Plaka",
-  "summary": "Oyundayken güncelleme geldiğinde oyundan atılmadan kayıtların korunur ve doğrudan detaylı Güncelleme Merkezi açılır.",
+  "title": "Şehir Haritası, Adım Adım GPS Navigasyon, Kırmızı-Beyaz Bordür & Yıldızlı Gece",
+  "summary": "İnteraktif tam ekran Şehir Haritası, yol ağını takip eden mor GPS rota çizgisi, adım adım dönüş yönlendirmesi, kırmızı-beyaz kaldırım taşları ve yıldızlı gece gökyüzü eklendi.",
   "highlights": [
     {
-      "category": "Kesintisiz Güncelleme Merkezi",
+      "category": "İnteraktif Şehir Haritası (M)",
       "tag": "yeni",
-      "text": "Önceden oyunda olan oyuncular artık güncelleme sırasında ani şekilde oyundan atılmaz; oyun güvenle duraklatılır ve detaylı güncelleme paneline yönlendirilir.",
+      "text": "Mini haritaya tıklayarak veya M tuşuyla tüm mahalleyi detaylı gösteren tam ekran Şehir Haritası açılır; sürükleyip yakınlaştırabilir, haritaya dokunarak özel GPS rotası çizebilirsin.",
       "details": [
-        "Oyundayken yeni sürüm algılandığında ilerlemen otomatik kaydedilir ve Güncelleme Merkezi açılır.",
-        "İstersen tek dokunuşla güncellemeyi yükleyebilir veya Sonra deyip sağ üstteki bildirimden dilediğin an dönebilirsin."
+        "Semt adları, gölgeli binalar, ağaçlar ve tüm evler/mekanlar listesi yer alır.",
+        "Sahip olduğun evler mavi, satılık evler kırmızı işaretlenir; yürürken MOTOR GETİR ile motosikletini yanına çağırabilirsin."
       ]
     },
     {
-      "category": "Geniş ve Gerçekçi Çatı Terasları",
+      "category": "Yuvarlak Mini Harita & Adım Adım GPS",
       "tag": "yeni",
-      "text": "Tüm evlerin çatıları konsollu geniş teraslara dönüştürüldü; çatı çıkış odası, ahşap pergolalı çay köşesi, çiçeklikler, mangal alanı ve düzenli güvercin kümesi eklendi."
+      "text": "Sol üstteki yuvarlak mini harita artık gerçek yol ağını ve mor GPS rotasını gösterir; yanında '35 m sonra sağa' gibi canlı yönlendirme bildirimi yer alır."
     },
     {
-      "category": "Girilebilir Eşyalı Evler",
-      "tag": "yeni",
-      "text": "Artık mahalledeki evlerin kapısından içeri yürüyebilir, koltuklu, TV’li, mutfaklı, halılı ve yataklı iç mekanları gezebilir, merdivenden doğrudan çatıya çıkabilirsin."
-    },
-    {
-      "category": "Ön Süspansiyon, MAHALLE Plakası & Kontroller",
-      "tag": "duzeltme",
-      "text": "Tüm motorların ön teleskopik süspansiyonu görünür ve aktif çalışır hale getirildi; her motorun arkasına ışıklı MAHALLE plakası eklendi."
+      "category": "Kırmızı-Beyaz Bordürler & Yıldızlı Gece Gökyüzü",
+      "tag": "iyilestirme",
+      "text": "Mahalledeki tüm kaldırım kenarları kırmızı-beyaz boyalı taş bordürlerle yenilendi; gece olduğunda gökyüzünde yıldızlar belirir."
     }
   ]
 }

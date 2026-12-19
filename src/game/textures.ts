@@ -854,4 +854,32 @@ export function createSpeedBumpTexture(maxAnisotropy: number): THREE.CanvasTextu
   return finalizeTexture(canvas, maxAnisotropy, 3, 1, true);
 }
 
+export function createTurkishCurbTexture(maxAnisotropy: number): THREE.CanvasTexture {
+  const W = 256;
+  const H = 64;
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d')!;
 
+  const seg = 64;
+  for (let i = 0; i < W / seg; i++) {
+    ctx.fillStyle = i % 2 === 0 ? '#dc2626' : '#f1f5f9';
+    ctx.fillRect(i * seg, 0, seg, H);
+    // Subtle bevel joint between painted concrete curb stones
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
+    ctx.fillRect(i * seg, 0, 3, H);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+    ctx.fillRect(i * seg, 0, seg, 6);
+  }
+
+  // Light pavement dust grain along lower curb edge
+  for (let i = 0; i < 650; i++) {
+    const x = hash2(i * 2, 509) * W;
+    const y = hash2(i * 2 + 1, 509) * H;
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.08)';
+    ctx.fillRect(x, y, 2, 2);
+  }
+
+  return finalizeTexture(canvas, maxAnisotropy, 1, 1, true);
+}

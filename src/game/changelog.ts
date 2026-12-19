@@ -1,4 +1,4 @@
-export const APP_VERSION = '2.4.0';
+export const APP_VERSION = '2.4.1';
 export const CHANGELOG_STORAGE_KEY = 'mahalle_krali_seen_version';
 export const PREVIOUS_VERSION_STORAGE_KEY = 'mahalle_krali_prev_version';
 
@@ -21,8 +21,39 @@ export interface ChangelogRelease {
 
 export const CHANGELOG_RELEASES: ChangelogRelease[] = [
   {
-    version: '2.4.0',
+    version: '2.4.1',
     dateLabel: 'Güncel Sürüm',
+    title: 'Şehir Haritası, Adım Adım GPS Navigasyon, Kırmızı-Beyaz Bordür & Yıldızlı Gece',
+    summary:
+      'İnteraktif tam ekran Şehir Haritası, yol ağını takip eden mor GPS rota çizgisi, adım adım dönüş yönlendirmesi, kırmızı-beyaz kaldırım taşları ve yıldızlı gece gökyüzü eklendi.',
+    highlights: [
+      {
+        category: 'İnteraktif Şehir Haritası (M)',
+        tag: 'yeni',
+        text: 'Mini haritaya tıklayarak veya M tuşuyla tüm mahalleyi detaylı gösteren tam ekran Şehir Haritası açılır; sürükleyip yakınlaştırabilir, haritaya dokunarak özel GPS rotası çizebilirsin.',
+        details: [
+          'Semt adları (MEYDAN, ÇARŞI, PARK, SANAYİ, SİTELER, VİLLALAR, OTOPARK), gölgeli binalar, ağaçlar ve tüm evler/mekanlar listesi yer alır.',
+          'Sahip olduğun evler mavi (Evin), satılık evler kırmızı (fiyatıyla birlikte) işaretlenir; yürürken MOTOR GETİR ile motosikletini yanına çağırabilirsin.',
+        ],
+      },
+      {
+        category: 'Yuvarlak Mini Harita & Adım Adım GPS',
+        tag: 'yeni',
+        text: 'Sol üstteki yuvarlak mini harita artık gerçek yol ağını ve mor GPS rotasını gösterir; yanında canlı dönüş bildirimi yer alır.',
+        details: [
+          'Görev veya özel hedef seçildiğinde en kısa yol rotası hesaplanır ve "35 m sonra sağa" gibi yönlendirmelerle kalan mesafe gösterilir.',
+        ],
+      },
+      {
+        category: 'Kırmızı-Beyaz Bordürler & Yıldızlı Gece Gökyüzü',
+        tag: 'iyilestirme',
+        text: 'Mahalledeki tüm kaldırım kenarları gerçekçi kırmızı-beyaz boyalı taş bordürlerle yenilendi; gece olduğunda gökyüzünde yıldızlar belirir.',
+      },
+    ],
+  },
+  {
+    version: '2.4.0',
+    dateLabel: 'Önceki Sürüm',
     title: 'Güncelleme Merkezi, Geniş Çatı Terasları, Girilebilir Evler & Plaka',
     summary:
       'Oyundayken güncelleme geldiğinde oyundan atılmadan kayıtların korunur ve doğrudan detaylı Güncelleme Merkezi açılır. Evler, çatılar ve motosiklet detayları yenilendi.',

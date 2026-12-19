@@ -997,6 +997,62 @@ export class GameEngine {
     this.notify('Motosiklet en yakın güvenli yola çıkarıldı.', 'info');
   }
 
+  public summonBikeToPlayer(): boolean {
+    if (this.playerState.onBike) return false;
+
+    const px = this.playerState.x;
+    const pz = this.playerState.z;
+    const py = this.playerState.y;
+    const heading = this.playerState.rotY;
+
+    // Default to nearest safe road position near player
+    const safe = findNearestSafeRoadPos(px, pz, this.world.colliders);
+    let targetX = safe.x;
+    let targetZ = safe.z;
+    let targetRotY = safe.rotY;
+
+    // If player is outdoors near ground level, try placing bike cleanly right beside them first
+    if (py < 1.2) {
+      const candidates = [
+        { dx: Math.cos(heading) * 2.8, dz: -Math.sin(heading) * 2.8 },
+        { dx: -Math.cos(heading) * 2.8, dz: Math.sin(heading) * 2.8 },
+        { dx: Math.sin(heading) * 3.0, dz: Math.cos(heading) * 3.0 },
+        { dx: -Math.sin(heading) * 3.0, dz: -Math.cos(heading) * 3.0 },
+      ];
+      for (const c of candidates) {
+        const cx = px + c.dx;
+        const cz = pz + c.dz;
+        const test = resolveCircleAABB(cx, cz, 1.05, this.world.colliders, groundHeightAt(cx, cz));
+        if (!test.hit && Math.hypot(cx - safe.x, cz - safe.z) < 20) {
+          targetX = cx;
+          targetZ = cz;
+          targetRotY = heading;
+          break;
+        }
+      }
+    }
+
+    this.bikeState.x = targetX;
+    this.bikeState.z = targetZ;
+    this.bikeState.y = groundHeightAt(targetX, targetZ);
+    this.bikeState.vx = 0;
+    this.bikeState.vy = 0;
+    this.bikeState.vz = 0;
+    this.bikeState.speed = 0;
+    this.bikeState.rotY = targetRotY;
+    this.bikeState.steerAngle = 0;
+    this.bikeState.leanAngle = 0;
+    this.bikeState.wheelieAngle = 0;
+    this.bikeState.wheelieVel = 0;
+    this.bikeState.suspensionOffset = 0;
+    this.bikeState.tippedOver = false;
+    this.bikeState.tipTimer = 0;
+    this.bikeState.grounded = true;
+    this.audio.playStarter();
+    this.notify('Motosikletin yanına getirildi.', 'success');
+    return true;
+  }
+
   public resetRunState(): void {
     this.missions.cancelMission();
     this.ai.wantedStars = 0;

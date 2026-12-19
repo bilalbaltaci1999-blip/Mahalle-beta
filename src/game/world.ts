@@ -17,6 +17,7 @@ import {
   createSkyGradientTexture,
   createSpeedBumpTexture,
   createTerraceTileTexture,
+  createTurkishCurbTexture,
   createWoodPlankTexture,
 } from './textures';
 import { AABB, HouseCoopState, HouseDecor, InteractionPrompt } from './types';
@@ -329,6 +330,50 @@ export function buildNeighborhoodWorld(
   const skyDome = new THREE.Mesh(track(new THREE.SphereGeometry(290, 24, 16)), skyDomeMat);
   group.add(skyDome);
 
+  // Starry night sky hemisphere (fades in smoothly after dusk)
+  const starCount = 420;
+  const starPositions = new Float32Array(starCount * 3);
+  const starColors = new Float32Array(starCount * 3);
+  for (let i = 0; i < starCount; i++) {
+    // Deterministic pseudo-random distribution across upper sky hemisphere
+    const s1 = Math.sin(i * 12.9898 + 4.1414) * 43758.5453;
+    const s2 = Math.sin(i * 78.233 + 1.618) * 43758.5453;
+    const s3 = Math.sin(i * 39.425 + 9.217) * 43758.5453;
+    const u = s1 - Math.floor(s1);
+    const v = s2 - Math.floor(s2);
+    const w = s3 - Math.floor(s3);
+    const theta = u * Math.PI * 2;
+    const phi = 0.08 + Math.pow(v, 0.72) * (Math.PI * 0.45);
+    const radius = 262 + (w - 0.5) * 14;
+    starPositions[i * 3] = Math.cos(theta) * Math.cos(phi) * radius;
+    starPositions[i * 3 + 1] = Math.max(16, Math.sin(phi) * radius);
+    starPositions[i * 3 + 2] = Math.sin(theta) * Math.cos(phi) * radius;
+
+    const tint = i % 9 === 0 ? [0.78, 0.88, 1.0] : i % 7 === 0 ? [1.0, 0.94, 0.8] : [0.95, 0.97, 1.0];
+    const bright = 0.65 + w * 0.35;
+    starColors[i * 3] = tint[0] * bright;
+    starColors[i * 3 + 1] = tint[1] * bright;
+    starColors[i * 3 + 2] = tint[2] * bright;
+  }
+  const starGeo = track(new THREE.BufferGeometry());
+  starGeo.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+  starGeo.setAttribute('color', new THREE.BufferAttribute(starColors, 3));
+  const starMat = track(
+    new THREE.PointsMaterial({
+      size: 2.3,
+      sizeAttenuation: false,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      fog: false,
+    })
+  );
+  const starField = new THREE.Points(starGeo, starMat);
+  starField.frustumCulled = false;
+  starField.visible = false;
+  group.add(starField);
+
   const cloudGroup = new THREE.Group();
   const cloudMat = track(
     new THREE.MeshBasicMaterial({
@@ -442,9 +487,18 @@ export function buildNeighborhoodWorld(
       roughness: 0.84,
     })
   );
-  const curbMat = track(new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.72 }));
+  const curbTex = track(createTurkishCurbTexture(maxAnisotropy));
+  const curbMat = track(
+    new THREE.MeshStandardMaterial({
+      map: curbTex,
+      roughness: 0.78,
+      metalness: 0.04,
+    })
+  );
   const addBlockPad = (cx: number, cz: number, w: number, d: number) => {
-    const curbGeo = track(new THREE.BoxGeometry(w + 0.4, 0.1, d + 0.4));
+    const curbGeo = track(
+      scaleBoxUVsWorld(new THREE.BoxGeometry(w + 0.4, 0.1, d + 0.4), w + 0.4, 0.1, d + 0.4, 3.2)
+    );
     const curb = new THREE.Mesh(curbGeo, curbMat);
     curb.position.set(cx, 0.015, cz); // top at 0.065
     curb.receiveShadow = true;
@@ -3411,6 +3465,10 @@ export function buildNeighborhoodWorld(
 
     skyDome.position.set(playerX, 0, playerZ);
     skyDomeMat.color.copy(skyColor).lerp(_whiteTint, Math.max(0.15, 0.72 * (1 - nightFactor)));
+    starField.position.set(playerX, 0, playerZ);
+    const starOpacity = THREE.MathUtils.clamp((nightFactor - 0.15) * 1.45, 0, 0.92);
+    starMat.opacity = starOpacity;
+    starField.visible = starOpacity > 0.02;
     cloudGroup.position.set(playerX, 0, playerZ);
     cloudGroup.rotation.y += dt * 0.008;
     cloudMat.opacity = Math.max(0.08, 0.52 * (1 - nightFactor * 0.8));

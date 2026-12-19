@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { CityMapModal } from './components/CityMapModal';
 import { GameHud } from './components/GameHud';
 import { GarageModal } from './components/GarageModal';
 import { MobileControls } from './components/MobileControls';
@@ -26,6 +27,7 @@ import {
   xpForNextLevel,
 } from './game/config';
 import { GameEngine } from './game/GameEngine';
+import { CityWaypoint } from './game/navigation';
 import {
   applyXpGain,
   getTodayKey,
@@ -98,6 +100,7 @@ export default function App() {
   const [modalOrigin, setModalOrigin] = useState<'title' | 'playing'>('playing');
   const [garageInitialTab, setGarageInitialTab] = useState<'bikes' | 'mod'>('bikes');
   const [progressionInitialTab, setProgressionInitialTab] = useState<'daily' | 'profile' | 'themes'>('daily');
+  const [customWaypoint, setCustomWaypoint] = useState<CityWaypoint | null>(null);
   const {
     changelogOpen,
     pendingUpdate,
@@ -176,6 +179,41 @@ export default function App() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [screen, showSplash, changelogOpen]);
+
+  // Toggle City Map with M key during gameplay (and Escape to close)
+  useEffect(() => {
+    if (showSplash || changelogOpen) return;
+    if (screen !== 'playing' && screen !== 'map') return;
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
+        return;
+      }
+      if (e.code === 'KeyM') {
+        e.preventDefault();
+        engineRef.current?.audio.playUiClick();
+        setScreen((prev) => (prev === 'map' ? 'playing' : 'map'));
+      } else if (e.code === 'Escape' && screen === 'map') {
+        e.preventDefault();
+        engineRef.current?.audio.playUiClick();
+        setScreen('playing');
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [screen, showSplash, changelogOpen]);
+
+  // Auto-clear custom map waypoint upon arrival
+  useEffect(() => {
+    if (!customWaypoint || hud.activeMission) return;
+    const dist = Math.hypot(hud.playerPos.x - customWaypoint.x, hud.playerPos.z - customWaypoint.z);
+    if (dist < 14) {
+      const label = customWaypoint.label;
+      setCustomWaypoint(null);
+      engineRef.current?.audio.playUiClick();
+      engineRef.current?.notify(`${label} hedefine ulaştın!`, 'success');
+    }
+  }, [hud.playerPos.x, hud.playerPos.z, hud.activeMission, customWaypoint]);
 
   const getLatestSave = (): SaveData => engineRef.current?.getSaveData() ?? saveDataRef.current;
 
@@ -330,6 +368,22 @@ export default function App() {
     if (!house) return;
     commitSave((s) => ({ ...s, activeHouseId: houseId }));
     engineRef.current?.goToHouseRoof(houseId);
+    setScreen('playing');
+  };
+
+  const handleSummonBike = () => {
+    if (hud.onBike) return;
+    const latest = getLatestSave();
+    const cost = latest.founderMode ? 0 : 100;
+    if (latest.money < cost) {
+      engineRef.current?.notify('Motor getirmek için 100 ₺ gerekiyor.', 'error');
+      return;
+    }
+    const ok = engineRef.current?.summonBikeToPlayer();
+    if (!ok) return;
+    if (cost > 0) {
+      commitSave((s) => ({ ...s, money: Math.max(0, s.money - cost) }));
+    }
     setScreen('playing');
   };
 
@@ -598,9 +652,13 @@ export default function App() {
           <GameHud
             hud={hud}
             founderMode={saveData.founderMode}
+            ownedHouseIds={saveData.ownedHouseIds}
+            customWaypoint={customWaypoint}
             pendingUpdateVersion={pendingUpdate?.version ?? null}
             onOpenUpdateCenter={openChangelog}
             onOpenMenu={(next) => openModalFrom('playing', next)}
+            onOpenMap={() => openModalFrom('playing', 'map')}
+            onClearWaypoint={() => setCustomWaypoint(null)}
             onCancelMission={() => engineRef.current?.cancelMission()}
             onAcceptDynamicEvent={(missionId) => engineRef.current?.startMission(missionId)}
           />
@@ -630,6 +688,13 @@ export default function App() {
                 className="w-full min-h-[44px] rounded-xl bg-amber-500 font-bold text-slate-950 text-sm hover:bg-amber-400"
               >
                 Oyuna Devam Et
+              </button>
+              <button
+                type="button"
+                onClick={() => openModalFrom('playing', 'map')}
+                className="w-full min-h-[42px] rounded-xl border border-fuchsia-400/35 bg-fuchsia-950/55 font-semibold text-fuchsia-200 text-sm hover:bg-fuchsia-900/65"
+              >
+                Şehir Haritası & GPS (M)
               </button>
               <button
                 type="button"
@@ -789,6 +854,19 @@ export default function App() {
             engineRef.current?.startMission(id);
             setScreen('playing');
           }}
+        />
+      )}
+
+      {/* CITY MAP MODAL */}
+      {screen === 'map' && (
+        <CityMapModal
+          hud={hud}
+          ownedHouseIds={saveData.ownedHouseIds}
+          founderMode={saveData.founderMode}
+          customWaypoint={customWaypoint}
+          onSetWaypoint={(wp) => setCustomWaypoint(wp)}
+          onSummonBike={handleSummonBike}
+          onClose={() => setScreen('playing')}
         />
       )}
 

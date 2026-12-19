@@ -9,6 +9,7 @@ export type GameScreen =
   | 'petshop'
   | 'missions'
   | 'progression'
+  | 'map'
   | 'settings';
 
 export type BikeModelId =
