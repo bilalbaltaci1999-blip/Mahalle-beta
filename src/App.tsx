@@ -109,6 +109,7 @@ export default function App() {
   const [progressionInitialTab, setProgressionInitialTab] = useState<'daily' | 'profile' | 'themes'>('daily');
   const [customWaypoint, setCustomWaypoint] = useState<CityWaypoint | null>(null);
   const [dailyRewardsOpen, setDailyRewardsOpen] = useState<boolean>(false);
+  const [menuMusicPlaying, setMenuMusicPlaying] = useState<boolean>(false);
   const dailyAutoShownRef = useRef<boolean>(false);
   const {
     changelogOpen,
@@ -177,6 +178,67 @@ export default function App() {
       isMaintenanceActive || (changelogOpen && !showSplash && screen === 'playing');
     engineRef.current?.setScreen(pauseForOverlay ? 'paused' : screen);
   }, [screen, changelogOpen, showSplash, isMaintenanceActive]);
+
+  // Start rich ~35s intro music right from the opening splash screen through menus; fade out gently when driving starts
+  useEffect(() => {
+    if (!engineReady || !engineRef.current || isMaintenanceActive) return;
+    const audio = engineRef.current.audio;
+    const unsubscribe = audio.subscribeMenuMusic((playing) => {
+      setMenuMusicPlaying(playing);
+    });
+
+    if (screen === 'playing' || screen === 'map') {
+      audio.stopMenuIntro(false, 2.2);
+      return () => {
+        unsubscribe();
+      };
+    }
+
+    if (saveDataRef.current.settings.muted) {
+      return () => {
+        unsubscribe();
+      };
+    }
+
+    const tryStart = (): boolean => {
+      if (saveDataRef.current.settings.muted) return true;
+      return audio.playMenuIntro();
+    };
+
+    if (tryStart()) {
+      return () => {
+        unsubscribe();
+      };
+    }
+
+    const cleanup = () => {
+      window.removeEventListener('pointerdown', onGesture);
+      window.removeEventListener('touchend', onGesture);
+      window.removeEventListener('click', onGesture);
+      window.removeEventListener('keydown', onGesture);
+    };
+
+    const onGesture = (ev: Event) => {
+      const target = ev.target as HTMLElement | null;
+      if (target?.closest?.('[data-audio-control="true"]')) {
+        return;
+      }
+      if (tryStart()) {
+        cleanup();
+      }
+    };
+
+    // Keep listeners alive across pointerdown/touchend/click/keydown until AudioContext truly enters 'running'
+    window.addEventListener('pointerdown', onGesture, { passive: true });
+    window.addEventListener('touchend', onGesture, { passive: true });
+    window.addEventListener('click', onGesture, { passive: true });
+    window.addEventListener('keydown', onGesture, { passive: true });
+
+    return () => {
+      cleanup();
+      unsubscribe();
+    };
+  }, [engineReady, screen, isMaintenanceActive]);
 
   // Auto-open 7-Day Daily Rewards popup on entry after splash & changelog when unclaimed today
   useEffect(() => {
@@ -614,7 +676,27 @@ export default function App() {
 
   const toggleMute = () => {
     engineRef.current?.audio.unlock();
-    commitSave((s) => ({ ...s, settings: { ...s.settings, muted: !s.settings.muted } }));
+    const nextMuted = !getLatestSave().settings.muted;
+    commitSave((s) => ({ ...s, settings: { ...s.settings, muted: nextMuted } }));
+    if (nextMuted) {
+      engineRef.current?.audio.stopMenuIntro(true);
+    } else if (screen !== 'playing' && screen !== 'map' && !isMaintenanceActive) {
+      engineRef.current?.audio.playMenuIntro(true);
+    }
+  };
+
+  const handleToggleMenuMusic = () => {
+    const audio = engineRef.current?.audio;
+    if (!audio) return;
+    audio.unlock();
+    if (audio.isMenuMusicPlaying()) {
+      audio.stopMenuIntro(false, 0.5);
+      return;
+    }
+    if (getLatestSave().settings.muted) {
+      commitSave((s) => ({ ...s, settings: { ...s.settings, muted: false } }));
+    }
+    audio.playMenuIntro(true);
   };
 
   return (
@@ -683,6 +765,8 @@ export default function App() {
           }
           onOpenSettings={() => openModalFrom('title', 'settings')}
           onToggleMute={toggleMute}
+          menuMusicPlaying={menuMusicPlaying}
+          onToggleMenuMusic={handleToggleMenuMusic}
         />
       )}
 
@@ -772,7 +856,7 @@ export default function App() {
                   onClick={() => openModalFrom('playing', 'petshop')}
                   className="min-h-[38px] rounded-xl border border-white/10 bg-slate-900 px-2 font-semibold text-slate-100 text-xs hover:bg-slate-800"
                 >
-                  Pet Shop & Kuşçu
+                  Kuşçu &amp; Kümes
                 </button>
                 <button
                   type="button"

@@ -43,6 +43,35 @@ export class GameAudioEngine {
   private settings: GameSettings;
   private lastStepTime = 0;
   private lastBackfireTime = 0;
+  private menuMusicPlaying = false;
+  private menuMusicHasPlayed = false;
+  private menuMusicAllowed = false;
+  private menuMusicGain: GainNode | null = null;
+  private menuMusicStopTimer: number | null = null;
+  private menuMusicListeners = new Set<(playing: boolean) => void>();
+
+  public subscribeMenuMusic(cb: (playing: boolean) => void): () => void {
+    this.menuMusicListeners.add(cb);
+    cb(this.menuMusicPlaying);
+    return () => {
+      this.menuMusicListeners.delete(cb);
+    };
+  }
+
+  private emitMenuMusicState(playing: boolean): void {
+    this.menuMusicPlaying = playing;
+    this.menuMusicListeners.forEach((cb) => {
+      try {
+        cb(playing);
+      } catch {
+        // Ignore subscriber error
+      }
+    });
+  }
+
+  public isMenuMusicPlaying(): boolean {
+    return this.menuMusicPlaying;
+  }
 
   constructor(settings: GameSettings) {
     this.settings = { ...settings };
@@ -69,6 +98,9 @@ export class GameAudioEngine {
         this.setupEngineOscillators();
         this.setupSkidNoise();
         this.setupAmbientNoise();
+        const masterVal = this.settings.muted ? 0 : Math.max(0, this.settings.masterVolume);
+        this.masterGain.gain.setValueAtTime(masterVal, this.ctx.currentTime);
+        this.sfxGain.gain.setValueAtTime(this.settings.sfxVolume, this.ctx.currentTime);
         this.applySettings(this.settings);
       }
       if (this.ctx && this.ctx.state === 'suspended') {
@@ -828,7 +860,522 @@ export class GameAudioEngine {
     }
   }
 
+  private createReverbImpulse(seconds = 2.4, decay = 2.6): AudioBuffer | null {
+    const ctx = this.ctx;
+    if (!ctx) return null;
+    const rate = Math.max(8000, ctx.sampleRate || 44100);
+    const len = Math.max(1, Math.floor(rate * seconds));
+    const impulse = ctx.createBuffer(2, len, rate);
+    for (let ch = 0; ch < 2; ch++) {
+      const data = impulse.getChannelData(ch);
+      for (let i = 0; i < len; i++) {
+        const env = Math.pow(1 - i / len, decay);
+        data[i] = (Math.random() * 2 - 1) * env;
+      }
+    }
+    return impulse;
+  }
+
+  public playMenuIntro(forceReplay = false): boolean {
+    if (this.settings.muted) return false;
+    this.menuMusicAllowed = true;
+    if (this.menuMusicPlaying) return true;
+    if (this.menuMusicHasPlayed && !forceReplay) return false;
+
+    this.unlock();
+    const ctx = this.ctx;
+    const master = this.masterGain;
+    if (!ctx || !master) {
+      return false;
+    }
+
+    if (ctx.state === 'suspended') {
+      void ctx
+        .resume()
+        .then(() => {
+          if (
+            this.menuMusicAllowed &&
+            !this.settings.muted &&
+            ctx.state === 'running' &&
+            !this.menuMusicPlaying &&
+            (!this.menuMusicHasPlayed || forceReplay)
+          ) {
+            this.playMenuIntro(forceReplay);
+          }
+        })
+        .catch(() => {
+          // Wait for next user interaction
+        });
+      return false;
+    }
+
+    if (ctx.state !== 'running') {
+      return false;
+    }
+
+    try {
+      this.stopMenuIntro(true);
+      this.menuMusicAllowed = true;
+
+      // Ensure masterGain is audible (respects muted & volume)
+      if (!this.settings.muted) {
+        const targetMaster = Math.max(0.25, this.settings.masterVolume || 0.75);
+        master.gain.cancelScheduledValues(ctx.currentTime);
+        master.gain.setValueAtTime(targetMaster, ctx.currentTime);
+      }
+
+      // Master bus with gentle compression so phone & desktop speakers sound rich, clear, and loud enough
+      const musicGain = ctx.createGain();
+      musicGain.gain.setValueAtTime(0.0001, ctx.currentTime);
+      musicGain.gain.linearRampToValueAtTime(0.85, ctx.currentTime + 0.18);
+
+      const compressor = ctx.createDynamicsCompressor();
+      compressor.threshold.value = -14;
+      compressor.knee.value = 16;
+      compressor.ratio.value = 3.0;
+      compressor.attack.value = 0.01;
+      compressor.release.value = 0.16;
+
+      const warmth = ctx.createBiquadFilter();
+      warmth.type = 'lowshelf';
+      warmth.frequency.value = 190;
+      warmth.gain.value = 3.0;
+
+      const airCut = ctx.createBiquadFilter();
+      airCut.type = 'lowpass';
+      airCut.frequency.value = 5600;
+
+      musicGain.connect(warmth);
+      warmth.connect(airCut);
+      airCut.connect(compressor);
+      compressor.connect(master);
+      this.menuMusicGain = musicGain;
+
+      // Safe hall reverb send (never breaks playback if ConvolverNode isn't supported cleanly)
+      const reverbSend = ctx.createGain();
+      reverbSend.gain.value = 0.34;
+      try {
+        const reverb = ctx.createConvolver();
+        const impulse = this.createReverbImpulse(2.1, 2.7);
+        if (impulse) {
+          reverb.buffer = impulse;
+          const reverbTone = ctx.createBiquadFilter();
+          reverbTone.type = 'lowpass';
+          reverbTone.frequency.value = 2500;
+          reverbSend.connect(reverb);
+          reverb.connect(reverbTone);
+          reverbTone.connect(musicGain);
+        }
+      } catch {
+        // Fallback to dry + delay only
+      }
+
+      // Warm rhythmic delay send
+      const delaySend = ctx.createGain();
+      delaySend.gain.value = 0.24;
+      try {
+        const delay = ctx.createDelay(0.6);
+        delay.delayTime.value = 0.326;
+        const delayFeedback = ctx.createGain();
+        delayFeedback.gain.value = 0.26;
+        const delayFilter = ctx.createBiquadFilter();
+        delayFilter.type = 'lowpass';
+        delayFilter.frequency.value = 1800;
+        delaySend.connect(delay);
+        delay.connect(delayFilter);
+        delayFilter.connect(delayFeedback);
+        delayFeedback.connect(delay);
+        delayFilter.connect(musicGain);
+        delayFilter.connect(reverbSend);
+      } catch {
+        // Fallback to dry only
+      }
+
+      const base = ctx.currentTime + 0.04;
+      const beat = 60 / 92; // 92 BPM calm urban night groove (~0.652s per beat)
+      const bar = beat * 4; // ~2.608s per bar
+
+      const scheduleRhodesChord = (
+        freqs: number[],
+        startBeat: number,
+        lenBeats: number,
+        vol: number
+      ) => {
+        if (!this.ctx || this.ctx.state === 'closed') return;
+        const t = base + startBeat * beat;
+        const dur = lenBeats * beat;
+
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(1250, t);
+        filter.frequency.exponentialRampToValueAtTime(640, t + dur);
+        filter.Q.value = 0.8;
+
+        const env = ctx.createGain();
+        env.gain.setValueAtTime(0.0001, t);
+        env.gain.linearRampToValueAtTime(vol, t + 0.14);
+        env.gain.setValueAtTime(vol * 0.78, t + Math.min(0.45, dur * 0.35));
+        env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+
+        filter.connect(env);
+        env.connect(musicGain);
+        env.connect(reverbSend);
+
+        freqs.forEach((f, idx) => {
+          const oscA = ctx.createOscillator();
+          const oscB = ctx.createOscillator();
+          oscA.type = 'sine';
+          oscB.type = 'triangle';
+          oscA.frequency.setValueAtTime(f, t);
+          oscB.frequency.setValueAtTime(f * (idx % 2 === 0 ? 1.0022 : 0.9978), t);
+          const mixB = ctx.createGain();
+          mixB.gain.value = 0.24;
+          oscA.connect(filter);
+          oscB.connect(mixB);
+          mixB.connect(filter);
+          oscA.start(t);
+          oscB.start(t);
+          oscA.stop(t + dur + 0.08);
+          oscB.stop(t + dur + 0.08);
+        });
+      };
+
+      const scheduleBass = (freq: number, startBeat: number, lenBeats: number, vol = 0.26) => {
+        if (!this.ctx || this.ctx.state === 'closed') return;
+        const t = base + startBeat * beat;
+        const dur = lenBeats * beat;
+        const osc = ctx.createOscillator();
+        const sub = ctx.createOscillator();
+        const filter = ctx.createBiquadFilter();
+        const g = ctx.createGain();
+        osc.type = 'triangle';
+        sub.type = 'sine';
+        osc.frequency.setValueAtTime(freq, t);
+        sub.frequency.setValueAtTime(freq * 0.5, t);
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(420, t);
+        filter.frequency.exponentialRampToValueAtTime(190, t + dur);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(vol, t + 0.028);
+        g.gain.setValueAtTime(vol * 0.72, t + Math.min(0.22, dur * 0.45));
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        const subG = ctx.createGain();
+        subG.gain.value = 0.48;
+        osc.connect(filter);
+        sub.connect(subG);
+        subG.connect(filter);
+        filter.connect(g);
+        g.connect(musicGain);
+        osc.start(t);
+        sub.start(t);
+        osc.stop(t + dur + 0.06);
+        sub.stop(t + dur + 0.06);
+      };
+
+      // Warm nylon-guitar / bağlama-inspired melodic pluck
+      const scheduleLead = (
+        freq: number,
+        startBeat: number,
+        lenBeats: number,
+        vol: number,
+        slideFrom?: number,
+        addVibrato = false
+      ) => {
+        if (!this.ctx || this.ctx.state === 'closed') return;
+        const t = base + startBeat * beat;
+        const dur = lenBeats * beat;
+        const osc = ctx.createOscillator();
+        const osc2 = ctx.createOscillator();
+        const osc2Gain = ctx.createGain();
+        const bodyFilter = ctx.createBiquadFilter();
+        const lpf = ctx.createBiquadFilter();
+        const g = ctx.createGain();
+
+        osc.type = 'triangle';
+        osc2.type = 'sawtooth';
+        osc2Gain.gain.value = 0.25;
+
+        if (slideFrom) {
+          osc.frequency.setValueAtTime(slideFrom, t);
+          osc.frequency.exponentialRampToValueAtTime(freq, t + 0.075);
+          osc2.frequency.setValueAtTime(slideFrom * 1.003, t);
+          osc2.frequency.exponentialRampToValueAtTime(freq * 1.003, t + 0.075);
+        } else {
+          osc.frequency.setValueAtTime(freq, t);
+          osc2.frequency.setValueAtTime(freq * 1.003, t);
+        }
+
+        if (addVibrato && dur > 0.5) {
+          const vib = ctx.createOscillator();
+          const vibG = ctx.createGain();
+          vib.type = 'sine';
+          vib.frequency.value = 5.4;
+          vibG.gain.setValueAtTime(0, t);
+          vibG.gain.linearRampToValueAtTime(freq * 0.008, t + Math.min(0.28, dur * 0.4));
+          vib.connect(vibG);
+          vibG.connect(osc.frequency);
+          vibG.connect(osc2.frequency);
+          vib.start(t);
+          vib.stop(t + dur + 0.06);
+        }
+
+        bodyFilter.type = 'peaking';
+        bodyFilter.frequency.value = 340;
+        bodyFilter.Q.value = 1.1;
+        bodyFilter.gain.value = 3.0;
+
+        lpf.type = 'lowpass';
+        lpf.frequency.setValueAtTime(Math.min(3400, freq * 5.8), t);
+        lpf.frequency.exponentialRampToValueAtTime(Math.max(520, freq * 1.7), t + dur);
+        lpf.Q.value = 1.2;
+
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(vol, t + 0.016);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+
+        osc.connect(bodyFilter);
+        osc2.connect(osc2Gain);
+        osc2Gain.connect(bodyFilter);
+        bodyFilter.connect(lpf);
+        lpf.connect(g);
+        g.connect(musicGain);
+        g.connect(delaySend);
+        g.connect(reverbSend);
+
+        osc.start(t);
+        osc2.start(t);
+        osc.stop(t + dur + 0.08);
+        osc2.stop(t + dur + 0.08);
+      };
+
+      const scheduleKick = (startBeat: number, vol = 0.3) => {
+        if (!this.ctx || this.ctx.state === 'closed') return;
+        const t = base + startBeat * beat;
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(118, t);
+        osc.frequency.exponentialRampToValueAtTime(42, t + 0.13);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(vol, t + 0.008);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.24);
+        osc.connect(g);
+        g.connect(musicGain);
+        osc.start(t);
+        osc.stop(t + 0.26);
+      };
+
+      const scheduleRim = (startBeat: number, vol = 0.14, pitch = 1350) => {
+        if (!this.ctx || this.ctx.state === 'closed' || !this.noiseBuffer) return;
+        const t = base + startBeat * beat;
+        const src = ctx.createBufferSource();
+        src.buffer = this.noiseBuffer;
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.value = pitch;
+        bp.Q.value = 3.2;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(vol, t + 0.004);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.068);
+        src.connect(bp);
+        bp.connect(g);
+        g.connect(musicGain);
+        g.connect(reverbSend);
+        src.start(t);
+        src.stop(t + 0.08);
+      };
+
+      const scheduleShaker = (startBeat: number, vol = 0.045) => {
+        if (!this.ctx || this.ctx.state === 'closed' || !this.noiseBuffer) return;
+        const t = base + startBeat * beat;
+        const src = ctx.createBufferSource();
+        src.buffer = this.noiseBuffer;
+        const hp = ctx.createBiquadFilter();
+        hp.type = 'highpass';
+        hp.frequency.value = 4800;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(vol, t + 0.008);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.055);
+        src.connect(hp);
+        hp.connect(g);
+        g.connect(musicGain);
+        src.start(t);
+        src.stop(t + 0.07);
+      };
+
+      // Chord progression (13 bars ≈ 33.9s + warm tail ≈ 36s total)
+      // D minor / modern Anatolian night harmony: Dm9 -> Bbmaj7 -> C6 -> A7(b9/sus)
+      const prog: Array<{ chord: number[]; bass: number }> = [
+        // Intro (Bars 0–1): atmospheric night opening
+        { chord: [220.0, 261.63, 329.63, 349.23], bass: 73.42 }, // Dm9
+        { chord: [174.61, 220.0, 261.63, 329.63], bass: 58.27 }, // Bbmaj7
+        // Theme A (Bars 2–5): warm groove kicks in
+        { chord: [220.0, 261.63, 329.63, 349.23], bass: 73.42 }, // Dm9
+        { chord: [174.61, 220.0, 261.63, 293.66], bass: 58.27 }, // Bbmaj7
+        { chord: [196.0, 246.94, 261.63, 329.63], bass: 65.41 }, // C6/9
+        { chord: [164.81, 220.0, 277.18, 329.63], bass: 55.0 }, // A7
+        // Bridge / Uplifted Hook B (Bars 6–9)
+        { chord: [196.0, 233.08, 293.66, 349.23], bass: 98.0 }, // Gm7
+        { chord: [174.61, 220.0, 261.63, 349.23], bass: 87.31 }, // Fmaj7
+        { chord: [196.0, 233.08, 293.66, 392.0], bass: 98.0 }, // Gm7
+        { chord: [164.81, 220.0, 277.18, 349.23], bass: 55.0 }, // A7(b13)
+        // Return & Warm Resolution (Bars 10–12)
+        { chord: [220.0, 261.63, 329.63, 349.23], bass: 73.42 }, // Dm9
+        { chord: [174.61, 220.0, 261.63, 329.63], bass: 58.27 }, // Bbmaj7
+        { chord: [146.83, 220.0, 293.66, 329.63], bass: 73.42 }, // Dm(add9) final
+      ];
+
+      prog.forEach((p, barIdx) => {
+        const b = barIdx * 4;
+        const isLast = barIdx === prog.length - 1;
+        scheduleRhodesChord(p.chord, b, isLast ? 5.8 : 4.15, isLast ? 0.2 : 0.175);
+
+        if (barIdx >= 2 && barIdx <= 11) {
+          // Groovy bass syncopation
+          scheduleBass(p.bass, b, 1.4, 0.33);
+          scheduleBass(p.bass, b + 1.5, 0.85, 0.24);
+          scheduleBass(p.bass * 1.5, b + 2.5, 0.7, 0.19);
+          scheduleBass(p.bass, b + 3.25, 0.7, 0.22);
+        } else {
+          scheduleBass(p.bass, b, isLast ? 5.6 : 3.9, 0.28);
+        }
+
+        // Subtle Anatolian urban percussion groove (Bars 2–10)
+        if (barIdx >= 2 && barIdx <= 10) {
+          scheduleKick(b, 0.38);
+          scheduleKick(b + 2.5, 0.32);
+          if (barIdx % 2 === 1) {
+            scheduleKick(b + 3.5, 0.22);
+          }
+          // Soft darbuka-inspired rim/tek taps
+          scheduleRim(b + 1, 0.18, 1480);
+          scheduleRim(b + 3, 0.2, 1320);
+          if (barIdx >= 6) {
+            scheduleRim(b + 1.75, 0.09, 2100);
+          }
+          // Light swung shakers
+          for (let s = 0; s < 8; s++) {
+            scheduleShaker(b + s * 0.5 + (s % 2 === 1 ? 0.03 : 0), s % 2 === 0 ? 0.05 : 0.07);
+          }
+        }
+      });
+
+      // Gentle harp-like arpeggio sparkle right from beat 0.05 so music is heard immediately
+      const arpIntro: Array<[number, number]> = [
+        [293.66, 0.05], [349.23, 0.85], [440.0, 1.65], [523.25, 2.5],
+        [466.16, 4.1], [440.0, 4.9], [349.23, 5.7], [329.63, 6.5],
+      ];
+      arpIntro.forEach(([f, st]) => scheduleLead(f, st, 2.2, 0.26, undefined, false));
+
+      // Expressive Lead Melody:
+      // Theme A (Bars 2–5: beats 8–24)
+      const melodyA: Array<[number, number, number, number, number?, boolean?]> = [
+        [440.0, 8.0, 1.4, 0.36, 392.0, true], // A4
+        [523.25, 9.5, 0.9, 0.34], // C5
+        [587.33, 10.5, 1.6, 0.4, 523.25, true], // D5
+        [523.25, 12.25, 0.75, 0.32], // C5
+        [466.16, 13.0, 1.0, 0.34], // Bb4
+        [440.0, 14.0, 1.2, 0.36, 466.16, true], // A4
+        [392.0, 15.25, 0.8, 0.3], // G4
+        [349.23, 16.0, 1.3, 0.34], // F4
+        [392.0, 17.5, 0.85, 0.32], // G4
+        [440.0, 18.5, 1.5, 0.38, 392.0, true], // A4
+        [392.0, 20.25, 0.75, 0.32], // G4
+        [349.23, 21.0, 0.9, 0.34], // F4
+        [329.63, 22.0, 1.15, 0.34, 349.23, true], // E4 (warm tension over A7)
+        [277.18, 23.15, 0.95, 0.3], // C#4 Hicaz color!
+      ];
+
+      // Bridge / Hook B (Bars 6–9: beats 24–40) — higher emotional lift
+      const melodyB: Array<[number, number, number, number, number?, boolean?]> = [
+        [587.33, 24.0, 1.35, 0.4, 523.25, true], // D5
+        [659.25, 25.5, 0.85, 0.37], // E5
+        [698.46, 26.5, 1.6, 0.42, 659.25, true], // F5
+        [659.25, 28.25, 0.75, 0.35], // E5
+        [587.33, 29.0, 1.0, 0.36], // D5
+        [523.25, 30.0, 1.35, 0.38, 587.33, true], // C5
+        [466.16, 31.5, 0.65, 0.32], // Bb4
+        [587.33, 32.0, 1.4, 0.4, 523.25, true], // D5
+        [523.25, 33.5, 0.9, 0.35], // C5
+        [466.16, 34.5, 1.35, 0.37, 523.25, true], // Bb4
+        [440.0, 36.0, 1.5, 0.38, 466.16, true], // A4
+        [392.0, 37.65, 0.7, 0.3], // G4
+        [440.0, 38.4, 0.75, 0.33], // A4
+        [349.23, 39.2, 0.9, 0.3], // F4
+      ];
+
+      // Return & Warm Resolution (Bars 10–12: beats 40–52+)
+      const melodyOut: Array<[number, number, number, number, number?, boolean?]> = [
+        [440.0, 40.0, 1.25, 0.38, 392.0, true], // A4
+        [523.25, 41.4, 0.9, 0.35], // C5
+        [587.33, 42.4, 1.65, 0.4, 523.25, true], // D5
+        [466.16, 44.2, 1.15, 0.35], // Bb4
+        [440.0, 45.4, 1.0, 0.35], // A4
+        [392.0, 46.5, 0.9, 0.32], // G4
+        [329.63, 47.4, 0.75, 0.28], // E4
+        [293.66, 48.2, 4.6, 0.42, 329.63, true], // D4 warm resolve
+        [440.0, 49.0, 3.8, 0.22, undefined, false], // A4 harmonic tail
+      ];
+
+      [...melodyA, ...melodyB, ...melodyOut].forEach(([f, st, len, vol, slide, vib]) => {
+        scheduleLead(f, st, len, vol, slide, vib);
+      });
+
+      this.menuMusicHasPlayed = true;
+      this.emitMenuMusicState(true);
+
+      // Total piece length: 13 bars (~34s) + warm tail, smoothly fade out near 35.5s
+      const fadeStartMs = Math.round((bar * 13 + 0.4) * 1000);
+      this.menuMusicStopTimer = window.setTimeout(() => {
+        this.stopMenuIntro(false, 2.2);
+      }, fadeStartMs);
+
+      return true;
+    } catch (err) {
+      console.warn('[Audio] Menü müziği başlatılamadı:', err);
+      this.emitMenuMusicState(false);
+      return false;
+    }
+  }
+
+  public stopMenuIntro(immediate = false, fadeSec = 1.2): void {
+    this.menuMusicAllowed = false;
+    if (this.menuMusicStopTimer !== null) {
+      window.clearTimeout(this.menuMusicStopTimer);
+      this.menuMusicStopTimer = null;
+    }
+    const g = this.menuMusicGain;
+    const ctx = this.ctx;
+    this.menuMusicGain = null;
+    this.emitMenuMusicState(false);
+    if (!g || !ctx || ctx.state === 'closed') return;
+    try {
+      const now = ctx.currentTime;
+      g.gain.cancelScheduledValues(now);
+      if (immediate) {
+        g.gain.setValueAtTime(0, now);
+        g.disconnect();
+      } else {
+        const clampedFade = Math.max(0.25, fadeSec);
+        g.gain.setValueAtTime(Math.max(0.0001, g.gain.value), now);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + clampedFade);
+        window.setTimeout(() => {
+          try {
+            g.disconnect();
+          } catch {
+            // Ignore cleanup error
+          }
+        }, Math.round(clampedFade * 1000) + 120);
+      }
+    } catch {
+      // Ignore cleanup error
+    }
+  }
+
   public dispose(): void {
+    this.stopMenuIntro(true);
     try {
       this.oscFundamental?.stop();
       this.oscHarmonic?.stop();

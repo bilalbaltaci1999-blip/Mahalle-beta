@@ -544,8 +544,8 @@ export const GameHud: React.FC<GameHudProps> = ({
           <button
             type="button"
             onClick={() => onOpenMenu('petshop')}
-            title="Pet Shop & Kuşlar"
-            aria-label="Pet Shop"
+            title="Kuşçu & Kümes"
+            aria-label="Kuşçu"
             className="flex h-9 w-9 sm:h-10 sm:w-auto items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-slate-950/88 sm:px-2.5 text-xs font-medium text-slate-200 hover:bg-slate-900 whitespace-nowrap"
           >
             <Bird className="h-4 w-4 text-pink-400" />
@@ -626,7 +626,7 @@ export const GameHud: React.FC<GameHudProps> = ({
                 {!hud.inTaxi && hud.wheelieAngleDeg > 8 && (
                   <span className="text-amber-300">Tek Teker {hud.wheelieAngleDeg}°</span>
                 )}
-                {!hud.inTaxi && hud.isDrifting && <span className="text-sky-300">Drift</span>}
+                {!hud.inTaxi && hud.isDrifting && <span className="text-sky-300">Kaydırma</span>}
                 {!hud.inTaxi && hud.bikeHealth < 35 && (
                   <span className="text-rose-400">Hasarlı %{hud.bikeHealth}</span>
                 )}
@@ -673,7 +673,7 @@ export const GameHud: React.FC<GameHudProps> = ({
         )}
 
         <p className="hidden lg:[@media(hover:hover)_and_(pointer:fine)]:block text-[11px] text-slate-300/75 bg-slate-950/60 px-3 py-1 rounded-lg">
-          WASD Sürüş · Space Drift/Zıpla · Shift Tek Teker · Z/X Sinyal · F Bin/İn · E Etkileşim · M Harita · H Korna · L Far · C Kamera · R Kurtar
+          WASD Sürüş · Boşluk Kaydırma/Zıpla · Shift Tek Teker · Z/X Sinyal · F Bin/İn · E Etkileşim · M Harita · H Korna · L Far · C Kamera · R Kurtar
         </p>
       </div>
 

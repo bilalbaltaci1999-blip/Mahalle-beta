@@ -362,8 +362,8 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
               <button
                 type="button"
                 {...holdButton('drift')}
-                aria-label="Drift / El Freni"
-                title="Drift"
+                aria-label="Kaydırma / El Freni"
+                title="Kaydırma"
                 className="touch-none-zone flex h-11 w-11 sm:h-12 sm:w-12 items-center justify-center rounded-full border-2 border-amber-400/85 bg-slate-950/50 text-amber-300 active:bg-amber-400/25 active:scale-95 transition-transform"
               >
                 <HandbrakeIcon />

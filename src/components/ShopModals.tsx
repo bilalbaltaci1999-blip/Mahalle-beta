@@ -484,7 +484,7 @@ export const PetShopModal: React.FC<{
   const birds = activeCoop?.birds ?? [];
 
   return (
-    <ModalFrame title="MAHALLE PET SHOP · KÜMES & KUŞLAR" money={saveData.money} onClose={onClose}>
+    <ModalFrame title="MAHALLE KUŞÇUSU · KÜMES & KUŞLAR" money={saveData.money} onClose={onClose}>
       <div className="space-y-4">
         {msg && (
           <div className="rounded-xl border border-amber-400/40 bg-slate-900 px-3.5 py-2 text-xs text-amber-300">
@@ -908,7 +908,7 @@ export const SettingsModal: React.FC<{
                 Kurucu Modu (StorexDev Özel)
               </div>
               <div className="text-[11px] text-slate-300">
-                Aktifken tüm motosikletler, modifiye parçaları, evler ve Pet Shop ürünleri 0 ₺ olur.
+                Aktifken tüm motosikletler, modifiye parçaları, evler ve kuşçu ürünleri 0 ₺ olur.
               </div>
             </div>
           </div>
