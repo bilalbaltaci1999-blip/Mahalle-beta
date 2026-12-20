@@ -212,7 +212,23 @@ export function validateSaveData(raw: unknown): SaveData {
           mirrorType: m.mirrorType === 'sport' || m.mirrorType === 'none' ? m.mirrorType : 'round',
           headlightType: m.headlightType === 'xenon' ? 'xenon' : 'halogen',
           decalType: m.decalType === 'racing' || m.decalType === 'flame' ? m.decalType : 'none',
+          liveryType:
+            m.liveryType === 'stealth_carbon' ||
+            m.liveryType === 'race_46' ||
+            m.liveryType === 'neon_street' ||
+            m.liveryType === 'turkish_special'
+              ? m.liveryType
+              : 'factory',
+          guardAccessory:
+            m.guardAccessory === 'crash_bar' ||
+            m.guardAccessory === 'handguards' ||
+            m.guardAccessory === 'full_kit'
+              ? m.guardAccessory
+              : 'none',
+          neonColor: typeof m.neonColor === 'string' ? m.neonColor : 'none',
+          underglowEnabled: Boolean(m.underglowEnabled),
           engineLevel: Math.round(clampNumber(m.engineLevel, 0, 3, 0)),
+          turboLevel: Math.round(clampNumber(m.turboLevel, 0, 3, 0)),
           brakeLevel: Math.round(clampNumber(m.brakeLevel, 0, 3, 0)),
           suspensionLevel: Math.round(clampNumber(m.suspensionLevel, 0, 3, 0)),
           tireLevel: Math.round(clampNumber(m.tireLevel, 0, 3, 0)),
@@ -361,7 +377,7 @@ export function validateSaveData(raw: unknown): SaveData {
       typeof obj.playerName === 'string' && obj.playerName.trim().length > 0
         ? obj.playerName.trim().slice(0, 18)
         : base.playerName,
-    money: Math.round(clampNumber(obj.money, 0, 9999999, base.money)),
+    money: Math.round(clampNumber(obj.money, 0, 999999999, base.money)),
     xp: Math.round(clampNumber(obj.xp, 0, 999999, 0)),
     level: Math.round(clampNumber(obj.level, 1, 99, 1)),
     ownedBikeIds: ownedBikes,
@@ -455,7 +471,7 @@ export function validateSaveData(raw: unknown): SaveData {
     totalMissionsCompleted: Math.round(clampNumber(obj.totalMissionsCompleted, 0, 99999, 0)),
     totalDistanceKm: clampNumber(obj.totalDistanceKm, 0, 999999, 0),
     founderMode: Boolean(obj.founderMode),
-    bankBalance: Math.round(clampNumber(obj.bankBalance, 0, 99999999, base.bankBalance)),
+    bankBalance: Math.round(clampNumber(obj.bankBalance, 0, 999999999, base.bankBalance)),
     inventory: (() => {
       const validItemIds = new Set(MARKET_ITEMS.map((i) => i.id));
       const clean: Record<string, number> = {};

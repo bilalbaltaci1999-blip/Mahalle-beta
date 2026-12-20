@@ -77,10 +77,10 @@ export interface CityPoi {
 }
 
 export const MAP_WORLD_BOUNDS = {
-  minX: -190,
-  maxX: 190,
-  minZ: -165,
-  maxZ: 178,
+  minX: -410,
+  maxX: 410,
+  minZ: -410,
+  maxZ: 185,
 };
 
 // Exact city road network segments matching src/game/world.ts
@@ -105,6 +105,14 @@ export const MAP_ROADS: MapRoadSegment[] = [
   { x1: 166, z1: -68, x2: 166, z2: 44, width: 8, surface: 'dirt' },
   { x1: 112, z1: 44, x2: 166, z2: 44, width: 8, surface: 'dirt' },
   { x1: 112, z1: 0, x2: 166, z2: 0, width: 8, surface: 'dirt' },
+  // Expanded Outer Turkish Neighborhood Boulevards
+  { x1: -248, z1: -248, x2: 248, z2: -248, width: 14, surface: 'asphalt' },
+  { x1: -390, z1: -390, x2: 390, z2: -390, width: 14, surface: 'asphalt' },
+  { x1: -248, z1: -248, x2: -248, z2: 126, width: 14, surface: 'asphalt' },
+  { x1: 248, z1: -248, x2: 248, z2: 126, width: 14, surface: 'asphalt' },
+  { x1: -390, z1: -390, x2: -390, z2: 126, width: 14, surface: 'asphalt' },
+  { x1: 390, z1: -390, x2: 390, z2: 126, width: 14, surface: 'asphalt' },
+  { x1: -390, z1: 126, x2: 390, z2: 126, width: 14, surface: 'asphalt' },
 ];
 
 // District blocks styled cleanly for City Map & Circular Radar
@@ -200,7 +208,7 @@ export function buildCityPois(ownedHouseIds: string[]): CityPoi[] {
     { id: 'poi_bakkal', name: 'Yıldız Bakkal', subtitle: 'İş İlanı & Erzak', x: -24, z: -17.5, category: 'shop', color: '#22c55e' },
     { id: 'poi_kahve', name: 'Çınar Kıraathanesi', subtitle: 'Sohbet & Görev', x: 24, z: -19.5, category: 'shop', color: '#22c55e' },
     { id: 'poi_market', name: 'Mahalle Market', subtitle: 'Teslimat Noktası', x: 24, z: 11.5, category: 'shop', color: '#22c55e' },
-    { id: 'poi_taxi', name: 'Nuri Baba Taksi Durağı', subtitle: 'Sarı Taksi · Yolcu Taşıma', x: 10.6, z: 31.5, category: 'taxi', color: '#facc15' },
+    { id: 'poi_taxi', name: 'Hasan Dayı Taksi Durağı', subtitle: 'Sarı Taksi · Yolcu Taşıma', x: 10.6, z: 31.5, category: 'taxi', color: '#facc15' },
     { id: 'poi_tea', name: 'Sahil Çay Bahçesi', subtitle: 'Çay & Simit Molası', x: 58, z: 133, category: 'tea', color: '#f87171' },
     { id: 'poi_park', name: 'Çınarlı Mahalle Parkı', subtitle: 'Dinlenme Meydanı', x: 28, z: 32, category: 'park', color: '#10b981' },
   ];

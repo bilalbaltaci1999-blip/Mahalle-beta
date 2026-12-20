@@ -31,13 +31,15 @@ export type BikeModelId =
 export type MotorcycleClass = 'starter' | 'scooter' | 'city' | 'naked' | 'muscle' | 'sport';
 
 export type TurnSignalState = 'off' | 'left' | 'right';
-export type GarageCameraPreset = 'three_quarter' | 'front' | 'side' | 'rear';
+export type GarageCameraPreset = 'three_quarter' | 'front' | 'side' | 'rear' | 'cockpit';
 
 export type ExhaustType = 'stock' | 'dual' | 'titanium' | 'carbon_gp' | 'sc_shorty' | 'pro_race';
 export type RimType = 'classic' | 'sport' | 'gold';
 export type HeadlightType = 'halogen' | 'xenon';
 export type MirrorType = 'round' | 'sport' | 'none';
 export type DecalType = 'none' | 'racing' | 'flame';
+export type LiveryType = 'factory' | 'stealth_carbon' | 'race_46' | 'neon_street' | 'turkish_special';
+export type GuardAccessoryType = 'none' | 'crash_bar' | 'handguards' | 'full_kit';
 
 export interface BikeMods {
   paintColor: string;
@@ -53,6 +55,11 @@ export interface BikeMods {
   suspensionLevel: number; // 0..3
   tireLevel: number; // 0..3
   plateText?: string;
+  liveryType?: LiveryType;
+  guardAccessory?: GuardAccessoryType;
+  neonColor?: string;
+  underglowEnabled?: boolean;
+  turboLevel?: number; // 0..3
 }
 
 export interface MotorcycleSpec {

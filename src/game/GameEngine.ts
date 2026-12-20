@@ -2564,7 +2564,7 @@ export class GameEngine {
         if (hs.prompt.type === 'taxi_stand' && this.inTaxi) {
           bestPrompt = {
             ...hs.prompt,
-            title: 'Nuri Baba Taksi Durağı',
+            title: 'Hasan Dayı Taksi Durağı',
             subtitle: this.missions.activeMission
               ? 'Taksiyi durağa bırakıp motoruna dönebilirsin'
               : 'Sarı taksiyle sıradaki yolcuyu al (+850..1.450 ₺)',

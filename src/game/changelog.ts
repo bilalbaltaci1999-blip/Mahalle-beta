@@ -66,14 +66,14 @@ export const CHANGELOG_RELEASES: ChangelogRelease[] = [
   {
     version: '2.5.2',
     dateLabel: 'Önceki Sürüm',
-    title: 'Nuri Baba Taksi Durağı & Tamamen Engelsiz Ağaçsız Harita',
+    title: 'Hasan Dayı Taksi Durağı & Tamamen Engelsiz Ağaçsız Harita',
     summary:
-      'Taksi durağı tuğla duvarlı, kırmızı-beyaz çizgili tenteli, sarı NURİ BABA TAKSİ tabelalı, kırmızı halılı, radyolu sehpalı ve kasketli Nuri Baba’lı yeni tasarıma kavuştu. Haritadaki ağaçlar dahil tüm engeller tamamen kaldırıldı.',
+      'Taksi durağı tuğla duvarlı, kırmızı-beyaz çizgili tenteli, sarı HASAN DAYI TAKSİ tabelalı, kırmızı halılı, radyolu sehpalı ve kasketli Hasan Dayı’lı yeni tasarıma kavuştu. Haritadaki ağaçlar dahil tüm engeller tamamen kaldırıldı.',
     highlights: [
       {
-        category: 'Nuri Baba Taksi Durağı (Açık Meydan)',
+        category: 'Hasan Dayı Taksi Durağı (Açık Meydan)',
         tag: 'yeni',
-        text: 'Ana caddenin hemen kenarındaki tamamen açık alanda tuğla duvar, kırmızı-beyaz çizgili tente, sarı NURİ BABA TAKSİ tabelası, koltukta oturan kasketli ve bıyıklı Nuri Baba, kırmızı halı, radyolu sehpa, mavi kasa, variller ve tabureyle yenilendi. Sarı taksi engelsiz düz yolda hazır bekliyor.',
+        text: 'Ana caddenin hemen kenarındaki tamamen açık alanda tuğla duvar, kırmızı-beyaz çizgili tente, sarı HASAN DAYI TAKSİ tabelası, koltukta oturan kasketli ve bıyıklı Hasan Dayı, kırmızı halı, radyolu sehpa, mavi kasa, variller ve tabureyle yenilendi. Sarı taksi engelsiz düz yolda hazır bekliyor.',
       },
       {
         category: 'Ağaçlar Dahil Tüm Engeller Kaldırıldı',

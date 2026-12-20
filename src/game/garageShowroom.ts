@@ -18,13 +18,18 @@ export interface GarageStageBounds {
 }
 
 const OUTER_PADS: PadTransform[] = [
-  { x: -7.4, z: -3.2, rotY: 0.78 },
-  { x: -5.1, z: -4.8, rotY: 0.52 },
-  { x: -2.6, z: -5.8, rotY: 0.25 },
-  { x: 0.0, z: -6.1, rotY: 0.0 },
-  { x: 2.6, z: -5.8, rotY: -0.25 },
-  { x: 5.1, z: -4.8, rotY: -0.52 },
-  { x: 7.4, z: -3.2, rotY: -0.78 },
+  { x: -7.8, z: -2.0, rotY: 0.92 },
+  { x: -6.8, z: -3.9, rotY: 0.72 },
+  { x: -5.3, z: -5.4, rotY: 0.52 },
+  { x: -3.5, z: -6.3, rotY: 0.34 },
+  { x: -1.6, z: -6.8, rotY: 0.16 },
+  { x: 0.3, z: -6.9, rotY: -0.02 },
+  { x: 2.2, z: -6.6, rotY: -0.2 },
+  { x: 4.0, z: -6.0, rotY: -0.38 },
+  { x: 5.7, z: -5.0, rotY: -0.58 },
+  { x: 7.0, z: -3.5, rotY: -0.78 },
+  { x: 8.0, z: -1.6, rotY: -0.98 },
+  { x: 8.3, z: 0.5, rotY: -1.16 },
 ];
 
 function createShowroomFloorTexture(): THREE.CanvasTexture {
@@ -569,6 +574,16 @@ export class GarageShowroom {
     if (!rig) return;
     rig.applyMods(mods);
     rig.setLights(true, false, mods.headlightType === 'xenon');
+    if (mods.underglowEnabled && mods.neonColor && mods.neonColor !== 'none') {
+      this.turntableRingMat.color.set(mods.neonColor);
+      this.turntableRingMat.emissive.set(mods.neonColor);
+      this.turntableRingMat.emissiveIntensity = 1.25;
+    } else {
+      const themeHex = this.currentTheme === 'modern' ? 0x38bdf8 : this.currentTheme === 'industrial' ? 0xf97316 : 0xf59e0b;
+      this.turntableRingMat.color.setHex(themeHex);
+      this.turntableRingMat.emissive.setHex(themeHex);
+      this.turntableRingMat.emissiveIntensity = 0.55;
+    }
   }
 
   public applyTheme(theme: GarageTheme): void {
@@ -656,6 +671,10 @@ export class GarageShowroom {
       this.targetYaw = Math.PI / 2;
       this.targetPitch = 0.12;
       this.targetDistance = 2.9;
+    } else if (preset === 'cockpit') {
+      this.targetYaw = Math.PI;
+      this.targetPitch = 0.42;
+      this.targetDistance = 1.95;
     } else {
       // rear (close, readable framing for license plate customization)
       this.targetYaw = Math.PI - 0.12;

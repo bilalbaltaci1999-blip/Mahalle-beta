@@ -3221,7 +3221,7 @@ export function buildNeighborhoodWorld(
     });
   });
 
-  // --- NURİ BABA TAKSİ DURAĞI (Exact brick-wall + red/white striped awning + yellow sign + seated Nuri Baba + rug + radio table + crates/barrels + wide-open parked taxi) ---
+  // --- HASAN DAYI TAKSİ DURAĞI (Exact brick-wall + red/white striped awning + yellow sign + seated Hasan Dayı + rug + radio table + crates/barrels + wide-open parked taxi) ---
   const txX = 14.2;
   const txZ = 31.5;
   const taxiStandGroup = new THREE.Group();
@@ -3262,7 +3262,7 @@ export function buildNeighborhoodWorld(
   brickTex.repeat.set(2.2, 1.5);
   brickTex.anisotropy = maxAnisotropy;
 
-  // Procedural Yellow "NURİ BABA / TAKSİ" Signboard Texture
+  // Procedural Yellow "HASAN DAYI / TAKSİ" Signboard Texture
   const nuriCanvas = document.createElement('canvas');
   nuriCanvas.width = 512;
   nuriCanvas.height = 256;
@@ -3276,7 +3276,7 @@ export function buildNeighborhoodWorld(
   nCtx.textAlign = 'center';
   nCtx.textBaseline = 'middle';
   nCtx.font = 'bold 46px system-ui, Arial, sans-serif';
-  nCtx.fillText('NURİ BABA', 256, 78);
+  nCtx.fillText('HASAN DAYI', 256, 78);
   nCtx.font = '900 112px system-ui, Arial, sans-serif';
   nCtx.fillText('TAKSİ', 256, 174);
   const nuriSignTex = track(new THREE.CanvasTexture(nuriCanvas));
@@ -3354,7 +3354,7 @@ export function buildNeighborhoodWorld(
   awningValance.position.set(0, 2.26, 1.05);
   taxiStandGroup.add(awningValance);
 
-  // 4) Iconic Yellow "NURİ BABA / TAKSİ" sign perched centered above awning
+  // 4) Iconic Yellow "HASAN DAYI / TAKSİ" sign perched centered above awning
   const nuriSignBoard = new THREE.Mesh(track(new THREE.BoxGeometry(2.15, 0.95, 0.12)), nuriSignMat);
   nuriSignBoard.position.set(0, 3.06, 0.12);
   nuriSignBoard.castShadow = true;
@@ -3387,7 +3387,7 @@ export function buildNeighborhoodWorld(
   armChair.add(acSeat, acBack, acArmL, acArmR);
   taxiStandGroup.add(armChair);
 
-  // 6) Seated "Nuri Baba" (light blue shirt, brown vest, dark trousers, gray mustache, flat cap kasket!)
+  // 6) Seated "Hasan Dayı" (light blue shirt, brown vest, dark trousers, gray mustache, flat cap kasket!)
   const amcaRig = buildCharacterModel(
     {
       jacketStyle: 'vest',
@@ -3515,7 +3515,7 @@ export function buildNeighborhoodWorld(
   addHotspot('hotspot_taxi_stand', 10.6, 31.5, 3.0, 0xfacc15, {
     id: 'hotspot_taxi_stand',
     type: 'taxi_stand',
-    title: 'Nuri Baba Taksi Durağı',
+    title: 'Hasan Dayı Taksi Durağı',
     subtitle: 'Sarı taksiye bin ve mahallede yolcu taşı (+850..1.450 ₺)',
     actionLabel: 'Taksiye Bin',
   });
