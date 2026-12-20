@@ -377,23 +377,23 @@ export function stepMotorcyclePhysics(
     playerOnBike && Boolean(input.turbo) && (input.throttle || input.wheelie) && !input.brake && fuel > 0.2;
   const turboSpeedMult = isTurbo ? 1.12 + turboLevel * 0.04 : 1.0;
   const turboAccelMult = isTurbo ? 1.24 + turboLevel * 0.08 : 1.0;
-  const aeroSpeedMult = isAeroTuck ? 1.12 : 1.0;
-  const aeroAccelMult = isAeroTuck ? 1.08 : 1.0;
+  const aeroSpeedMult = isAeroTuck ? 1.15 : 1.0;
+  const aeroAccelMult = isAeroTuck ? 1.12 : 1.0;
 
   events.isAeroTuck = isAeroTuck;
   events.isTurbo = isTurbo;
 
   const specialLv = Math.max(0, Math.min(3, mods.specialModLevel ?? 0));
   const sp = spec.specialMod;
-  const spSpeedMult = 1 + ((sp?.speedBonusKmh ?? 0) * specialLv) / Math.max(40, spec.maxSpeedKmh);
-  const spAccelMult = 1 + (sp?.accelBonus ?? 0) * specialLv;
-  const spBrakeMult = 1 + (sp?.brakeBonus ?? 0) * specialLv;
-  const spGripMult = 1 + (sp?.gripBonus ?? 0) * specialLv;
+  const spSpeedAddMs = ((sp?.speedBonusKmh ?? 0) * specialLv) / 3.6;
+  const spAccelAdd = (sp?.accelBonus ?? 0) * specialLv;
+  const spBrakeAdd = (sp?.brakeBonus ?? 0) * specialLv;
+  const spGripAdd = (sp?.gripBonus ?? 0) * specialLv;
 
-  const engineMult = (1 + mods.engineLevel * 0.12) * exhaustPowerMult * spSpeedMult;
-  const brakeMult = (1 + mods.brakeLevel * 0.15) * spBrakeMult;
+  const engineMult = (1 + mods.engineLevel * 0.12) * exhaustPowerMult;
+  const brakeMult = 1 + mods.brakeLevel * 0.15;
   const suspMult = 1 + mods.suspensionLevel * 0.14;
-  const tireMult = (1 + mods.tireLevel * 0.1) * spGripMult;
+  const tireMult = 1 + mods.tireLevel * 0.1;
 
   // Weight, throttle crispness & chassis stability from bike spec
   const weightRatio = Math.max(0.6, Math.min(1.6, spec.weight / 135));
@@ -405,14 +405,15 @@ export function stepMotorcyclePhysics(
   const fuelFactor = fuel <= 0.1 ? 0.35 : 1.0; // Limp mode if out of fuel so player can reach Mahalle Petrol
 
   const maxFwdSpeed =
-    (spec.maxSpeedKmh / 3.6) * engineMult * healthFactor * fuelFactor * aeroSpeedMult * turboSpeedMult;
-  const accel = spec.acceleration * engineMult * spAccelMult * healthFactor * fuelFactor * aeroAccelMult * turboAccelMult;
-  const brakeForce = spec.braking * brakeMult;
+    ((spec.maxSpeedKmh / 3.6) * engineMult + spSpeedAddMs) * healthFactor * fuelFactor * aeroSpeedMult * turboSpeedMult;
+  const accel =
+    (spec.acceleration * engineMult + spAccelAdd) * healthFactor * fuelFactor * aeroAccelMult * turboAccelMult;
+  const brakeForce = (spec.braking + spBrakeAdd) * brakeMult;
 
   const surface = getSurfaceType(bike.x, bike.z);
   events.surfaceType = surface;
-  const surfaceMult = surface === 'asphalt' ? 1.0 : surface === 'dirt' ? 0.84 : 0.72;
-  const surfaceGrip = surfaceMult * spec.grip * tireMult * weatherGripMult;
+  const surfaceMult = surface === 'asphalt' ? 1.0 : surface === 'dirt' ? 0.88 : 0.78;
+  const surfaceGrip = surfaceMult * (spec.grip + spGripAdd) * tireMult * weatherGripMult;
 
   const fwdX = Math.sin(bike.rotY);
   const fwdZ = Math.cos(bike.rotY);
@@ -460,14 +461,14 @@ export function stepMotorcyclePhysics(
       events.fuelUsed = dt * 0.22;
     } else if (effectiveThrottle) {
       // Torque boost at low speed shaped by model throttleResponse & weight
-      const launchBoost = Math.abs(fwdVel) < 8 ? 1.15 + throttleResp * 0.14 : 1.0;
-      const respScale = 0.72 + throttleResp * 0.28;
+      const launchBoost = Math.abs(fwdVel) < 11 ? 1.24 + throttleResp * 0.16 : 1.04;
+      const respScale = 0.78 + throttleResp * 0.28;
       fwdVel += accel * launchBoost * respScale * dt;
       events.fuelUsed = dt * (0.24 + weightRatio * 0.08);
     } else if (input.brake) {
       if (fwdVel > 0.6) {
         // Weight-scaled deceleration curve
-        const effBrake = brakeForce * (1.06 - (weightRatio - 1) * 0.12);
+        const effBrake = brakeForce * (1.1 - (weightRatio - 1) * 0.1);
         fwdVel = Math.max(0, fwdVel - effBrake * dt);
       } else {
         // Reverse maneuver (heavier bikes back up slightly slower)
@@ -476,14 +477,14 @@ export function stepMotorcyclePhysics(
       }
     } else {
       // Engine braking + rolling drag
-      fwdVel *= Math.max(0, 1 - dt * (0.78 + weightRatio * 0.14));
+      fwdVel *= Math.max(0, 1 - dt * (0.72 + weightRatio * 0.12));
       if (Math.abs(fwdVel) < 0.22 && bike.grounded) {
         fwdVel = 0;
       }
     }
 
     // Gentle off-road top-speed drag while keeping rural exploration smooth
-    const surfaceSpeedCap = surface === 'offroad' ? maxFwdSpeed * 0.82 : surface === 'dirt' ? maxFwdSpeed * 0.92 : maxFwdSpeed;
+    const surfaceSpeedCap = surface === 'offroad' ? maxFwdSpeed * 0.88 : surface === 'dirt' ? maxFwdSpeed * 0.95 : maxFwdSpeed;
     fwdVel = Math.max(-6, Math.min(surfaceSpeedCap, fwdVel));
 
     // Speed-dependent progressive steering (agile neighborhood turns, planted highway stability)
@@ -526,12 +527,12 @@ export function stepMotorcyclePhysics(
     // Wheelie (Tek Teker): holding Wheelie auto-engages forward drive & lifts smoothly (also works with Gaz held)
     if (wantsWheelieDrive && !wantsBurnout && bike.grounded && fwdVel >= -0.25) {
       const targetAngle = 1.24; // ~71 deg crisp vertical balance point
-      const liftGain = 1.5 + Math.min(1.5, spec.acceleration / 16);
+      const liftGain = 1.65 + Math.min(1.6, spec.acceleration / 15);
       const angleErr = targetAngle - bike.wheelieAngle;
-      bike.wheelieVel += (angleErr * 7.8 * liftGain - bike.wheelieVel * 5.2) * dt;
+      bike.wheelieVel += (angleErr * 8.4 * liftGain - bike.wheelieVel * 5.6) * dt;
     } else {
       // Gravity & balance spring returns front wheel smoothly
-      bike.wheelieVel -= (bike.wheelieAngle * 14 + bike.wheelieVel * 5.2) * dt;
+      bike.wheelieVel -= (bike.wheelieAngle * 14.5 + bike.wheelieVel * 5.5) * dt;
     }
     bike.wheelieAngle += bike.wheelieVel * dt;
     if (bike.wheelieAngle < 0) {

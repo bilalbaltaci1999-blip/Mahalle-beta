@@ -499,7 +499,6 @@ export interface HudSnapshot {
   discoveredZoneIds: string[];
   comboCount?: number;
   comboLabel?: string;
-  cruiseControl?: boolean;
   highBeamMode?: 0 | 1 | 2;
   photoMode?: boolean;
   dirtLevel?: number;

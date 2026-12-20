@@ -669,7 +669,7 @@ export const TitleMenu: React.FC<TitleMenuProps> = ({
             <div className="mt-3 space-y-2 text-xs text-slate-300">
               <div className="flex justify-between gap-2 border-b border-white/10 pb-1.5">
                 <span className="text-slate-400">Dokunmatik</span>
-                <span className="font-semibold text-white text-right">Sol Yön · Yat · Hız Sabitle · Pedallar</span>
+                <span className="font-semibold text-white text-right">Sol Yön · Yat · Turbo · Pedallar</span>
               </div>
               <div className="flex justify-between gap-2 border-b border-white/10 pb-1.5">
                 <span className="text-slate-400">Kamera Bakışı</span>
@@ -681,7 +681,7 @@ export const TitleMenu: React.FC<TitleMenuProps> = ({
               </div>
               <div className="flex justify-between gap-2 border-b border-white/10 pb-1.5">
                 <span className="text-slate-400">Sürüş Modları</span>
-                <span className="font-semibold text-white text-right">X Yatış · K Sabitle · L Uzun Far · Shift Turbo</span>
+                <span className="font-semibold text-white text-right">X Yatış · L Uzun Far · Shift Turbo</span>
               </div>
               <div className="flex justify-between gap-2 border-b border-white/10 pb-1.5">
                 <span className="text-slate-400">Yaya &amp; Etkileşim</span>

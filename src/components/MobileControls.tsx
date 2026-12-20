@@ -18,7 +18,6 @@ interface MobileControlsProps {
   nearBike: boolean;
   isSmoking?: boolean;
   isAeroTuck?: boolean;
-  cruiseControl?: boolean;
   headlightOn: boolean;
   turnSignal?: TurnSignalState;
   cameraMode?: CameraMode;
@@ -27,7 +26,7 @@ interface MobileControlsProps {
   steeringControlStyle?: SteeringControlStyle;
   onTouchInput: (partial: Partial<InputState>) => void;
   onAction: (
-    action: 'horn' | 'interact' | 'mount' | 'headlight' | 'camera' | 'signal_left' | 'signal_right' | 'punch' | 'kick' | 'smoke' | 'puff' | 'smoke_ring' | 'ash_flick' | 'aero_tuck' | 'cruise'
+    action: 'horn' | 'interact' | 'mount' | 'headlight' | 'camera' | 'signal_left' | 'signal_right' | 'punch' | 'kick' | 'smoke' | 'puff' | 'smoke_ring' | 'ash_flick' | 'aero_tuck'
   ) => void;
 }
 
@@ -121,7 +120,6 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
   nearBike,
   isSmoking = false,
   isAeroTuck = false,
-  cruiseControl = false,
   headlightOn,
   cameraMode = 'third',
   hasInteraction,
@@ -232,19 +230,6 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
               }`}
             >
               YAT
-            </button>
-            <button
-              type="button"
-              onClick={() => onAction('cruise')}
-              aria-label="Hız Sabitleme"
-              title="Hız Sabitleme (K)"
-              className={`flex h-7 items-center justify-center rounded-full border px-2.5 text-[10px] font-black tracking-wide active:scale-95 transition-transform ${
-                cruiseControl
-                  ? 'border-emerald-300 bg-emerald-500/90 text-slate-950 shadow-[0_0_10px_rgba(52,211,153,0.55)]'
-                  : 'border-white/30 bg-slate-950/60 text-white/90'
-              }`}
-            >
-              HIZ
             </button>
             <button
               type="button"

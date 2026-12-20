@@ -3065,12 +3065,13 @@ export function buildCharacterModel(
       const wheelieCounter = Math.min(isTuck ? 0.36 : 0.58, wheelieRad * 0.38);
 
       if (isTuck) {
-        // True horizontal aero tuck: chest flat on tank, hips shifted back, chin behind windscreen
-        bodyPivot.position.set(0, -0.78, -0.18);
-        torso.position.y = 0.73 + rideBreath;
-        torso.rotation.x = torsoLean - wheelieCounter;
-        torso.rotation.z = leanRad * 0.22;
-        head.rotation.set(-1.24 + wheelieCounter * 0.42, -leanRad * 0.24, -leanRad * 0.16);
+        // True Superman horizontal flat-plank pose matching reference photo:
+        // Hips & torso connected seamlessly at y=0.87, chest flat on tank, head upright, legs arrow-straight behind tail.
+        bodyPivot.position.set(0, -0.78, -0.02);
+        torso.position.y = 0.87 + rideBreath * 0.6;
+        torso.rotation.x = Math.min(1.54, torsoLean + 0.04) - wheelieCounter * 0.55;
+        torso.rotation.z = leanRad * 0.2;
+        head.rotation.set(-1.38 + wheelieCounter * 0.38, -leanRad * 0.22, -leanRad * 0.14);
       } else {
         torso.position.y = 0.91 + rideBreath;
         torso.rotation.x = torsoLean - wheelieCounter + rideBreath * 0.5;
@@ -3086,15 +3087,15 @@ export function buildCharacterModel(
       const stopFactor = isTuck ? 0 : 1 - Math.min(1, Math.max(0, speedFactor) * 6.5);
 
       if (isTuck) {
-        // Legs swept tightly backward onto rearsets so rider lies sleek & flat
-        leftLegRig.hip.position.set(-0.142, 0.85, -0.02);
-        rightLegRig.hip.position.set(0.142, 0.85, -0.02);
-        leftLegRig.hip.rotation.set(-0.62, 0.12, -0.08);
-        rightLegRig.hip.rotation.set(-0.62, -0.12, 0.08);
-        leftLegRig.knee.rotation.set(1.68, 0, 0);
-        rightLegRig.knee.rotation.set(1.68, 0, 0);
-        leftLegRig.footGroup.rotation.x = -0.34;
-        rightLegRig.footGroup.rotation.x = -0.34;
+        // Legs completely straight & horizontal extending behind the rear fender/rack (Superman tuck)
+        leftLegRig.hip.position.set(-0.118, 0.87, -0.02);
+        rightLegRig.hip.position.set(0.118, 0.87, -0.02);
+        leftLegRig.hip.rotation.set(Math.PI / 2 - 0.04, 0.02, -0.035);
+        rightLegRig.hip.rotation.set(Math.PI / 2 - 0.04, -0.02, 0.035);
+        leftLegRig.knee.rotation.set(0.05, 0, 0);
+        rightLegRig.knee.rotation.set(0.05, 0, 0);
+        leftLegRig.footGroup.rotation.x = -0.44;
+        rightLegRig.footGroup.rotation.x = -0.44;
       } else if (isScooter) {
         const footSpread = rideStyle === 'retro_scooter' ? 0.115 : 0.142;
         const stopBendHip = rideStyle === 'retro_scooter' ? -0.7 : -0.64;
@@ -3153,7 +3154,7 @@ export function buildCharacterModel(
       // Baseline arm pose (immediately refined to exact grip coordinates by aimArmsToGrips)
       const armReach =
         (isTuck
-          ? -1.48
+          ? -1.56
           : isMotocrossPose
           ? -1.04
           : rideStyle === 'superbike'
@@ -3167,7 +3168,7 @@ export function buildCharacterModel(
           : -1.02) -
         Math.min(0.28, wheelieCounter * 0.45);
       const elbowBend =
-        (isTuck ? -0.96 : isMotocrossPose ? -0.52 : isSport ? -0.4 : isScooter ? -0.34 : -0.38) +
+        (isTuck ? -0.14 : isMotocrossPose ? -0.52 : isSport ? -0.4 : isScooter ? -0.34 : -0.38) +
         Math.min(0.22, wheelieCounter * 0.35);
       const shoulderSplay = isTuck
         ? 0.05
@@ -3604,8 +3605,12 @@ export function buildCharacterModel(
     );
     const beta = Math.acos(cosBeta);
 
-    // Natural rider elbow pole: slightly outward, downward, and backward
-    _ikPole.set(sideSign * 0.34, -0.78, -0.52).normalize();
+    // Natural rider elbow pole: in flat Superman tuck (torso local +Z points world down), tuck elbows outward & slightly down
+    if (torso.rotation.x >= 1.05) {
+      _ikPole.set(sideSign * 0.78, -0.25, 0.56).normalize();
+    } else {
+      _ikPole.set(sideSign * 0.34, -0.78, -0.52).normalize();
+    }
     _ikPole.addScaledVector(_ikDir, -_ikPole.dot(_ikDir));
     if (_ikPole.lengthSq() < 1e-5) {
       _ikPole.set(sideSign * 0.5, -0.86, 0);
@@ -3667,15 +3672,12 @@ export function buildCharacterModel(
     const worstDist = Math.max(distL, distR);
     const comfortLimit = (ikL1 + ikL2) * 0.96;
 
-    // Adaptively lean torso slightly forward when wheelieing or on long-reach bars without ever ruining lay-flat aero tuck
+    // Adaptively lean torso forward when wheelieing or on long-reach bars without breaking flat Superman tuck
     if (worstDist > comfortLimit) {
       const extraLean = Math.min(0.46, (worstDist - comfortLimit) / 0.34 + 0.04);
       if (torso.rotation.x < 1.05) {
         torso.rotation.x = Math.min(0.86, torso.rotation.x + extraLean);
         head.rotation.x -= extraLean * 0.72;
-      } else {
-        torso.rotation.x = Math.min(1.5, torso.rotation.x + extraLean * 0.22);
-        head.rotation.x -= extraLean * 0.18;
       }
       torso.updateWorldMatrix(true, false);
       _ikTorsoInv.copy(torso.matrixWorld).invert();
@@ -3864,23 +3866,27 @@ export function buildMotorcycleModel(
     metalness: 0.62,
     clearcoat: 1.0,
     clearcoatRoughness: 0.04,
+    side: THREE.DoubleSide,
   });
   const trimAccentMat = new THREE.MeshPhysicalMaterial({
     color: isZnu || isBlueberry ? 0xfef3c7 : isNmax ? 0x94a3b8 : isBmw ? 0x1d4ed8 : 0x1e293b,
     roughness: 0.25,
     metalness: isNmax ? 0.72 : 0.25,
     clearcoat: 0.6,
+    side: THREE.DoubleSide,
   });
   const carbonMat = new THREE.MeshStandardMaterial({
     map: carbonTex,
     color: 0x3f3f46,
     roughness: 0.34,
     metalness: 0.42,
+    side: THREE.DoubleSide,
   });
   const matteBlackMat = new THREE.MeshStandardMaterial({
     color: 0x111827,
     roughness: 0.72,
     metalness: 0.25,
+    side: THREE.DoubleSide,
   });
   const rubberMat = new THREE.MeshStandardMaterial({
     color: 0x090d14,
@@ -4130,14 +4136,22 @@ export function buildMotorcycleModel(
     wg.add(barrel);
 
     [-1, 1].forEach((side) => {
-      const lip = new THREE.Mesh(new THREE.TorusGeometry(rimR, 0.011, 8, 26), rimMat);
+      const lip = new THREE.Mesh(new THREE.TorusGeometry(rimR, 0.012, 8, 26), rimMat);
       lip.rotation.y = Math.PI / 2;
       lip.position.x = side * tireThick * 0.7;
       wg.add(lip);
+
+      const hubFlange = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.068, 0.068, 0.016, 16),
+        alloyMat
+      );
+      hubFlange.rotation.z = Math.PI / 2;
+      hubFlange.position.x = side * tireThick * 0.48;
+      wg.add(hubFlange);
     });
 
     const hub = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.052, 0.052, tireThick * 1.56, 16),
+      new THREE.CylinderGeometry(0.056, 0.056, tireThick * 1.56, 16),
       alloyMat
     );
     hub.rotation.z = Math.PI / 2;
@@ -5350,6 +5364,22 @@ export function buildMotorcycleModel(
     centerSpine.position.set(0, -0.028, 0.172);
     centerSpine.rotation.x = 0.18;
     forkGroup.add(centerSpine);
+  } else if (isMotocross) {
+    // Motocross / Enduro: Slim LED trail light bar integrated into the fork-mounted number plate mask
+    const mxHeadMask = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.068, 0.048), matteBlackMat);
+    mxHeadMask.position.set(0, 0.03, 0.128);
+    mxHeadMask.rotation.x = -0.22;
+    forkGroup.add(mxHeadMask);
+
+    headlightMesh = new THREE.Mesh(new THREE.BoxGeometry(0.132, 0.042, 0.022), headlightMat);
+    headlightMesh.position.set(0, 0.03, 0.152);
+    headlightMesh.rotation.x = -0.22;
+    forkGroup.add(headlightMesh);
+
+    const mxDrl = new THREE.Mesh(new THREE.BoxGeometry(0.136, 0.01, 0.02), drlMat);
+    mxDrl.position.set(0, 0.058, 0.146);
+    mxDrl.rotation.x = -0.22;
+    forkGroup.add(mxDrl);
   } else {
     // Maxi-Scooters (PCX / NMAX) & Superbikes (R25 / BMW S1000RR):
     // Clean recessed dark headlight cowling bay + twin proud LED projectors + DRL brows (zero nose-fairing Z-fighting!)
@@ -5568,16 +5598,23 @@ export function buildMotorcycleModel(
         const sidePanel = new THREE.Mesh(
           buildLoftedBody(
             [
-              { z: -0.34, yCenter: wheelR + 0.3, rx: 0.024, ry: 0.08, power: 2.3 },
-              { z: -0.1, yCenter: wheelR + 0.32, rx: 0.028, ry: 0.094, power: 2.3 },
+              { z: -0.42, yCenter: wheelR + 0.31, rx: 0.032, ry: 0.092, power: 2.3 },
+              { z: -0.22, yCenter: wheelR + 0.32, rx: 0.04, ry: 0.112, power: 2.3 },
+              { z: -0.02, yCenter: wheelR + 0.33, rx: 0.036, ry: 0.105, power: 2.3 },
             ],
-            12
+            14
           ),
           paintMat
         );
         sidePanel.position.x = xOff;
         chassisGroup.add(sidePanel);
       });
+
+      // Lower steel engine skid guard bar protecting YBR crankcase
+      const ybrSkidGuard = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.024, 0.28), matteBlackMat);
+      ybrSkidGuard.position.set(0, wheelR - 0.075, 0.06);
+      ybrSkidGuard.rotation.x = -0.1;
+      chassisGroup.add(ybrSkidGuard);
     } else {
       // Liquid-cooled radiator pulled cleanly behind front tire/fender steering envelope
       const radShroud = new THREE.Mesh(new THREE.BoxGeometry(0.255, 0.185, 0.042), matteBlackMat);
@@ -5731,6 +5768,49 @@ export function buildMotorcycleModel(
       ]);
       chassisGroup.add(new THREE.Mesh(new THREE.TubeGeometry(subTie, 8, 0.011, 6, false), subframeMat));
     });
+  } else if (isMotocross) {
+    // Full Aluminum Twin-Spar MX Perimeter Frame + Cradle Downtubes + Rear Subframe + Heavy Skid Plate
+    ([-1, 1] as const).forEach((side) => {
+      const mxMainSpar = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(side * 0.048, wheelR + 0.51, frontZ - 0.17),
+        new THREE.Vector3(side * 0.138, wheelR + 0.36, 0.16),
+        new THREE.Vector3(side * 0.132, wheelR + 0.12, -0.14),
+      ]);
+      chassisGroup.add(new THREE.Mesh(new THREE.TubeGeometry(mxMainSpar, 12, 0.024, 8, false), alloyMat));
+
+      const mxCradle = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(side * 0.048, wheelR + 0.47, frontZ - 0.18),
+        new THREE.Vector3(side * 0.095, wheelR + 0.2, 0.24),
+        new THREE.Vector3(side * 0.098, wheelR - 0.04, 0.1),
+        new THREE.Vector3(side * 0.098, wheelR - 0.03, -0.14),
+      ]);
+      chassisGroup.add(new THREE.Mesh(new THREE.TubeGeometry(mxCradle, 12, 0.017, 6, false), alloyMat));
+
+      const mxSubTop = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(side * 0.115, wheelR + 0.36, -0.1),
+        new THREE.Vector3(side * 0.095, wheelR + 0.51, -0.62),
+      ]);
+      chassisGroup.add(new THREE.Mesh(new THREE.TubeGeometry(mxSubTop, 8, 0.015, 6, false), alloyMat));
+
+      const mxSubLow = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(side * 0.118, wheelR + 0.17, -0.1),
+        new THREE.Vector3(side * 0.098, wheelR + 0.44, -0.52),
+      ]);
+      chassisGroup.add(new THREE.Mesh(new THREE.TubeGeometry(mxSubLow, 8, 0.013, 6, false), alloyMat));
+    });
+
+    const mxSkidPlate = new THREE.Mesh(
+      buildLoftedBody(
+        [
+          { z: -0.15, yCenter: wheelR - 0.068, rx: 0.118, ry: 0.022, power: 2.8 },
+          { z: 0.12, yCenter: wheelR - 0.068, rx: 0.126, ry: 0.026, power: 2.8 },
+          { z: 0.26, yCenter: wheelR + 0.012, rx: 0.105, ry: 0.02, power: 2.5 },
+        ],
+        12
+      ),
+      alloyMat
+    );
+    chassisGroup.add(mxSkidPlate);
   }
 
   if (isSport || isDuke) {
@@ -5849,6 +5929,23 @@ export function buildMotorcycleModel(
       const floorGrip = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.01, 0.34), rubberMat);
       floorGrip.position.set(fx, wheelR + 0.068, 0.06);
       chassisGroup.add(floorGrip);
+    });
+
+    // Side floorboard skirts bridging apron seamlessly into rear cowl (zero hollow side cut)
+    [-1, 1].forEach((side) => {
+      const sideSkirt = new THREE.Mesh(
+        buildLoftedBody(
+          [
+            { z: -0.22, yCenter: wheelR + 0.13, rx: 0.028, ry: 0.105, power: 2.5 },
+            { z: 0.04, yCenter: wheelR + 0.08, rx: 0.026, ry: 0.065, power: 2.5 },
+            { z: 0.27, yCenter: wheelR + 0.14, rx: 0.032, ry: 0.115, power: 2.5 },
+          ],
+          12
+        ),
+        paintMat
+      );
+      sideSkirt.position.x = side * (isBlueberry ? 0.18 : 0.168);
+      chassisGroup.add(sideSkirt);
     });
 
     // Rear Teardrop Bodywork lifted above tire crown + inner wheel-arch liner (zero rear tire clipping!)
@@ -6045,6 +6142,23 @@ export function buildMotorcycleModel(
     );
     chassisGroup.add(underPan);
 
+    // Full side rocker skirts uniting maxi-scooter apron, floorboard, tunnel, and rear cowl seamlessly
+    [-1, 1].forEach((side) => {
+      const maxiSkirt = new THREE.Mesh(
+        buildLoftedBody(
+          [
+            { z: -0.28, yCenter: wheelR + 0.16, rx: 0.036, ry: 0.125, power: 2.5 },
+            { z: 0.05, yCenter: wheelR + 0.095, rx: 0.034, ry: 0.078, power: 2.5 },
+            { z: 0.36, yCenter: wheelR + 0.18, rx: 0.038, ry: 0.138, power: 2.5 },
+          ],
+          12
+        ),
+        paintMat
+      );
+      maxiSkirt.position.x = side * 0.198;
+      chassisGroup.add(maxiSkirt);
+    });
+
     // Sculpted Maxi-Scooter Center Spine Tunnel (distinctive PCX/NMAX backbone)
     const tunnel = new THREE.Mesh(
       buildLoftedBody(
@@ -6145,6 +6259,102 @@ export function buildMotorcycleModel(
 
     seatY = wheelR + 0.46;
     seatZ = -0.18;
+  } else if (isMotocross) {
+    // 9-13) FULL MOTOCROSS / ENDURO BODYWORK (high tank, sharp radiator shrouds, flat gripper seat, side plates & high rear fender)
+    const mxTank = new THREE.Mesh(
+      buildLoftedBody(
+        [
+          { z: -0.06, yCenter: wheelR + 0.45, rx: 0.082, ry: 0.062, power: 2.4 },
+          { z: 0.12, yCenter: wheelR + 0.51, rx: 0.118, ry: 0.092, power: 2.4, topPinch: 0.72 },
+          { z: 0.28, yCenter: wheelR + 0.54, rx: 0.126, ry: 0.102, power: 2.4, topPinch: 0.72 },
+          { z: 0.42, yCenter: wheelR + 0.51, rx: 0.086, ry: 0.068, power: 2.2 },
+        ],
+        18
+      ),
+      paintMat
+    );
+    mxTank.castShadow = true;
+    chassisGroup.add(mxTank);
+
+    const mxCap = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.018, 12), matteBlackMat);
+    mxCap.position.set(0, wheelR + 0.642, 0.25);
+    mxCap.rotation.x = -0.12;
+    chassisGroup.add(mxCap);
+
+    // Aggressive Forward-Swept Twin Radiator Shrouds
+    [-1, 1].forEach((side) => {
+      const shroud = new THREE.Mesh(
+        buildLoftedBody(
+          [
+            { z: 0.05, yCenter: wheelR + 0.44, rx: 0.018, ry: 0.082, power: 2.4 },
+            { z: 0.24, yCenter: wheelR + 0.43, rx: 0.028, ry: 0.132, power: 2.5 },
+            { z: 0.44, yCenter: wheelR + 0.42, rx: 0.026, ry: 0.115, power: 2.5 },
+            { z: 0.56, yCenter: wheelR + 0.45, rx: 0.014, ry: 0.058, power: 2.3 },
+          ],
+          14
+        ),
+        paintMat
+      );
+      shroud.position.x = side * 0.145;
+      shroud.rotation.y = side * -0.06;
+      shroud.castShadow = true;
+      chassisGroup.add(shroud);
+
+      // MX White Racing Side Number Plates sealing the rear subframe triangle cleanly
+      const mxSidePlate = new THREE.Mesh(
+        buildLoftedBody(
+          [
+            { z: -0.58, yCenter: wheelR + 0.46, rx: 0.016, ry: 0.056, power: 2.4 },
+            { z: -0.34, yCenter: wheelR + 0.41, rx: 0.026, ry: 0.095, power: 2.5 },
+            { z: -0.1, yCenter: wheelR + 0.37, rx: 0.022, ry: 0.082, power: 2.4 },
+          ],
+          12
+        ),
+        new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3, metalness: 0.08, side: THREE.DoubleSide })
+      );
+      mxSidePlate.position.x = side * 0.128;
+      chassisGroup.add(mxSidePlate);
+    });
+
+    // Long Flat MX Gripper Saddle bridging forward high onto the tank
+    const mxSeat = new THREE.Mesh(
+      buildLoftedBody(
+        [
+          { z: -0.58, yCenter: wheelR + 0.51, rx: 0.084, ry: 0.036, power: 2.4, topPinch: 0.85 },
+          { z: -0.26, yCenter: wheelR + 0.485, rx: 0.094, ry: 0.038, power: 2.4, topPinch: 0.85 },
+          { z: 0.08, yCenter: wheelR + 0.5, rx: 0.086, ry: 0.034, power: 2.4, topPinch: 0.84 },
+          { z: 0.24, yCenter: wheelR + 0.555, rx: 0.068, ry: 0.022, power: 2.2 },
+        ],
+        16
+      ),
+      seatMat
+    );
+    mxSeat.castShadow = true;
+    chassisGroup.add(mxSeat);
+
+    // High-Swept Dirtbike Rear Fender & Sub-Fender Mud Flap
+    const mxRearFender = new THREE.Mesh(
+      buildLoftedBody(
+        [
+          { z: -0.92, yCenter: wheelR + 0.565, rx: 0.048, ry: 0.012, power: 2.4 },
+          { z: -0.74, yCenter: wheelR + 0.545, rx: 0.088, ry: 0.018, power: 2.5 },
+          { z: -0.54, yCenter: wheelR + 0.495, rx: 0.105, ry: 0.028, power: 2.5 },
+          { z: -0.34, yCenter: wheelR + 0.455, rx: 0.102, ry: 0.032, power: 2.4 },
+        ],
+        14
+      ),
+      paintMat
+    );
+    mxRearFender.castShadow = true;
+    chassisGroup.add(mxRearFender);
+
+    const mxMudFlap = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.22, 0.018), matteBlackMat);
+    mxMudFlap.position.set(0, wheelR + 0.34, -0.44);
+    mxMudFlap.rotation.x = 0.22;
+    chassisGroup.add(mxMudFlap);
+
+    seatY = wheelR + 0.5;
+    seatZ = -0.18;
   } else {
     // 3) YAMAHA YBR 125, 6) YAMAHA R25, 7) KTM DUKE 390, 8) BMW S 1000 RR
     const tankStations: LoftStationZ[] = isDuke
@@ -6223,15 +6433,28 @@ export function buildMotorcycleModel(
       const dukeBellyPan = new THREE.Mesh(
         buildLoftedBody(
           [
-            { z: -0.1, yCenter: wheelR - 0.01, rx: 0.115, ry: 0.042, power: 2.5, bottomFlat: 0.6 },
-            { z: 0.14, yCenter: wheelR + 0.015, rx: 0.128, ry: 0.058, power: 2.5, bottomFlat: 0.6 },
-            { z: 0.27, yCenter: wheelR + 0.048, rx: 0.09, ry: 0.036, power: 2.3 },
+            { z: -0.16, yCenter: wheelR - 0.015, rx: 0.132, ry: 0.056, power: 2.5, bottomFlat: 0.6 },
+            { z: 0.14, yCenter: wheelR + 0.018, rx: 0.142, ry: 0.072, power: 2.5, bottomFlat: 0.6 },
+            { z: 0.3, yCenter: wheelR + 0.058, rx: 0.105, ry: 0.048, power: 2.3 },
           ],
           14
         ),
         matteBlackMat
       );
       chassisGroup.add(dukeBellyPan);
+
+      const dukeCoreInfill = new THREE.Mesh(
+        buildLoftedBody(
+          [
+            { z: -0.34, yCenter: wheelR + 0.34, rx: 0.118, ry: 0.095, power: 2.4 },
+            { z: 0.08, yCenter: wheelR + 0.35, rx: 0.132, ry: 0.115, power: 2.4 },
+            { z: 0.34, yCenter: wheelR + 0.36, rx: 0.112, ry: 0.092, power: 2.4 },
+          ],
+          12
+        ),
+        matteBlackMat
+      );
+      chassisGroup.add(dukeCoreInfill);
     }
 
     if (isSport) {
@@ -6342,23 +6565,39 @@ export function buildMotorcycleModel(
         });
       }
 
-      // Integrated Flush Side Cowling Fairings closing fork-to-engine gap cleanly
+      // Full-Coverage Supersport Side Fairings sealing nose, tank, engine & lower belly pan cleanly
       [-1, 1].forEach((side) => {
         const sideFairing = new THREE.Mesh(
           buildLoftedBody(
             [
-              { z: 0.02, yCenter: wheelR + 0.275, rx: 0.032, ry: 0.138, power: 2.5 },
-              { z: 0.24, yCenter: wheelR + 0.305, rx: isBmw ? 0.044 : 0.038, ry: 0.165, power: 2.5 },
-              { z: 0.45, yCenter: wheelR + 0.345, rx: isBmw ? 0.042 : 0.036, ry: 0.142, power: 2.4 },
-              { z: 0.6, yCenter: wheelR + 0.39, rx: 0.024, ry: 0.092, power: 2.2 },
+              { z: -0.12, yCenter: wheelR + 0.26, rx: 0.042, ry: 0.145, power: 2.5 },
+              { z: 0.12, yCenter: wheelR + 0.25, rx: isBmw ? 0.058 : 0.052, ry: 0.205, power: 2.5 },
+              { z: 0.36, yCenter: wheelR + 0.295, rx: isBmw ? 0.058 : 0.052, ry: 0.205, power: 2.5 },
+              { z: 0.56, yCenter: wheelR + 0.365, rx: 0.038, ry: 0.135, power: 2.3 },
+              { z: 0.65, yCenter: wheelR + 0.405, rx: 0.026, ry: 0.092, power: 2.2 },
             ],
-            14
+            16
           ),
           paintMat
         );
-        sideFairing.position.x = side * (isBmw ? 0.136 : 0.126);
-        sideFairing.rotation.z = side * 0.08;
+        sideFairing.position.x = side * (isBmw ? 0.148 : 0.136);
+        sideFairing.rotation.z = side * 0.06;
+        sideFairing.castShadow = true;
         chassisGroup.add(sideFairing);
+
+        const lowerCowlingBridge = new THREE.Mesh(
+          buildLoftedBody(
+            [
+              { z: -0.08, yCenter: wheelR + 0.09, rx: 0.038, ry: 0.082, power: 2.5 },
+              { z: 0.18, yCenter: wheelR + 0.12, rx: 0.044, ry: 0.105, power: 2.5 },
+              { z: 0.34, yCenter: wheelR + 0.18, rx: 0.036, ry: 0.085, power: 2.4 },
+            ],
+            12
+          ),
+          carbonMat
+        );
+        lowerCowlingBridge.position.x = side * (isBmw ? 0.138 : 0.128);
+        chassisGroup.add(lowerCowlingBridge);
       });
 
       const windscreen = new THREE.Mesh(
@@ -6414,6 +6653,21 @@ export function buildMotorcycleModel(
       rearFender.rotation.z = Math.PI / 2;
       rearFender.position.set(0, wheelR + 0.015, rearZ);
       chassisGroup.add(rearFender);
+
+      // Continuous painted YBR tail cowl sealing gap between seat & rear rack/taillight
+      const ybrTailCowl = new THREE.Mesh(
+        buildLoftedBody(
+          [
+            { z: -0.78, yCenter: wheelR + 0.435, rx: 0.092, ry: 0.042, power: 2.4 },
+            { z: -0.58, yCenter: wheelR + 0.415, rx: 0.128, ry: 0.068, power: 2.4 },
+            { z: -0.34, yCenter: wheelR + 0.375, rx: 0.132, ry: 0.072, power: 2.4 },
+          ],
+          16
+        ),
+        paintMat
+      );
+      ybrTailCowl.castShadow = true;
+      chassisGroup.add(ybrTailCowl);
     } else {
       // Compact, sharp supersport / streetfighter tail cowl tighter over rear tire
       const tailCowl = new THREE.Mesh(
@@ -6605,12 +6859,19 @@ export function buildMotorcycleModel(
 
   const buildExhaustSide = (side: -1 | 1) => {
     const g = new THREE.Group();
-    const exhX = side * (isAnyScooter ? 0.172 : 0.175);
+    const exhX = side * (isAnyScooter ? 0.172 : isMotocross ? 0.165 : 0.175);
     const headerPts = isAnyScooter
       ? [
           new THREE.Vector3(side * 0.1, wheelR + 0.04, -0.14),
           new THREE.Vector3(side * 0.16, wheelR + 0.02, -0.34),
           new THREE.Vector3(exhX, wheelR + 0.08, -0.48),
+        ]
+      : isMotocross
+      ? [
+          new THREE.Vector3(side * 0.07, wheelR + 0.25, 0.19),
+          new THREE.Vector3(side * 0.145, wheelR + 0.16, 0.1),
+          new THREE.Vector3(side * 0.155, wheelR + 0.28, -0.18),
+          new THREE.Vector3(exhX, wheelR + 0.39, -0.42),
         ]
       : [
           new THREE.Vector3(side * 0.08, wheelR + 0.24, 0.19),
@@ -6621,14 +6882,14 @@ export function buildMotorcycleModel(
     const headerCurve = new THREE.CatmullRomCurve3(headerPts);
     const header = new THREE.Mesh(
       new THREE.TubeGeometry(headerCurve, 18, 0.019, 10, false),
-      isBmw || isDuke ? titaniumMat : chromeMat
+      isBmw || isDuke || isMotocross ? titaniumMat : chromeMat
     );
     g.add(header);
 
     const muffLen = isDuke || isBmw ? 0.32 : isSmallScooter ? 0.36 : 0.42;
-    const muffSweep = isYbr || isSmallScooter ? 0.05 : 0.28;
-    const muffPosY = wheelR + (isYbr || isSmallScooter ? 0.075 : isDuke ? 0.135 : 0.155);
-    const muffPosZ = isDuke || isBmw ? -0.47 : -0.54;
+    const muffSweep = isYbr || isSmallScooter ? 0.05 : isMotocross ? 0.14 : 0.28;
+    const muffPosY = wheelR + (isYbr || isSmallScooter ? 0.075 : isMotocross ? 0.415 : isDuke ? 0.135 : 0.155);
+    const muffPosZ = isDuke || isBmw ? -0.47 : isMotocross ? -0.58 : -0.54;
 
     if (!isAnyScooter) {
       const hangerCurve = new THREE.CatmullRomCurve3([

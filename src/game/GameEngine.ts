@@ -262,7 +262,6 @@ export class GameEngine {
   private bikeState: BikePhysicsState;
 
   private aeroTuckToggled = false;
-  private cruiseControl = false;
   private highBeamMode: 0 | 1 | 2 = 1;
   private photoMode = false;
   private boostPct = 100;
@@ -1006,7 +1005,7 @@ export class GameEngine {
         if (this.playerState.onBike && !this.inTaxi) {
           this.aeroTuckToggled = !this.aeroTuckToggled;
           this.notify(
-            this.aeroTuckToggled ? 'Yatış Modu Açık (+%12 Hız, +%8 İvme)' : 'Yatış Modu Kapalı',
+            this.aeroTuckToggled ? 'Yatış Modu Açık (+%15 Hız, +%12 İvme)' : 'Yatış Modu Kapalı',
             'info'
           );
         }
@@ -1015,14 +1014,8 @@ export class GameEngine {
         this.input.kickJustPressed = true;
       }
       if (code === 'KeyJ' || (code === 'KeyQ' && !this.playerState.onBike)) this.input.punchJustPressed = true;
-      if (code === 'KeyK') {
-        if (this.playerState.onBike && !this.inTaxi) {
-          this.cruiseControl = !this.cruiseControl;
-          this.notify(this.cruiseControl ? 'Hız Sabitleyici Açık' : 'Hız Sabitleyici Kapalı', 'info');
-          this.audio.playUiClick();
-        } else if (!this.playerState.onBike) {
-          this.input.kickJustPressed = true;
-        }
+      if (code === 'KeyK' && !this.playerState.onBike) {
+        this.input.kickJustPressed = true;
       }
       if (code === 'KeyT' && this.screen === 'playing' && !this.isSleeping && !this.transitionTargetApt) {
         this.toggleSmoking();
@@ -1343,7 +1336,6 @@ export class GameEngine {
       | 'smoke_ring'
       | 'ash_flick'
       | 'aero_tuck'
-      | 'cruise'
   ): void {
     this.audio.unlock();
     if (action === 'horn') this.input.hornJustPressed = true;
@@ -1363,13 +1355,9 @@ export class GameEngine {
     else if (action === 'aero_tuck' && this.playerState.onBike && !this.inTaxi) {
       this.aeroTuckToggled = !this.aeroTuckToggled;
       this.notify(
-        this.aeroTuckToggled ? 'Yatış Modu Açık (+%12 Hız, +%8 İvme)' : 'Yatış Modu Kapalı',
+        this.aeroTuckToggled ? 'Yatış Modu Açık (+%15 Hız, +%12 İvme)' : 'Yatış Modu Kapalı',
         'info'
       );
-    } else if (action === 'cruise' && this.playerState.onBike && !this.inTaxi) {
-      this.cruiseControl = !this.cruiseControl;
-      this.notify(this.cruiseControl ? 'Hız Sabitleyici Açık' : 'Hız Sabitleyici Kapalı', 'info');
-      this.audio.playUiClick();
     }
   }
 
@@ -2090,7 +2078,6 @@ export class GameEngine {
     this.sittingHouseId = null;
     this.isSleeping = false;
     this.sleepHouseId = null;
-    this.cruiseControl = false;
     const col = resolveCircleAABB(x, z, this.playerState.onBike ? 0.9 : 0.48, this.world.colliders);
     const tx = Math.max(-332, Math.min(332, col.x));
     const tz = Math.max(-332, Math.min(182, col.z));
@@ -2327,7 +2314,6 @@ export class GameEngine {
 
   private mountBike(): void {
     this.playerState.onBike = true;
-    this.cruiseControl = false;
     this.scene.remove(this.playerRig.root);
     this.bikeRig.riderSeatAnchor.add(this.playerRig.root);
     // Start slightly offset beside seat and smoothly settle onto saddle in syncVisualTransforms
@@ -2347,7 +2333,6 @@ export class GameEngine {
   private dismountBike(): void {
     this.playerState.onBike = false;
     this.aeroTuckToggled = false;
-    this.cruiseControl = false;
     this.turnSignal = 'off';
     this.signalBlinkTimer = 0;
     this.signalPrevLit = false;
@@ -2396,14 +2381,7 @@ export class GameEngine {
     const joyThrottle = touchY > 0.42 && !this.touchInput.brake;
     const joyBrake = touchY < -0.48 && !this.touchInput.throttle;
     this.input.brake = Boolean(this.touchInput.brake) || joyBrake || kDown < 0;
-    if (this.input.brake && this.cruiseControl) {
-      this.cruiseControl = false;
-    }
-    this.input.throttle =
-      Boolean(this.touchInput.throttle) ||
-      joyThrottle ||
-      kUp > 0 ||
-      (this.cruiseControl && this.playerState.onBike && !this.inTaxi && !this.input.brake);
+    this.input.throttle = Boolean(this.touchInput.throttle) || joyThrottle || kUp > 0;
     this.input.drift = Boolean(this.touchInput.drift) || this.keys.has('Space');
     this.input.wheelie = Boolean(this.touchInput.wheelie) || (this.playerState.onBike && this.keys.has('KeyQ'));
     this.input.aeroTuck = this.playerState.onBike && !this.inTaxi && this.aeroTuckToggled;
@@ -4596,7 +4574,6 @@ export class GameEngine {
         transitionFade: this.transitionFade,
         comboCount: this.comboCount,
         comboLabel: this.comboLabel,
-        cruiseControl: this.cruiseControl,
         highBeamMode: this.highBeamMode,
         photoMode: this.photoMode,
         dirtLevel: this.dirtLevel,

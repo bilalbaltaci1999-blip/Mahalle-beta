@@ -1049,7 +1049,6 @@ export default function App() {
               nearBike={hud.nearBike}
               isSmoking={Boolean(hud.isSmoking)}
               isAeroTuck={Boolean(hud.isAeroTuck)}
-              cruiseControl={Boolean(hud.cruiseControl)}
               headlightOn={hud.headlightOn}
               turnSignal={hud.turnSignal}
               cameraMode={hud.cameraMode}

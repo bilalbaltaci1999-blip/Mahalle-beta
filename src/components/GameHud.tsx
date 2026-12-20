@@ -630,7 +630,7 @@ export const GameHud: React.FC<GameHudProps> = ({
       <div className={`flex flex-col items-center gap-1 pb-2.5 sm:pb-3.5 safe-bottom ${hud.photoMode ? 'hidden' : ''}`}>
         {hud.onBike && (
           <div className="flex flex-col items-center gap-1">
-            {(hud.inTaxi || hud.isBurnout || hud.isRevving || hud.isAeroTuck || hud.cruiseControl || hud.highBeamMode === 2 || hud.isTurbo || hud.isStoppie || hud.isAirborne || hud.wheelieAngleDeg > 8 || hud.isDrifting || hud.bikeHealth < 35) && (
+            {(hud.inTaxi || hud.isBurnout || hud.isRevving || hud.isAeroTuck || hud.highBeamMode === 2 || hud.isTurbo || hud.isStoppie || hud.isAirborne || hud.wheelieAngleDeg > 8 || hud.isDrifting || hud.bikeHealth < 35) && (
               <div className="flex flex-wrap items-center justify-center gap-1.5 text-xs font-extrabold hud-outline-sm">
                 {hud.inTaxi && (
                   <span className="rounded bg-amber-400 px-2 py-0.5 text-[10px] font-black tracking-wider text-slate-950">
@@ -645,11 +645,6 @@ export const GameHud: React.FC<GameHudProps> = ({
                 {!hud.inTaxi && hud.isAeroTuck && (
                   <span className="rounded bg-cyan-400/95 px-2 py-0.5 text-[10px] font-black tracking-wider text-slate-950 shadow">
                     YATIŞ
-                  </span>
-                )}
-                {!hud.inTaxi && hud.cruiseControl && (
-                  <span className="rounded bg-emerald-400/95 px-2 py-0.5 text-[10px] font-black tracking-wider text-slate-950 shadow">
-                    SABİT
                   </span>
                 )}
                 {!hud.inTaxi && hud.highBeamMode === 2 && (
@@ -773,7 +768,7 @@ export const GameHud: React.FC<GameHudProps> = ({
 
         <p className="hidden lg:[@media(hover:hover)_and_(pointer:fine)]:block text-[10px] font-medium text-white/75 hud-outline-sm">
           {hud.onBike
-            ? 'WASD Sür · Q Ön Kaldır · X Yat · K Sabitle · Shift Turbo · G Ara Gaz · Boşluk Kaydır · L Far · P Foto · F Bin/İn · M Harita'
+            ? 'WASD Sür · Q Ön Kaldır · X Yat · Shift Turbo · G Ara Gaz · Boşluk Kaydır · L Far · P Foto · F Bin/İn · M Harita'
             : 'WASD Yürü · Shift Koş · Boşluk Zıpla · E Etkileşim · F Motora Bin · T Sigara · P Foto · M Harita · C Kamera'}
         </p>
       </div>
