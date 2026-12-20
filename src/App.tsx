@@ -5,6 +5,7 @@ import { GameHud } from './components/GameHud';
 import { GarageModal } from './components/GarageModal';
 import { MaintenanceScreen } from './components/MaintenanceScreen';
 import { MobileControls } from './components/MobileControls';
+import { ModifyModal } from './components/ModifyModal';
 import {
   AtmModal,
   BarberModal,
@@ -19,7 +20,6 @@ import {
 } from './components/PWAInstallBanner';
 import { ProgressionModal } from './components/ProgressionModal';
 import {
-  ClothesModal,
   HousesModal,
   MissionsModal,
   PetShopModal,
@@ -27,6 +27,7 @@ import {
 } from './components/ShopModals';
 import { SplashScreen } from './components/SplashScreen';
 import { TitleMenu } from './components/TitleMenu';
+import { WardrobeModal } from './components/WardrobeModal';
 import {
   BIRD_FEED_PACK_COUNT,
   DAILY_LOGIN_REWARDS,
@@ -116,7 +117,6 @@ export default function App() {
   const [engineReady, setEngineReady] = useState<boolean>(false);
   const [showSplash, setShowSplash] = useState<boolean>(true);
   const [modalOrigin, setModalOrigin] = useState<'title' | 'playing'>('playing');
-  const [garageInitialTab, setGarageInitialTab] = useState<'bikes' | 'mod'>('bikes');
   const [progressionInitialTab, setProgressionInitialTab] = useState<'daily' | 'profile' | 'themes'>('daily');
   const [customWaypoint, setCustomWaypoint] = useState<CityWaypoint | null>(null);
   const [dailyRewardsOpen, setDailyRewardsOpen] = useState<boolean>(false);
@@ -274,6 +274,7 @@ export default function App() {
     const playClosable: GameScreen[] = ['map', 'market', 'atm', 'barber', 'npc_dialog', 'trash'];
     const originClosable: GameScreen[] = [
       'garage',
+      'modify',
       'clothes',
       'houses',
       'petshop',
@@ -304,10 +305,10 @@ export default function App() {
         } else if (originClosable.includes(screen)) {
           e.preventDefault();
           engineRef.current?.audio.playUiClick();
-          if (screen === 'garage') {
+          if (screen === 'garage' || screen === 'modify') {
             engineRef.current?.endBikePreview();
           } else if (screen === 'clothes') {
-            engineRef.current?.updateClothingPreview(saveDataRef.current.clothing);
+            engineRef.current?.endClothingPreview();
           }
           setScreen(modalOrigin);
         }
@@ -385,11 +386,10 @@ export default function App() {
   const openModalFrom = (
     origin: 'title' | 'playing',
     next: GameScreen,
-    options?: { garageTab?: 'bikes' | 'mod'; progressionTab?: 'daily' | 'profile' | 'themes' }
+    options?: { progressionTab?: 'daily' | 'profile' | 'themes' }
   ) => {
     engineRef.current?.audio.unlock();
     setModalOrigin(origin);
-    if (options?.garageTab) setGarageInitialTab(options.garageTab);
     if (options?.progressionTab) setProgressionInitialTab(options.progressionTab);
     setScreen(next);
   };
@@ -964,7 +964,8 @@ export default function App() {
           pendingUpdateVersion={pendingUpdate?.version ?? null}
           onStartOrContinue={handleStartGame}
           onNewGame={handleNewGame}
-          onOpenGarage={(tab) => openModalFrom('title', 'garage', { garageTab: tab })}
+          onOpenGarage={() => openModalFrom('title', 'garage')}
+          onOpenModify={() => openModalFrom('title', 'modify')}
           onOpenClothes={() => openModalFrom('title', 'clothes')}
           onOpenHouses={() => openModalFrom('title', 'houses')}
           onOpenPetShop={() => openModalFrom('title', 'petshop')}
@@ -1054,10 +1055,17 @@ export default function App() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => openModalFrom('playing', 'garage', { garageTab: 'bikes' })}
+                  onClick={() => openModalFrom('playing', 'garage')}
                   className="min-h-[38px] rounded-xl border border-white/10 bg-slate-900 px-2 font-semibold text-slate-100 text-xs hover:bg-slate-800"
                 >
-                  Garaj & Modifiye
+                  Garaj &amp; Galeri
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openModalFrom('playing', 'modify')}
+                  className="min-h-[38px] rounded-xl border border-amber-400/35 bg-amber-950/45 px-2 font-semibold text-amber-200 text-xs hover:bg-amber-900/55"
+                >
+                  Modifiye Atölyesi
                 </button>
                 <button
                   type="button"
@@ -1145,20 +1153,19 @@ export default function App() {
         />
       )}
 
-      {/* GARAGE & MODİFİYE MODAL */}
+      {/* GARAGE & GALLERY MODAL */}
       {screen === 'garage' && (
         <GarageModal
           saveData={saveData}
-          initialTab={garageInitialTab}
           onClose={() => {
             engineRef.current?.endBikePreview();
             setScreen(modalOrigin);
           }}
+          onOpenModify={() => setScreen('modify')}
           onStartPreview={(bikeId, mods) => engineRef.current?.startBikePreview(bikeId, mods)}
           onUpdatePreview={(bikeId, mods) => engineRef.current?.updateBikePreviewMods(bikeId, mods)}
           onSelectBike={handleSelectBike}
           onBuyBike={handleBuyBike}
-          onApplyModsPurchase={handleApplyMods}
           onOrbitGarage={(dx, dy) => engineRef.current?.dragGarageCamera(dx, dy)}
           onZoomGarage={(delta) => engineRef.current?.zoomGarage(delta)}
           onSetGaragePreset={(preset) => engineRef.current?.setGaragePreset(preset)}
@@ -1169,15 +1176,40 @@ export default function App() {
         />
       )}
 
-      {/* CLOTHES MODAL */}
-      {screen === 'clothes' && (
-        <ClothesModal
+      {/* DEDICATED MODIFICATION WORKSHOP MODAL */}
+      {screen === 'modify' && (
+        <ModifyModal
           saveData={saveData}
           onClose={() => {
-            engineRef.current?.updateClothingPreview(saveDataRef.current.clothing);
+            engineRef.current?.endBikePreview();
+            setScreen(modalOrigin);
+          }}
+          onOpenGarage={() => setScreen('garage')}
+          onStartPreview={(bikeId, mods) => engineRef.current?.startBikePreview(bikeId, mods)}
+          onUpdatePreview={(bikeId, mods) => engineRef.current?.updateBikePreviewMods(bikeId, mods)}
+          onApplyModsPurchase={handleApplyMods}
+          onOrbitGarage={(dx, dy) => engineRef.current?.dragGarageCamera(dx, dy)}
+          onZoomGarage={(delta) => engineRef.current?.zoomGarage(delta)}
+          onSetGaragePreset={(preset) => engineRef.current?.setGaragePreset(preset)}
+          onToggleGarageAutoRotate={() => engineRef.current?.toggleGarageAutoRotate() ?? false}
+          onSetGarageStageBounds={(bounds) => engineRef.current?.setGarageStageBounds(bounds)}
+        />
+      )}
+
+      {/* LIVE 3D WARDROBE STUDIO MODAL */}
+      {screen === 'clothes' && (
+        <WardrobeModal
+          saveData={saveData}
+          onClose={() => {
+            engineRef.current?.endClothingPreview();
             setScreen(modalOrigin);
           }}
           onPreview={(cfg) => engineRef.current?.updateClothingPreview(cfg)}
+          onOrbit={(dx) => engineRef.current?.orbitClothingCamera(dx)}
+          onZoom={(delta) => engineRef.current?.zoomClothingCamera(delta)}
+          onSetAngle={(angle) => engineRef.current?.setClothingAngle(angle)}
+          onSetFocus={(focus) => engineRef.current?.setClothingFocus(focus)}
+          onSetStageBounds={(bounds) => engineRef.current?.setClothingStageBounds(bounds)}
           onSaveClothing={handleSaveClothing}
         />
       )}

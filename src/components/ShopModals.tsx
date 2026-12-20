@@ -1058,6 +1058,53 @@ export const SettingsModal: React.FC<{
 
         {tab === 'world' && (
           <div className="space-y-3.5">
+            <div className="space-y-1.5">
+              <div className="text-xs font-semibold text-slate-200">Hızlı Cihaz Profili</div>
+              <div className="grid grid-cols-3 gap-2">
+                {(
+                  [
+                    {
+                      id: 'perf',
+                      title: 'Pil & Akıcı',
+                      hint: 'Eski telefonlar / yüksek FPS',
+                      patch: { graphicsQuality: 'low' as const, trafficDensity: 'low' as const, cameraShake: false },
+                    },
+                    {
+                      id: 'balanced',
+                      title: 'Dengeli',
+                      hint: 'Çoğu cihaz için önerilen',
+                      patch: { graphicsQuality: 'medium' as const, trafficDensity: 'medium' as const, cameraShake: true },
+                    },
+                    {
+                      id: 'ultra',
+                      title: 'Ultra Görsel',
+                      hint: 'Güçlü telefon & bilgisayar',
+                      patch: { graphicsQuality: 'high' as const, trafficDensity: 'high' as const, cameraShake: true },
+                    },
+                  ] as const
+                ).map((preset) => {
+                  const active =
+                    settings.graphicsQuality === preset.patch.graphicsQuality &&
+                    settings.trafficDensity === preset.patch.trafficDensity;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => onChange({ ...settings, ...preset.patch })}
+                      className={`min-h-[48px] rounded-xl border px-2.5 py-2 text-left transition-colors ${
+                        active
+                          ? 'border-emerald-400 bg-emerald-500/15 text-emerald-200'
+                          : 'border-white/10 bg-slate-900/75 text-slate-200 hover:border-white/25 hover:bg-slate-800/80'
+                      }`}
+                    >
+                      <div className="text-xs font-bold leading-tight">{preset.title}</div>
+                      <div className="mt-0.5 text-[10px] text-slate-400 leading-tight">{preset.hint}</div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
             {renderSegmented(
               'Grafik Kalitesi',
               settings.graphicsQuality,

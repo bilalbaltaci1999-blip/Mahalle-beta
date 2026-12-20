@@ -81,7 +81,7 @@ export function createInitialSaveData(): SaveData {
     bikeFuelById,
     bikeHealthById,
     clothing: { ...DEFAULT_CLOTHING },
-    ownedClothingIds: ['jacket_hoodie', 'helmet_none', 'helmet_open'],
+    ownedClothingIds: ['jacket_hoodie', 'pants_classic', 'shoe_sneaker', 'helmet_none', 'helmet_open'],
     ownedHouseIds: [],
     activeHouseId: null,
     houseDecorById: {},
@@ -373,11 +373,27 @@ export function validateSaveData(raw: unknown): SaveData {
       jacketStyle:
         rawClothing.jacketStyle === 'leather' ||
         rawClothing.jacketStyle === 'vest' ||
-        rawClothing.jacketStyle === 'tshirt'
+        rawClothing.jacketStyle === 'tshirt' ||
+        rawClothing.jacketStyle === 'bomber' ||
+        rawClothing.jacketStyle === 'track'
           ? rawClothing.jacketStyle
           : 'hoodie',
       jacketColor: typeof rawClothing.jacketColor === 'string' ? rawClothing.jacketColor : base.clothing.jacketColor,
+      innerShirtColor:
+        typeof rawClothing.innerShirtColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(rawClothing.innerShirtColor)
+          ? rawClothing.innerShirtColor
+          : base.clothing.innerShirtColor,
+      pantsStyle:
+        rawClothing.pantsStyle === 'slim' ||
+        rawClothing.pantsStyle === 'cargo' ||
+        rawClothing.pantsStyle === 'jogger'
+          ? rawClothing.pantsStyle
+          : 'classic',
       pantsColor: typeof rawClothing.pantsColor === 'string' ? rawClothing.pantsColor : base.clothing.pantsColor,
+      shoeStyle:
+        rawClothing.shoeStyle === 'boot' || rawClothing.shoeStyle === 'classic'
+          ? rawClothing.shoeStyle
+          : 'sneaker',
       shoeColor: typeof rawClothing.shoeColor === 'string' ? rawClothing.shoeColor : base.clothing.shoeColor,
       helmetType:
         rawClothing.helmetType === 'none' || rawClothing.helmetType === 'full'

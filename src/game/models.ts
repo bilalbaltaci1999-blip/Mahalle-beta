@@ -1411,6 +1411,90 @@ export function buildCharacterModel(
     torso.add(vestGroup);
   }
 
+  const bomberGroup = new THREE.Group();
+  const trackGroup = new THREE.Group();
+  const innerCollarMesh = isNpc
+    ? null
+    : new THREE.Mesh(
+        new THREE.CylinderGeometry(0.088, 0.095, 0.14, 16, 1, false, -Math.PI * 0.25, Math.PI * 0.5),
+        innerShirtMat
+      );
+  if (!isNpc) {
+    // Bomber jacket: ribbed hem & collar + centered metal zipper + chest welt pocket
+    const bomberHem = new THREE.Mesh(
+      buildLoftedY(
+        [
+          { y: 0.025, zCenter: 0.002, rx: 0.157, rz: 0.111, power: 2.3 },
+          { y: 0.075, zCenter: 0.004, rx: 0.16, rz: 0.113, power: 2.3 },
+        ],
+        18
+      ),
+      trimMat
+    );
+    bomberGroup.add(bomberHem);
+
+    const bomberCollar = new THREE.Mesh(
+      new THREE.TorusGeometry(0.088, 0.02, 8, 20),
+      trimMat
+    );
+    bomberCollar.rotation.x = Math.PI / 2 + 0.12;
+    bomberCollar.position.set(0, 0.51, -0.002);
+    bomberGroup.add(bomberCollar);
+
+    const bomberZip = new THREE.Mesh(new THREE.BoxGeometry(0.015, 0.44, 0.016), metalMat);
+    bomberZip.position.set(0, 0.285, 0.126);
+    bomberGroup.add(bomberZip);
+
+    const bomberChestPocket = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.016, 0.016), trimMat);
+    bomberChestPocket.position.set(-0.088, 0.36, 0.116);
+    bomberChestPocket.rotation.y = -0.25;
+    bomberGroup.add(bomberChestPocket);
+
+    [-0.105, 0.105].forEach((xOff) => {
+      const sidePocket = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.085, 0.018), trimMat);
+      sidePocket.position.set(xOff, 0.165, 0.112);
+      sidePocket.rotation.z = xOff < 0 ? 0.22 : -0.22;
+      sidePocket.rotation.y = xOff < 0 ? -0.35 : 0.35;
+      bomberGroup.add(sidePocket);
+    });
+    torso.add(bomberGroup);
+
+    // Track jacket: stand athletic collar + contrast twin stripes + center zip
+    const trackCollar = new THREE.Mesh(
+      buildLoftedY(
+        [
+          { y: 0.495, zCenter: -0.004, rx: 0.086, rz: 0.08, power: 2.1 },
+          { y: 0.555, zCenter: -0.004, rx: 0.078, rz: 0.074, power: 2.1 },
+        ],
+        18
+      ),
+      jacketMat
+    );
+    trackGroup.add(trackCollar);
+
+    const trackZip = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.49, 0.015), metalMat);
+    trackZip.position.set(0, 0.305, 0.126);
+    trackGroup.add(trackZip);
+
+    [-0.165, 0.165].forEach((xOff) => {
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.4, 0.056), innerShirtMat);
+      stripe.position.set(xOff, 0.25, 0.015);
+      stripe.rotation.z = xOff < 0 ? 0.08 : -0.08;
+      trackGroup.add(stripe);
+    });
+
+    const chestBand = new THREE.Mesh(new THREE.BoxGeometry(0.365, 0.036, 0.018), innerShirtMat);
+    chestBand.position.set(0, 0.345, 0.118);
+    trackGroup.add(chestBand);
+    torso.add(trackGroup);
+
+    if (innerCollarMesh) {
+      innerCollarMesh.position.set(0, 0.44, 0.048);
+      innerCollarMesh.rotation.x = 0.08;
+      torso.add(innerCollarMesh);
+    }
+  }
+
   const crewNeck = new THREE.Mesh(
     npcRes ? npcRes.geos.crewNeck : new THREE.TorusGeometry(0.084, 0.018, 8, 18),
     jacketMat
@@ -1802,6 +1886,16 @@ export function buildCharacterModel(
       handMeshes.push(thumb);
     }
 
+    // Subtle wristwatch accent on player's left wrist (local +X is left)
+    if (!isNpc && side === 1) {
+      const watchBand = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.022, 12), trimMat);
+      watchBand.position.set(0, 0.02, 0);
+      handWrist.add(watchBand);
+      const watchDial = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.018, 0.012), metalMat);
+      watchDial.position.set(0, 0.02, 0.032);
+      handWrist.add(watchDial);
+    }
+
     torso.add(shoulder);
     return { shoulder, elbow, handWrist, deltoid, upperSleeve, elbowJoint, forearmMesh, hand, handMeshes };
   };
@@ -1856,6 +1950,13 @@ export function buildCharacterModel(
         12
       );
 
+  const cargoPocketGroups: THREE.Group[] = [];
+  const joggerCuffGroups: THREE.Group[] = [];
+  const slimCuffGroups: THREE.Group[] = [];
+  const bootShaftGroups: THREE.Group[] = [];
+  const shoeUpperMeshes: THREE.Mesh[] = [];
+  const shoeSoleMeshes: THREE.Mesh[] = [];
+
   const makeLeg = (side: -1 | 1) => {
     const hip = new THREE.Group();
     hip.position.set(side * 0.11, 0.87, 0);
@@ -1863,6 +1964,19 @@ export function buildCharacterModel(
     const thigh = new THREE.Mesh(thighGeo, pantsMat);
     thigh.castShadow = !isNpc;
     hip.add(thigh);
+
+    if (!isNpc) {
+      const cargoGroup = new THREE.Group();
+      const pocketBody = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.135, 0.095), pantsMat);
+      pocketBody.position.set(side * 0.088, -0.22, 0.008);
+      const pocketFlap = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.028, 0.098), pantsMat);
+      pocketFlap.position.set(side * 0.09, -0.155, 0.008);
+      const pocketButton = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.012, 0.012), metalMat);
+      pocketButton.position.set(side * 0.11, -0.158, 0.008);
+      cargoGroup.add(pocketBody, pocketFlap, pocketButton);
+      hip.add(cargoGroup);
+      cargoPocketGroups.push(cargoGroup);
+    }
 
     const knee = new THREE.Group();
     knee.position.y = -0.39;
@@ -1875,15 +1989,49 @@ export function buildCharacterModel(
     shin.castShadow = !isNpc;
     knee.add(shin);
 
+    if (!isNpc) {
+      const joggerCuff = new THREE.Group();
+      const cuffBand = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.042, 0.056, 12), trimMat);
+      cuffBand.position.set(0, -0.352, 0);
+      joggerCuff.add(cuffBand);
+      knee.add(joggerCuff);
+      joggerCuffGroups.push(joggerCuff);
+
+      const slimCuff = new THREE.Group();
+      const rolledHem = new THREE.Mesh(new THREE.TorusGeometry(0.048, 0.012, 8, 16), pantsMat);
+      rolledHem.rotation.x = Math.PI / 2;
+      rolledHem.position.set(0, -0.34, 0);
+      slimCuff.add(rolledHem);
+      knee.add(slimCuff);
+      slimCuffGroups.push(slimCuff);
+    }
+
     const footGroup = new THREE.Group();
     footGroup.position.set(0, -0.4, 0.032);
 
     const shoeUpper = new THREE.Mesh(sneakerUpperGeo, shoeMat);
     shoeUpper.castShadow = !isNpc;
     footGroup.add(shoeUpper);
+    shoeUpperMeshes.push(shoeUpper);
 
     const shoeSole = new THREE.Mesh(shoeSoleGeo, soleMat);
     footGroup.add(shoeSole);
+    shoeSoleMeshes.push(shoeSole);
+
+    if (!isNpc) {
+      const bootShaft = new THREE.Group();
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.054, 0.115, 14), shoeMat);
+      shaft.position.set(0, 0.095, -0.032);
+      const collar = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.012, 8, 14), trimMat);
+      collar.rotation.x = Math.PI / 2;
+      collar.position.set(0, 0.145, -0.032);
+      const laceStrip = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.075, 0.022), trimMat);
+      laceStrip.position.set(0, 0.088, 0.022);
+      laceStrip.rotation.x = -0.25;
+      bootShaft.add(shaft, collar, laceStrip);
+      footGroup.add(bootShaft);
+      bootShaftGroups.push(bootShaft);
+    }
 
     knee.add(footGroup);
     bodyPivot.add(hip);
@@ -1893,26 +2041,47 @@ export function buildCharacterModel(
   const leftLegRig = makeLeg(-1);
   const rightLegRig = makeLeg(1);
 
+  const bootSoleMat = isNpc
+    ? soleMat
+    : new THREE.MeshStandardMaterial({
+        color: 0x18181b,
+        roughness: 0.88,
+        metalness: 0.05,
+      });
+
   const updateClothing = (cfg: ClothingConfig) => {
+    const jacketStyle = cfg.jacketStyle;
+    const pantsStyle = cfg.pantsStyle ?? 'classic';
+    const shoeStyle = cfg.shoeStyle ?? 'sneaker';
+
     jacketMat.color.set(cfg.jacketColor);
-    jacketMat.roughness = cfg.jacketStyle === 'leather' ? 0.32 : 0.78;
-    jacketMat.metalness = cfg.jacketStyle === 'leather' ? 0.22 : 0.04;
+    jacketMat.roughness =
+      jacketStyle === 'leather' ? 0.3 : jacketStyle === 'bomber' ? 0.44 : jacketStyle === 'track' ? 0.56 : 0.78;
+    jacketMat.metalness = jacketStyle === 'leather' ? 0.24 : jacketStyle === 'bomber' ? 0.16 : 0.04;
     if ('clearcoat' in jacketMat) {
-      jacketMat.clearcoat = cfg.jacketStyle === 'leather' ? 0.25 : 0.04;
+      jacketMat.clearcoat = jacketStyle === 'leather' ? 0.28 : jacketStyle === 'bomber' ? 0.14 : 0.04;
+    }
+    if (!isNpc && innerShirtMat !== jacketMat && cfg.innerShirtColor) {
+      innerShirtMat.color.set(cfg.innerShirtColor);
     }
 
-    hoodieGroup.visible = cfg.jacketStyle === 'hoodie';
-    leatherGroup.visible = cfg.jacketStyle === 'leather';
-    vestGroup.visible = cfg.jacketStyle === 'vest';
-    crewNeck.visible = cfg.jacketStyle === 'tshirt';
+    hoodieGroup.visible = jacketStyle === 'hoodie';
+    leatherGroup.visible = jacketStyle === 'leather';
+    vestGroup.visible = jacketStyle === 'vest';
+    bomberGroup.visible = jacketStyle === 'bomber';
+    trackGroup.visible = jacketStyle === 'track';
+    crewNeck.visible = jacketStyle === 'tshirt';
+    if (innerCollarMesh) {
+      innerCollarMesh.visible = jacketStyle === 'vest' || jacketStyle === 'leather' || jacketStyle === 'bomber';
+    }
 
     [leftArmRig, rightArmRig].forEach((arm) => {
-      if (cfg.jacketStyle === 'vest') {
+      if (jacketStyle === 'vest') {
         arm.deltoid.material = innerShirtMat;
         arm.upperSleeve.material = innerShirtMat;
         arm.elbowJoint.material = innerShirtMat;
         arm.forearmMesh.material = innerShirtMat;
-      } else if (cfg.jacketStyle === 'tshirt') {
+      } else if (jacketStyle === 'tshirt') {
         arm.deltoid.material = jacketMat;
         arm.upperSleeve.material = jacketMat;
         arm.elbowJoint.material = skinMat;
@@ -1930,7 +2099,28 @@ export function buildCharacterModel(
     });
 
     pantsMat.color.set(cfg.pantsColor);
+    pantsMat.roughness = pantsStyle === 'jogger' ? 0.9 : pantsStyle === 'slim' ? 0.78 : 0.84;
+    for (const g of cargoPocketGroups) g.visible = pantsStyle === 'cargo';
+    for (const g of joggerCuffGroups) g.visible = pantsStyle === 'jogger';
+    for (const g of slimCuffGroups) g.visible = pantsStyle === 'slim';
+
+    const legWidthScale =
+      pantsStyle === 'cargo' ? 1.09 : pantsStyle === 'jogger' ? 1.04 : pantsStyle === 'slim' ? 0.93 : 1.0;
+    leftLegRig.hip.scale.set(legWidthScale, 1, legWidthScale);
+    rightLegRig.hip.scale.set(legWidthScale, 1, legWidthScale);
+
     shoeMat.color.set(cfg.shoeColor);
+    shoeMat.roughness = shoeStyle === 'classic' ? 0.34 : shoeStyle === 'boot' ? 0.5 : 0.54;
+    shoeMat.metalness = shoeStyle === 'classic' ? 0.16 : shoeStyle === 'boot' ? 0.12 : 0.05;
+    for (const g of bootShaftGroups) g.visible = shoeStyle === 'boot';
+    for (const sm of shoeSoleMeshes) {
+      sm.material = shoeStyle === 'sneaker' ? soleMat : bootSoleMat;
+      sm.scale.y = shoeStyle === 'boot' ? 1.65 : shoeStyle === 'classic' ? 0.85 : 1.05;
+    }
+    for (const um of shoeUpperMeshes) {
+      um.scale.set(shoeStyle === 'boot' ? 1.06 : 1.0, shoeStyle === 'classic' ? 0.88 : 1.0, 1.0);
+    }
+
     if (!isNpc) {
       helmetMat.color.set(cfg.helmetColor);
       helmetGroup.visible = cfg.helmetType !== 'none';
@@ -2402,18 +2592,24 @@ export function buildCharacterModel(
       leftArmRig.shoulder.rotation.set(-0.18 * swing, 0, -0.08);
       leftArmRig.elbow.rotation.set(-0.24, 0, 0);
     } else {
-      phase += dt * 2.0;
-      leftLegRig.hip.rotation.set(0, 0, 0);
-      rightLegRig.hip.rotation.set(0, 0, 0);
-      leftLegRig.knee.rotation.set(0.04, 0, 0);
-      rightLegRig.knee.rotation.set(0.04, 0, 0);
-      leftArmRig.shoulder.rotation.set(Math.sin(phase) * 0.025, 0, 0.07);
-      rightArmRig.shoulder.rotation.set(-Math.sin(phase) * 0.025, 0, -0.07);
-      leftArmRig.elbow.rotation.set(-0.18, 0, 0);
-      rightArmRig.elbow.rotation.set(-0.18, 0, 0);
-      torso.rotation.x = 0;
-      torso.rotation.z = 0;
-      torso.position.y = 0.92 + Math.sin(phase) * 0.008;
+      phase += dt * 1.75;
+      const breath = Math.sin(phase);
+      const sway = Math.sin(phase * 0.45);
+      bodyPivot.position.set(sway * 0.006, 0, 0);
+      bodyPivot.rotation.set(0, sway * 0.025, 0);
+      leftLegRig.hip.rotation.set(0.01 * sway, 0, -0.025);
+      rightLegRig.hip.rotation.set(-0.01 * sway, 0, 0.025);
+      leftLegRig.knee.rotation.set(0.04 + Math.max(0, sway) * 0.02, 0, 0);
+      rightLegRig.knee.rotation.set(0.04 + Math.max(0, -sway) * 0.02, 0, 0);
+      leftArmRig.shoulder.rotation.set(breath * 0.028, 0, 0.08 + breath * 0.012);
+      rightArmRig.shoulder.rotation.set(-breath * 0.022, 0, -0.08 - breath * 0.012);
+      leftArmRig.elbow.rotation.set(-0.18 - breath * 0.02, 0, 0);
+      rightArmRig.elbow.rotation.set(-0.18 - breath * 0.02, 0, 0);
+      torso.rotation.x = breath * 0.016;
+      torso.rotation.z = sway * 0.018;
+      torso.rotation.y = sway * 0.03;
+      torso.position.y = 0.92 + breath * 0.01;
+      head.rotation.set(-breath * 0.018, Math.sin(phase * 0.35) * 0.08, sway * 0.015);
     }
   };
 
@@ -5796,14 +5992,14 @@ export function buildMotorcycleModel(
     cockpitHandsGroup.visible = visible;
     if (!visible) return;
     if (clothing) {
-      const clothKey = `${clothing.jacketStyle}|${clothing.jacketColor}|${clothing.helmetType}`;
+      const clothKey = `${clothing.jacketStyle}|${clothing.jacketColor}|${clothing.innerShirtColor ?? ''}|${clothing.helmetType}`;
       if (clothKey !== lastCockpitClothingKey) {
         lastCockpitClothingKey = clothKey;
         cockpitHandSleeveMat.color.set(
           clothing.jacketStyle === 'tshirt'
             ? 0xe3b191
             : clothing.jacketStyle === 'vest'
-            ? 0xe2e8f0
+            ? clothing.innerShirtColor ?? 0xe2e8f0
             : clothing.jacketColor
         );
         const useBareHands = clothing.helmetType !== 'full';

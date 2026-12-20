@@ -3,6 +3,7 @@ export type GameScreen =
   | 'playing'
   | 'paused'
   | 'garage'
+  | 'modify'
   | 'shop'
   | 'clothes'
   | 'houses'
@@ -77,10 +78,17 @@ export interface MotorcycleSpec {
 
 export type HairStyleId = 'fade' | 'buzz' | 'wavy' | 'cap' | 'ponytail';
 
+export type JacketStyleId = 'hoodie' | 'leather' | 'vest' | 'tshirt' | 'bomber' | 'track';
+export type PantsStyleId = 'classic' | 'slim' | 'cargo' | 'jogger';
+export type ShoeStyleId = 'sneaker' | 'boot' | 'classic';
+
 export interface ClothingConfig {
-  jacketStyle: 'hoodie' | 'leather' | 'vest' | 'tshirt';
+  jacketStyle: JacketStyleId;
   jacketColor: string;
+  innerShirtColor?: string;
+  pantsStyle?: PantsStyleId;
   pantsColor: string;
+  shoeStyle?: ShoeStyleId;
   shoeColor: string;
   helmetType: 'none' | 'open' | 'full';
   helmetColor: string;

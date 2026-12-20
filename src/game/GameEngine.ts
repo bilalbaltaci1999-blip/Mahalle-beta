@@ -149,6 +149,22 @@ export class GameEngine {
   private barberSavedCamPos = new THREE.Vector3();
   private barberSavedCamQuat = new THREE.Quaternion();
   private barberSavedFov = 58;
+  private clothingPreviewActive = false;
+  private clothingPreviewYaw = 0.28;
+  private clothingPreviewTargetYaw = 0.28;
+  private clothingPreviewDist = 2.7;
+  private clothingPreviewTargetDist = 2.7;
+  private clothingPreviewFocus: 'full' | 'upper' | 'lower' | 'shoes' | 'head' = 'full';
+  private clothingSavedCamPos = new THREE.Vector3();
+  private clothingSavedCamQuat = new THREE.Quaternion();
+  private clothingSavedFov = 58;
+  private clothingStageBounds: GarageStageBounds = {
+    centerXRatio: 0.5,
+    centerYRatio: 0.48,
+    widthRatio: 0.9,
+    heightRatio: 0.65,
+  };
+  private clothingFillLight!: THREE.DirectionalLight;
   private tossAnimTimer = 0;
   private transitionFade = 0;
   private transitionTargetApt: { x: number; y: number; z: number; rotY: number; msg: string } | null = null;
@@ -287,7 +303,7 @@ export class GameEngine {
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.08;
+    this.renderer.toneMappingExposure = 1.1;
     const maxDpr = this.getTargetMaxDpr(initialSave.settings.graphicsQuality);
     this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, maxDpr));
     const initW = Math.max(1, container.clientWidth || window.innerWidth);
@@ -323,10 +339,10 @@ export class GameEngine {
     );
 
     // Warm/cool 3-point outdoor lighting rig
-    this.hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x4b5563, 0.72);
+    this.hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x525d6b, 0.78);
     this.scene.add(this.hemiLight);
 
-    this.sunLight = new THREE.DirectionalLight(0xfffbeb, 1.48);
+    this.sunLight = new THREE.DirectionalLight(0xfffbeb, 1.52);
     this.sunLight.position.set(48, 72, 34);
     this.sunLight.castShadow = this.renderer.shadowMap.enabled;
     const shadowRes = !this.isMobile && initialSave.settings.graphicsQuality === 'high' ? 1024 : 768;
@@ -344,9 +360,15 @@ export class GameEngine {
     this.scene.add(this.sunLight.target);
 
     // Cool sky rim light (no shadow map — crisp silhouette separation on bikes & characters)
-    this.rimLight = new THREE.DirectionalLight(0xbae6fd, 0.42);
+    this.rimLight = new THREE.DirectionalLight(0xbae6fd, 0.48);
     this.rimLight.position.set(-48, 36, -34);
     this.scene.add(this.rimLight);
+
+    // Lightweight front fill light active only during Barber/Wardrobe 3D previews
+    this.clothingFillLight = new THREE.DirectionalLight(0xfff8eb, 1.15);
+    this.clothingFillLight.visible = false;
+    this.scene.add(this.clothingFillLight);
+    this.scene.add(this.clothingFillLight.target);
 
     // Celestial Sun / Moon Disc
     this.sunDiscMat = new THREE.MeshBasicMaterial({ color: 0xfef3c7, fog: false });
@@ -901,13 +923,18 @@ export class GameEngine {
       this.comboHudTimer = 0;
       this.flushSaveState(true);
     }
-    if (screen !== 'garage' && this.previewActive) {
+    if (screen !== 'garage' && screen !== 'modify' && this.previewActive) {
       this.endBikePreview();
     }
     if (screen === 'barber' && !this.barberPreviewActive) {
       this.beginBarberPreview();
     } else if (screen !== 'barber' && this.barberPreviewActive) {
       this.endBarberPreview();
+    }
+    if (screen === 'clothes' && !this.clothingPreviewActive) {
+      this.beginClothingPreview();
+    } else if (screen !== 'clothes' && this.clothingPreviewActive) {
+      this.endClothingPreview();
     }
   }
 
@@ -978,10 +1005,80 @@ export class GameEngine {
   public endBarberPreview(): void {
     if (!this.barberPreviewActive) return;
     this.barberPreviewActive = false;
+    this.clothingFillLight.visible = false;
     this.playerRig.updateClothing(this.saveData.clothing);
+    this.camera.clearViewOffset();
     this.camera.position.copy(this.barberSavedCamPos);
     this.camera.quaternion.copy(this.barberSavedCamQuat);
     this.camera.fov = this.barberSavedFov;
+    this.camera.updateProjectionMatrix();
+  }
+
+  public beginClothingPreview(): void {
+    if (this.clothingPreviewActive) return;
+    this.clothingPreviewActive = true;
+    this.clothingSavedCamPos.copy(this.camera.position);
+    this.clothingSavedCamQuat.copy(this.camera.quaternion);
+    this.clothingSavedFov = this.camera.fov;
+    if (this.playerState.onBike) {
+      this.dismountBike();
+    }
+    this.clothingPreviewYaw = this.playerState.rotY + 0.28;
+    this.clothingPreviewTargetYaw = this.clothingPreviewYaw;
+    this.clothingPreviewFocus = 'full';
+    this.clothingPreviewDist = 2.85;
+    this.clothingPreviewTargetDist = 2.85;
+    this.playerRig.root.visible = true;
+    this.clothingFillLight.visible = true;
+    this.playerRig.updateClothing(this.saveData.clothing);
+  }
+
+  public orbitClothingCamera(deltaX: number): void {
+    this.clothingPreviewTargetYaw -= deltaX * 0.01;
+  }
+
+  public zoomClothingCamera(delta: number): void {
+    this.clothingPreviewTargetDist = THREE.MathUtils.clamp(
+      this.clothingPreviewTargetDist + delta,
+      1.35,
+      3.9
+    );
+  }
+
+  public setClothingAngle(angle: 'front' | 'side' | 'back'): void {
+    const base = this.playerState.rotY;
+    if (angle === 'front') this.clothingPreviewTargetYaw = base;
+    else if (angle === 'side') this.clothingPreviewTargetYaw = base + Math.PI * 0.5;
+    else this.clothingPreviewTargetYaw = base + Math.PI;
+  }
+
+  public setClothingFocus(focus: 'full' | 'upper' | 'lower' | 'shoes' | 'head'): void {
+    this.clothingPreviewFocus = focus;
+    if (focus === 'full') this.clothingPreviewTargetDist = 2.85;
+    else if (focus === 'upper') this.clothingPreviewTargetDist = 1.95;
+    else if (focus === 'lower') this.clothingPreviewTargetDist = 2.05;
+    else if (focus === 'shoes') this.clothingPreviewTargetDist = 1.55;
+    else this.clothingPreviewTargetDist = 1.48;
+  }
+
+  public setClothingStageBounds(bounds: GarageStageBounds): void {
+    this.clothingStageBounds = {
+      centerXRatio: THREE.MathUtils.clamp(bounds.centerXRatio, 0.15, 0.85),
+      centerYRatio: THREE.MathUtils.clamp(bounds.centerYRatio, 0.15, 0.85),
+      widthRatio: THREE.MathUtils.clamp(bounds.widthRatio, 0.22, 1),
+      heightRatio: THREE.MathUtils.clamp(bounds.heightRatio, 0.22, 1),
+    };
+  }
+
+  public endClothingPreview(): void {
+    if (!this.clothingPreviewActive) return;
+    this.clothingPreviewActive = false;
+    this.clothingFillLight.visible = false;
+    this.playerRig.updateClothing(this.saveData.clothing);
+    this.camera.clearViewOffset();
+    this.camera.position.copy(this.clothingSavedCamPos);
+    this.camera.quaternion.copy(this.clothingSavedCamQuat);
+    this.camera.fov = this.clothingSavedFov;
     this.camera.updateProjectionMatrix();
   }
 
@@ -2272,11 +2369,100 @@ export class GameEngine {
         pz + Math.cos(this.barberPreviewYaw) * dist
       );
       this.camera.lookAt(px, py - 0.02, pz);
+      this.clothingFillLight.visible = true;
+      this.clothingFillLight.position.set(
+        px + Math.sin(this.barberPreviewYaw + 0.5) * 3.2,
+        py + 1.6,
+        pz + Math.cos(this.barberPreviewYaw + 0.5) * 3.2
+      );
+      this.clothingFillLight.target.position.set(px, py - 0.1, pz);
       if (Math.abs(this.camera.fov - 42) > 0.2) {
         this.camera.fov = 42;
         this.camera.updateProjectionMatrix();
       }
       this.playerRig.root.position.set(this.playerState.x, this.playerState.y, this.playerState.z);
+      this.playerRig.root.rotation.y = this.playerState.rotY;
+      this.playerRig.animate(dt, 'idle', 0, 0, 0);
+      this.audio.updateEngine(false, 0, false, 60, 'stock', 0);
+      this.audio.updateAmbient(false, false, 0);
+      this.renderFrame();
+      this.scheduleNextTick();
+      return;
+    }
+
+    // Live 3D Wardrobe Studio Preview Camera
+    if (this.screen === 'clothes' && this.clothingPreviewActive) {
+      this.clothingPreviewYaw = THREE.MathUtils.damp(
+        this.clothingPreviewYaw,
+        this.clothingPreviewTargetYaw,
+        9,
+        dt
+      );
+      this.clothingPreviewDist = THREE.MathUtils.damp(
+        this.clothingPreviewDist,
+        this.clothingPreviewTargetDist,
+        9,
+        dt
+      );
+      const px = this.playerState.x;
+      const pyBase = this.playerState.y;
+      const pz = this.playerState.z;
+      const targetYOff =
+        this.clothingPreviewFocus === 'head'
+          ? 1.56
+          : this.clothingPreviewFocus === 'upper'
+          ? 1.24
+          : this.clothingPreviewFocus === 'lower'
+          ? 0.56
+          : this.clothingPreviewFocus === 'shoes'
+          ? 0.18
+          : 0.92;
+      const camYOff =
+        this.clothingPreviewFocus === 'shoes'
+          ? 0.24
+          : this.clothingPreviewFocus === 'head'
+          ? 0.08
+          : 0.14;
+
+      const safeAspect = Math.max(0.42, this.camera.aspect);
+      const fullH = 1000;
+      const fullW = Math.round(fullH * safeAspect);
+      const stageCx = this.clothingStageBounds.centerXRatio * fullW;
+      const stageCy = this.clothingStageBounds.centerYRatio * fullH;
+      const offsetX = fullW * 0.5 - stageCx;
+      const offsetY = fullH * 0.5 - stageCy;
+      if (Math.abs(offsetX) > 2 || Math.abs(offsetY) > 2) {
+        this.camera.setViewOffset(fullW, fullH, offsetX, offsetY, fullW, fullH);
+      } else {
+        this.camera.clearViewOffset();
+      }
+      if (Math.abs(this.camera.fov - 42) > 0.2) {
+        this.camera.fov = 42;
+      }
+      this.camera.updateProjectionMatrix();
+
+      const stageHeightScale =
+        this.clothingPreviewFocus === 'full'
+          ? THREE.MathUtils.clamp(0.76 / Math.max(0.32, this.clothingStageBounds.heightRatio), 1.0, 2.0)
+          : 1.0;
+      const effDist = this.clothingPreviewDist * stageHeightScale;
+      const targetY = pyBase + targetYOff;
+      this.camera.position.set(
+        px + Math.sin(this.clothingPreviewYaw) * effDist,
+        targetY + camYOff,
+        pz + Math.cos(this.clothingPreviewYaw) * effDist
+      );
+      this.camera.lookAt(px, targetY, pz);
+
+      this.clothingFillLight.visible = true;
+      this.clothingFillLight.position.set(
+        px + Math.sin(this.clothingPreviewYaw + 0.45) * 3.8,
+        pyBase + 2.4,
+        pz + Math.cos(this.clothingPreviewYaw + 0.45) * 3.8
+      );
+      this.clothingFillLight.target.position.set(px, pyBase + 0.9, pz);
+
+      this.playerRig.root.position.set(px, pyBase, pz);
       this.playerRig.root.rotation.y = this.playerState.rotY;
       this.playerRig.animate(dt, 'idle', 0, 0, 0);
       this.audio.updateEngine(false, 0, false, 60, 'stock', 0);

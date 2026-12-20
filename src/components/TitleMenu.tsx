@@ -30,7 +30,8 @@ interface TitleMenuProps {
   pendingUpdateVersion?: string | null;
   onStartOrContinue: () => void;
   onNewGame: () => void;
-  onOpenGarage: (tab: 'bikes' | 'mod') => void;
+  onOpenGarage: () => void;
+  onOpenModify: () => void;
   onOpenClothes: () => void;
   onOpenHouses: () => void;
   onOpenPetShop: () => void;
@@ -48,6 +49,7 @@ export const TitleMenu: React.FC<TitleMenuProps> = ({
   onStartOrContinue,
   onNewGame,
   onOpenGarage,
+  onOpenModify,
   onOpenClothes,
   onOpenHouses,
   onOpenPetShop,
@@ -226,7 +228,7 @@ export const TitleMenu: React.FC<TitleMenuProps> = ({
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
-                onClick={() => onOpenGarage('bikes')}
+                onClick={onOpenGarage}
                 className={navTileClass}
               >
                 <Warehouse className="h-4 w-4 text-amber-300 shrink-0" />
@@ -237,7 +239,7 @@ export const TitleMenu: React.FC<TitleMenuProps> = ({
 
               <button
                 type="button"
-                onClick={() => onOpenGarage('mod')}
+                onClick={onOpenModify}
                 className={navTileClass}
               >
                 <Wrench className="h-4 w-4 text-amber-300 shrink-0" />
