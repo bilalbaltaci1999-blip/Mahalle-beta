@@ -3,9 +3,10 @@ import {
   Fuel,
   ShieldAlert,
   MapPin,
-  Zap,
+  Heart,
   UtensilsCrossed,
   Droplets,
+  Zap,
   Crown,
   CornerUpRight,
   CornerUpLeft,
@@ -108,39 +109,26 @@ function clampToRadarEdge(wx: number, wz: number, px: number, pz: number, inset 
 const SurvivalBar: React.FC<{
   pct: number;
   label: string;
-  barClass: string;
-  iconClass: string;
   children: React.ReactNode;
-}> = ({ pct, label, barClass, iconClass, children }) => {
+}> = ({ pct, label, children }) => {
   const clamped = Math.max(0, Math.min(100, Math.round(pct)));
   const isLow = clamped <= 22;
   return (
     <div
       title={`${label}: %${clamped}`}
       aria-label={`${label} yüzde ${clamped}`}
-      className="flex items-center gap-1.5"
+      className={`relative flex h-7 w-7 sm:h-8 sm:w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg border-2 bg-slate-950/60 shadow-md ${
+        isLow ? 'border-rose-300 animate-pulse' : 'border-white/85'
+      }`}
     >
-      <span
-        className={`flex h-4 w-4 shrink-0 items-center justify-center drop-shadow-[0_1px_2px_rgba(2,6,23,0.95)] ${
-          isLow ? 'text-rose-400 animate-pulse' : iconClass
+      <div
+        className={`absolute inset-x-0 bottom-0 transition-all duration-300 ${
+          isLow ? 'bg-rose-500/90' : 'bg-[#65d96a]/90'
         }`}
-      >
+        style={{ height: `${clamped}%` }}
+      />
+      <span className="relative z-10 flex items-center justify-center text-white drop-shadow-[0_1px_2px_rgba(2,6,23,0.7)]">
         {children}
-      </span>
-      <div className="h-2 w-14 sm:w-16 overflow-hidden rounded-full border border-white/75 bg-slate-950/55 shadow">
-        <div
-          className={`h-full rounded-full transition-all duration-300 ${
-            isLow ? 'bg-rose-500' : barClass
-          }`}
-          style={{ width: `${clamped}%` }}
-        />
-      </div>
-      <span
-        className={`w-6 shrink-0 font-mono-num text-[10px] font-extrabold leading-none hud-outline-sm ${
-          isLow ? 'text-rose-300' : 'text-white'
-        }`}
-      >
-        {clamped}
       </span>
     </div>
   );
@@ -429,31 +417,16 @@ export const GameHud: React.FC<GameHudProps> = ({
             </svg>
           </button>
 
-          {/* Minimal Floating Outlined Survival Bars (Previous HUD style: no boxy card) */}
-          <div className="flex flex-col items-start gap-1 pl-0.5">
-            <SurvivalBar
-              pct={hud.energy}
-              label="Enerji"
-              barClass="bg-amber-400"
-              iconClass="text-amber-300"
-            >
-              <Zap className="h-3.5 w-3.5 fill-current" />
+          {/* Side-by-side rounded-square vertical-fill survival icon tiles under radar */}
+          <div className="flex items-center gap-1.5 pl-0.5">
+            <SurvivalBar pct={hud.energy} label="Enerji">
+              <Heart className="h-4 w-4 fill-current" />
             </SurvivalBar>
-            <SurvivalBar
-              pct={hud.hunger}
-              label="Yemek"
-              barClass="bg-orange-400"
-              iconClass="text-orange-300"
-            >
-              <UtensilsCrossed className="h-3.5 w-3.5" />
+            <SurvivalBar pct={hud.hunger} label="Yemek">
+              <UtensilsCrossed className="h-4 w-4" strokeWidth={2.5} />
             </SurvivalBar>
-            <SurvivalBar
-              pct={hud.thirst}
-              label="Su"
-              barClass="bg-sky-400"
-              iconClass="text-sky-300"
-            >
-              <Droplets className="h-3.5 w-3.5" />
+            <SurvivalBar pct={hud.thirst} label="Su">
+              <Droplets className="h-4 w-4 fill-current" />
             </SurvivalBar>
           </div>
 
