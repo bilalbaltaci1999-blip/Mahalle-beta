@@ -30,8 +30,8 @@ if ('serviceWorker' in navigator) {
 
     navigator.serviceWorker.addEventListener('controllerchange', () => {
       if (!hadController || refreshing) return;
-      // Never unexpectedly kick active players out mid-session if SW switched without explicit user action
       if (!userInitiatedUpdate) {
+        // Route through React auto-update gate so player progress & position are saved BEFORE reload
         notifyPendingUpdate();
         return;
       }
@@ -72,7 +72,7 @@ if ('serviceWorker' in navigator) {
           if (document.visibilityState === 'visible') {
             void checkUpdate();
           }
-        }, 120 * 1000);
+        }, 30 * 1000);
         window.addEventListener('focus', () => {
           void checkUpdate();
         });

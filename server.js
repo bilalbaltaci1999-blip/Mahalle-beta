@@ -403,9 +403,20 @@ async function startServer() {
   } else {
     const distDir = path.resolve(__dirname, "dist");
     if (fs.existsSync(distDir)) {
-      app.use(express.static(distDir, { maxAge: "1h", index: false }));
+      app.use(
+        express.static(distDir, {
+          maxAge: "1h",
+          index: false,
+          setHeaders: (res, filePath) => {
+            if (filePath.endsWith("version.json") || filePath.endsWith("sw.js") || filePath.endsWith("index.html")) {
+              res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+            }
+          }
+        })
+      );
       app.get("*", (req, res, next) => {
         if (req.path.startsWith("/api/") || req.path.startsWith("/ws")) return next();
+        res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
         res.sendFile(path.join(distDir, "index.html"));
       });
     } else {

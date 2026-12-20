@@ -5,13 +5,20 @@ import path from 'path';
 import {defineConfig} from 'vite';
 import {VitePWA} from 'vite-plugin-pwa';
 
-export default defineConfig(() => {
+export default defineConfig(({command}) => {
+  const isBuild = command === 'build';
+  const buildId = isBuild ? `${Date.now().toString(36)}` : 'dev';
+  const builtAt = new Date().toISOString();
+
   return {
+    define: {
+      __APP_BUILD_ID__: JSON.stringify(buildId),
+    },
     plugins: [
       react(),
       tailwindcss(),
       VitePWA({
-        registerType: 'prompt',
+        registerType: 'autoUpdate',
         includeAssets: [
           'apple-touch-icon.png',
           'icon.svg',
@@ -56,11 +63,19 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
+          skipWaiting: true,
+          clientsClaim: true,
           cleanupOutdatedCaches: true,
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
-          navigateFallbackDenylist: [/^\/__\/auth/, /^\/__\/firebase/, /^\/api\//, /^\/ws/],
+          navigateFallbackDenylist: [
+            /^\/__\/auth/,
+            /^\/__\/firebase/,
+            /^\/api\//,
+            /^\/ws/,
+            /^\/version\.json/,
+          ],
           globPatterns: ['**/*.{js,css,html,ico,png,jpg,jpeg,webp,svg,woff,woff2}'],
-          globIgnores: ['assets/aistudio/**'],
+          globIgnores: ['assets/aistudio/**', 'version.json'],
           runtimeCaching: [
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
@@ -97,6 +112,30 @@ export default defineConfig(() => {
           type: 'module',
         },
       }),
+      // Auto-stamp dist/version.json with a fresh buildId on every production build
+      // so deployed updates trigger automatic save-and-route update detection even without manual version edits.
+      {
+        name: 'emit-version-manifest',
+        apply: 'build',
+        closeBundle(error?: Error): void {
+          if (error) return;
+          const distDir = path.resolve(__dirname, 'dist');
+          const srcVersion = path.resolve(__dirname, 'public/version.json');
+          const distVersion = path.resolve(distDir, 'version.json');
+          if (!fs.existsSync(distDir) || !fs.existsSync(srcVersion)) return;
+          try {
+            const parsed = JSON.parse(fs.readFileSync(srcVersion, 'utf8'));
+            const stamped = {
+              ...parsed,
+              buildId,
+              builtAt,
+            };
+            fs.writeFileSync(distVersion, JSON.stringify(stamped, null, 2) + '\n', 'utf8');
+          } catch {
+            // Leave copied public/version.json untouched if malformed
+          }
+        },
+      },
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve
       // in production builds. Do not remove.

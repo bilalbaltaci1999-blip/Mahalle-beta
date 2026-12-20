@@ -38,7 +38,14 @@ import {
   stepCharacterPhysics,
   stepMotorcyclePhysics,
 } from './physics';
-import { applyXpGain, getTodayKey, getWeekKey, writeSaveData } from './storage';
+import {
+  applyXpGain,
+  getTodayKey,
+  getWeekKey,
+  loadResumeSnapshot,
+  writeResumeSnapshot,
+  writeSaveData,
+} from './storage';
 import { MultiplayerClient, OnlineUiSnapshot } from './multiplayerClient';
 import { NetAnimState, NetAppearance, NetPlayerStateDelta } from './netProtocol';
 import { RemotePlayersManager } from './remotePlayers';
@@ -758,6 +765,9 @@ export class GameEngine {
     this.world.syncDiscoveries(initialSave.discoveredZoneIds);
     this.syncAllHouseDecors(initialSave);
 
+    // Restore exact player/bike/needs/time position after auto-update or maintenance reload
+    this.restoreResumeSnapshot();
+
     this.bindEvents();
     this.lastTimeMs = performance.now();
     this.tick();
@@ -978,11 +988,11 @@ export class GameEngine {
     this.keys.clear();
     this.touchInput = {};
     this.camDragPointerId = null;
-    this.flushSaveState(true);
+    this.saveSessionNow(true);
   };
 
   private handlePageHide = (): void => {
-    this.flushSaveState(false);
+    this.saveSessionNow(false);
   };
 
   private handleVisibilityChange = (): void => {
@@ -990,7 +1000,7 @@ export class GameEngine {
       this.keys.clear();
       this.touchInput = {};
       this.camDragPointerId = null;
-      this.flushSaveState(true);
+      this.saveSessionNow(true);
     }
   };
 
@@ -1169,6 +1179,68 @@ export class GameEngine {
     this.persistSave(snapshot);
     if (notifyReact) {
       this.onSaveChange(snapshot);
+    }
+  }
+
+  public saveSessionNow(notifyReact = false): void {
+    this.saveDirty = true;
+    this.flushSaveState(notifyReact);
+    writeResumeSnapshot({
+      playerX: this.playerState.x,
+      playerY: this.playerState.y,
+      playerZ: this.playerState.z,
+      playerRotY: this.playerState.rotY,
+      onBike: this.playerState.onBike && !this.inTaxi,
+      bikeX: this.bikeState.x,
+      bikeY: this.bikeState.y,
+      bikeZ: this.bikeState.z,
+      bikeRotY: this.bikeState.rotY,
+      energy: this.energy,
+      hunger: this.hunger,
+      thirst: this.thirst,
+      timeOfDay: this.timeOfDay,
+      dayNumber: this.dayNumber,
+      headlightOn: this.headlightOn,
+      cameraMode: this.cameraMode,
+      wasPlaying: this.screen === 'playing' || this.screen === 'paused',
+      savedAt: Date.now(),
+    });
+  }
+
+  private restoreResumeSnapshot(): void {
+    const snap = loadResumeSnapshot();
+    if (!snap) return;
+
+    this.energy = snap.energy;
+    this.hunger = snap.hunger;
+    this.thirst = snap.thirst;
+    this.timeOfDay = snap.timeOfDay;
+    this.dayNumber = Math.max(snap.dayNumber, this.dayNumber);
+    this.headlightOn = snap.headlightOn;
+    this.bikeState.x = snap.bikeX;
+    this.bikeState.z = snap.bikeZ;
+    this.bikeState.y = Math.max(groundHeightAt(snap.bikeX, snap.bikeZ), snap.bikeY);
+    this.bikeState.rotY = snap.bikeRotY;
+    this.bikeState.speed = 0;
+    this.bikeRig.root.position.set(this.bikeState.x, this.bikeState.y, this.bikeState.z);
+    this.bikeRig.root.rotation.set(0, this.bikeState.rotY, 0);
+
+    this.playerState.x = snap.playerX;
+    this.playerState.z = snap.playerZ;
+    this.playerState.y = Math.max(groundHeightAt(snap.playerX, snap.playerZ), snap.playerY);
+    this.playerState.rotY = snap.playerRotY;
+    this.playerState.vx = 0;
+    this.playerState.vy = 0;
+    this.playerState.vz = 0;
+    this.freeCamYaw = snap.playerRotY;
+    this.cameraYaw = snap.onBike ? snap.bikeRotY : snap.playerRotY;
+
+    if (!snap.onBike) {
+      this.playerState.onBike = false;
+      this.bikeRig.riderSeatAnchor.remove(this.playerRig.root);
+      this.scene.add(this.playerRig.root);
+      this.playerRig.root.position.set(this.playerState.x, this.playerState.y, this.playerState.z);
+      this.playerRig.root.rotation.set(0, this.playerState.rotY, 0);
     }
   }
 

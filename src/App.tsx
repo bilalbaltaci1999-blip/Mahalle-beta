@@ -1,4 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
+import {
+  Bike,
+  Bird,
+  ClipboardList,
+  Compass,
+  Home,
+  LifeBuoy,
+  LogOut,
+  Map,
+  Play,
+  RefreshCw,
+  Settings,
+  Shirt,
+  ShoppingBag,
+  Trophy,
+  Users,
+  Wrench,
+} from 'lucide-react';
 import { CityMapModal } from './components/CityMapModal';
 import { DailyRewardsModal } from './components/DailyRewardsModal';
 import { GameHud } from './components/GameHud';
@@ -43,10 +61,12 @@ import { GameEngine } from './game/GameEngine';
 import { OnlineUiSnapshot } from './game/multiplayerClient';
 import { MAX_PLAYERS_PER_ROOM } from './game/netProtocol';
 import { CityWaypoint } from './game/navigation';
+import { APP_VERSION } from './game/changelog';
 import {
   applyXpGain,
   getTodayKey,
   getYesterdayKey,
+  loadResumeSnapshot,
   loadSaveData,
   resetSaveData,
   writeSaveData,
@@ -164,11 +184,36 @@ export default function App() {
     checkForUpdatesNow,
   } = useChangelogModal({
     onBeforeAutoRouteUpdate: () => {
-      const latest = engineRef.current?.getSaveData() ?? saveDataRef.current;
-      writeSaveData(latest);
+      if (engineRef.current) {
+        engineRef.current.saveSessionNow(false);
+      } else {
+        writeSaveData(saveDataRef.current);
+      }
     },
   });
   const isMaintenanceActive = Boolean(maintenance?.enabled);
+  const autoResumePendingRef = useRef<boolean>(false);
+
+  // If the app reloaded right after an automatic update while player was in active play,
+  // resume straight back into 'playing' at their exact position once the compact update summary closes.
+  useEffect(() => {
+    if (justUpdated) {
+      const snap = loadResumeSnapshot();
+      if (snap?.wasPlaying) {
+        autoResumePendingRef.current = true;
+      }
+    }
+  }, [justUpdated]);
+
+  const handleCloseChangelog = () => {
+    dismissChangelog();
+    if (autoResumePendingRef.current) {
+      autoResumePendingRef.current = false;
+      dailyAutoShownRef.current = true;
+      setShowSplash(false);
+      setScreen('playing');
+    }
+  };
 
   const applySaveFromEngine = (nextSave: SaveData) => {
     saveDataRef.current = nextSave;
@@ -993,150 +1038,191 @@ export default function App() {
         </>
       )}
 
-      {/* PAUSE MODAL — Compact, Scrollable, Zero Clipping on Mobile Landscape */}
+      {/* PAUSE MODAL — Cleanly Organized 3-Group Layout for Desktop & Mobile Landscape */}
       {screen === 'paused' && (
-        <div className="fixed inset-0 z-30 flex items-center justify-center bg-slate-950/84 p-2.5 sm:p-4 safe-top safe-bottom safe-left safe-right">
-          <div className="flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-white/12 bg-slate-950 shadow-2xl">
-            <div className="shrink-0 border-b border-white/10 px-4 py-2.5 sm:px-5 sm:py-3.5 text-center">
-              <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-wide text-white leading-none">
-                DURAKLATILDI
-              </h2>
+        <div className="fixed inset-0 z-30 flex items-center justify-center bg-slate-950/88 p-2.5 sm:p-4 safe-top safe-bottom safe-left safe-right">
+          <div className="flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-white/12 bg-slate-950 shadow-2xl">
+            {/* Compact Header with Player Stats & Short Version Badge */}
+            <div className="shrink-0 flex items-center justify-between gap-3 border-b border-white/10 bg-slate-900/90 px-4 py-2.5 sm:px-5 sm:py-3">
+              <div className="min-w-0">
+                <h2 className="font-display text-xl sm:text-2xl font-extrabold tracking-wide text-white leading-none">
+                  DURAKLATILDI
+                </h2>
+                <p className="mt-0.5 text-[11px] font-medium text-slate-400 truncate">
+                  Sv.{saveData.level} · ₺{saveData.money.toLocaleString('tr-TR')}
+                </p>
+              </div>
+              <span className="shrink-0 rounded-md border border-emerald-400/30 bg-emerald-500/15 px-2 py-0.5 font-mono-num text-[10px] font-bold text-emerald-300 whitespace-nowrap">
+                v{APP_VERSION}
+              </span>
             </div>
 
-            <div className="flex-1 overflow-y-auto px-4 py-3 sm:px-5 sm:py-4 space-y-2">
+            <div className="flex-1 overflow-y-auto px-3.5 py-3 sm:px-5 sm:py-3.5 space-y-3">
+              {/* Primary Action */}
               <button
                 type="button"
                 onClick={() => setScreen('playing')}
-                className="w-full min-h-[42px] rounded-xl bg-amber-500 font-bold text-slate-950 text-sm hover:bg-amber-400 active:scale-[0.99]"
+                className="w-full min-h-[42px] inline-flex items-center justify-center gap-2 rounded-xl bg-amber-500 hover:bg-amber-400 font-extrabold text-slate-950 text-sm transition-colors active:scale-[0.99]"
               >
+                <Play className="h-4 w-4 fill-current" />
                 Oyuna Devam Et
               </button>
 
-              <div className="grid grid-cols-2 gap-1.5 sm:gap-2">
-                <button
-                  type="button"
-                  onClick={() => openModalFrom('playing', 'map')}
-                  className="min-h-[38px] rounded-xl border border-fuchsia-400/35 bg-fuchsia-950/55 px-2 font-semibold text-fuchsia-200 text-xs hover:bg-fuchsia-900/65"
-                >
-                  Mahalle Haritası (M)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setScreen('playing');
-                    setOnlineOpen(true);
-                  }}
-                  className="min-h-[38px] rounded-xl border border-cyan-400/40 bg-cyan-950/60 px-2 font-semibold text-cyan-200 text-xs hover:bg-cyan-900/70"
-                >
-                  Online Mahalle
-                  {onlineUi.status === 'connected' ? ` (${onlineUi.roomCount}/${onlineUi.maxPlayers})` : ''}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    engineRef.current?.rescuePlayer();
-                    setScreen('playing');
-                  }}
-                  className="min-h-[38px] rounded-xl border border-sky-400/35 bg-sky-950/60 px-2 font-semibold text-sky-200 text-xs hover:bg-sky-900/70"
-                >
-                  Yola Çıkar / Kurtar (R)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => openModalFrom('playing', 'progression', { progressionTab: 'daily' })}
-                  className="min-h-[38px] rounded-xl border border-white/10 bg-slate-900 px-2 font-semibold text-slate-100 text-xs hover:bg-slate-800"
-                >
-                  Ödüller & Profil
-                </button>
-                <button
-                  type="button"
-                  onClick={() => openModalFrom('playing', 'garage')}
-                  className="min-h-[38px] rounded-xl border border-white/10 bg-slate-900 px-2 font-semibold text-slate-100 text-xs hover:bg-slate-800"
-                >
-                  Garaj &amp; Galeri
-                </button>
-                <button
-                  type="button"
-                  onClick={() => openModalFrom('playing', 'modify')}
-                  className="min-h-[38px] rounded-xl border border-amber-400/35 bg-amber-950/45 px-2 font-semibold text-amber-200 text-xs hover:bg-amber-900/55"
-                >
-                  Modifiye Atölyesi
-                </button>
-                <button
-                  type="button"
-                  onClick={() => openModalFrom('playing', 'petshop')}
-                  className="min-h-[38px] rounded-xl border border-white/10 bg-slate-900 px-2 font-semibold text-slate-100 text-xs hover:bg-slate-800"
-                >
-                  Kuşçu &amp; Kümes
-                </button>
-                <button
-                  type="button"
-                  onClick={() => openModalFrom('playing', 'clothes')}
-                  className="min-h-[38px] rounded-xl border border-white/10 bg-slate-900 px-2 font-semibold text-slate-100 text-xs hover:bg-slate-800"
-                >
-                  Kıyafet &amp; Moda
-                </button>
-                <button
-                  type="button"
-                  onClick={() => openModalFrom('playing', 'houses')}
-                  className="min-h-[38px] rounded-xl border border-white/10 bg-slate-900 px-2 font-semibold text-slate-100 text-xs hover:bg-slate-800"
-                >
-                  Evler &amp; Emlak
-                </button>
-                <button
-                  type="button"
-                  onClick={() => openModalFrom('playing', 'missions')}
-                  className="min-h-[38px] rounded-xl border border-white/10 bg-slate-900 px-2 font-semibold text-slate-100 text-xs hover:bg-slate-800"
-                >
-                  Görevler & Taksi
-                </button>
-                <button
-                  type="button"
-                  onClick={() => openModalFrom('playing', 'market')}
-                  className="min-h-[38px] rounded-xl border border-emerald-500/30 bg-emerald-500/15 px-2 font-semibold text-emerald-200 text-xs hover:bg-emerald-500/25"
-                >
-                  Market &amp; Çanta
-                </button>
+              {/* Group 1: Quick Access */}
+              <div className="space-y-1.5">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 px-0.5">
+                  Hızlı Erişim
+                </div>
+                <div className="grid grid-cols-3 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => openModalFrom('playing', 'map')}
+                    className="flex min-h-[42px] flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 rounded-xl border border-fuchsia-400/35 bg-fuchsia-950/50 px-2 py-1.5 font-semibold text-fuchsia-200 text-[11px] hover:bg-fuchsia-900/60"
+                  >
+                    <Map className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">Harita</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setScreen('playing');
+                      setOnlineOpen(true);
+                    }}
+                    className="flex min-h-[42px] flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 rounded-xl border border-cyan-400/40 bg-cyan-950/55 px-2 py-1.5 font-semibold text-cyan-200 text-[11px] hover:bg-cyan-900/65"
+                  >
+                    <Users className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">
+                      Online{onlineUi.status === 'connected' ? ` (${onlineUi.roomCount})` : ''}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      engineRef.current?.rescuePlayer();
+                      setScreen('playing');
+                    }}
+                    className="flex min-h-[42px] flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 rounded-xl border border-sky-400/35 bg-sky-950/55 px-2 py-1.5 font-semibold text-sky-200 text-[11px] hover:bg-sky-900/65"
+                  >
+                    <Compass className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">Kurtar</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Group 2: Garage & Neighborhood */}
+              <div className="space-y-1.5">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 px-0.5">
+                  Garaj &amp; Mahalle
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => openModalFrom('playing', 'garage')}
+                    className="flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-slate-900 px-2 font-semibold text-slate-100 text-[11px] hover:bg-slate-800"
+                  >
+                    <Bike className="h-3.5 w-3.5 text-amber-300 shrink-0" />
+                    <span className="truncate">Garaj</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openModalFrom('playing', 'modify')}
+                    className="flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border border-amber-400/30 bg-amber-950/40 px-2 font-semibold text-amber-200 text-[11px] hover:bg-amber-900/50"
+                  >
+                    <Wrench className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">Modifiye</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openModalFrom('playing', 'clothes')}
+                    className="flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-slate-900 px-2 font-semibold text-slate-100 text-[11px] hover:bg-slate-800"
+                  >
+                    <Shirt className="h-3.5 w-3.5 text-sky-300 shrink-0" />
+                    <span className="truncate">Kıyafet</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openModalFrom('playing', 'houses')}
+                    className="flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-slate-900 px-2 font-semibold text-slate-100 text-[11px] hover:bg-slate-800"
+                  >
+                    <Home className="h-3.5 w-3.5 text-emerald-300 shrink-0" />
+                    <span className="truncate">Evler</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openModalFrom('playing', 'petshop')}
+                    className="flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-slate-900 px-2 font-semibold text-slate-100 text-[11px] hover:bg-slate-800"
+                  >
+                    <Bird className="h-3.5 w-3.5 text-cyan-300 shrink-0" />
+                    <span className="truncate">Kuşçu</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openModalFrom('playing', 'missions')}
+                    className="flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-slate-900 px-2 font-semibold text-slate-100 text-[11px] hover:bg-slate-800"
+                  >
+                    <ClipboardList className="h-3.5 w-3.5 text-amber-300 shrink-0" />
+                    <span className="truncate">Görevler</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openModalFrom('playing', 'market')}
+                    className="flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/12 px-2 font-semibold text-emerald-200 text-[11px] hover:bg-emerald-500/20"
+                  >
+                    <ShoppingBag className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">Market</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openModalFrom('playing', 'progression', { progressionTab: 'daily' })}
+                    className="flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-slate-900 px-2 font-semibold text-slate-100 text-[11px] hover:bg-slate-800"
+                  >
+                    <Trophy className="h-3.5 w-3.5 text-amber-300 shrink-0" />
+                    <span className="truncate">Profil</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Group 3: System & Support */}
+              <div className="border-t border-white/10 pt-2.5 grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                 <button
                   type="button"
                   onClick={() => openModalFrom('playing', 'settings')}
-                  className="min-h-[38px] rounded-xl border border-white/10 bg-slate-900 px-2 font-semibold text-slate-100 text-xs hover:bg-slate-800"
+                  className="flex min-h-[36px] items-center justify-center gap-1.5 rounded-xl border border-white/12 bg-slate-900 px-2 font-semibold text-slate-100 text-[11px] hover:bg-slate-800"
                 >
-                  Ayarlar
+                  <Settings className="h-3.5 w-3.5 shrink-0" />
+                  <span>Ayarlar</span>
                 </button>
                 <button
                   type="button"
                   onClick={openChangelog}
-                  className={`min-h-[38px] flex items-center justify-center gap-1.5 rounded-xl border px-2 font-semibold text-xs ${
+                  className={`flex min-h-[36px] items-center justify-center gap-1.5 rounded-xl border px-2 font-semibold text-[11px] ${
                     pendingUpdate
-                      ? 'border-amber-400/50 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25'
-                      : 'border-white/10 bg-slate-900 text-slate-100 hover:bg-slate-800'
+                      ? 'border-amber-400/55 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25'
+                      : 'border-white/12 bg-slate-900 text-slate-100 hover:bg-slate-800'
                   }`}
                 >
-                  <span className="truncate">Güncelleme</span>
-                  {pendingUpdate && (
-                    <span className="rounded bg-amber-400 px-1 py-0.5 text-[9px] font-extrabold text-slate-950">
-                      v{pendingUpdate.version}
-                    </span>
-                  )}
+                  <RefreshCw className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">
+                    {pendingUpdate ? `v${pendingUpdate.version}` : 'Sürüm'}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSupportOpen(true)}
+                  className="flex min-h-[36px] items-center justify-center gap-1.5 rounded-xl border border-emerald-500/30 bg-emerald-950/45 px-2 font-semibold text-emerald-200 text-[11px] hover:bg-emerald-900/55"
+                >
+                  <LifeBuoy className="h-3.5 w-3.5 shrink-0" />
+                  <span>Destek</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setScreen('title')}
+                  className="flex min-h-[36px] items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-transparent px-2 font-semibold text-slate-400 text-[11px] hover:bg-white/5 hover:text-white"
+                >
+                  <LogOut className="h-3.5 w-3.5 shrink-0" />
+                  <span>Ana Menü</span>
                 </button>
               </div>
-
-              <button
-                type="button"
-                onClick={() => setSupportOpen(true)}
-                className="w-full min-h-[38px] rounded-xl border border-emerald-500/35 bg-emerald-950/50 font-semibold text-emerald-200 text-xs hover:bg-emerald-900/60"
-              >
-                Hata Bildir &amp; Destek
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setScreen('title')}
-                className="w-full min-h-[38px] rounded-xl border border-white/10 bg-transparent font-semibold text-slate-400 text-xs hover:text-white"
-              >
-                Ana Menüye Dön
-              </button>
             </div>
           </div>
         </div>
@@ -1380,7 +1466,7 @@ export default function App() {
           lastCheckedAt={lastCheckedAt}
           onCheckUpdates={() => void checkForUpdatesNow()}
           onApplyUpdate={applyPendingUpdate}
-          onClose={dismissChangelog}
+          onClose={handleCloseChangelog}
         />
       )}
 

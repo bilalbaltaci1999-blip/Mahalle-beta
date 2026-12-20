@@ -550,7 +550,84 @@ export function writeSaveData(data: SaveData): boolean {
   }
 }
 
+export const RESUME_STORAGE_KEY = 'mahalle_krali_resume_state';
+
+export interface ResumeSnapshot {
+  playerX: number;
+  playerY: number;
+  playerZ: number;
+  playerRotY: number;
+  onBike: boolean;
+  bikeX: number;
+  bikeY: number;
+  bikeZ: number;
+  bikeRotY: number;
+  energy: number;
+  hunger: number;
+  thirst: number;
+  timeOfDay: number;
+  dayNumber: number;
+  headlightOn: boolean;
+  cameraMode: SaveData['settings']['cameraMode'];
+  wasPlaying: boolean;
+  savedAt: number;
+}
+
+export function writeResumeSnapshot(snap: ResumeSnapshot): boolean {
+  try {
+    localStorage.setItem(RESUME_STORAGE_KEY, JSON.stringify(snap));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function loadResumeSnapshot(): ResumeSnapshot | null {
+  try {
+    const raw = localStorage.getItem(RESUME_STORAGE_KEY);
+    if (!raw) return null;
+    const obj = JSON.parse(raw) as Partial<ResumeSnapshot> | null;
+    if (!obj || typeof obj !== 'object') return null;
+    const savedAt = typeof obj.savedAt === 'number' ? obj.savedAt : 0;
+    // Expire snapshots older than 24 hours so very old sessions spawn cleanly at default start
+    if (!savedAt || Date.now() - savedAt > 24 * 60 * 60 * 1000) return null;
+    const finite = (v: unknown, fb: number) =>
+      typeof v === 'number' && Number.isFinite(v) ? v : fb;
+    return {
+      playerX: clampNumber(finite(obj.playerX, -4), -260, 260, -4),
+      playerY: clampNumber(finite(obj.playerY, 0), -2, 60, 0),
+      playerZ: clampNumber(finite(obj.playerZ, -14), -260, 260, -14),
+      playerRotY: finite(obj.playerRotY, 0),
+      onBike: Boolean(obj.onBike),
+      bikeX: clampNumber(finite(obj.bikeX, -2.6), -260, 260, -2.6),
+      bikeY: clampNumber(finite(obj.bikeY, 0), -2, 60, 0),
+      bikeZ: clampNumber(finite(obj.bikeZ, -14), -260, 260, -14),
+      bikeRotY: finite(obj.bikeRotY, 0),
+      energy: clampNumber(finite(obj.energy, 100), 5, 100, 100),
+      hunger: clampNumber(finite(obj.hunger, 100), 5, 100, 100),
+      thirst: clampNumber(finite(obj.thirst, 100), 5, 100, 100),
+      timeOfDay: clampNumber(finite(obj.timeOfDay, 0.38), 0, 1, 0.38),
+      dayNumber: Math.max(1, Math.floor(finite(obj.dayNumber, 1))),
+      headlightOn: obj.headlightOn !== false,
+      cameraMode: obj.cameraMode === 'first' ? 'first' : 'third',
+      wasPlaying: Boolean(obj.wasPlaying),
+      savedAt,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function clearResumeSnapshot(): void {
+  try {
+    localStorage.removeItem(RESUME_STORAGE_KEY);
+  } catch {
+    // Ignore storage error
+  }
+}
+
 export function resetSaveData(): SaveData {
+  clearResumeSnapshot();
   const fresh = createInitialSaveData();
   writeSaveData(fresh);
   return fresh;
