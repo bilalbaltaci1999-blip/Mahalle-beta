@@ -179,7 +179,14 @@ export class GameEngine {
   private isSmoking = false;
   private smokeTimeSec = 0;
   private smokeLifeRemainingSec = 0;
-  private readonly smokeDurationSec = 50;
+  private readonly smokeDurationSec = 95;
+  private readonly smokeLightingDur = 1.55;
+  private smokeLightingTimer = 0;
+  private smokeCharge = 0;
+  private smokeExhaleRemaining = 0;
+  private smokeRingPulse = 0;
+  private smokeAshFlickPulse = 0;
+  private smokeRingCooldown = 0;
   private smokeWispTimer = 0;
   private smokeExhaleTimer = 0;
   private smokeWasExhaling = false;
@@ -197,6 +204,19 @@ export class GameEngine {
     growScale: number;
     baseOpacity: number;
     curlPhase: number;
+  }> = [];
+  private smokeRingPool: Array<{
+    mesh: THREE.Mesh;
+    vx: number;
+    vy: number;
+    vz: number;
+    life: number;
+    maxLife: number;
+    baseScale: number;
+    growScale: number;
+    baseOpacity: number;
+    wobblePhase: number;
+    baseRotY: number;
   }> = [];
   private cigAshPool: Array<{
     mesh: THREE.Mesh;
@@ -574,7 +594,7 @@ export class GameEngine {
       });
     }
 
-    // Tiny falling cigarette ash fleck pool (triggered on periodic wrist flicks)
+    // Tiny falling cigarette ash fleck pool (triggered on manual/periodic wrist flicks)
     const cigAshGeo = new THREE.BoxGeometry(0.011, 0.008, 0.011);
     const cigAshMat = new THREE.MeshBasicMaterial({
       color: 0x71717a,
@@ -592,6 +612,33 @@ export class GameEngine {
         vz: 0,
         life: 0,
         maxLife: 0.9,
+      });
+    }
+
+    // Pooled 3D torus smoke rings (O-rings) blown forward from mouth on U / Çember
+    const smokeRingGeo = new THREE.TorusGeometry(0.052, 0.014, 8, 22);
+    const smokeRingBaseMat = new THREE.MeshBasicMaterial({
+      color: 0xf1f5f9,
+      transparent: true,
+      opacity: 0.42,
+      depthWrite: false,
+    });
+    for (let i = 0; i < 12; i++) {
+      const sr = new THREE.Mesh(smokeRingGeo, smokeRingBaseMat.clone());
+      sr.visible = false;
+      this.scene.add(sr);
+      this.smokeRingPool.push({
+        mesh: sr,
+        vx: 0,
+        vy: 0,
+        vz: 0,
+        life: 0,
+        maxLife: 3.1,
+        baseScale: 0.55,
+        growScale: 2.8,
+        baseOpacity: 0.42,
+        wobblePhase: i * 1.15,
+        baseRotY: 0,
       });
     }
 
@@ -839,8 +886,18 @@ export class GameEngine {
       if (code === 'KeyT' && this.screen === 'playing' && !this.isSleeping && !this.transitionTargetApt) {
         this.toggleSmoking();
       }
-      if (code === 'KeyY' && this.screen === 'playing' && !this.isSleeping && !this.transitionTargetApt) {
-        this.triggerSmokePuff();
+      if (code === 'KeyU' && this.screen === 'playing' && !this.isSleeping && !this.transitionTargetApt) {
+        this.triggerSmokeRing();
+      }
+      if (
+        code === 'KeyB' &&
+        this.screen === 'playing' &&
+        !this.isSleeping &&
+        !this.transitionTargetApt &&
+        !this.playerState.onBike &&
+        this.isSmoking
+      ) {
+        this.triggerAshFlick();
       }
       if (code === 'KeyR' && this.screen === 'playing' && !this.isSleeping && !this.transitionTargetApt) {
         this.rescuePlayer();
@@ -985,7 +1042,20 @@ export class GameEngine {
   }
 
   public triggerMobileAction(
-    action: 'horn' | 'interact' | 'mount' | 'headlight' | 'camera' | 'signal_left' | 'signal_right' | 'punch' | 'kick' | 'smoke' | 'puff'
+    action:
+      | 'horn'
+      | 'interact'
+      | 'mount'
+      | 'headlight'
+      | 'camera'
+      | 'signal_left'
+      | 'signal_right'
+      | 'punch'
+      | 'kick'
+      | 'smoke'
+      | 'puff'
+      | 'smoke_ring'
+      | 'ash_flick'
   ): void {
     this.audio.unlock();
     if (action === 'horn') this.input.hornJustPressed = true;
@@ -998,7 +1068,8 @@ export class GameEngine {
     else if (action === 'punch') this.input.punchJustPressed = true;
     else if (action === 'kick') this.input.kickJustPressed = true;
     else if (action === 'smoke') this.toggleSmoking();
-    else if (action === 'puff') this.triggerSmokePuff();
+    else if (action === 'smoke_ring' || action === 'puff') this.triggerSmokeRing();
+    else if (action === 'ash_flick') this.triggerAshFlick();
   }
 
   public toggleSmoking(): void {
@@ -1014,38 +1085,109 @@ export class GameEngine {
     this.isSmoking = true;
     this.smokeTimeSec = 0;
     this.smokeLifeRemainingSec = this.smokeDurationSec;
+    this.smokeLightingTimer = this.smokeLightingDur;
+    this.smokeCharge = 0;
+    this.smokeExhaleRemaining = 0;
+    this.smokeRingPulse = 0;
+    this.smokeAshFlickPulse = 0;
+    this.smokeRingCooldown = 0;
     this.smokeWispTimer = 0;
     this.smokeExhaleTimer = 0;
     this.smokeWasExhaling = false;
     this.smokeWasInhaling = false;
-    this.playerRig.setSmoking?.(true, 0, 0);
+    this.playerRig.setSmokingState?.({
+      active: true,
+      smokingTimeSec: 0,
+      burnProgress: 0,
+      inhaleHold: false,
+      exhaleActive: false,
+      lightingActive: true,
+      blowRingPulse: 0,
+      ashFlickPulse: 0,
+      charge: 0,
+    });
     this.audio.playLighterFlick();
-    this.notify('Sigara yakıldı · T Söndür · Y Nefes Çek', 'info');
+    this.notify('Sigara yakıldı · Y (Basılı Tut) Çek · U Çember · B Kül', 'info');
   }
 
   public triggerSmokePuff(): void {
+    this.triggerSmokeRing();
+  }
+
+  public triggerSmokeRing(): void {
     if (this.screen !== 'playing' || this.isSleeping || this.playerState.onBike) return;
     if (!this.isSmoking) {
       this.toggleSmoking();
       return;
     }
-    // Skip smoothly to the raise/inhale stage of the next cycle (after initial lighter phase)
-    const lightingDur = 1.6;
-    const cycleLen = 7.4;
-    if (this.smokeTimeSec < lightingDur) return;
-    const cycleIdx = Math.floor((this.smokeTimeSec - lightingDur) / cycleLen);
-    this.smokeTimeSec = lightingDur + cycleIdx * cycleLen + 1.05;
-    this.smokeWasInhaling = false;
-    this.smokeWasExhaling = false;
-    this.smokeLifeRemainingSec = Math.max(0.5, this.smokeLifeRemainingSec - 1.2);
+    if (this.smokeLightingTimer > 0.1 || this.smokeRingCooldown > 0) return;
+
+    this.smokeRingCooldown = 0.42;
+    this.smokeRingPulse = 1.0;
+    const isRich = this.smokeCharge >= 0.18;
+    const opacity = isRich ? 0.36 + Math.min(0.2, this.smokeCharge * 0.24) : 0.26;
+    const sizeScale = isRich ? 0.62 + this.smokeCharge * 0.22 : 0.5;
+    if (this.smokeCharge > 0) {
+      this.smokeCharge = Math.max(0, this.smokeCharge - 0.32);
+    }
+    this.smokeLifeRemainingSec = Math.max(0.5, this.smokeLifeRemainingSec - 0.8);
+
+    this.audio.playSmokeRingPuff();
+    if (this.playerRig.getMouthWorld?.(this.mouthWorld)) {
+      const fX = Math.sin(this.playerState.rotY);
+      const fZ = Math.cos(this.playerState.rotY);
+      this.spawnSmokeRing(
+        this.mouthWorld.x + fX * 0.08,
+        this.mouthWorld.y + 0.012,
+        this.mouthWorld.z + fZ * 0.08,
+        fX * (0.78 + Math.random() * 0.14),
+        0.16 + Math.random() * 0.06,
+        fZ * (0.78 + Math.random() * 0.14),
+        this.playerState.rotY,
+        sizeScale,
+        opacity
+      );
+      // Small delicate air puff accompanying the O-ring
+      this.spawnCigSmoke(
+        this.mouthWorld.x + fX * 0.05,
+        this.mouthWorld.y,
+        this.mouthWorld.z + fZ * 0.05,
+        fX * 0.36 + (Math.random() - 0.5) * 0.08,
+        0.12 + Math.random() * 0.08,
+        fZ * 0.36 + (Math.random() - 0.5) * 0.08,
+        false
+      );
+    }
+  }
+
+  public triggerAshFlick(): void {
+    if (this.screen !== 'playing' || this.isSleeping || this.playerState.onBike || !this.isSmoking) return;
+    if (this.smokeLightingTimer > 0.1 || this.smokeAshFlickPulse > 0.15) return;
+    this.smokeAshFlickPulse = 1.0;
   }
 
   private stopSmoking(silent = true): void {
     if (!this.isSmoking) return;
     this.isSmoking = false;
+    this.smokeLightingTimer = 0;
+    this.smokeCharge = 0;
+    this.smokeExhaleRemaining = 0;
+    this.smokeRingPulse = 0;
+    this.smokeAshFlickPulse = 0;
+    this.smokeRingCooldown = 0;
     this.smokeWasExhaling = false;
     this.smokeWasInhaling = false;
-    this.playerRig.setSmoking?.(false, 0, 0);
+    this.playerRig.setSmokingState?.({
+      active: false,
+      smokingTimeSec: 0,
+      burnProgress: 0,
+      inhaleHold: false,
+      exhaleActive: false,
+      lightingActive: false,
+      blowRingPulse: 0,
+      ashFlickPulse: 0,
+      charge: 0,
+    });
     if (!silent) {
       this.notify('Sigara söndürüldü.', 'info');
     }
@@ -1778,10 +1920,11 @@ export class GameEngine {
     this.input.brake = Boolean(this.touchInput.brake) || joyBrake || kDown < 0;
     this.input.drift = Boolean(this.touchInput.drift) || this.keys.has('Space');
     this.input.wheelie = Boolean(this.touchInput.wheelie) || this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
-    this.input.burnout = Boolean(this.touchInput.burnout) || this.keys.has('KeyB');
+    this.input.burnout = this.playerState.onBike && (Boolean(this.touchInput.burnout) || this.keys.has('KeyB'));
     this.input.rev = Boolean(this.touchInput.rev) || this.keys.has('KeyG');
     this.input.jump = this.keys.has('Space') || Boolean(this.touchInput.jump);
     this.input.sprint = this.keys.has('ShiftLeft') || Boolean(this.touchInput.sprint);
+    this.input.inhale = Boolean(this.touchInput.inhale) || this.keys.has('KeyY');
   }
 
   private spawnSmoke(x: number, y: number, z: number, dark: boolean, isBurnout = false): void {
@@ -1856,6 +1999,41 @@ export class GameEngine {
         a.vz = (Math.random() - 0.5) * 0.22;
         spawned++;
         if (spawned >= 4) return;
+      }
+    }
+  }
+
+  private spawnSmokeRing(
+    x: number,
+    y: number,
+    z: number,
+    vx: number,
+    vy: number,
+    vz: number,
+    rotY: number,
+    baseScale: number,
+    baseOpacity: number
+  ): void {
+    for (const r of this.smokeRingPool) {
+      if (r.life <= 0) {
+        r.maxLife = 2.9 + Math.random() * 0.65;
+        r.life = r.maxLife;
+        r.vx = vx;
+        r.vy = vy;
+        r.vz = vz;
+        r.baseScale = baseScale;
+        r.growScale = 2.6 + Math.random() * 0.7;
+        r.baseOpacity = baseOpacity;
+        r.wobblePhase = Math.random() * Math.PI * 2;
+        r.baseRotY = rotY;
+        r.mesh.position.set(x, y, z);
+        r.mesh.rotation.set(0, rotY, 0);
+        r.mesh.scale.setScalar(baseScale);
+        const mat = r.mesh.material as THREE.MeshBasicMaterial;
+        mat.color.setHex(0xf1f5f9);
+        mat.opacity = baseOpacity;
+        r.mesh.visible = true;
+        return;
       }
     }
   }
@@ -3086,47 +3264,83 @@ export class GameEngine {
       }
     }
 
-    // Update realistic smoking mode burn timer, wisp trail & mouth exhale plumes
+    // Update manual smoking mode (no auto loop: hold Y to draw, release to exhale, U for smoke rings, B to ash)
     if (this.isSmoking) {
       if (this.playerState.onBike || this.isSleeping || this.attackKind) {
         this.stopSmoking(true);
       } else {
         this.smokeTimeSec += dt;
-        this.smokeLifeRemainingSec -= dt;
+        this.smokeRingCooldown = Math.max(0, this.smokeRingCooldown - dt);
+        this.smokeRingPulse = Math.max(0, this.smokeRingPulse - dt * 1.9);
+        this.smokeAshFlickPulse = Math.max(0, this.smokeAshFlickPulse - dt * 2.1);
+
+        const lighting = this.smokeLightingTimer > 0;
+        if (lighting) {
+          this.smokeLightingTimer = Math.max(0, this.smokeLightingTimer - dt);
+        }
+
+        const inhaleHeld = !lighting && Boolean(this.input.inhale);
+        const burnMult = inhaleHeld ? 3.6 : lighting ? 1.8 : 1.0;
+        this.smokeLifeRemainingSec -= dt * burnMult;
+
         if (this.smokeLifeRemainingSec <= 0) {
           this.stopSmoking(true);
           this.tossAnimTimer = 0.38;
           this.notify('Sigara bitti.', 'info');
         } else {
-          const burnProgress = 1 - this.smokeLifeRemainingSec / this.smokeDurationSec;
-          this.playerRig.setSmoking?.(true, this.smokeTimeSec, burnProgress);
+          if (inhaleHeld) {
+            this.smokeCharge = Math.min(1, this.smokeCharge + dt * 0.72);
+            this.smokeExhaleRemaining = 0;
+          } else if (this.smokeWasInhaling && this.smokeCharge > 0.08) {
+            // Releasing draw button smoothly exhales smoke proportional to drag depth
+            this.smokeExhaleRemaining = 0.55 + this.smokeCharge * 1.65;
+          }
 
-          // Gentle realistic ember smoke wisp curling upward from cigarette tip (richer while lighting)
-          const lighting = Boolean(this.playerRig.isSmokingLightingPhase?.());
+          const exhaling = !lighting && !inhaleHeld && this.smokeExhaleRemaining > 0;
+          if (exhaling) {
+            this.smokeExhaleRemaining = Math.max(0, this.smokeExhaleRemaining - dt);
+            if (this.smokeExhaleRemaining <= 0.01) {
+              this.smokeCharge = 0;
+            }
+          }
+
+          const burnProgress = 1 - this.smokeLifeRemainingSec / this.smokeDurationSec;
+          this.playerRig.setSmokingState?.({
+            active: true,
+            smokingTimeSec: this.smokeTimeSec,
+            burnProgress,
+            inhaleHold: inhaleHeld,
+            exhaleActive: exhaling,
+            lightingActive: lighting,
+            blowRingPulse: this.smokeRingPulse,
+            ashFlickPulse: this.smokeAshFlickPulse,
+            charge: this.smokeCharge,
+          });
+
+          // Gentle realistic ember smoke wisp curling upward from cigarette tip (richer while lighting/drawing)
           this.smokeWispTimer -= dt;
           if (this.smokeWispTimer <= 0) {
-            this.smokeWispTimer = lighting ? 0.09 : 0.12;
+            this.smokeWispTimer = lighting ? 0.085 : inhaleHeld ? 0.095 : 0.14;
             if (this.playerRig.getCigaretteTipWorld?.(this.cigTipWorld)) {
               this.spawnCigSmoke(
                 this.cigTipWorld.x,
                 this.cigTipWorld.y,
                 this.cigTipWorld.z,
-                (Math.random() - 0.5) * 0.08,
-                (lighting ? 0.42 : 0.34) + Math.random() * 0.14,
-                (Math.random() - 0.5) * 0.08,
+                (Math.random() - 0.5) * 0.075,
+                (lighting ? 0.44 : inhaleHeld ? 0.38 : 0.31) + Math.random() * 0.13,
+                (Math.random() - 0.5) * 0.075,
                 false
               );
             }
           }
 
-          // Subtle air draw sound on inhale phase
-          const inhaling = Boolean(this.playerRig.isSmokingInhalePhase?.());
-          if (inhaling && !this.smokeWasInhaling) {
+          // Subtle air draw sound when beginning manual inhale
+          if (inhaleHeld && !this.smokeWasInhaling) {
             this.audio.playSmokeInhale();
           }
-          this.smokeWasInhaling = inhaling;
+          this.smokeWasInhaling = inhaleHeld;
 
-          // Falling ash flecks & subtle tap sound on periodic wrist ash-flick
+          // Falling ash flecks & crisp tap sound on manual wrist ash-flick (B / Kül button)
           if (this.playerRig.consumeAshFlickEvent?.()) {
             this.audio.playAshTap();
             if (this.playerRig.getCigaretteTipWorld?.(this.cigTipWorld)) {
@@ -3134,8 +3348,7 @@ export class GameEngine {
             }
           }
 
-          // Dense tapered dual-layer exhale smoke stream moving along facing vector
-          const exhaling = Boolean(this.playerRig.isSmokingExhalePhase?.());
+          // Dense tapered exhale smoke stream scaled by how deeply the player held Y
           if (exhaling && !this.smokeWasExhaling) {
             this.audio.playSmokeExhale();
           }
@@ -3144,18 +3357,18 @@ export class GameEngine {
           if (exhaling) {
             this.smokeExhaleTimer -= dt;
             if (this.smokeExhaleTimer <= 0) {
-              this.smokeExhaleTimer = 0.075;
+              this.smokeExhaleTimer = 0.068;
               if (this.playerRig.getMouthWorld?.(this.mouthWorld)) {
                 const fX = Math.sin(this.playerState.rotY);
                 const fZ = Math.cos(this.playerState.rotY);
-                // Core forward stream
+                const speedBoost = 0.42 + this.smokeCharge * 0.34;
                 this.spawnCigSmoke(
                   this.mouthWorld.x + fX * 0.045,
                   this.mouthWorld.y,
                   this.mouthWorld.z + fZ * 0.045,
-                  fX * (0.54 + Math.random() * 0.2) + (Math.random() - 0.5) * 0.09,
-                  0.18 + Math.random() * 0.16,
-                  fZ * (0.54 + Math.random() * 0.2) + (Math.random() - 0.5) * 0.09,
+                  fX * (speedBoost + Math.random() * 0.16) + (Math.random() - 0.5) * 0.08,
+                  0.17 + Math.random() * 0.14,
+                  fZ * (speedBoost + Math.random() * 0.16) + (Math.random() - 0.5) * 0.08,
                   true
                 );
               }
@@ -3163,8 +3376,8 @@ export class GameEngine {
           }
 
           // Mild realistic effect: slight thirst & energy drain
-          this.thirst = Math.max(0, this.thirst - 0.075 * dt);
-          this.energy = Math.max(0, this.energy - 0.028 * dt);
+          this.thirst = Math.max(0, this.thirst - (inhaleHeld ? 0.12 : 0.05) * dt);
+          this.energy = Math.max(0, this.energy - (inhaleHeld ? 0.04 : 0.018) * dt);
         }
       }
     }
@@ -3781,6 +3994,29 @@ export class GameEngine {
         }
       }
     }
+    for (const sr of this.smokeRingPool) {
+      if (sr.life > 0) {
+        sr.life -= dt;
+        if (sr.life <= 0) {
+          sr.mesh.visible = false;
+        } else {
+          const t = 1 - sr.life / sr.maxLife;
+          const drag = Math.max(0, 1 - dt * 0.92);
+          sr.vx *= drag;
+          sr.vz *= drag;
+          sr.mesh.position.x += sr.vx * dt;
+          sr.mesh.position.y += (sr.vy + t * 0.08) * dt;
+          sr.mesh.position.z += sr.vz * dt;
+          // Natural subtle ring wobble as it expands and drifts forward
+          const wobble = Math.sin(sr.wobblePhase + t * 6.2) * 0.14;
+          sr.mesh.rotation.set(wobble * 0.7, sr.baseRotY + wobble, Math.cos(sr.wobblePhase + t * 4.5) * 0.1);
+          const s = sr.baseScale + t * sr.growScale;
+          sr.mesh.scale.set(s, s * (0.94 + Math.sin(sr.wobblePhase + t * 8) * 0.06), s);
+          const fade = t < 0.12 ? t / 0.12 : Math.max(0, 1 - ((t - 0.12) / 0.88) ** 1.4);
+          (sr.mesh.material as THREE.MeshBasicMaterial).opacity = sr.baseOpacity * fade;
+        }
+      }
+    }
     for (const r of this.impactRingPool) {
       if (r.life > 0) {
         r.life -= dt;
@@ -4177,6 +4413,12 @@ export class GameEngine {
       this.cigAshPool[0].mesh.geometry.dispose();
       for (const ca of this.cigAshPool) {
         (ca.mesh.material as THREE.Material).dispose();
+      }
+    }
+    if (this.smokeRingPool.length > 0) {
+      this.smokeRingPool[0].mesh.geometry.dispose();
+      for (const sr of this.smokeRingPool) {
+        (sr.mesh.material as THREE.Material).dispose();
       }
     }
     if (this.impactRingPool.length > 0) {

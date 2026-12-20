@@ -441,6 +441,7 @@ export interface InputState {
   signalRightJustPressed: boolean;
   punchJustPressed?: boolean;
   kickJustPressed?: boolean;
+  inhale?: boolean;
 }
 
 export interface AABB {

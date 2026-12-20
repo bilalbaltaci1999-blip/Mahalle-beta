@@ -4,7 +4,9 @@ import {
   Bike,
   Camera,
   Cigarette,
+  CircleDot,
   Flame,
+  Sparkles,
   Volume2,
   Wind,
   Zap,
@@ -22,7 +24,7 @@ interface MobileControlsProps {
   steeringControlStyle?: SteeringControlStyle;
   onTouchInput: (partial: Partial<InputState>) => void;
   onAction: (
-    action: 'horn' | 'interact' | 'mount' | 'headlight' | 'camera' | 'signal_left' | 'signal_right' | 'punch' | 'kick' | 'smoke' | 'puff'
+    action: 'horn' | 'interact' | 'mount' | 'headlight' | 'camera' | 'signal_left' | 'signal_right' | 'punch' | 'kick' | 'smoke' | 'puff' | 'smoke_ring' | 'ash_flick'
   ) => void;
 }
 
@@ -455,17 +457,44 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
           </div>
         ) : (
           <div className="flex flex-col items-end gap-2">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
               {isSmoking && (
-                <button
-                  type="button"
-                  onClick={() => onAction('puff')}
-                  aria-label="Nefes Çek"
-                  title="Nefes Çek (Y)"
-                  className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-amber-300/85 bg-amber-600/65 text-white shadow-lg active:scale-95 transition-transform"
-                >
-                  <Wind className="h-4 w-4" />
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onPointerDown={(e) => {
+                      e.preventDefault();
+                      onAction('ash_flick');
+                    }}
+                    aria-label="Kül Çırp"
+                    title="Kül Çırp (B)"
+                    className="touch-none-zone flex h-9 w-9 items-center justify-center rounded-full border border-slate-300/70 bg-slate-900/70 text-slate-200 shadow-lg active:scale-95 transition-transform"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onPointerDown={(e) => {
+                      e.preventDefault();
+                      onAction('smoke_ring');
+                    }}
+                    aria-label="Duman Çemberi"
+                    title="Duman Çemberi (U)"
+                    className="touch-none-zone flex h-10 w-10 items-center justify-center rounded-full border-2 border-sky-300/90 bg-sky-700/60 text-white shadow-lg active:bg-sky-500/70 active:scale-95 transition-transform"
+                  >
+                    <CircleDot className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    {...holdButton('inhale')}
+                    aria-label="Nefes Çek (Basılı Tut)"
+                    title="Nefes Çek (Y Basılı Tut)"
+                    className="touch-none-zone flex h-10 px-2.5 items-center justify-center gap-1 rounded-full border-2 border-amber-300/95 bg-amber-600/72 text-white text-[10px] font-extrabold shadow-lg active:bg-amber-500/85 active:scale-95 transition-transform whitespace-nowrap"
+                  >
+                    <Wind className="h-3.5 w-3.5" />
+                    <span>Çek</span>
+                  </button>
+                </>
               )}
               <button
                 type="button"

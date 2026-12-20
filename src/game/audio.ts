@@ -1220,6 +1220,31 @@ export class GameAudioEngine {
     }
   }
 
+  public playSmokeRingPuff(): void {
+    if (!this.ctx || !this.sfxGain || this.ctx.state === 'closed' || !this.noiseBuffer) return;
+    try {
+      const now = this.ctx.currentTime;
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(520, now);
+      bp.frequency.exponentialRampToValueAtTime(240, now + 0.16);
+      bp.Q.value = 1.9;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.038, now + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+      src.connect(bp);
+      bp.connect(g);
+      g.connect(this.sfxGain);
+      src.start(now);
+      src.stop(now + 0.2);
+    } catch {
+      // Ignore WebAudio scheduling errors
+    }
+  }
+
   public dispose(): void {
     try {
       this.oscFundamental?.stop();
