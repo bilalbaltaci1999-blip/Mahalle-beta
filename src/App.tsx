@@ -120,7 +120,6 @@ export default function App() {
   const [progressionInitialTab, setProgressionInitialTab] = useState<'daily' | 'profile' | 'themes'>('daily');
   const [customWaypoint, setCustomWaypoint] = useState<CityWaypoint | null>(null);
   const [dailyRewardsOpen, setDailyRewardsOpen] = useState<boolean>(false);
-  const [menuMusicPlaying, setMenuMusicPlaying] = useState<boolean>(false);
   const dailyAutoShownRef = useRef<boolean>(false);
   const {
     changelogOpen,
@@ -190,25 +189,18 @@ export default function App() {
     engineRef.current?.setScreen(pauseForOverlay ? 'paused' : screen);
   }, [screen, changelogOpen, showSplash, isMaintenanceActive]);
 
-  // Start rich ~35s intro music right from the opening splash screen through menus; fade out gently when driving starts
+  // Automatically play looping warm night soundtrack from splash through menus; fade out gently while driving
   useEffect(() => {
     if (!engineReady || !engineRef.current || isMaintenanceActive) return;
     const audio = engineRef.current.audio;
-    const unsubscribe = audio.subscribeMenuMusic((playing) => {
-      setMenuMusicPlaying(playing);
-    });
 
     if (screen === 'playing' || screen === 'map') {
-      audio.stopMenuIntro(false, 2.2);
-      return () => {
-        unsubscribe();
-      };
+      audio.stopMenuIntro(false, 1.8);
+      return;
     }
 
     if (saveDataRef.current.settings.muted) {
-      return () => {
-        unsubscribe();
-      };
+      return;
     }
 
     const tryStart = (): boolean => {
@@ -217,9 +209,7 @@ export default function App() {
     };
 
     if (tryStart()) {
-      return () => {
-        unsubscribe();
-      };
+      return;
     }
 
     const cleanup = () => {
@@ -239,7 +229,7 @@ export default function App() {
       }
     };
 
-    // Keep listeners alive across pointerdown/touchend/click/keydown until AudioContext truly enters 'running'
+    // Retry silently on first user interaction if browser autoplay policy suspended AudioContext
     window.addEventListener('pointerdown', onGesture, { passive: true });
     window.addEventListener('touchend', onGesture, { passive: true });
     window.addEventListener('click', onGesture, { passive: true });
@@ -247,7 +237,6 @@ export default function App() {
 
     return () => {
       cleanup();
-      unsubscribe();
     };
   }, [engineReady, screen, isMaintenanceActive]);
 
@@ -920,20 +909,6 @@ export default function App() {
     }
   };
 
-  const handleToggleMenuMusic = () => {
-    const audio = engineRef.current?.audio;
-    if (!audio) return;
-    audio.unlock();
-    if (audio.isMenuMusicPlaying()) {
-      audio.stopMenuIntro(false, 0.5);
-      return;
-    }
-    if (getLatestSave().settings.muted) {
-      commitSave((s) => ({ ...s, settings: { ...s.settings, muted: false } }));
-    }
-    audio.playMenuIntro(true);
-  };
-
   return (
     <div className="relative h-full w-full overflow-hidden bg-slate-950">
       {/* Isolated WebGL Mount Container */}
@@ -1000,8 +975,6 @@ export default function App() {
           }
           onOpenSettings={() => openModalFrom('title', 'settings')}
           onToggleMute={toggleMute}
-          menuMusicPlaying={menuMusicPlaying}
-          onToggleMenuMusic={handleToggleMenuMusic}
         />
       )}
 

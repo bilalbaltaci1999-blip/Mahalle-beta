@@ -17,7 +17,6 @@ import {
   Bird,
   Crown,
   Sparkles,
-  Music,
 } from 'lucide-react';
 import { APP_VERSION } from '../game/changelog';
 import { HOUSES, MOTORCYCLES, xpForNextLevel } from '../game/config';
@@ -40,8 +39,6 @@ interface TitleMenuProps {
   onOpenProgression: (tab?: 'daily' | 'profile' | 'themes') => void;
   onOpenSettings: () => void;
   onToggleMute: () => void;
-  menuMusicPlaying?: boolean;
-  onToggleMenuMusic?: () => void;
 }
 
 export const TitleMenu: React.FC<TitleMenuProps> = ({
@@ -59,8 +56,6 @@ export const TitleMenu: React.FC<TitleMenuProps> = ({
   onOpenProgression,
   onOpenSettings,
   onToggleMute,
-  menuMusicPlaying = false,
-  onToggleMenuMusic,
 }) => {
   const [confirmNewGame, setConfirmNewGame] = useState(false);
   const [showControlsGuide, setShowControlsGuide] = useState(false);
@@ -364,25 +359,10 @@ export const TitleMenu: React.FC<TitleMenuProps> = ({
           </div>
         </div>
 
-        {/* BOTTOM BAR: Subtle Version + Music Trigger + Single Unified Responsive Dock */}
+        {/* BOTTOM BAR: Subtle Version + Single Unified Responsive Dock */}
         <div className="flex flex-col-reverse items-stretch gap-2 pt-1 sm:flex-row sm:items-end sm:justify-between">
           <div className="flex items-center justify-center gap-2.5 text-[11px] font-medium text-slate-200/85 drop-shadow-[0_1px_2px_rgba(2,6,23,0.9)] sm:justify-start">
             <span>sürüm {APP_VERSION} · StorexDev</span>
-            {onToggleMenuMusic && (
-              <button
-                type="button"
-                data-audio-control="true"
-                onClick={onToggleMenuMusic}
-                className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                  menuMusicPlaying
-                    ? 'border-amber-300/50 bg-amber-950/80 text-amber-200 hover:bg-amber-900/85'
-                    : 'border-white/15 bg-slate-950/82 text-slate-200 hover:border-amber-300/40 hover:text-white'
-                }`}
-              >
-                <Music className="h-3 w-3 shrink-0" />
-                <span>{menuMusicPlaying ? 'Müziği Durdur' : 'Müziği Çal'}</span>
-              </button>
-            )}
             {saveData.founderMode && (
               <span className="inline-flex items-center gap-1 font-bold text-amber-300 sm:hidden">
                 <Crown className="h-3 w-3" /> Kurucu
