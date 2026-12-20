@@ -46,6 +46,56 @@ export type DecalType = 'none' | 'racing' | 'flame';
 export type LiveryType = 'factory' | 'stealth_carbon' | 'race_46' | 'neon_street' | 'turkish_special';
 export type GuardAccessoryType = 'none' | 'crash_bar' | 'handguards' | 'full_kit';
 
+export type ExhaustSmokeStyle = 'clean' | 'thick' | 'sport_blue' | 'pop_flame' | 'drift_cloud';
+
+export type EngineSoundArchetype =
+  | 'moped_50'
+  | 'scooter_cvt_50'
+  | 'commuter_125'
+  | 'scooter_cvt_125'
+  | 'scooter_cvt_155'
+  | 'inline2_250'
+  | 'single_390'
+  | 'inline4_1000'
+  | 'mx_450_carbon'
+  | 'mx_450_sxf'
+  | 'mx_450_rally'
+  | 'mx_450_race'
+  | 'mx_250_classic';
+
+export interface BikeSoundProfile {
+  archetype: EngineSoundArchetype;
+  cylinders: number;
+  idleRpmHz: number;
+  peakRpmHz: number;
+  harmRatio: number;
+  harmLevel: number;
+  subLevel: number;
+  pulseRate: number;
+  pulseDepth: number;
+  bodyFreq: number;
+  whineFreq: number;
+  whineLevel: number;
+  limiterRate: number;
+  crackFreq: number;
+  fundamentalWave: OscillatorType;
+  harmonicWave: OscillatorType;
+  roughness: number;
+}
+
+export interface BikeSpecialModSpec {
+  id: string;
+  name: string;
+  desc: string;
+  statLabel: string;
+  basePrice: number;
+  speedBonusKmh: number;
+  accelBonus: number;
+  handlingBonus: number;
+  gripBonus: number;
+  brakeBonus: number;
+}
+
 export interface BikeMods {
   paintColor: string;
   seatColor: string;
@@ -65,6 +115,10 @@ export interface BikeMods {
   neonColor?: string;
   underglowEnabled?: boolean;
   turboLevel?: number; // 0..3
+  exhaustSmokeColor?: string;
+  exhaustSmokeStyle?: ExhaustSmokeStyle;
+  exhaustFlameColor?: string;
+  specialModLevel?: number; // 0..3 per-bike unique upgrade
 }
 
 export interface MotorcycleSpec {
@@ -86,6 +140,8 @@ export interface MotorcycleSpec {
   stability: number;
   engineBasePitch: number;
   defaultColor: string;
+  soundProfile?: BikeSoundProfile;
+  specialMod?: BikeSpecialModSpec;
 }
 
 export type HairStyleId = 'fade' | 'buzz' | 'wavy' | 'cap' | 'ponytail';
@@ -276,6 +332,12 @@ export interface PlayerStats {
   totalRepairsDone: number;
   maxSpeedReachedKmh: number;
   totalWheelieSeconds: number;
+  nearMissCount?: number;
+  bestJumpSec?: number;
+  bestWheelieSec?: number;
+  bestStoppieSec?: number;
+  totalBonusMoneyEarned?: number;
+  speedTrapRecords?: Record<string, number>;
 }
 
 export interface SaveData {
@@ -437,6 +499,12 @@ export interface HudSnapshot {
   discoveredZoneIds: string[];
   comboCount?: number;
   comboLabel?: string;
+  cruiseControl?: boolean;
+  highBeamMode?: 0 | 1 | 2;
+  photoMode?: boolean;
+  dirtLevel?: number;
+  boostPct?: number;
+  bonusBadge?: { text: string; id: number } | null;
   online?: {
     status: 'offline' | 'connecting' | 'connected' | 'reconnecting' | 'error';
     roomId: string | null;

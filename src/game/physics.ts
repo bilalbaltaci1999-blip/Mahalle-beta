@@ -139,9 +139,9 @@ export function resolveCircleAABB(
     }
   }
 
-  // Clamp within playable bounds (south ends at coastal promenade wall)
+  // Clamp within playable bounds (south ends at expanded coastal promenade wall)
   const limit = WORLD_HALF_SIZE - 4;
-  const southLimit = 147.0;
+  const southLimit = 186.0;
   if (outX < -limit) {
     outX = -limit;
     hit = true;
@@ -183,6 +183,15 @@ const SAFE_ROAD_NODES: Array<{ x: number; z: number; rotY: number }> = [
   { x: -112, z: -112, rotY: Math.PI },
   { x: -146, z: -60, rotY: 0 },
   { x: 145, z: 0, rotY: Math.PI / 2 },
+  // Expanded outer Turkish boulevard rescue nodes
+  { x: 0, z: -248, rotY: Math.PI / 2 },
+  { x: -248, z: 0, rotY: 0 },
+  { x: 248, z: 0, rotY: 0 },
+  { x: 0, z: 168, rotY: Math.PI / 2 },
+  { x: -200, z: 168, rotY: Math.PI / 2 },
+  { x: 200, z: 168, rotY: Math.PI / 2 },
+  { x: -248, z: -248, rotY: Math.PI },
+  { x: 248, z: -248, rotY: Math.PI },
 ];
 
 export function findNearestSafeRoadPos(
@@ -374,10 +383,17 @@ export function stepMotorcyclePhysics(
   events.isAeroTuck = isAeroTuck;
   events.isTurbo = isTurbo;
 
-  const engineMult = (1 + mods.engineLevel * 0.12) * exhaustPowerMult;
-  const brakeMult = 1 + mods.brakeLevel * 0.15;
+  const specialLv = Math.max(0, Math.min(3, mods.specialModLevel ?? 0));
+  const sp = spec.specialMod;
+  const spSpeedMult = 1 + ((sp?.speedBonusKmh ?? 0) * specialLv) / Math.max(40, spec.maxSpeedKmh);
+  const spAccelMult = 1 + (sp?.accelBonus ?? 0) * specialLv;
+  const spBrakeMult = 1 + (sp?.brakeBonus ?? 0) * specialLv;
+  const spGripMult = 1 + (sp?.gripBonus ?? 0) * specialLv;
+
+  const engineMult = (1 + mods.engineLevel * 0.12) * exhaustPowerMult * spSpeedMult;
+  const brakeMult = (1 + mods.brakeLevel * 0.15) * spBrakeMult;
   const suspMult = 1 + mods.suspensionLevel * 0.14;
-  const tireMult = 1 + mods.tireLevel * 0.1;
+  const tireMult = (1 + mods.tireLevel * 0.1) * spGripMult;
 
   // Weight, throttle crispness & chassis stability from bike spec
   const weightRatio = Math.max(0.6, Math.min(1.6, spec.weight / 135));
@@ -390,7 +406,7 @@ export function stepMotorcyclePhysics(
 
   const maxFwdSpeed =
     (spec.maxSpeedKmh / 3.6) * engineMult * healthFactor * fuelFactor * aeroSpeedMult * turboSpeedMult;
-  const accel = spec.acceleration * engineMult * healthFactor * fuelFactor * aeroAccelMult * turboAccelMult;
+  const accel = spec.acceleration * engineMult * spAccelMult * healthFactor * fuelFactor * aeroAccelMult * turboAccelMult;
   const brakeForce = spec.braking * brakeMult;
 
   const surface = getSurfaceType(bike.x, bike.z);

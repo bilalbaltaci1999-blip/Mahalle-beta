@@ -179,6 +179,17 @@ export class GarageShowroom {
     heightRatio: 0.65,
   };
   private lastOffsetKey = '';
+  private previewSmokePool: Array<{
+    mesh: THREE.Mesh;
+    mat: THREE.MeshBasicMaterial;
+    vx: number;
+    vy: number;
+    vz: number;
+    life: number;
+    maxLife: number;
+    scale: number;
+  }> = [];
+  private previewFlameTimer = 0;
 
   constructor(
     renderer: THREE.WebGLRenderer,
@@ -350,7 +361,7 @@ export class GarageShowroom {
     // Illuminated Showroom Back Wall Header Sign
     const bannerTex = createBannerSignTexture(
       'MAHALLE KRALI GALERİ',
-      '8 ÖZEL MOTOSİKLET · SERVİS & MODİFİYE'
+      '13 ÖZEL MOTOSİKLET · SERVİS & MODİFİYE'
     );
     this.ownedTextures.push(bannerTex);
     const signFrame = new THREE.Mesh(new THREE.BoxGeometry(5.8, 1.38, 0.12), this.trimMat);
@@ -688,6 +699,67 @@ export class GarageShowroom {
     return this.autoRotate;
   }
 
+  public triggerSmokePreview(smokeColorHex: string, style: string): void {
+    const heroRig = this.bikesById.get(this.heroBikeId);
+    if (!heroRig) return;
+
+    if (this.previewSmokePool.length === 0) {
+      const geo = new THREE.SphereGeometry(0.11, 8, 6);
+      for (let i = 0; i < 12; i++) {
+        const mat = new THREE.MeshBasicMaterial({
+          color: 0xd1d5db,
+          transparent: true,
+          opacity: 0,
+          depthWrite: false,
+        });
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.visible = false;
+        this.scene.add(mesh);
+        this.previewSmokePool.push({
+          mesh,
+          mat,
+          vx: 0,
+          vy: 0,
+          vz: 0,
+          life: 0,
+          maxLife: 1,
+          scale: 1,
+        });
+      }
+    }
+
+    const parsedColor = new THREE.Color(smokeColorHex || '#d1d5db');
+    const spread = style === 'drift_cloud' ? 1.55 : style === 'thick' ? 1.25 : 0.9;
+    const baseScale = style === 'drift_cloud' ? 1.85 : style === 'thick' ? 1.45 : style === 'minimal' ? 0.65 : 1.0;
+
+    // Emit behind rear wheel/exhaust tip of hero bike
+    const originX = 0.24;
+    const originY = 0.44;
+    const originZ = -1.02;
+
+    this.previewFlameTimer = 0.34;
+    let spawned = 0;
+    for (const p of this.previewSmokePool) {
+      if (spawned >= (style === 'minimal' ? 3 : 8)) break;
+      p.mat.color.copy(parsedColor);
+      p.mat.opacity = style === 'minimal' ? 0.35 : 0.65;
+      p.mesh.visible = true;
+      p.mesh.position.set(
+        originX + (Math.random() - 0.5) * 0.14,
+        originY + (Math.random() - 0.5) * 0.08,
+        originZ - spawned * 0.06
+      );
+      p.vx = (Math.random() - 0.5) * 0.45 * spread;
+      p.vy = 0.42 + Math.random() * 0.38;
+      p.vz = -(1.25 + Math.random() * 0.95);
+      p.life = 0;
+      p.maxLife = 0.72 + Math.random() * 0.55;
+      p.scale = baseScale * (0.75 + Math.random() * 0.45);
+      p.mesh.scale.setScalar(0.55 * p.scale);
+      spawned++;
+    }
+  }
+
   public update(dt: number, aspect: number): void {
     const safeAspect = Math.max(0.42, aspect);
     const fullH = 1000;
@@ -742,6 +814,28 @@ export class GarageShowroom {
     if (heroRig) {
       const idleRpm = 0.14 + Math.sin(performance.now() * 0.0028) * 0.05;
       heroRig.updateDashboard(0, idleRpm, 0, 100, true, false, false);
+      if (this.previewFlameTimer > 0) {
+        this.previewFlameTimer = Math.max(0, this.previewFlameTimer - dt);
+        heroRig.setBackfire(this.previewFlameTimer / 0.34);
+      } else {
+        heroRig.setBackfire(0);
+      }
+    }
+
+    for (const p of this.previewSmokePool) {
+      if (!p.mesh.visible) continue;
+      p.life += dt;
+      if (p.life >= p.maxLife) {
+        p.mesh.visible = false;
+        continue;
+      }
+      const t = p.life / p.maxLife;
+      p.mesh.position.x += p.vx * dt;
+      p.mesh.position.y += p.vy * dt;
+      p.mesh.position.z += p.vz * dt;
+      p.vy += 0.25 * dt;
+      p.mesh.scale.setScalar((0.55 + t * 2.15) * p.scale);
+      p.mat.opacity = (1 - t) * 0.58;
     }
   }
 

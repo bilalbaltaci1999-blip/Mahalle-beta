@@ -19,6 +19,14 @@ import {
   MISSIONS,
   xpForNextLevel,
 } from '../game/config';
+import { useEffect } from 'react';
+import type { User as FirebaseUser } from 'firebase/auth';
+import {
+  formatGoogleAuthError,
+  signInWithGoogleForSupport,
+  signOutSupportAuth,
+  subscribeSupportAuth,
+} from '../firebase';
 import { getTodayKey, getYesterdayKey } from '../game/storage';
 import { OfflineMonetizationAdapter, OfflineMultiplayerStub } from '../game/storeAdapter';
 import { GarageTheme, SaveData } from '../game/types';
@@ -49,6 +57,37 @@ export const ProgressionModal: React.FC<ProgressionModalProps> = ({
   const [tab, setTab] = useState<TabKey>(initialTab);
   const [nameDraft, setNameDraft] = useState(saveData.playerName);
   const [msg, setMsg] = useState<string | null>(null);
+  const [googleUser, setGoogleUser] = useState<FirebaseUser | null>(null);
+  const [authBusy, setAuthBusy] = useState(false);
+
+  useEffect(() => {
+    const unsub = subscribeSupportAuth((u) => setGoogleUser(u));
+    return unsub;
+  }, []);
+
+  const handleGoogleLogin = async () => {
+    setAuthBusy(true);
+    setMsg(null);
+    try {
+      await signInWithGoogleForSupport();
+      setMsg('Google hesabın bağlandı.');
+    } catch (err) {
+      const info = formatGoogleAuthError(err);
+      setMsg(info.message);
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleGoogleLogout = async () => {
+    setAuthBusy(true);
+    try {
+      await signOutSupportAuth();
+      setMsg('Google hesabından çıkış yapıldı.');
+    } finally {
+      setAuthBusy(false);
+    }
+  };
 
   const today = getTodayKey();
   const yesterday = getYesterdayKey();
@@ -350,6 +389,82 @@ export const ProgressionModal: React.FC<ProgressionModalProps> = ({
                     {Math.round(saveData.stats.totalWheelieSeconds)} sn
                   </div>
                 </div>
+              </div>
+
+              {/* Personal Records */}
+              <div className="rounded-xl border border-amber-500/25 bg-slate-900/60 p-3.5 space-y-2">
+                <h3 className="font-semibold text-amber-300">Rekorlarım &amp; Akrobasi</h3>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px]">
+                  <div className="rounded-lg bg-slate-950/70 px-2.5 py-2">
+                    <div className="text-slate-400">En İyi Tek Teker</div>
+                    <div className="font-mono-num font-bold text-white">
+                      {(saveData.stats.bestWheelieSec ?? 0).toFixed(1)} sn
+                    </div>
+                  </div>
+                  <div className="rounded-lg bg-slate-950/70 px-2.5 py-2">
+                    <div className="text-slate-400">En İyi Stoppie</div>
+                    <div className="font-mono-num font-bold text-white">
+                      {(saveData.stats.bestStoppieSec ?? 0).toFixed(1)} sn
+                    </div>
+                  </div>
+                  <div className="rounded-lg bg-slate-950/70 px-2.5 py-2">
+                    <div className="text-slate-400">En Uzun Uçuş</div>
+                    <div className="font-mono-num font-bold text-white">
+                      {(saveData.stats.bestJumpSec ?? 0).toFixed(2)} sn
+                    </div>
+                  </div>
+                  <div className="rounded-lg bg-slate-950/70 px-2.5 py-2">
+                    <div className="text-slate-400">Yakın Geçiş</div>
+                    <div className="font-mono-num font-bold text-sky-300">
+                      {saveData.stats.nearMissCount ?? 0} kez
+                    </div>
+                  </div>
+                  <div className="rounded-lg bg-slate-950/70 px-2.5 py-2">
+                    <div className="text-slate-400">Kazanılan Bonus</div>
+                    <div className="font-mono-num font-bold text-emerald-300">
+                      {(saveData.stats.totalBonusMoneyEarned ?? 0).toLocaleString('tr-TR')} ₺
+                    </div>
+                  </div>
+                  <div className="rounded-lg bg-slate-950/70 px-2.5 py-2">
+                    <div className="text-slate-400">Radar Kaydı</div>
+                    <div className="font-mono-num font-bold text-amber-300">
+                      {Object.keys(saveData.stats.speedTrapRecords ?? {}).length} nokta
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Real Google Account (with honest note about native Play Games) */}
+              <div className="rounded-xl border border-sky-500/25 bg-slate-900/60 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="space-y-1">
+                  <div className="font-bold text-white">
+                    {googleUser ? `Google Bağlı: ${googleUser.displayName || googleUser.email}` : 'Google Hesabı ile Giriş'}
+                  </div>
+                  <p className="text-[11px] text-slate-400 leading-snug">
+                    {googleUser
+                      ? `${googleUser.email ?? 'Doğrulanmış hesap'} · İlerlemen bu cihazda otomatik saklanır.`
+                      : 'Web sürümünde gerçek Google girişi aktiftir. Yerel Google Play Games Services ise yalnızca Android APK ve Play Console kurulumunda çalışır.'}
+                  </p>
+                </div>
+                {googleUser ? (
+                  <button
+                    type="button"
+                    disabled={authBusy}
+                    onClick={() => void handleGoogleLogout()}
+                    className="rounded-xl border border-white/15 bg-slate-800 hover:bg-slate-700 px-3.5 py-2 text-xs font-bold text-slate-200 shrink-0"
+                  >
+                    Çıkış Yap
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={authBusy}
+                    onClick={() => void handleGoogleLogin()}
+                    className="rounded-xl bg-sky-500 hover:bg-sky-400 px-3.5 py-2 text-xs font-bold text-slate-950 shrink-0"
+                  >
+                    {authBusy ? 'Bağlanıyor...' : 'Google ile Bağlan'}
+                  </button>
+                )}
               </div>
 
               {/* Discovery Zones */}

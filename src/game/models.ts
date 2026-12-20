@@ -273,6 +273,8 @@ export interface CharacterRig {
       | 'sleep'
       | 'punch'
       | 'kick'
+      | 'mount'
+      | 'dismount'
       | 'toss',
     speedFactor: number,
     leanRad: number,
@@ -682,11 +684,7 @@ function createLiveDashboard(
       ctx.font = 'bold 17px sans-serif';
       ctx.fillText('KM/SA', cx + 42, cy + 92);
 
-      // High-contrast glowing Turn Signal pods inside upper face
-      drawTurnArrow(cx - 94, cy - 42, -1, leftSignalLit, 42, 32);
-      drawTurnArrow(cx + 94, cy - 42, 1, rightSignalLit, 42, 32);
-
-      // Headlight jewel
+      // Headlight jewel (no turn signals on dash)
       ctx.fillStyle = headlightOn ? '#0284c7' : '#cbd5e1';
       ctx.beginPath();
       ctx.arc(cx, cy - 72, 16, 0, Math.PI * 2);
@@ -772,9 +770,6 @@ function createLiveDashboard(
         ctx.font = 'bold 16px sans-serif';
         ctx.fillText('KM', cx + 48, cy + 96);
 
-        drawTurnArrow(cx - 86, cy - 38, -1, leftSignalLit, 42, 32);
-        drawTurnArrow(cx + 86, cy - 38, 1, rightSignalLit, 42, 32);
-
         ctx.fillStyle = headlightOn ? '#38bdf8' : '#1e293b';
         ctx.beginPath();
         ctx.arc(cx, cy - 72, 15, 0, Math.PI * 2);
@@ -790,10 +785,7 @@ function createLiveDashboard(
         ctx.lineTo(cx + Math.cos(needleAngle) * (r - 36), cy + Math.sin(needleAngle) * (r - 36));
         ctx.stroke();
       } else {
-        // Right pod: Tachometer + Turn Signal echo + Gear indicator + Fuel bar
-        drawTurnArrow(cx - 86, cy - 32, -1, leftSignalLit, 38, 28);
-        drawTurnArrow(cx + 86, cy - 32, 1, rightSignalLit, 38, 28);
-
+        // Right pod: Tachometer + Gear indicator + Fuel bar
         ctx.fillStyle = '#020617';
         ctx.fillRect(cx - 62, cy + 48, 124, 62);
         ctx.strokeStyle = isNeutral ? '#22c55e' : accentHex;
@@ -842,11 +834,7 @@ function createLiveDashboard(
       ctx.lineWidth = 6;
       ctx.strokeRect(8, 8, 496, 240);
 
-      // Prominent top-left & top-right Glowing Turn Signal Pods
-      drawTurnArrow(48, 40, -1, leftSignalLit, 44, 32);
-      drawTurnArrow(464, 40, 1, rightSignalLit, 44, 32);
-
-      // Top live 14-segment glowing RPM tachometer nestled cleanly between turn signal pods
+      // Top live 14-segment glowing RPM tachometer (clean, no turn signal pods)
       const segs = 14;
       const activeSegs = Math.max(1, Math.round(clampedRpm * segs));
       for (let i = 0; i < segs; i++) {
@@ -3051,9 +3039,11 @@ export function buildCharacterModel(
       const isNaked = rideStyle === 'naked' || rideStyle === 'city';
       const isTuck = rideStyle === 'tuck';
       const isMotocrossPose = rideStyle === 'motocross';
+      phase += dt * (isTuck ? 2.4 : 1.7);
+      const rideBreath = Math.sin(phase) * 0.012;
 
       const baseLean = isTuck
-        ? 0.94
+        ? 1.4
         : isMotocrossPose
         ? 0.34
         : rideStyle === 'superbike'
@@ -3069,24 +3059,43 @@ export function buildCharacterModel(
         : rideStyle === 'scooter'
         ? 0.28
         : 0.26;
-      const torsoLean = baseLean + (isTuck ? 0.08 : Math.min(0.16, Math.max(0, speedFactor) * 0.12));
-      const wheelieCounter = Math.min(0.58, wheelieRad * 0.38);
+      const torsoLean = isTuck
+        ? 1.4 + Math.min(0.08, Math.max(0, speedFactor) * 0.06)
+        : baseLean + Math.min(0.16, Math.max(0, speedFactor) * 0.12);
+      const wheelieCounter = Math.min(isTuck ? 0.36 : 0.58, wheelieRad * 0.38);
 
-      torso.position.y = isTuck ? 0.84 : 0.91;
-      torso.rotation.x = torsoLean - wheelieCounter;
-      torso.rotation.z = leanRad * 0.3;
-      // Head counter-tilts upright and turns slightly into corners
-      head.rotation.set(
-        isTuck ? -torsoLean * 0.86 + wheelieCounter * 0.5 : -torsoLean * 0.72 + wheelieCounter * 0.5,
-        -leanRad * 0.35,
-        -leanRad * 0.2
-      );
+      if (isTuck) {
+        // True horizontal aero tuck: chest flat on tank, hips shifted back, chin behind windscreen
+        bodyPivot.position.set(0, -0.78, -0.18);
+        torso.position.y = 0.73 + rideBreath;
+        torso.rotation.x = torsoLean - wheelieCounter;
+        torso.rotation.z = leanRad * 0.22;
+        head.rotation.set(-1.24 + wheelieCounter * 0.42, -leanRad * 0.24, -leanRad * 0.16);
+      } else {
+        torso.position.y = 0.91 + rideBreath;
+        torso.rotation.x = torsoLean - wheelieCounter + rideBreath * 0.5;
+        torso.rotation.z = leanRad * 0.3;
+        head.rotation.set(
+          -torsoLean * 0.72 + wheelieCounter * 0.5 - rideBreath * 0.4,
+          -leanRad * 0.35,
+          -leanRad * 0.2
+        );
+      }
 
-      // Natural stop-at-light LEFT foot (+X, away from exhaust) dab while RIGHT foot (-X) stays on peg/floor
-      const stopFactor = 1 - Math.min(1, Math.max(0, speedFactor) * 6.5);
+      // Natural stop-at-light foot dab (kept tucked when lying flat!)
+      const stopFactor = isTuck ? 0 : 1 - Math.min(1, Math.max(0, speedFactor) * 6.5);
 
-      // Ergonomic leg straddle + ankle placement aligned directly onto pegs / floorboards
-      if (isScooter) {
+      if (isTuck) {
+        // Legs swept tightly backward onto rearsets so rider lies sleek & flat
+        leftLegRig.hip.position.set(-0.142, 0.85, -0.02);
+        rightLegRig.hip.position.set(0.142, 0.85, -0.02);
+        leftLegRig.hip.rotation.set(-0.62, 0.12, -0.08);
+        rightLegRig.hip.rotation.set(-0.62, -0.12, 0.08);
+        leftLegRig.knee.rotation.set(1.68, 0, 0);
+        rightLegRig.knee.rotation.set(1.68, 0, 0);
+        leftLegRig.footGroup.rotation.x = -0.34;
+        rightLegRig.footGroup.rotation.x = -0.34;
+      } else if (isScooter) {
         const footSpread = rideStyle === 'retro_scooter' ? 0.115 : 0.142;
         const stopBendHip = rideStyle === 'retro_scooter' ? -0.7 : -0.64;
         const stopBendKnee = rideStyle === 'retro_scooter' ? 1.04 : 0.92;
@@ -3144,7 +3153,7 @@ export function buildCharacterModel(
       // Baseline arm pose (immediately refined to exact grip coordinates by aimArmsToGrips)
       const armReach =
         (isTuck
-          ? -1.32
+          ? -1.48
           : isMotocrossPose
           ? -1.04
           : rideStyle === 'superbike'
@@ -3158,10 +3167,10 @@ export function buildCharacterModel(
           : -1.02) -
         Math.min(0.28, wheelieCounter * 0.45);
       const elbowBend =
-        (isTuck ? -0.68 : isMotocrossPose ? -0.52 : isSport ? -0.4 : isScooter ? -0.34 : -0.38) +
+        (isTuck ? -0.96 : isMotocrossPose ? -0.52 : isSport ? -0.4 : isScooter ? -0.34 : -0.38) +
         Math.min(0.22, wheelieCounter * 0.35);
       const shoulderSplay = isTuck
-        ? 0.08
+        ? 0.05
         : isMotocrossPose
         ? 0.3
         : isSport
@@ -3487,6 +3496,41 @@ export function buildCharacterModel(
       leftArmRig.elbow.rotation.set(-0.4, 0, 0);
       rightArmRig.elbow.rotation.set(-0.4, 0, 0);
       torso.rotation.x = 0.12;
+    } else if (state === 'mount' || state === 'dismount') {
+      // Smooth leg-swing mounting & dismounting sequence
+      const raw = Math.max(0, Math.min(1, attackProgress));
+      const p = state === 'mount' ? raw : 1 - raw;
+      const swing = Math.sin(p * Math.PI);
+      const smooth = p * p * (3 - 2 * p);
+
+      shadowPlane.visible = state === 'dismount' && raw > 0.6;
+      bodyPivot.position.set(0, THREE.MathUtils.lerp(0, -0.78, smooth) + swing * 0.14, 0);
+      bodyPivot.rotation.set(0, 0, swing * 0.16);
+      torso.position.y = 0.91;
+      torso.rotation.set(0.24 * smooth + 0.18 * swing, -0.22 * swing, 0.08 * swing);
+      head.rotation.set(-0.14 * smooth, 0.16 * swing, 0);
+
+      // Right leg stays planted, left leg swings cleanly up and over the seat
+      rightLegRig.hip.position.set(0.14, 0.87, 0.01);
+      rightLegRig.hip.rotation.set(THREE.MathUtils.lerp(-0.12, -1.04, smooth), -0.08 * smooth, 0.06);
+      rightLegRig.knee.rotation.set(THREE.MathUtils.lerp(0.18, 1.32, smooth), 0, 0);
+
+      leftLegRig.hip.position.set(-0.14, 0.87, 0.01);
+      leftLegRig.hip.rotation.set(
+        THREE.MathUtils.lerp(-0.08, -1.04, smooth) - swing * 0.65,
+        0.12 * smooth,
+        -0.06 - swing * 0.92
+      );
+      leftLegRig.knee.rotation.set(THREE.MathUtils.lerp(0.12, 1.32, smooth) + swing * 0.55, 0, 0);
+
+      // Arms reach smoothly forward to/from the handlebars
+      leftArmRig.shoulder.rotation.set(THREE.MathUtils.lerp(-0.2, -1.05, smooth), 0, -0.14);
+      rightArmRig.shoulder.rotation.set(THREE.MathUtils.lerp(-0.2, -1.05, smooth), 0, 0.14);
+      leftArmRig.elbow.rotation.set(THREE.MathUtils.lerp(-0.2, -0.45, smooth), 0, 0);
+      rightArmRig.elbow.rotation.set(THREE.MathUtils.lerp(-0.2, -0.45, smooth), 0, 0);
+      leftArmRig.handWrist.rotation.set(0, 0, 0);
+      rightArmRig.handWrist.rotation.set(0, 0, 0);
+      return;
     } else if (state === 'toss') {
       const p = Math.max(0, Math.min(1, attackProgress));
       const swing = Math.sin(p * Math.PI);
@@ -3623,11 +3667,16 @@ export function buildCharacterModel(
     const worstDist = Math.max(distL, distR);
     const comfortLimit = (ikL1 + ikL2) * 0.96;
 
-    // Adaptively lean torso slightly forward when wheelieing or on long-reach bars so hands stay locked on grips
+    // Adaptively lean torso slightly forward when wheelieing or on long-reach bars without ever ruining lay-flat aero tuck
     if (worstDist > comfortLimit) {
       const extraLean = Math.min(0.46, (worstDist - comfortLimit) / 0.34 + 0.04);
-      torso.rotation.x = Math.min(0.86, torso.rotation.x + extraLean);
-      head.rotation.x -= extraLean * 0.72;
+      if (torso.rotation.x < 1.05) {
+        torso.rotation.x = Math.min(0.86, torso.rotation.x + extraLean);
+        head.rotation.x -= extraLean * 0.72;
+      } else {
+        torso.rotation.x = Math.min(1.5, torso.rotation.x + extraLean * 0.22);
+        head.rotation.x -= extraLean * 0.18;
+      }
       torso.updateWorldMatrix(true, false);
       _ikTorsoInv.copy(torso.matrixWorld).invert();
     }
@@ -6990,7 +7039,11 @@ export function buildMotorcycleModel(
         ? -exh.muffLen * 0.55 - 0.18
         : -exh.muffLen * 0.5 - 0.16;
     });
-    flameMat.color.setHex(isProRace || isShorty ? 0x38bdf8 : 0xf97316);
+    if (mods.exhaustFlameColor) {
+      flameMat.color.set(mods.exhaustFlameColor);
+    } else {
+      flameMat.color.setHex(isProRace || isShorty ? 0x38bdf8 : 0xf97316);
+    }
 
     decalGroup.visible = mods.decalType !== 'none';
     decalMat.color.set(mods.decalType === 'flame' ? '#f97316' : '#fef08a');

@@ -114,6 +114,12 @@ export function createInitialSaveData(): SaveData {
       totalRepairsDone: 0,
       maxSpeedReachedKmh: 0,
       totalWheelieSeconds: 0,
+      nearMissCount: 0,
+      bestJumpSec: 0,
+      bestWheelieSec: 0,
+      bestStoppieSec: 0,
+      totalBonusMoneyEarned: 0,
+      speedTrapRecords: {},
     },
     totalMissionsCompleted: 0,
     totalDistanceKm: 0,
@@ -233,6 +239,22 @@ export function validateSaveData(raw: unknown): SaveData {
           suspensionLevel: Math.round(clampNumber(m.suspensionLevel, 0, 3, 0)),
           tireLevel: Math.round(clampNumber(m.tireLevel, 0, 3, 0)),
           plateText: typeof m.plateText === 'string' ? normalizePlateText(m.plateText) : normalizePlateText(),
+          exhaustSmokeColor:
+            typeof m.exhaustSmokeColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(m.exhaustSmokeColor)
+              ? m.exhaustSmokeColor
+              : '#e2e8f0',
+          exhaustSmokeStyle:
+            m.exhaustSmokeStyle === 'thick' ||
+            m.exhaustSmokeStyle === 'sport_blue' ||
+            m.exhaustSmokeStyle === 'pop_flame' ||
+            m.exhaustSmokeStyle === 'drift_cloud'
+              ? m.exhaustSmokeStyle
+              : 'clean',
+          exhaustFlameColor:
+            typeof m.exhaustFlameColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(m.exhaustFlameColor)
+              ? m.exhaustFlameColor
+              : '#f97316',
+          specialModLevel: Math.round(clampNumber(m.specialModLevel, 0, 3, 0)),
         };
       }
     }
@@ -467,6 +489,22 @@ export function validateSaveData(raw: unknown): SaveData {
       totalRepairsDone: Math.round(clampNumber(rawStats.totalRepairsDone, 0, 99999, 0)),
       maxSpeedReachedKmh: Math.round(clampNumber(rawStats.maxSpeedReachedKmh, 0, 400, 0)),
       totalWheelieSeconds: Math.round(clampNumber(rawStats.totalWheelieSeconds, 0, 999999, 0)),
+      nearMissCount: Math.round(clampNumber(rawStats.nearMissCount, 0, 999999, 0)),
+      bestJumpSec: clampNumber(rawStats.bestJumpSec, 0, 60, 0),
+      bestWheelieSec: clampNumber(rawStats.bestWheelieSec, 0, 999, 0),
+      bestStoppieSec: clampNumber(rawStats.bestStoppieSec, 0, 999, 0),
+      totalBonusMoneyEarned: Math.round(clampNumber(rawStats.totalBonusMoneyEarned, 0, 999999999, 0)),
+      speedTrapRecords: (() => {
+        const clean: Record<string, number> = {};
+        if (rawStats.speedTrapRecords && typeof rawStats.speedTrapRecords === 'object') {
+          for (const [k, v] of Object.entries(rawStats.speedTrapRecords as Record<string, unknown>)) {
+            if (typeof v === 'number' && Number.isFinite(v) && v > 0 && v < 450) {
+              clean[k] = Math.round(v);
+            }
+          }
+        }
+        return clean;
+      })(),
     },
     totalMissionsCompleted: Math.round(clampNumber(obj.totalMissionsCompleted, 0, 99999, 0)),
     totalDistanceKm: clampNumber(obj.totalDistanceKm, 0, 999999, 0),
@@ -610,14 +648,14 @@ export function loadResumeSnapshot(): ResumeSnapshot | null {
     const finite = (v: unknown, fb: number) =>
       typeof v === 'number' && Number.isFinite(v) ? v : fb;
     return {
-      playerX: clampNumber(finite(obj.playerX, -4), -260, 260, -4),
+      playerX: clampNumber(finite(obj.playerX, -4), -336, 336, -4),
       playerY: clampNumber(finite(obj.playerY, 0), -2, 60, 0),
-      playerZ: clampNumber(finite(obj.playerZ, -14), -260, 260, -14),
+      playerZ: clampNumber(finite(obj.playerZ, -14), -336, 186, -14),
       playerRotY: finite(obj.playerRotY, 0),
       onBike: Boolean(obj.onBike),
-      bikeX: clampNumber(finite(obj.bikeX, -2.6), -260, 260, -2.6),
+      bikeX: clampNumber(finite(obj.bikeX, -2.6), -336, 336, -2.6),
       bikeY: clampNumber(finite(obj.bikeY, 0), -2, 60, 0),
-      bikeZ: clampNumber(finite(obj.bikeZ, -14), -260, 260, -14),
+      bikeZ: clampNumber(finite(obj.bikeZ, -14), -336, 186, -14),
       bikeRotY: finite(obj.bikeRotY, 0),
       energy: clampNumber(finite(obj.energy, 100), 5, 100, 100),
       hunger: clampNumber(finite(obj.hunger, 100), 5, 100, 100),

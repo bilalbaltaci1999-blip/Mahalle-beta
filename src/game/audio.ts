@@ -1,4 +1,4 @@
-import { ExhaustType, GameSettings, MotorcycleClass } from './types';
+import { BikeSoundProfile, ExhaustType, GameSettings, MotorcycleClass } from './types';
 
 function makeSaturationCurve(amount = 14): Float32Array<ArrayBuffer> {
   const n = 512;
@@ -20,12 +20,17 @@ export class GameAudioEngine {
   private oscFundamental: OscillatorNode | null = null;
   private oscHarmonic: OscillatorNode | null = null;
   private oscSub: OscillatorNode | null = null;
+  private oscWhine: OscillatorNode | null = null;
+  private harmGainNode: GainNode | null = null;
+  private subGainNode: GainNode | null = null;
+  private whineGainNode: GainNode | null = null;
   private lfoPulse: OscillatorNode | null = null;
   private lfoDepth: GainNode | null = null;
   private pulseGain: GainNode | null = null;
   private driveShaper: WaveShaperNode | null = null;
   private exhaustBodyFilter: BiquadFilterNode | null = null;
   private engineFilter: BiquadFilterNode | null = null;
+  private currentArchetype = '';
   private engineActive = false;
 
   private noiseBuffer: AudioBuffer | null = null;
@@ -136,15 +141,22 @@ export class GameAudioEngine {
     this.oscHarmonic = this.ctx.createOscillator();
     this.oscHarmonic.type = 'triangle';
     this.oscHarmonic.frequency.value = 92;
-    const harmGain = this.ctx.createGain();
-    harmGain.gain.value = 0.16;
+    this.harmGainNode = this.ctx.createGain();
+    this.harmGainNode.gain.value = 0.16;
 
     // Deep muted exhaust sub-thump
     this.oscSub = this.ctx.createOscillator();
     this.oscSub.type = 'sine';
     this.oscSub.frequency.value = 23;
-    const subGain = this.ctx.createGain();
-    subGain.gain.value = 0.65;
+    this.subGainNode = this.ctx.createGain();
+    this.subGainNode.gain.value = 0.65;
+
+    // Distinct intake whine / CVT belt / inline-4 gear scream / turbo spool voice
+    this.oscWhine = this.ctx.createOscillator();
+    this.oscWhine.type = 'sine';
+    this.oscWhine.frequency.value = 880;
+    this.whineGainNode = this.ctx.createGain();
+    this.whineGainNode.gain.value = 0;
 
     // Subtle cylinder stroke amplitude flutter ("pat-pat-pat" at idle)
     this.lfoPulse = this.ctx.createOscillator();
@@ -156,14 +168,17 @@ export class GameAudioEngine {
     this.lfoDepth.connect(this.pulseGain.gain);
 
     this.oscFundamental.connect(this.pulseGain);
-    this.oscHarmonic.connect(harmGain);
-    harmGain.connect(this.pulseGain);
-    this.oscSub.connect(subGain);
-    subGain.connect(this.pulseGain);
+    this.oscHarmonic.connect(this.harmGainNode);
+    this.harmGainNode.connect(this.pulseGain);
+    this.oscSub.connect(this.subGainNode);
+    this.subGainNode.connect(this.pulseGain);
+    this.oscWhine.connect(this.whineGainNode);
+    this.whineGainNode.connect(this.engineFilter);
 
     this.oscFundamental.start();
     this.oscHarmonic.start();
     this.oscSub.start();
+    this.oscWhine.start();
     this.lfoPulse.start();
     this.engineGain.gain.value = 0;
   }
@@ -254,7 +269,8 @@ export class GameAudioEngine {
     basePitch: number,
     exhaust: ExhaustType,
     skidIntensity: number,
-    bikeClass: MotorcycleClass = 'city'
+    bikeClass: MotorcycleClass = 'city',
+    soundProfile?: BikeSoundProfile
   ): void {
     if (
       !this.ctx ||
@@ -277,144 +293,174 @@ export class GameAudioEngine {
         this.engineGain.gain.setTargetAtTime(0, now, 0.08);
         this.engineActive = false;
       }
+      if (this.whineGainNode) {
+        this.whineGainNode.gain.setTargetAtTime(0, now, 0.08);
+      }
     } else {
       this.engineActive = true;
 
-      const classMult =
-        bikeClass === 'muscle'
-          ? 0.72
-          : bikeClass === 'starter'
-          ? 0.88
-          : bikeClass === 'scooter'
-          ? 1.18
-          : bikeClass === 'naked'
-          ? 0.94
-          : bikeClass === 'sport'
-          ? 1.24
-          : 1.0;
+      // Switch oscillator waveforms & timbre whenever the active bike model changes
+      const archKey = soundProfile?.archetype ?? bikeClass;
+      if (archKey !== this.currentArchetype) {
+        this.currentArchetype = archKey;
+        try {
+          this.oscFundamental.type = soundProfile?.fundamentalWave ?? 'sawtooth';
+          this.oscHarmonic.type = soundProfile?.harmonicWave ?? 'triangle';
+        } catch {
+          // Ignore unsupported oscillator type
+        }
+      }
 
       const exhaustPitchMult =
         exhaust === 'sc_shorty'
-          ? 1.22
+          ? 1.2
           : exhaust === 'carbon_gp'
-          ? 1.17
+          ? 1.15
           : exhaust === 'titanium'
-          ? 1.13
+          ? 1.11
           : exhaust === 'pro_race'
-          ? 1.06
+          ? 1.07
           : exhaust === 'dual'
-          ? 0.89
+          ? 0.91
           : 1.0;
+
       const clampedRpm = Number.isFinite(rpmRatio) ? Math.max(0, Math.min(1.05, rpmRatio)) : 0;
       const safeBasePitch = Number.isFinite(basePitch) && basePitch > 10 ? basePitch : 60;
-      const f0 = Math.max(18, safeBasePitch * 0.62 * classMult * exhaustPitchMult * (0.68 + clampedRpm * 2.45));
 
-      this.oscFundamental.frequency.setTargetAtTime(f0, now, 0.035);
-      // Sport inline-4 gets brighter 2x harmonic, naked gets punchy 1.65x, muscle gets growling 1.5x fifth
-      const harmRatio =
-        bikeClass === 'muscle' || bikeClass === 'starter'
-          ? 1.5
-          : bikeClass === 'naked'
-          ? 1.65
-          : 2.0;
-      this.oscHarmonic.frequency.setTargetAtTime(f0 * harmRatio, now, 0.035);
-      this.oscSub.frequency.setTargetAtTime(Math.max(12, f0 * 0.5), now, 0.035);
+      let f0: number;
+      let harmRatio: number;
+      let harmLevel: number;
+      let subLevel: number;
+      let pulseRate: number;
+      let pulseDepth: number;
+      let bodyFreqBase: number;
+      let limiterRate: number;
+      let whineFreqBase: number;
+      let whineLevelBase: number;
 
-      // Firing stroke cadence slows down into unmistakable thump at idle
-      const pulseRate =
-        (bikeClass === 'starter'
-          ? 9.5
-          : bikeClass === 'muscle'
-          ? 10.5
-          : bikeClass === 'naked'
-          ? 11.2
-          : 13.5) +
-        clampedRpm * 26;
-      const pulseDepth =
-        (bikeClass === 'starter' || bikeClass === 'muscle'
-          ? 0.24
-          : bikeClass === 'naked'
-          ? 0.19
-          : 0.14) *
-        (1.05 - clampedRpm * 0.55);
-      this.lfoPulse.frequency.setTargetAtTime(pulseRate, now, 0.05);
-      this.lfoDepth.gain.setTargetAtTime(pulseDepth, now, 0.05);
+      if (soundProfile) {
+        const rpmCurve = Math.pow(clampedRpm, soundProfile.cylinders === 4 ? 1.08 : 0.92);
+        f0 = Math.max(
+          18,
+          (soundProfile.idleRpmHz + (soundProfile.peakRpmHz - soundProfile.idleRpmHz) * rpmCurve) *
+            exhaustPitchMult
+        );
+        harmRatio = soundProfile.harmRatio;
+        harmLevel = soundProfile.harmLevel;
+        subLevel = soundProfile.subLevel;
+        pulseRate = soundProfile.pulseRate + clampedRpm * (18 + soundProfile.cylinders * 8);
+        pulseDepth = soundProfile.pulseDepth * (1.06 - clampedRpm * 0.56);
+        bodyFreqBase = soundProfile.bodyFreq;
+        limiterRate = soundProfile.limiterRate;
+        whineFreqBase = soundProfile.whineFreq;
+        whineLevelBase = soundProfile.whineLevel;
+      } else {
+        const classMult =
+          bikeClass === 'muscle'
+            ? 0.72
+            : bikeClass === 'starter'
+            ? 0.88
+            : bikeClass === 'scooter'
+            ? 1.18
+            : bikeClass === 'naked'
+            ? 0.94
+            : bikeClass === 'sport'
+            ? 1.24
+            : 1.0;
+        f0 = Math.max(18, safeBasePitch * 0.62 * classMult * exhaustPitchMult * (0.68 + clampedRpm * 2.45));
+        harmRatio = bikeClass === 'muscle' || bikeClass === 'starter' ? 1.5 : bikeClass === 'naked' ? 1.65 : 2.0;
+        harmLevel = 0.18;
+        subLevel = 0.62;
+        pulseRate = 10.5 + clampedRpm * 26;
+        pulseDepth = 0.18 * (1.05 - clampedRpm * 0.55);
+        bodyFreqBase = 195;
+        limiterRate = 68;
+        whineFreqBase = 900;
+        whineLevelBase = 0.04;
+      }
 
-      // Muffler resonance EQ
-      const bodyFreq =
+      this.oscFundamental.frequency.setTargetAtTime(f0, now, 0.03);
+      this.oscHarmonic.frequency.setTargetAtTime(f0 * harmRatio, now, 0.03);
+      this.oscSub.frequency.setTargetAtTime(Math.max(12, f0 * 0.5), now, 0.03);
+      if (this.harmGainNode) this.harmGainNode.gain.setTargetAtTime(harmLevel, now, 0.05);
+      if (this.subGainNode) this.subGainNode.gain.setTargetAtTime(subLevel, now, 0.05);
+
+      if (this.oscWhine && this.whineGainNode) {
+        const wFreq = whineFreqBase * (0.45 + clampedRpm * 0.92);
+        const wLevel = whineLevelBase * (throttle ? 1.0 : 0.45) * (0.15 + clampedRpm * 0.85);
+        this.oscWhine.frequency.setTargetAtTime(wFreq, now, 0.04);
+        this.whineGainNode.gain.setTargetAtTime(Math.min(0.085, wLevel), now, 0.05);
+      }
+
+      this.lfoPulse.frequency.setTargetAtTime(pulseRate, now, 0.045);
+      this.lfoDepth.gain.setTargetAtTime(pulseDepth, now, 0.045);
+
+      // Muffler resonance EQ uniquely blends bike body tone with chosen exhaust pipe
+      const exhaustBodyShift =
         exhaust === 'pro_race'
-          ? 162
-          : exhaust === 'dual'
-          ? 135
+          ? 1.12
           : exhaust === 'sc_shorty'
-          ? 248
+          ? 1.24
           : exhaust === 'carbon_gp'
-          ? 295
+          ? 1.32
           : exhaust === 'titanium'
-          ? 320
-          : 195;
+          ? 1.38
+          : exhaust === 'dual'
+          ? 0.84
+          : 1.0;
       const bodyBoost =
         exhaust === 'pro_race'
-          ? 4.2
+          ? 4.4
           : exhaust === 'sc_shorty'
-          ? 3.8
+          ? 4.0
           : exhaust === 'carbon_gp'
-          ? 3.4
+          ? 3.6
           : exhaust === 'titanium'
-          ? 3.0
+          ? 3.2
           : exhaust === 'dual'
-          ? 2.6
-          : 1.8;
-      this.exhaustBodyFilter.frequency.setTargetAtTime(bodyFreq, now, 0.06);
-      this.exhaustBodyFilter.gain.setTargetAtTime(bodyBoost, now, 0.06);
+          ? 2.8
+          : 2.0;
+      this.exhaustBodyFilter.frequency.setTargetAtTime(Math.max(85, Math.min(720, bodyFreqBase * exhaustBodyShift)), now, 0.05);
+      this.exhaustBodyFilter.gain.setTargetAtTime(bodyBoost, now, 0.05);
 
-      // Warm realistic intake/exhaust lowpass opening (never shrill/harsh)
       const baseCutoff =
         exhaust === 'pro_race'
-          ? 420
+          ? 440
           : exhaust === 'sc_shorty'
-          ? 395
+          ? 410
           : exhaust === 'carbon_gp'
-          ? 365
+          ? 380
           : exhaust === 'titanium'
-          ? 330
+          ? 340
           : exhaust === 'dual'
-          ? 230
-          : 260;
+          ? 240
+          : 270;
       const rpmCutoffSpan =
-        exhaust === 'pro_race'
-          ? 1120
-          : exhaust === 'sc_shorty'
-          ? 1060
-          : exhaust === 'carbon_gp'
-          ? 980
-          : exhaust === 'titanium'
-          ? 880
-          : 640;
-      const cutoff = baseCutoff + clampedRpm * rpmCutoffSpan + (throttle ? 180 : 0);
-      this.engineFilter.frequency.setTargetAtTime(cutoff, now, 0.055);
+        (soundProfile?.cylinders === 4 ? 1420 : soundProfile?.archetype.startsWith('mx_') ? 1160 : 920) *
+        (exhaust === 'stock' ? 0.78 : exhaust === 'dual' ? 0.85 : 1.05);
+      const cutoff = baseCutoff + clampedRpm * rpmCutoffSpan + (throttle ? 210 : 0);
+      this.engineFilter.frequency.setTargetAtTime(Math.min(2800, cutoff), now, 0.05);
 
       const exhaustVolBoost =
         exhaust === 'pro_race'
-          ? 1.18
+          ? 1.2
           : exhaust === 'sc_shorty'
-          ? 1.16
+          ? 1.18
           : exhaust === 'carbon_gp'
-          ? 1.12
+          ? 1.14
           : exhaust === 'titanium'
-          ? 1.1
+          ? 1.12
           : exhaust === 'dual'
-          ? 1.06
+          ? 1.08
           : 1.0;
-      // Subtle rev-limiter fuel-cut stutter at redline (authentic ara gaz / kesici feel)
       const isLimiter = throttle && clampedRpm > 0.91;
-      const limiterGate = isLimiter ? (Math.sin(now * 68) > 0.2 ? 0.55 : 1.12) : 1.0;
+      const limiterGate = isLimiter ? (Math.sin(now * limiterRate) > 0.15 ? 0.52 : 1.16) : 1.0;
       const targetVol =
         this.settings.engineVolume *
         exhaustVolBoost *
         limiterGate *
-        (0.042 + clampedRpm * 0.068 + (throttle ? 0.032 : 0));
-      this.engineGain.gain.setTargetAtTime(Math.min(0.2, targetVol), now, isLimiter ? 0.015 : 0.055);
+        (0.04 + clampedRpm * 0.072 + (throttle ? 0.034 : 0));
+      this.engineGain.gain.setTargetAtTime(Math.min(0.22, targetVol), now, isLimiter ? 0.015 : 0.05);
     }
 
     if (this.skidGain) {
@@ -428,7 +474,51 @@ export class GameAudioEngine {
     }
   }
 
-  public playBackfire(exhaust: ExhaustType): void {
+  public playGarageRev(
+    basePitch: number,
+    exhaust: ExhaustType,
+    bikeClass: MotorcycleClass,
+    soundProfile?: BikeSoundProfile
+  ): void {
+    this.unlock();
+    if (!this.ctx || !this.sfxGain || this.ctx.state !== 'running') return;
+    try {
+      const now = this.ctx.currentTime;
+      const idle = soundProfile?.idleRpmHz ?? basePitch * 0.65;
+      const peak = soundProfile?.peakRpmHz ?? basePitch * 2.2;
+      const osc = this.ctx.createOscillator();
+      osc.type = soundProfile?.fundamentalWave ?? 'sawtooth';
+      osc.frequency.setValueAtTime(idle * 1.1, now);
+      osc.frequency.exponentialRampToValueAtTime(peak * 0.92, now + 0.34);
+      osc.frequency.exponentialRampToValueAtTime(idle * 1.25, now + 0.78);
+
+      const lp = this.ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(360, now);
+      lp.frequency.exponentialRampToValueAtTime(1650, now + 0.34);
+      lp.frequency.exponentialRampToValueAtTime(380, now + 0.78);
+
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.14 * Math.max(0.4, this.settings.engineVolume), now + 0.05);
+      g.gain.setValueAtTime(0.12 * Math.max(0.4, this.settings.engineVolume), now + 0.38);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.82);
+
+      osc.connect(lp);
+      lp.connect(g);
+      g.connect(this.sfxGain);
+      osc.start(now);
+      osc.stop(now + 0.86);
+
+      if (bikeClass === 'sport' || bikeClass === 'naked' || bikeClass === 'motocross' || exhaust !== 'stock') {
+        window.setTimeout(() => this.playBackfire(exhaust, soundProfile?.crackFreq), 420);
+      }
+    } catch {
+      // Ignore transient WebAudio error
+    }
+  }
+
+  public playBackfire(exhaust: ExhaustType, customCrackFreq?: number): void {
     if (!this.ctx || !this.sfxGain || !this.noiseBuffer || this.ctx.state !== 'running') return;
     const now = this.ctx.currentTime;
     if (now - this.lastBackfireTime < 0.14) return;
@@ -448,7 +538,8 @@ export class GameAudioEngine {
         const bp = this.ctx.createBiquadFilter();
         bp.type = 'bandpass';
         const crackFreq =
-          exhaust === 'sc_shorty'
+          customCrackFreq ??
+          (exhaust === 'sc_shorty'
             ? 840
             : exhaust === 'carbon_gp'
             ? 740
@@ -456,7 +547,7 @@ export class GameAudioEngine {
             ? 680
             : exhaust === 'titanium'
             ? 620
-            : 380;
+            : 380);
         bp.frequency.setValueAtTime(crackFreq, t);
         bp.frequency.exponentialRampToValueAtTime(98, t + 0.12);
         bp.Q.value = 1.4;
@@ -1245,11 +1336,36 @@ export class GameAudioEngine {
     }
   }
 
+  public playBonusChime(pitch = 1.0): void {
+    if (!this.ctx || !this.sfxGain || this.ctx.state !== 'running') return;
+    try {
+      const now = this.ctx.currentTime;
+      const notes = [523.25 * pitch, 659.25 * pitch, 783.99 * pitch];
+      notes.forEach((f, idx) => {
+        if (!this.ctx || !this.sfxGain) return;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(f, now + idx * 0.055);
+        g.gain.setValueAtTime(0.001, now + idx * 0.055);
+        g.gain.linearRampToValueAtTime(0.065, now + idx * 0.055 + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.055 + 0.22);
+        osc.connect(g);
+        g.connect(this.sfxGain);
+        osc.start(now + idx * 0.055);
+        osc.stop(now + idx * 0.055 + 0.24);
+      });
+    } catch {
+      // Ignore WebAudio scheduling errors
+    }
+  }
+
   public dispose(): void {
     try {
       this.oscFundamental?.stop();
       this.oscHarmonic?.stop();
       this.oscSub?.stop();
+      this.oscWhine?.stop();
       this.lfoPulse?.stop();
       this.skidNoiseNode?.stop();
       this.windNoiseNode?.stop();
@@ -1260,5 +1376,232 @@ export class GameAudioEngine {
     }
     this.noiseBuffer = null;
     this.ctx = null;
+  }
+}
+
+/**
+ * Crash-safe procedural Turkish urban ambient/lo-fi music for Intro (Splash) & Title menu.
+ * Plays automatically with zero external audio files and zero toggle buttons.
+ */
+export class IntroMusicPlayer {
+  private ctx: AudioContext | null = null;
+  private masterGain: GainNode | null = null;
+  private stepTimer = 0;
+  private stepIdx = 0;
+  private playing = false;
+  private unlockBound: (() => void) | null = null;
+  private noiseBuf: AudioBuffer | null = null;
+
+  // Warm A Hijaz / Mediterranean urban melody (Hz) — evocative Turkish night vibe
+  private readonly melodyNotes = [
+    220.0, 0, 277.18, 293.66, 0, 329.63, 293.66, 277.18,
+    233.08, 0, 220.0, 0, 293.66, 329.63, 349.23, 329.63,
+    293.66, 0, 277.18, 233.08, 220.0, 0, 196.0, 220.0,
+    277.18, 0, 293.66, 277.18, 233.08, 220.0, 0, 0,
+  ];
+  private readonly bassNotes = [
+    110.0, 110.0, 110.0, 110.0, 116.54, 116.54, 116.54, 116.54,
+    98.0, 98.0, 98.0, 98.0, 110.0, 110.0, 110.0, 110.0,
+  ];
+
+  public start(): void {
+    if (this.playing) return;
+    this.playing = true;
+    this.tryInitAndPlay();
+    if (!this.unlockBound) {
+      this.unlockBound = () => {
+        if (!this.playing) return;
+        this.tryInitAndPlay();
+      };
+      window.addEventListener('pointerdown', this.unlockBound, { passive: true });
+      window.addEventListener('keydown', this.unlockBound, { passive: true });
+      window.addEventListener('touchstart', this.unlockBound, { passive: true });
+    }
+  }
+
+  private tryInitAndPlay(): void {
+    try {
+      if (!this.ctx) {
+        const AudioCtx =
+          window.AudioContext ||
+          (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+        if (!AudioCtx) return;
+        this.ctx = new AudioCtx();
+        this.masterGain = this.ctx.createGain();
+        this.masterGain.gain.setValueAtTime(0.001, this.ctx.currentTime);
+        this.masterGain.connect(this.ctx.destination);
+
+        const len = Math.floor((this.ctx.sampleRate || 44100) * 0.12);
+        this.noiseBuf = this.ctx.createBuffer(1, Math.max(1, len), this.ctx.sampleRate || 44100);
+        const ch = this.noiseBuf.getChannelData(0);
+        for (let i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1;
+      }
+      if (this.ctx.state === 'suspended') {
+        void this.ctx.resume().catch(() => {});
+      }
+      if (this.masterGain && this.playing) {
+        this.masterGain.gain.setTargetAtTime(0.16, this.ctx.currentTime, 0.35);
+      }
+      if (!this.stepTimer) {
+        this.stepIdx = 0;
+        this.scheduleBeat();
+        this.stepTimer = window.setInterval(() => this.scheduleBeat(), 290);
+      }
+    } catch {
+      // Never crash the app if audio is unavailable
+    }
+  }
+
+  private scheduleBeat(): void {
+    if (!this.playing || !this.ctx || !this.masterGain || this.ctx.state !== 'running') return;
+    try {
+      const now = this.ctx.currentTime;
+      const step = this.stepIdx % this.melodyNotes.length;
+      const note = this.melodyNotes[step];
+
+      // 1) Plucked oud / saz-inspired melody
+      if (note > 0) {
+        const osc = this.ctx.createOscillator();
+        const over = this.ctx.createOscillator();
+        const lp = this.ctx.createBiquadFilter();
+        const g = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        over.type = 'triangle';
+        osc.frequency.setValueAtTime(note, now);
+        over.frequency.setValueAtTime(note * 2.002, now);
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(1650, now);
+        lp.frequency.exponentialRampToValueAtTime(340, now + 0.42);
+
+        g.gain.setValueAtTime(0.001, now);
+        g.gain.linearRampToValueAtTime(0.18, now + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.56);
+
+        const og = this.ctx.createGain();
+        og.gain.value = 0.25;
+        osc.connect(lp);
+        over.connect(og);
+        og.connect(lp);
+        lp.connect(g);
+        g.connect(this.masterGain);
+        osc.start(now);
+        over.start(now);
+        osc.stop(now + 0.6);
+        over.stop(now + 0.6);
+      }
+
+      // 2) Warm urban bass pulse every 2 steps
+      if (step % 2 === 0) {
+        const bFreq = this.bassNotes[Math.floor(step / 2) % this.bassNotes.length];
+        const bass = this.ctx.createOscillator();
+        const blp = this.ctx.createBiquadFilter();
+        const bg = this.ctx.createGain();
+        bass.type = 'triangle';
+        bass.frequency.setValueAtTime(bFreq, now);
+        blp.type = 'lowpass';
+        blp.frequency.value = 210;
+        bg.gain.setValueAtTime(0.001, now);
+        bg.gain.linearRampToValueAtTime(0.32, now + 0.025);
+        bg.gain.exponentialRampToValueAtTime(0.001, now + 0.52);
+        bass.connect(blp);
+        blp.connect(bg);
+        bg.connect(this.masterGain);
+        bass.start(now);
+        bass.stop(now + 0.56);
+      }
+
+      // 3) Soft atmospheric chord pad every 8 steps
+      if (step % 8 === 0) {
+        const root = step % 16 === 0 ? 220 : step % 32 === 8 ? 233.08 : 196;
+        [root, root * 1.26, root * 1.5].forEach((cf) => {
+          if (!this.ctx || !this.masterGain) return;
+          const p = this.ctx.createOscillator();
+          const plp = this.ctx.createBiquadFilter();
+          const pg = this.ctx.createGain();
+          p.type = 'sine';
+          p.frequency.setValueAtTime(cf, now);
+          plp.type = 'lowpass';
+          plp.frequency.value = 520;
+          pg.gain.setValueAtTime(0.001, now);
+          pg.gain.linearRampToValueAtTime(0.075, now + 0.45);
+          pg.gain.linearRampToValueAtTime(0.001, now + 2.25);
+          p.connect(plp);
+          plp.connect(pg);
+          pg.connect(this.masterGain);
+          p.start(now);
+          p.stop(now + 2.3);
+        });
+      }
+
+      // 4) Gentle percussion shaker / kick
+      if (this.noiseBuf && (step % 4 === 0 || step % 4 === 2)) {
+        const ns = this.ctx.createBufferSource();
+        ns.buffer = this.noiseBuf;
+        const hp = this.ctx.createBiquadFilter();
+        hp.type = 'highpass';
+        hp.frequency.value = step % 4 === 0 ? 3200 : 4800;
+        const ng = this.ctx.createGain();
+        ng.gain.setValueAtTime(0.001, now);
+        ng.gain.linearRampToValueAtTime(step % 4 === 2 ? 0.042 : 0.025, now + 0.005);
+        ng.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+        ns.connect(hp);
+        hp.connect(ng);
+        ng.connect(this.masterGain);
+        ns.start(now);
+        ns.stop(now + 0.085);
+      }
+
+      if (step % 8 === 0 || step % 8 === 5) {
+        const kick = this.ctx.createOscillator();
+        const kg = this.ctx.createGain();
+        kick.type = 'sine';
+        kick.frequency.setValueAtTime(108, now);
+        kick.frequency.exponentialRampToValueAtTime(42, now + 0.14);
+        kg.gain.setValueAtTime(0.001, now);
+        kg.gain.linearRampToValueAtTime(0.24, now + 0.008);
+        kg.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+        kick.connect(kg);
+        kg.connect(this.masterGain);
+        kick.start(now);
+        kick.stop(now + 0.24);
+      }
+
+      this.stepIdx += 1;
+    } catch {
+      // Never break app on scheduling error
+    }
+  }
+
+  public stop(): void {
+    this.playing = false;
+    if (this.stepTimer) {
+      window.clearInterval(this.stepTimer);
+      this.stepTimer = 0;
+    }
+    if (this.unlockBound) {
+      window.removeEventListener('pointerdown', this.unlockBound);
+      window.removeEventListener('keydown', this.unlockBound);
+      window.removeEventListener('touchstart', this.unlockBound);
+      this.unlockBound = null;
+    }
+    try {
+      if (this.ctx && this.masterGain) {
+        this.masterGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.25);
+      }
+    } catch {
+      // Ignore cleanup errors
+    }
+  }
+
+  public dispose(): void {
+    this.stop();
+    try {
+      void this.ctx?.close();
+    } catch {
+      // Ignore close errors
+    }
+    this.ctx = null;
+    this.masterGain = null;
+    this.noiseBuf = null;
   }
 }

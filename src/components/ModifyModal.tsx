@@ -18,7 +18,10 @@ import {
   ACCESSORY_OPTIONS,
   DEFAULT_BIKE_MODS,
   DEFAULT_PLATE_TEXT,
+  EXHAUST_FLAME_COLORS,
   EXHAUST_OPTIONS,
+  EXHAUST_SMOKE_COLORS,
+  EXHAUST_SMOKE_STYLES,
   LIVERY_OPTIONS,
   MOTORCYCLES,
   NEON_COLORS,
@@ -33,6 +36,7 @@ import { GarageStageBounds } from '../game/garageShowroom';
 import {
   BikeMods,
   DecalType,
+  ExhaustSmokeStyle,
   GarageCameraPreset,
   GuardAccessoryType,
   HeadlightType,
@@ -56,6 +60,7 @@ interface ModifyModalProps {
   onSetGaragePreset: (preset: GarageCameraPreset) => void;
   onToggleGarageAutoRotate: () => boolean;
   onSetGarageStageBounds: (bounds: GarageStageBounds) => void;
+  onRevPreview?: (mods: BikeMods) => void;
 }
 
 const TAB_PRESET: Record<ModTab, GarageCameraPreset> = {
@@ -121,6 +126,23 @@ function computeModCost(saved: BikeMods, draft: BikeMods): { total: number; item
     for (let l = (saved.turboLevel ?? 0) + 1; l <= (draft.turboLevel ?? 0); l++) cost += l * 950;
     items.push({ label: `Turbo Sv.${draft.turboLevel}`, cost });
   }
+  if ((draft.specialModLevel ?? 0) > (saved.specialModLevel ?? 0)) {
+    let cost = 0;
+    for (let l = (saved.specialModLevel ?? 0) + 1; l <= (draft.specialModLevel ?? 0); l++) cost += l * 700;
+    items.push({ label: `Özel Parça Sv.${draft.specialModLevel}`, cost });
+  }
+  if ((draft.exhaustSmokeColor ?? '#d1d5db') !== (saved.exhaustSmokeColor ?? '#d1d5db')) {
+    const sc = EXHAUST_SMOKE_COLORS.find((c) => c.hex === draft.exhaustSmokeColor)?.price ?? 220;
+    if (sc > 0) items.push({ label: 'Egzoz Duman Rengi', cost: sc });
+  }
+  if ((draft.exhaustSmokeStyle ?? 'normal') !== (saved.exhaustSmokeStyle ?? 'normal')) {
+    const st = EXHAUST_SMOKE_STYLES.find((s) => s.value === draft.exhaustSmokeStyle)?.price ?? 280;
+    if (st > 0) items.push({ label: 'Duman Stili', cost: st });
+  }
+  if ((draft.exhaustFlameColor ?? '#fb923c') !== (saved.exhaustFlameColor ?? '#fb923c')) {
+    const fc = EXHAUST_FLAME_COLORS.find((c) => c.hex === draft.exhaustFlameColor)?.price ?? 320;
+    if (fc > 0) items.push({ label: 'Alev Rengi', cost: fc });
+  }
   if ((draft.liveryType ?? 'factory') !== (saved.liveryType ?? 'factory') && draft.liveryType !== 'factory') {
     const cost = LIVERY_OPTIONS.find((l) => l.value === draft.liveryType)?.price ?? 480;
     items.push({ label: 'Özel Kaplama', cost });
@@ -159,6 +181,7 @@ export const ModifyModal: React.FC<ModifyModalProps> = ({
   onSetGaragePreset,
   onToggleGarageAutoRotate,
   onSetGarageStageBounds,
+  onRevPreview,
 }) => {
   const activeSpec =
     MOTORCYCLES.find((b) => b.id === saveData.activeBikeId) ?? MOTORCYCLES[0];
@@ -236,14 +259,20 @@ export const ModifyModal: React.FC<ModifyModalProps> = ({
     EXHAUST_OPTIONS.find((e) => e.value === t)?.powerBonusPct ?? 0;
 
   const statCompare = useMemo(() => {
+    const sp = activeSpec.specialMod;
     const calc = (m: BikeMods) => {
       const exBoost = exhaustBonus(m.exhaustType);
       const turboLv = m.turboLevel ?? 0;
+      const specLv = m.specialModLevel ?? 0;
+      const spSpeed = sp?.speedBonusKmh ? specLv * sp.speedBonusKmh : 0;
+      const spAccel = sp?.accelBonus ? specLv * sp.accelBonus : 0;
+      const spBrake = sp?.brakeBonus ? specLv * sp.brakeBonus : 0;
+      const spGrip = sp?.gripBonus ? specLv * sp.gripBonus : 0;
       return {
-        speed: Math.round(activeSpec.maxSpeedKmh * (1 + m.engineLevel * 0.055 + turboLv * 0.04 + exBoost * 0.004)),
-        accel: Math.min(100, Math.round(activeSpec.acceleration * 100 + m.engineLevel * 8 + turboLv * 7 + exBoost * 0.7)),
-        brake: Math.min(100, Math.round(activeSpec.braking * 100 + m.brakeLevel * 9)),
-        grip: Math.min(100, Math.round(activeSpec.grip * 100 + m.tireLevel * 8 + m.suspensionLevel * 5)),
+        speed: Math.round(activeSpec.maxSpeedKmh * (1 + m.engineLevel * 0.055 + turboLv * 0.04 + exBoost * 0.004) + spSpeed),
+        accel: Math.min(100, Math.round(activeSpec.acceleration * 100 + m.engineLevel * 8 + turboLv * 7 + exBoost * 0.7 + spAccel * 100)),
+        brake: Math.min(100, Math.round(activeSpec.braking * 100 + m.brakeLevel * 9 + spBrake * 100)),
+        grip: Math.min(100, Math.round(activeSpec.grip * 100 + m.tireLevel * 8 + m.suspensionLevel * 5 + spGrip * 100)),
       };
     };
     return { before: calc(savedMods), after: calc(draft) };
@@ -794,47 +823,183 @@ export const ModifyModal: React.FC<ModifyModalProps> = ({
                 950,
                 (turboLevel) => updateDraft({ turboLevel })
               )}
+              {activeSpec.specialMod && (
+                <div className="rounded-xl border border-cyan-400/35 bg-cyan-950/25 p-1">
+                  {renderLevelCard(
+                    `★ ${activeSpec.specialMod.name}`,
+                    activeSpec.specialMod.desc,
+                    savedMods.specialModLevel ?? 0,
+                    draft.specialModLevel ?? 0,
+                    activeSpec.specialMod.basePrice || 700,
+                    (specialModLevel) => updateDraft({ specialModLevel })
+                  )}
+                </div>
+              )}
             </div>
           )}
 
-          {/* TAB: EGZOZ & SES */}
+          {/* TAB: EGZOZ, SES & DUMAN */}
           {tab === 'exhaust' && (
-            <div className="grid grid-cols-1 gap-2">
-              {EXHAUST_OPTIONS.map((ex) => {
-                const active = draft.exhaustType === ex.value;
-                const isSaved = savedMods.exhaustType === ex.value;
-                return (
-                  <button
-                    key={ex.value}
-                    type="button"
-                    onClick={() => updateDraft({ exhaustType: ex.value })}
-                    className={`flex items-center justify-between gap-3 rounded-xl border p-3 text-left transition-colors ${
-                      active
-                        ? 'border-amber-400 bg-amber-500/15'
-                        : 'border-white/10 bg-slate-900/75 hover:border-white/30'
-                    }`}
-                  >
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-bold text-white">{ex.label}</span>
-                        {ex.badge && (
-                          <span className="rounded-md bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300">
-                            {ex.badge}
-                          </span>
-                        )}
+            <div className="space-y-4">
+              {onRevPreview && (
+                <button
+                  type="button"
+                  onClick={() => onRevPreview(draft)}
+                  className="flex w-full min-h-[40px] items-center justify-center gap-2 rounded-xl border border-amber-400/50 bg-amber-500/20 text-xs font-extrabold text-amber-200 hover:bg-amber-500/30 active:scale-[0.99] transition-all"
+                >
+                  <Flame className="h-4 w-4 text-amber-400" />
+                  Gaz Ver · Ses &amp; Duman Testi
+                </button>
+              )}
+
+              <div className="grid grid-cols-1 gap-2">
+                {EXHAUST_OPTIONS.map((ex) => {
+                  const active = draft.exhaustType === ex.value;
+                  const isSaved = savedMods.exhaustType === ex.value;
+                  return (
+                    <button
+                      key={ex.value}
+                      type="button"
+                      onClick={() => {
+                        const next = { ...draft, exhaustType: ex.value };
+                        updateDraft({ exhaustType: ex.value });
+                        onRevPreview?.(next);
+                      }}
+                      className={`flex items-center justify-between gap-3 rounded-xl border p-3 text-left transition-colors ${
+                        active
+                          ? 'border-amber-400 bg-amber-500/15'
+                          : 'border-white/10 bg-slate-900/75 hover:border-white/30'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-bold text-white">{ex.label}</span>
+                          {ex.badge && (
+                            <span className="rounded-md bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300">
+                              {ex.badge}
+                            </span>
+                          )}
+                        </div>
+                        <div className="mt-0.5 text-[10px] text-slate-400">
+                          {ex.value === 'stock'
+                            ? 'Fabrika çıkışı özgün ton'
+                            : 'Bu modele özel tok devir ve patlama sesi'}
+                        </div>
                       </div>
-                      <div className="mt-0.5 text-[10px] text-slate-400">
-                        {ex.value === 'stock'
-                          ? 'Fabrika çıkışı sessiz ton'
-                          : 'Daha tok devir sesi ve performans artışı'}
-                      </div>
-                    </div>
-                    <span className="shrink-0 font-mono-num text-xs font-bold text-amber-300">
-                      {isSaved ? 'Takılı' : ex.price === 0 || isFounder ? '0 ₺' : `${ex.price} ₺`}
-                    </span>
-                  </button>
-                );
-              })}
+                      <span className="shrink-0 font-mono-num text-xs font-bold text-amber-300">
+                        {isSaved ? 'Takılı' : ex.price === 0 || isFounder ? '0 ₺' : `${ex.price} ₺`}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Exhaust Smoke Color */}
+              <div>
+                <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-300">
+                  Egzoz Dumanı Rengi
+                </div>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {EXHAUST_SMOKE_COLORS.map((sc) => {
+                    const active = (draft.exhaustSmokeColor ?? '#d1d5db') === sc.hex;
+                    const isSaved = (savedMods.exhaustSmokeColor ?? '#d1d5db') === sc.hex;
+                    return (
+                      <button
+                        key={sc.hex}
+                        type="button"
+                        onClick={() => {
+                          const next = { ...draft, exhaustSmokeColor: sc.hex };
+                          updateDraft({ exhaustSmokeColor: sc.hex });
+                          onRevPreview?.(next);
+                        }}
+                        className={`flex flex-col items-center gap-1 rounded-xl border p-2 ${
+                          active ? 'border-amber-400 bg-amber-500/15' : 'border-white/10 bg-slate-900/75'
+                        }`}
+                      >
+                        <span
+                          className="h-5 w-full rounded-md border border-white/25"
+                          style={{ backgroundColor: sc.hex }}
+                        />
+                        <span className="text-[9px] font-bold text-slate-200 truncate max-w-full">{sc.name}</span>
+                        <span className="font-mono-num text-[9px] text-amber-300">
+                          {isSaved ? 'Seçili' : sc.price === 0 || isFounder ? '0 ₺' : `${sc.price} ₺`}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Exhaust Smoke Style */}
+              <div>
+                <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-300">
+                  Egzoz Dumanı Stili
+                </div>
+                <div className="grid grid-cols-1 gap-1.5">
+                  {EXHAUST_SMOKE_STYLES.map((st) => {
+                    const active = (draft.exhaustSmokeStyle ?? 'normal') === st.value;
+                    const isSaved = (savedMods.exhaustSmokeStyle ?? 'normal') === st.value;
+                    return (
+                      <button
+                        key={st.value}
+                        type="button"
+                        onClick={() => {
+                          const next = { ...draft, exhaustSmokeStyle: st.value as ExhaustSmokeStyle };
+                          updateDraft({ exhaustSmokeStyle: st.value as ExhaustSmokeStyle });
+                          onRevPreview?.(next);
+                        }}
+                        className={`flex items-center justify-between rounded-xl border px-3 py-2 text-left text-xs ${
+                          active ? 'border-amber-400 bg-amber-500/15 text-white' : 'border-white/10 bg-slate-900/75 text-slate-300'
+                        }`}
+                      >
+                        <div>
+                          <div className="font-bold">{st.label}</div>
+                          <div className="text-[10px] text-slate-400">{st.desc}</div>
+                        </div>
+                        <span className="font-mono-num text-[10px] font-bold text-amber-300 shrink-0">
+                          {isSaved ? 'Seçili' : st.price === 0 || isFounder ? '0 ₺' : `${st.price} ₺`}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Exhaust Flame Color */}
+              <div>
+                <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-300">
+                  Egzoz Alevi Rengi
+                </div>
+                <div className="grid grid-cols-5 gap-1.5">
+                  {EXHAUST_FLAME_COLORS.map((fc) => {
+                    const active = (draft.exhaustFlameColor ?? '#fb923c') === fc.hex;
+                    const isSaved = (savedMods.exhaustFlameColor ?? '#fb923c') === fc.hex;
+                    return (
+                      <button
+                        key={fc.hex}
+                        type="button"
+                        onClick={() => {
+                          const next = { ...draft, exhaustFlameColor: fc.hex };
+                          updateDraft({ exhaustFlameColor: fc.hex });
+                          onRevPreview?.(next);
+                        }}
+                        className={`flex flex-col items-center gap-1 rounded-xl border p-1.5 ${
+                          active ? 'border-amber-400 bg-amber-500/15' : 'border-white/10 bg-slate-900/75'
+                        }`}
+                      >
+                        <span
+                          className="h-4 w-full rounded border border-white/25"
+                          style={{ backgroundColor: fc.hex }}
+                        />
+                        <span className="text-[9px] font-bold text-slate-200 truncate max-w-full">{fc.name}</span>
+                        <span className="font-mono-num text-[8px] text-amber-300">
+                          {isSaved ? '✓' : fc.price === 0 || isFounder ? '0₺' : `${fc.price}₺`}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
           )}
 

@@ -58,6 +58,7 @@ import {
   xpForNextLevel,
 } from './game/config';
 import { GameEngine } from './game/GameEngine';
+import { IntroMusicPlayer } from './game/audio';
 import { OnlineUiSnapshot } from './game/multiplayerClient';
 import { MAX_PLAYERS_PER_ROOM } from './game/netProtocol';
 import { CityWaypoint } from './game/navigation';
@@ -133,6 +134,7 @@ const INITIAL_HUD: HudSnapshot = {
 export default function App() {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const engineRef = useRef<GameEngine | null>(null);
+  const introMusicRef = useRef<IntroMusicPlayer | null>(null);
 
   const [initialLoad] = useState(() => loadSaveData());
   const [saveData, setSaveData] = useState<SaveData>(initialLoad.data);
@@ -266,6 +268,26 @@ export default function App() {
       isMaintenanceActive || (changelogOpen && !showSplash && screen === 'playing');
     engineRef.current?.setScreen(pauseForOverlay ? 'paused' : screen);
   }, [screen, changelogOpen, showSplash, isMaintenanceActive]);
+
+  // Auto-playing intro/title music (crash-safe procedural Turkish ambient loop, no mute toggle)
+  useEffect(() => {
+    if (!introMusicRef.current) {
+      introMusicRef.current = new IntroMusicPlayer();
+    }
+    const shouldPlay = !isMaintenanceActive && (showSplash || screen === 'title');
+    if (shouldPlay) {
+      introMusicRef.current.start();
+    } else {
+      introMusicRef.current.stop();
+    }
+  }, [showSplash, screen, isMaintenanceActive]);
+
+  useEffect(() => {
+    return () => {
+      introMusicRef.current?.stop();
+      introMusicRef.current = null;
+    };
+  }, []);
 
   // Auto-open 7-Day Daily Rewards popup on entry after splash & changelog when unclaimed today
   useEffect(() => {
@@ -934,12 +956,6 @@ export default function App() {
     engineRef.current?.triggerTrashToss();
   };
 
-  const toggleMute = () => {
-    engineRef.current?.audio.unlock();
-    const nextMuted = !getLatestSave().settings.muted;
-    commitSave((s) => ({ ...s, settings: { ...s.settings, muted: nextMuted } }));
-  };
-
   return (
     <div className="relative h-full w-full overflow-hidden bg-slate-950">
       {/* Isolated WebGL Mount Container */}
@@ -1006,7 +1022,6 @@ export default function App() {
             openModalFrom('title', 'progression', { progressionTab: tab })
           }
           onOpenSettings={() => openModalFrom('title', 'settings')}
-          onToggleMute={toggleMute}
         />
       )}
 
@@ -1020,6 +1035,7 @@ export default function App() {
             customWaypoint={customWaypoint}
             pendingUpdateVersion={pendingUpdate?.version ?? null}
             onOpenUpdateCenter={openChangelog}
+            onTogglePhotoMode={() => engineRef.current?.togglePhotoMode()}
             onOpenMenu={(next) => openModalFrom('playing', next)}
             onOpenMap={() => openModalFrom('playing', 'map')}
             onOpenOnline={() => setOnlineOpen(true)}
@@ -1027,20 +1043,23 @@ export default function App() {
             onCancelMission={() => engineRef.current?.cancelMission()}
             onAcceptDynamicEvent={(missionId) => engineRef.current?.startMission(missionId)}
           />
-          <MobileControls
-            onBike={hud.onBike}
-            nearBike={hud.nearBike}
-            isSmoking={Boolean(hud.isSmoking)}
-            isAeroTuck={Boolean(hud.isAeroTuck)}
-            headlightOn={hud.headlightOn}
-            turnSignal={hud.turnSignal}
-            cameraMode={hud.cameraMode}
-            hasInteraction={Boolean(hud.interaction)}
-            interactionLabel={hud.interaction?.actionLabel ?? 'Etkileşim'}
-            steeringControlStyle={saveData.settings.steeringControlStyle}
-            onTouchInput={(partial) => engineRef.current?.setTouchInput(partial)}
-            onAction={(act) => engineRef.current?.triggerMobileAction(act)}
-          />
+          {!hud.photoMode && (
+            <MobileControls
+              onBike={hud.onBike}
+              nearBike={hud.nearBike}
+              isSmoking={Boolean(hud.isSmoking)}
+              isAeroTuck={Boolean(hud.isAeroTuck)}
+              cruiseControl={Boolean(hud.cruiseControl)}
+              headlightOn={hud.headlightOn}
+              turnSignal={hud.turnSignal}
+              cameraMode={hud.cameraMode}
+              hasInteraction={Boolean(hud.interaction)}
+              interactionLabel={hud.interaction?.actionLabel ?? 'Etkileşim'}
+              steeringControlStyle={saveData.settings.steeringControlStyle}
+              onTouchInput={(partial) => engineRef.current?.setTouchInput(partial)}
+              onAction={(act) => engineRef.current?.triggerMobileAction(act)}
+            />
+          )}
         </>
       )}
 
@@ -1288,6 +1307,7 @@ export default function App() {
           onSetGaragePreset={(preset) => engineRef.current?.setGaragePreset(preset)}
           onToggleGarageAutoRotate={() => engineRef.current?.toggleGarageAutoRotate() ?? false}
           onSetGarageStageBounds={(bounds) => engineRef.current?.setGarageStageBounds(bounds)}
+          onRevPreview={(mods) => engineRef.current?.previewGarageRev(mods)}
         />
       )}
 
@@ -1413,6 +1433,10 @@ export default function App() {
           customWaypoint={customWaypoint}
           onSetWaypoint={(wp) => setCustomWaypoint(wp)}
           onSummonBike={handleSummonBike}
+          onFastTravel={(x, z, label) => {
+            engineRef.current?.fastTravelTo(x, z, label);
+            setScreen('playing');
+          }}
           onClose={() => setScreen('playing')}
         />
       )}

@@ -36,6 +36,7 @@ interface CityMapModalProps {
   customWaypoint: CityWaypoint | null;
   onSetWaypoint: (wp: CityWaypoint | null) => void;
   onSummonBike: () => void;
+  onFastTravel?: (x: number, z: number, label: string) => void;
   onClose: () => void;
 }
 
@@ -102,6 +103,7 @@ export const CityMapModal: React.FC<CityMapModalProps> = ({
   customWaypoint,
   onSetWaypoint,
   onSummonBike,
+  onFastTravel,
   onClose,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -195,7 +197,7 @@ export const CityMapModal: React.FC<CityMapModalProps> = ({
     ctx.fillRect(0, 0, w, h);
 
     // 2. Southern Mediterranean Sea & Coastal Edge
-    const seaY = toSY(148);
+    const seaY = toSY(188);
     if (seaY < h) {
       const seaGrad = ctx.createLinearGradient(0, seaY, 0, h);
       seaGrad.addColorStop(0, '#58b4da');
@@ -516,8 +518,8 @@ export const CityMapModal: React.FC<CityMapModalProps> = ({
       const ly = e.clientY - rect.top;
       const wx = camRef.current.x + (lx - rect.width * 0.5) / camRef.current.zoom;
       const wz = camRef.current.z + (ly - rect.height * 0.5) / camRef.current.zoom;
-      const clampedX = Math.max(-175, Math.min(175, wx));
-      const clampedZ = Math.max(-145, Math.min(144, wz));
+      const clampedX = Math.max(-330, Math.min(330, wx));
+      const clampedZ = Math.max(-330, Math.min(180, wz));
 
       // Snap to nearby POI if tapped close to one
       const nearPoi = pois.find((p) => Math.hypot(p.x - clampedX, p.z - clampedZ) < 11);
@@ -636,7 +638,7 @@ export const CityMapModal: React.FC<CityMapModalProps> = ({
         {/* Active Route Card */}
         <div className="px-3.5 pt-2.5 pb-2 shrink-0">
           {activeTarget && route ? (
-            <div className="rounded-xl border border-fuchsia-500/40 bg-fuchsia-950/35 px-3 py-2">
+            <div className="rounded-xl border border-fuchsia-500/40 bg-fuchsia-950/35 px-3 py-2 space-y-2">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5 text-xs font-bold text-fuchsia-200 truncate">
@@ -657,6 +659,18 @@ export const CityMapModal: React.FC<CityMapModalProps> = ({
                   </button>
                 )}
               </div>
+              {onFastTravel && !activeTarget.isMission && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onFastTravel(activeTarget.x, activeTarget.z, activeTarget.label);
+                    onClose();
+                  }}
+                  className="w-full rounded-lg bg-fuchsia-500/85 hover:bg-fuchsia-400 py-1.5 text-[11px] font-extrabold text-slate-950 transition-colors"
+                >
+                  Hızlı Git
+                </button>
+              )}
             </div>
           ) : (
             <div className="rounded-xl border border-white/10 bg-slate-900/70 px-3 py-2 text-[11px] text-slate-300">

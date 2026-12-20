@@ -18,15 +18,16 @@ interface MobileControlsProps {
   nearBike: boolean;
   isSmoking?: boolean;
   isAeroTuck?: boolean;
+  cruiseControl?: boolean;
   headlightOn: boolean;
-  turnSignal: TurnSignalState;
+  turnSignal?: TurnSignalState;
   cameraMode?: CameraMode;
   hasInteraction: boolean;
   interactionLabel: string;
   steeringControlStyle?: SteeringControlStyle;
   onTouchInput: (partial: Partial<InputState>) => void;
   onAction: (
-    action: 'horn' | 'interact' | 'mount' | 'headlight' | 'camera' | 'signal_left' | 'signal_right' | 'punch' | 'kick' | 'smoke' | 'puff' | 'smoke_ring' | 'ash_flick' | 'aero_tuck'
+    action: 'horn' | 'interact' | 'mount' | 'headlight' | 'camera' | 'signal_left' | 'signal_right' | 'punch' | 'kick' | 'smoke' | 'puff' | 'smoke_ring' | 'ash_flick' | 'aero_tuck' | 'cruise'
   ) => void;
 }
 
@@ -120,8 +121,8 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
   nearBike,
   isSmoking = false,
   isAeroTuck = false,
+  cruiseControl = false,
   headlightOn,
-  turnSignal,
   cameraMode = 'third',
   hasInteraction,
   interactionLabel,
@@ -215,59 +216,42 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
 
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 flex items-end justify-between px-3.5 pb-3.5 sm:px-5 sm:pb-4 safe-bottom safe-left safe-right">
-      {/* BOTTOM-LEFT: Clean Translucent Steering Pill + Subtle Signal Buttons */}
+      {/* BOTTOM-LEFT: Clean Translucent Steering Pill + Compact Riding Pills (No Signals) */}
       <div className="pointer-events-auto flex flex-col items-start gap-2">
         {onBike && (
           <div className="flex items-center gap-1.5 pl-1">
             <button
               type="button"
-              onClick={() => onAction('signal_left')}
-              aria-label="Sol Sinyal"
-              title="Sol Sinyal"
-              className={`flex h-7 w-9 items-center justify-center rounded-full border active:scale-95 transition-transform ${
-                turnSignal === 'left'
-                  ? 'border-emerald-300 bg-emerald-600/70 text-white'
-                  : 'border-white/30 bg-slate-950/58 text-white/80'
-              }`}
-            >
-              <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 fill-current" aria-hidden="true">
-                <path d="M15 5l-7 7 7 7V5z" />
-              </svg>
-            </button>
-            <button
-              type="button"
-              onClick={() => onAction('signal_right')}
-              aria-label="Sağ Sinyal"
-              title="Sağ Sinyal"
-              className={`flex h-7 w-9 items-center justify-center rounded-full border active:scale-95 transition-transform ${
-                turnSignal === 'right'
-                  ? 'border-emerald-300 bg-emerald-600/70 text-white'
-                  : 'border-white/30 bg-slate-950/58 text-white/80'
-              }`}
-            >
-              <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 fill-current" aria-hidden="true">
-                <path d="M9 5l7 7-7 7V5z" />
-              </svg>
-            </button>
-            <button
-              type="button"
               onClick={() => onAction('aero_tuck')}
               aria-label="Yatış Modu"
-              title="Yatış Modu (X · +%12 Hız)"
+              title="Yatış Modu (X)"
               className={`flex h-7 items-center justify-center rounded-full border px-2.5 text-[10px] font-black tracking-wide active:scale-95 transition-transform ${
                 isAeroTuck
-                  ? 'border-cyan-300 bg-cyan-500/85 text-slate-950 shadow-[0_0_10px_rgba(34,211,238,0.6)]'
-                  : 'border-white/30 bg-slate-950/58 text-white/85'
+                  ? 'border-cyan-300 bg-cyan-500/90 text-slate-950 shadow-[0_0_10px_rgba(34,211,238,0.55)]'
+                  : 'border-white/30 bg-slate-950/60 text-white/90'
               }`}
             >
               YAT
             </button>
             <button
               type="button"
+              onClick={() => onAction('cruise')}
+              aria-label="Hız Sabitleme"
+              title="Hız Sabitleme (K)"
+              className={`flex h-7 items-center justify-center rounded-full border px-2.5 text-[10px] font-black tracking-wide active:scale-95 transition-transform ${
+                cruiseControl
+                  ? 'border-emerald-300 bg-emerald-500/90 text-slate-950 shadow-[0_0_10px_rgba(52,211,153,0.55)]'
+                  : 'border-white/30 bg-slate-950/60 text-white/90'
+              }`}
+            >
+              HIZ
+            </button>
+            <button
+              type="button"
               {...holdButton('turbo')}
               aria-label="Turbo"
               title="Turbo (Shift Basılı Tut)"
-              className="touch-none-zone flex h-7 items-center justify-center rounded-full border border-fuchsia-300/80 bg-fuchsia-700/60 px-2.5 text-[10px] font-black tracking-wide text-white active:bg-fuchsia-500 active:scale-95 transition-transform"
+              className="touch-none-zone flex h-7 items-center justify-center rounded-full border border-fuchsia-300/80 bg-fuchsia-700/65 px-2.5 text-[10px] font-black tracking-wide text-white active:bg-fuchsia-500 active:scale-95 transition-transform"
             >
               TURBO
             </button>

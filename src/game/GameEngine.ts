@@ -262,6 +262,21 @@ export class GameEngine {
   private bikeState: BikePhysicsState;
 
   private aeroTuckToggled = false;
+  private cruiseControl = false;
+  private highBeamMode: 0 | 1 | 2 = 1;
+  private photoMode = false;
+  private boostPct = 100;
+  private dirtLevel = 0;
+  private bonusBadge: { text: string; id: number } | null = null;
+  private bonusBadgeTimer = 0;
+  private bonusSeq = 1;
+  private mountAnimTimer = 0;
+  private mountAnimKind: 'mount' | 'dismount' | null = null;
+  private wheelieHoldSec = 0;
+  private stoppieHoldSec = 0;
+  private prevAirborne = false;
+  private lastAirtimeSec = 0;
+  private driftBonusTimer = 0;
   private input: InputState = {
     moveX: 0,
     moveY: 0,
@@ -984,7 +999,9 @@ export class GameEngine {
       if (code === 'KeyF') this.input.toggleMountJustPressed = true;
       if (code === 'KeyL') this.input.headlightJustPressed = true;
       if (code === 'KeyC') this.input.cameraJustPressed = true;
-      if (code === 'KeyZ') this.input.signalLeftJustPressed = true;
+      if (code === 'KeyP' && this.screen === 'playing') {
+        this.togglePhotoMode();
+      }
       if (code === 'KeyX') {
         if (this.playerState.onBike && !this.inTaxi) {
           this.aeroTuckToggled = !this.aeroTuckToggled;
@@ -992,19 +1009,21 @@ export class GameEngine {
             this.aeroTuckToggled ? 'Yatış Modu Açık (+%12 Hız, +%8 İvme)' : 'Yatış Modu Kapalı',
             'info'
           );
-        } else {
-          this.input.signalRightJustPressed = true;
         }
       }
-      if (code === 'KeyV') {
-        if (this.playerState.onBike) {
-          this.input.signalRightJustPressed = true;
-        } else {
+      if (code === 'KeyV' && !this.playerState.onBike) {
+        this.input.kickJustPressed = true;
+      }
+      if (code === 'KeyJ' || (code === 'KeyQ' && !this.playerState.onBike)) this.input.punchJustPressed = true;
+      if (code === 'KeyK') {
+        if (this.playerState.onBike && !this.inTaxi) {
+          this.cruiseControl = !this.cruiseControl;
+          this.notify(this.cruiseControl ? 'Hız Sabitleyici Açık' : 'Hız Sabitleyici Kapalı', 'info');
+          this.audio.playUiClick();
+        } else if (!this.playerState.onBike) {
           this.input.kickJustPressed = true;
         }
       }
-      if (code === 'KeyJ' || (code === 'KeyQ' && !this.playerState.onBike)) this.input.punchJustPressed = true;
-      if (code === 'KeyK' && !this.playerState.onBike) this.input.kickJustPressed = true;
       if (code === 'KeyT' && this.screen === 'playing' && !this.isSleeping && !this.transitionTargetApt) {
         this.toggleSmoking();
       }
@@ -1324,6 +1343,7 @@ export class GameEngine {
       | 'smoke_ring'
       | 'ash_flick'
       | 'aero_tuck'
+      | 'cruise'
   ): void {
     this.audio.unlock();
     if (action === 'horn') this.input.hornJustPressed = true;
@@ -1331,8 +1351,10 @@ export class GameEngine {
     else if (action === 'mount') this.input.toggleMountJustPressed = true;
     else if (action === 'headlight') this.input.headlightJustPressed = true;
     else if (action === 'camera') this.input.cameraJustPressed = true;
-    else if (action === 'signal_left') this.input.signalLeftJustPressed = true;
-    else if (action === 'signal_right') this.input.signalRightJustPressed = true;
+    else if (action === 'signal_left' || action === 'signal_right') {
+      // Turn signals removed from HUD/bike screens; keep action signature compatible.
+      this.turnSignal = 'off';
+    }
     else if (action === 'punch') this.input.punchJustPressed = true;
     else if (action === 'kick') this.input.kickJustPressed = true;
     else if (action === 'smoke') this.toggleSmoking();
@@ -1344,6 +1366,10 @@ export class GameEngine {
         this.aeroTuckToggled ? 'Yatış Modu Açık (+%12 Hız, +%8 İvme)' : 'Yatış Modu Kapalı',
         'info'
       );
+    } else if (action === 'cruise' && this.playerState.onBike && !this.inTaxi) {
+      this.cruiseControl = !this.cruiseControl;
+      this.notify(this.cruiseControl ? 'Hız Sabitleyici Açık' : 'Hız Sabitleyici Kapalı', 'info');
+      this.audio.playUiClick();
     }
   }
 
@@ -2040,6 +2066,87 @@ export class GameEngine {
     this.notificationTimer = 3.6;
   }
 
+  public togglePhotoMode(): void {
+    this.photoMode = !this.photoMode;
+    this.audio.playUiClick();
+    this.notify(
+      this.photoMode ? 'Fotoğraf Modu Açık (Çıkmak için P)' : 'Fotoğraf Modu Kapatıldı',
+      'info'
+    );
+  }
+
+  public previewGarageRev(mods: BikeMods): void {
+    const spec = this.getActiveBikeSpec();
+    this.audio.playGarageRev(spec.engineBasePitch, mods.exhaustType, spec.bikeClass, spec.soundProfile);
+    this.garageShowroom?.triggerSmokePreview(
+      mods.exhaustSmokeColor ?? '#d1d5db',
+      mods.exhaustSmokeStyle ?? 'clean'
+    );
+  }
+
+  public fastTravelTo(x: number, z: number, label: string): void {
+    this.isSitting = false;
+    this.sittingBenchId = null;
+    this.sittingHouseId = null;
+    this.isSleeping = false;
+    this.sleepHouseId = null;
+    this.cruiseControl = false;
+    const col = resolveCircleAABB(x, z, this.playerState.onBike ? 0.9 : 0.48, this.world.colliders);
+    const tx = Math.max(-332, Math.min(332, col.x));
+    const tz = Math.max(-332, Math.min(182, col.z));
+    const ty = groundHeightAt(tx, tz);
+    if (this.playerState.onBike) {
+      this.bikeState.x = tx;
+      this.bikeState.z = tz;
+      this.bikeState.y = ty;
+      this.bikeState.vx = 0;
+      this.bikeState.vy = 0;
+      this.bikeState.vz = 0;
+      this.bikeState.speed = 0;
+      this.bikeState.tippedOver = false;
+      this.bikeState.tipTimer = 0;
+      this.bikeState.leanAngle = 0;
+      this.bikeState.wheelieAngle = 0;
+      this.bikeState.wheelieVel = 0;
+    } else {
+      this.playerState.x = tx;
+      this.playerState.z = tz;
+      this.playerState.y = ty;
+      this.playerState.vx = 0;
+      this.playerState.vy = 0;
+      this.playerState.vz = 0;
+      this.playerState.grounded = true;
+    }
+    this.cameraManualOffset = 0;
+    this.snapCameraImmediate();
+    this.audio.playUiClick();
+    this.notify(`${label} konumuna hızlı gidildi.`, 'success');
+  }
+
+  private awardBonus(label: string, money: number, xp: number): void {
+    const xpRes = applyXpGain(this.saveData, xp);
+    const prevBonus = xpRes.next.stats.totalBonusMoneyEarned ?? 0;
+    this.saveData = {
+      ...xpRes.next,
+      money: xpRes.next.money + money,
+      stats: {
+        ...xpRes.next.stats,
+        totalBonusMoneyEarned: prevBonus + money,
+      },
+    };
+    this.onSaveChange(this.saveData);
+    this.persistSave(this.saveData);
+    this.bonusBadge = {
+      text: `${label} · +${money} ₺`,
+      id: this.bonusSeq++,
+    };
+    this.bonusBadgeTimer = 2.6;
+    this.audio.playBonusChime(1.0);
+    if (xpRes.leveledUp) {
+      this.notify(`Seviye Atladın! Yeni Seviye: ${this.saveData.level}`, 'success');
+    }
+  }
+
   public rescuePlayer(): void {
     this.isSitting = false;
     this.sittingBenchId = null;
@@ -2220,12 +2327,15 @@ export class GameEngine {
 
   private mountBike(): void {
     this.playerState.onBike = true;
+    this.cruiseControl = false;
     this.scene.remove(this.playerRig.root);
     this.bikeRig.riderSeatAnchor.add(this.playerRig.root);
     // Start slightly offset beside seat and smoothly settle onto saddle in syncVisualTransforms
     this.playerRig.root.position.set(-0.34, 0.08, 0);
     this.playerRig.root.rotation.set(0, 0, 0.14);
-    this.mountBlendTimer = 0.24;
+    this.mountBlendTimer = 0.56;
+    this.mountAnimKind = 'mount';
+    this.mountAnimTimer = 0.56;
     let diff = this.cameraYaw - this.bikeState.rotY;
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
@@ -2237,6 +2347,7 @@ export class GameEngine {
   private dismountBike(): void {
     this.playerState.onBike = false;
     this.aeroTuckToggled = false;
+    this.cruiseControl = false;
     this.turnSignal = 'off';
     this.signalBlinkTimer = 0;
     this.signalPrevLit = false;
@@ -2261,7 +2372,9 @@ export class GameEngine {
     this.playerState.vz = 0;
     this.playerState.rotY = this.bikeState.rotY;
     this.playerRig.root.position.set(this.bikeState.x, this.bikeState.y + 0.06, this.bikeState.z);
-    this.mountBlendTimer = 0.22;
+    this.mountBlendTimer = 0.56;
+    this.mountAnimKind = 'dismount';
+    this.mountAnimTimer = 0.56;
     this.freeCamYaw = this.cameraYaw;
     this.cameraManualOffset = 0;
   }
@@ -2282,15 +2395,23 @@ export class GameEngine {
 
     const joyThrottle = touchY > 0.42 && !this.touchInput.brake;
     const joyBrake = touchY < -0.48 && !this.touchInput.throttle;
-    this.input.throttle = Boolean(this.touchInput.throttle) || joyThrottle || kUp > 0;
     this.input.brake = Boolean(this.touchInput.brake) || joyBrake || kDown < 0;
+    if (this.input.brake && this.cruiseControl) {
+      this.cruiseControl = false;
+    }
+    this.input.throttle =
+      Boolean(this.touchInput.throttle) ||
+      joyThrottle ||
+      kUp > 0 ||
+      (this.cruiseControl && this.playerState.onBike && !this.inTaxi && !this.input.brake);
     this.input.drift = Boolean(this.touchInput.drift) || this.keys.has('Space');
     this.input.wheelie = Boolean(this.touchInput.wheelie) || (this.playerState.onBike && this.keys.has('KeyQ'));
     this.input.aeroTuck = this.playerState.onBike && !this.inTaxi && this.aeroTuckToggled;
-    this.input.turbo =
+    const wantsTurbo =
       this.playerState.onBike &&
       !this.inTaxi &&
       (Boolean(this.touchInput.turbo) || this.keys.has('ShiftLeft') || this.keys.has('ShiftRight'));
+    this.input.turbo = wantsTurbo && this.boostPct > 4;
     this.input.burnout = this.playerState.onBike && (Boolean(this.touchInput.burnout) || this.keys.has('KeyB'));
     this.input.rev = Boolean(this.touchInput.rev) || this.keys.has('KeyG');
     this.input.jump = this.keys.has('Space') || Boolean(this.touchInput.jump);
@@ -2298,16 +2419,25 @@ export class GameEngine {
     this.input.inhale = Boolean(this.touchInput.inhale) || this.keys.has('KeyY');
   }
 
-  private spawnSmoke(x: number, y: number, z: number, dark: boolean, isBurnout = false, tintHex?: number): void {
+  private spawnSmoke(
+    x: number,
+    y: number,
+    z: number,
+    dark: boolean,
+    isBurnout = false,
+    tintHex?: number,
+    scaleMult = 1,
+    opacityMult = 1
+  ): void {
     for (const p of this.smokePool) {
       if (p.life <= 0) {
-        p.maxLife = isBurnout ? 1.15 + Math.random() * 0.45 : 0.65;
+        p.maxLife = (isBurnout ? 1.15 + Math.random() * 0.45 : 0.65) * Math.max(0.7, Math.min(1.5, scaleMult));
         p.life = p.maxLife;
         p.mesh.position.set(x, y, z);
-        p.mesh.scale.setScalar(isBurnout ? 0.85 : 0.6);
+        p.mesh.scale.setScalar((isBurnout ? 0.85 : 0.6) * scaleMult);
         const mat = p.mesh.material as THREE.MeshBasicMaterial;
         mat.color.setHex(tintHex ?? (dark ? 0x64748b : isBurnout ? 0xf8fafc : 0xe2e8f0));
-        mat.opacity = tintHex ? 0.52 : isBurnout ? 0.62 : 0.45;
+        mat.opacity = Math.min(0.85, (tintHex ? 0.52 : isBurnout ? 0.62 : 0.45) * opacityMult);
         p.mesh.visible = true;
         p.vx = (Math.random() - 0.5) * (isBurnout ? 1.9 : 1.2);
         p.vy = isBurnout ? 1.15 + Math.random() * 0.85 : 0.7 + Math.random() * 0.6;
@@ -3296,21 +3426,15 @@ export class GameEngine {
       this.ai.reactToHorn(hx, hz);
     }
     if (this.input.headlightJustPressed) {
-      this.headlightOn = !this.headlightOn;
+      this.highBeamMode = this.highBeamMode === 1 ? 2 : this.highBeamMode === 2 ? 0 : 1;
+      this.headlightOn = this.highBeamMode > 0;
+      this.notify(
+        this.highBeamMode === 2 ? 'Uzun Far Açık' : this.highBeamMode === 1 ? 'Kısa Far Açık' : 'Far Kapalı',
+        'info'
+      );
       this.audio.playUiClick();
     }
-    if (this.input.signalLeftJustPressed && this.playerState.onBike) {
-      this.turnSignal = this.turnSignal === 'left' ? 'off' : 'left';
-      this.signalBlinkTimer = 0;
-      this.signalPrevLit = false;
-      this.signalPeakSteer = 0;
-    }
-    if (this.input.signalRightJustPressed && this.playerState.onBike) {
-      this.turnSignal = this.turnSignal === 'right' ? 'off' : 'right';
-      this.signalBlinkTimer = 0;
-      this.signalPrevLit = false;
-      this.signalPeakSteer = 0;
-    }
+    this.turnSignal = 'off';
     if (this.input.cameraJustPressed) {
       if (!this.inTaxi) {
         const nextMode: CameraMode = this.cameraMode === 'third' ? 'first' : 'third';
@@ -3476,14 +3600,21 @@ export class GameEngine {
       this.playerState.z = this.bikeState.z;
       this.playerState.rotY = this.bikeState.rotY;
       this.lastCharAnimState = 'ride';
-      this.playerRig.animate(
-        dt,
-        'ride',
-        Math.min(1, Math.abs(this.bikeState.speed) / 42),
-        this.bikeState.leanAngle,
-        this.bikeState.wheelieAngle,
-        this.aeroTuckToggled && !this.inTaxi ? 'tuck' : this.bikeRig.ridePose
-      );
+      if (this.mountAnimTimer > 0 && this.mountAnimKind === 'mount') {
+        this.mountAnimTimer = Math.max(0, this.mountAnimTimer - dt);
+        const mountProgress = Math.max(0, Math.min(1, 1 - this.mountAnimTimer / 0.56));
+        this.playerRig.animate(dt, 'mount', 0, 0, 0, this.bikeRig.ridePose, mountProgress);
+        if (this.mountAnimTimer <= 0) this.mountAnimKind = null;
+      } else {
+        this.playerRig.animate(
+          dt,
+          'ride',
+          Math.min(1, Math.abs(this.bikeState.speed) / 42),
+          this.bikeState.leanAngle,
+          this.bikeState.wheelieAngle,
+          this.aeroTuckToggled && !this.inTaxi ? 'tuck' : this.bikeRig.ridePose
+        );
+      }
       const speedRatio = Math.min(1, Math.abs(this.bikeState.speed) / 30);
       const bikeDrain =
         speedRatio * 0.28 +
@@ -3642,6 +3773,12 @@ export class GameEngine {
               this.attackVariant
             );
           }
+        } else if (this.mountAnimTimer > 0 && this.mountAnimKind === 'dismount') {
+          this.mountAnimTimer = Math.max(0, this.mountAnimTimer - dt);
+          const dismountProgress = Math.max(0, Math.min(1, 1 - this.mountAnimTimer / 0.56));
+          this.lastCharAnimState = 'idle';
+          this.playerRig.animate(dt, 'dismount', 0, 0, 0, this.bikeRig.ridePose, dismountProgress);
+          if (this.mountAnimTimer <= 0) this.mountAnimKind = null;
         } else if (this.tossAnimTimer > 0) {
           this.tossAnimTimer = Math.max(0, this.tossAnimTimer - dt);
           this.lastCharAnimState = 'toss';
@@ -4092,6 +4229,130 @@ export class GameEngine {
     const isRevving = Boolean(bikeEvents.isRevving);
     const effectiveThrottle = !isBurnout && !isRevving && (this.input.throttle || (this.input.wheelie && !this.input.brake)) && !this.input.brake;
 
+    // Turbo boost bar drain / recharge
+    if (this.playerState.onBike && !this.inTaxi) {
+      if (bikeEvents.isTurbo) {
+        this.boostPct = Math.max(0, this.boostPct - dt * 28);
+      } else {
+        const regen = Math.abs(this.bikeState.speed) > 10 ? 11 : 6.5;
+        this.boostPct = Math.min(100, this.boostPct + dt * regen);
+      }
+      // Subtle road dirt buildup (more off asphalt)
+      const dirtRate = bikeEvents.surfaceType !== 'asphalt' ? 0.015 : 0.0012;
+      if (Math.abs(this.bikeState.speed) > 4) {
+        this.dirtLevel = Math.min(1, this.dirtLevel + dt * dirtRate);
+      }
+    }
+
+    // Stunt, drift, airtime & speed-trap personal records and bonus payouts
+    if (this.bonusBadgeTimer > 0) {
+      this.bonusBadgeTimer = Math.max(0, this.bonusBadgeTimer - dt);
+      if (this.bonusBadgeTimer <= 0) this.bonusBadge = null;
+    }
+    if (this.playerState.onBike && !this.inTaxi && !this.isSleeping) {
+      const absSpeedKmh = Math.abs(this.bikeState.speed) * 3.6;
+      const wheelieDeg = THREE.MathUtils.radToDeg(this.bikeState.wheelieAngle);
+      if (wheelieDeg > 14 && this.bikeState.grounded) {
+        this.wheelieHoldSec += dt;
+      } else if (this.wheelieHoldSec > 0) {
+        if (this.wheelieHoldSec >= 1.8) {
+          const secs = Math.round(this.wheelieHoldSec * 10) / 10;
+          const prevBest = this.saveData.stats.bestWheelieSec ?? 0;
+          if (secs > prevBest) {
+            this.saveData = { ...this.saveData, stats: { ...this.saveData.stats, bestWheelieSec: secs } };
+          }
+          const reward = Math.min(1800, Math.round(secs * 110));
+          this.awardBonus(`Tek Teker ${secs}sn`, reward, Math.round(secs * 18));
+        }
+        this.wheelieHoldSec = 0;
+      }
+
+      if (bikeEvents.isStoppie) {
+        this.stoppieHoldSec += dt;
+      } else if (this.stoppieHoldSec > 0) {
+        if (this.stoppieHoldSec >= 0.85) {
+          const secs = Math.round(this.stoppieHoldSec * 10) / 10;
+          const prevBest = this.saveData.stats.bestStoppieSec ?? 0;
+          if (secs > prevBest) {
+            this.saveData = { ...this.saveData, stats: { ...this.saveData.stats, bestStoppieSec: secs } };
+          }
+          const reward = Math.min(1200, Math.round(secs * 140));
+          this.awardBonus(`Ön Teker Fren ${secs}sn`, reward, Math.round(secs * 22));
+        }
+        this.stoppieHoldSec = 0;
+      }
+
+      const airborneNow = !this.bikeState.grounded && bikeEvents.airtimeSec > 0.14;
+      if (airborneNow) {
+        this.lastAirtimeSec = Math.max(this.lastAirtimeSec, bikeEvents.airtimeSec);
+      } else if (this.prevAirborne && this.lastAirtimeSec >= 0.65) {
+        const secs = Math.round(this.lastAirtimeSec * 10) / 10;
+        const prevBest = this.saveData.stats.bestJumpSec ?? 0;
+        if (secs > prevBest) {
+          this.saveData = { ...this.saveData, stats: { ...this.saveData.stats, bestJumpSec: secs } };
+        }
+        const reward = Math.min(1500, Math.round(secs * 180));
+        this.awardBonus(`Hava Uçuşu ${secs}sn`, reward, Math.round(secs * 25));
+        this.lastAirtimeSec = 0;
+      } else if (!airborneNow) {
+        this.lastAirtimeSec = 0;
+      }
+      this.prevAirborne = airborneNow;
+
+      if (this.bikeState.isDrifting && absSpeedKmh > 38) {
+        this.driftBonusTimer += dt;
+        if (this.driftBonusTimer >= 2.2) {
+          this.driftBonusTimer = 0;
+          this.awardBonus('Temiz Drift', 220, 28);
+        }
+      } else {
+        this.driftBonusTimer = Math.max(0, this.driftBonusTimer - dt * 0.7);
+      }
+
+      // Speed traps on main & coastal boulevards
+      const traps = [
+        { id: 'merkez_radar', name: 'Merkez Bulvar Radar', x: 0, z: -26, r: 16 },
+        { id: 'sahil_radar', name: 'Sahil Yolu Radar', x: 110, z: 168, r: 18 },
+        { id: 'kuzey_radar', name: 'Kuzey Çevre Radar', x: -80, z: -248, r: 18 },
+      ];
+      for (const trap of traps) {
+        const cd = (this.speedTrapCooldowns.get(trap.id) ?? 0) - dt;
+        this.speedTrapCooldowns.set(trap.id, Math.max(0, cd));
+        if (cd <= 0 && absSpeedKmh >= 85) {
+          const d = Math.hypot(this.bikeState.x - trap.x, this.bikeState.z - trap.z);
+          if (d < trap.r) {
+            this.speedTrapCooldowns.set(trap.id, 18);
+            const kmh = Math.round(absSpeedKmh);
+            const existing = this.saveData.stats.speedTrapRecords ?? {};
+            const prevBest = existing[trap.id] ?? 0;
+            if (kmh > prevBest) {
+              this.saveData = {
+                ...this.saveData,
+                stats: {
+                  ...this.saveData.stats,
+                  speedTrapRecords: { ...existing, [trap.id]: kmh },
+                },
+              };
+              this.awardBonus(`${trap.name} Rekoru ${kmh} km/s`, Math.min(2000, kmh * 6), 45);
+            }
+          }
+        }
+      }
+    }
+
+    // Custom exhaust smoke color & style multipliers
+    const smokeStyle = mods.exhaustSmokeStyle ?? 'clean';
+    const customSmokeHex = mods.exhaustSmokeColor
+      ? Number.parseInt(mods.exhaustSmokeColor.replace('#', ''), 16)
+      : smokeStyle === 'sport_blue'
+      ? 0x60a5fa
+      : undefined;
+    const smokeTintValid = typeof customSmokeHex === 'number' && Number.isFinite(customSmokeHex) ? customSmokeHex : undefined;
+    const smokeScaleMult =
+      smokeStyle === 'drift_cloud' ? 1.75 : smokeStyle === 'thick' ? 1.4 : smokeStyle === 'clean' ? 0.65 : 1.0;
+    const smokeOpacityMult =
+      smokeStyle === 'drift_cloud' ? 1.3 : smokeStyle === 'thick' ? 1.2 : smokeStyle === 'clean' ? 0.6 : 1.0;
+
     // Standing Burnout (olduğu yerde teker yakma) & Ara Gaz (neutral kesici) smoke, skid marks & rumble
     this.smokeTimer += dt;
     this.skidTimer += dt;
@@ -4100,10 +4361,28 @@ export class GameEngine {
       const rearX = this.bikeState.x - Math.sin(this.bikeState.rotY) * 0.72;
       const rearZ = this.bikeState.z - Math.cos(this.bikeState.rotY) * 0.72;
       if (isBurnout) {
-        if (this.smokeTimer > 0.025) {
+        if (this.smokeTimer > (smokeStyle === 'drift_cloud' ? 0.018 : 0.025)) {
           this.smokeTimer = 0;
-          this.spawnSmoke(rearX + (Math.random() - 0.5) * 0.16, this.bikeState.y + 0.16, rearZ + (Math.random() - 0.5) * 0.16, false, true);
-          this.spawnSmoke(rearX - Math.sin(this.bikeState.rotY) * 0.25, this.bikeState.y + 0.24, rearZ - Math.cos(this.bikeState.rotY) * 0.25, false, true);
+          this.spawnSmoke(
+            rearX + (Math.random() - 0.5) * 0.16,
+            this.bikeState.y + 0.16,
+            rearZ + (Math.random() - 0.5) * 0.16,
+            false,
+            true,
+            smokeTintValid,
+            smokeScaleMult,
+            smokeOpacityMult
+          );
+          this.spawnSmoke(
+            rearX - Math.sin(this.bikeState.rotY) * 0.25,
+            this.bikeState.y + 0.24,
+            rearZ - Math.cos(this.bikeState.rotY) * 0.25,
+            false,
+            true,
+            smokeTintValid,
+            smokeScaleMult,
+            smokeOpacityMult
+          );
         }
         if (this.skidTimer > 0.06) {
           this.skidTimer = 0;
@@ -4113,11 +4392,20 @@ export class GameEngine {
           this.cameraShake = Math.max(this.cameraShake, 0.055);
         }
       } else if (isRevving) {
-        if (this.smokeTimer > 0.045) {
+        if (this.smokeTimer > (smokeStyle === 'thick' || smokeStyle === 'drift_cloud' ? 0.032 : 0.045)) {
           this.smokeTimer = 0;
           const exhX = this.bikeState.x - Math.sin(this.bikeState.rotY) * 0.92;
           const exhZ = this.bikeState.z - Math.cos(this.bikeState.rotY) * 0.92;
-          this.spawnSmoke(exhX + (Math.random() - 0.5) * 0.08, this.bikeState.y + 0.3, exhZ + (Math.random() - 0.5) * 0.08, true, false);
+          this.spawnSmoke(
+            exhX + (Math.random() - 0.5) * 0.08,
+            this.bikeState.y + 0.3,
+            exhZ + (Math.random() - 0.5) * 0.08,
+            true,
+            false,
+            smokeTintValid,
+            smokeScaleMult,
+            smokeOpacityMult
+          );
         }
         if (this.saveData.settings.cameraShake) {
           this.cameraShake = Math.max(this.cameraShake, 0.032);
@@ -4125,52 +4413,53 @@ export class GameEngine {
       } else if (this.smokeTimer > 0.05) {
         this.smokeTimer = 0;
         if (this.bikeState.isDrifting) {
-          this.spawnSmoke(rearX, this.bikeState.y + 0.14, rearZ, false, false);
+          this.spawnSmoke(rearX, this.bikeState.y + 0.14, rearZ, false, false, smokeTintValid, smokeScaleMult, smokeOpacityMult);
           if (this.skidTimer > 0.05) {
             this.skidTimer = 0;
             this.stampSkidMark(rearX, rearZ, this.bikeState.rotY, false);
           }
         } else if (bikeEvents.surfaceType !== 'asphalt' && Math.abs(this.bikeState.speed) > 5.0) {
           this.spawnSmoke(rearX, this.bikeState.y + 0.16, rearZ, true, false, 0x92673a);
-        } else if (effectiveThrottle && Math.abs(this.bikeState.speed) < 6) {
+        } else if (effectiveThrottle && (Math.abs(this.bikeState.speed) < 8 || smokeStyle === 'thick' || smokeStyle === 'drift_cloud')) {
           const exhX = this.bikeState.x - Math.sin(this.bikeState.rotY) * 0.9;
           const exhZ = this.bikeState.z - Math.cos(this.bikeState.rotY) * 0.9;
-          this.spawnSmoke(exhX, this.bikeState.y + 0.28, exhZ, true, false);
+          this.spawnSmoke(exhX, this.bikeState.y + 0.28, exhZ, true, false, smokeTintValid, smokeScaleMult, smokeOpacityMult);
         }
       }
     }
     this.updateParticles(dt);
 
-    // Exhaust backfire pop & blue/orange flames on kesici limiter, ara gaz/burnout release, or upshifts
+    // Exhaust backfire pop & custom colored flames on kesici limiter, ara gaz/burnout release, or upshifts
     const isSportExhaust =
       mods.exhaustType === 'titanium' ||
       mods.exhaustType === 'carbon_gp' ||
       mods.exhaustType === 'sc_shorty' ||
-      mods.exhaustType === 'pro_race';
+      mods.exhaustType === 'pro_race' ||
+      smokeStyle === 'pop_flame';
     const limiterHit =
       this.playerState.onBike &&
       (isRevving || isBurnout) &&
-      bikeEvents.rpmRatio > 0.935 &&
+      bikeEvents.rpmRatio > (smokeStyle === 'pop_flame' ? 0.88 : 0.935) &&
       this.revLimiterPopTimer <= 0;
     const releasePop =
       this.playerState.onBike &&
       ((this.prevBurnout && !isBurnout) ||
         (this.prevRevving && !isRevving) ||
-        (this.prevThrottle && !effectiveThrottle && bikeEvents.rpmRatio > 0.44) ||
+        (this.prevThrottle && !effectiveThrottle && bikeEvents.rpmRatio > (smokeStyle === 'pop_flame' ? 0.34 : 0.44)) ||
         (isSportExhaust && bikeEvents.gear > this.prevGear && effectiveThrottle));
 
     if (limiterHit || releasePop) {
-      this.audio.playBackfire(mods.exhaustType);
+      this.audio.playBackfire(mods.exhaustType, spec.soundProfile?.crackFreq);
       this.revLimiterPopTimer = isRevving ? 0.17 + Math.random() * 0.08 : 0.26 + Math.random() * 0.1;
       this.backfireFlash =
-        mods.exhaustType === 'pro_race' || mods.exhaustType === 'sc_shorty'
+        mods.exhaustType === 'pro_race' || mods.exhaustType === 'sc_shorty' || smokeStyle === 'pop_flame'
           ? releasePop ? 1.25 : 1.05
           : isSportExhaust
           ? releasePop ? 1.1 : 0.92
           : releasePop ? 0.85 : 0.68;
       const rearX = this.bikeState.x - Math.sin(this.bikeState.rotY) * 0.95;
       const rearZ = this.bikeState.z - Math.cos(this.bikeState.rotY) * 0.95;
-      this.spawnSmoke(rearX, this.bikeState.y + 0.3, rearZ, true, false);
+      this.spawnSmoke(rearX, this.bikeState.y + 0.3, rearZ, true, false, smokeTintValid, smokeScaleMult, smokeOpacityMult);
     }
     this.prevThrottle = effectiveThrottle;
     this.prevBurnout = isBurnout;
@@ -4181,27 +4470,9 @@ export class GameEngine {
       this.backfireFlash = Math.max(0, this.backfireFlash - dt * 6.2);
     }
 
-    // Turn signal blink cycle (2 Hz flash + auto-cancel after finishing a turn)
-    if (this.playerState.onBike && this.turnSignal !== 'off') {
-      const expectedSign = this.turnSignal === 'left' ? 1 : -1;
-      const directedSteer = this.bikeState.steerAngle * expectedSign;
-      if (directedSteer > 0.22 && Math.abs(this.bikeState.speed) > 2.5) {
-        this.signalPeakSteer = Math.max(this.signalPeakSteer, directedSteer);
-      } else if (this.signalPeakSteer > 0.22 && Math.abs(this.bikeState.steerAngle) < 0.05) {
-        this.turnSignal = 'off';
-        this.signalPeakSteer = 0;
-      }
-    }
-    if (this.turnSignal !== 'off' && this.playerState.onBike) {
-      this.signalBlinkTimer = (this.signalBlinkTimer + dt) % 0.72;
-      const lit = this.signalBlinkTimer < 0.36;
-      if (lit !== this.signalPrevLit) {
-        this.signalPrevLit = lit;
-        this.audio.playSignalTick(lit);
-      }
-    } else {
-      this.signalPrevLit = false;
-    }
+    // Turn signals disabled cleanly (keep field 'off' for protocol compatibility)
+    this.turnSignal = 'off';
+    this.signalPrevLit = false;
 
     // Update Bike & Character 3D Transforms
     this.syncVisualTransforms(dt);
@@ -4212,7 +4483,7 @@ export class GameEngine {
     }
     this.remotePlayers.update(dt, px, pz, Math.floor(performance.now() / 360) % 2 === 0);
 
-    // Update Audio (Engine + Skid + Ambient Street/Wind/Rain)
+    // Update Audio (Engine with per-bike sound profile + Skid + Ambient Street/Wind/Rain)
     this.audio.updateEngine(
       this.playerState.onBike,
       bikeEvents.rpmRatio,
@@ -4220,7 +4491,8 @@ export class GameEngine {
       spec.engineBasePitch,
       mods.exhaustType,
       bikeEvents.skidIntensity,
-      spec.bikeClass
+      spec.bikeClass,
+      spec.soundProfile
     );
     this.audio.updateAmbient(
       true,
@@ -4324,6 +4596,12 @@ export class GameEngine {
         transitionFade: this.transitionFade,
         comboCount: this.comboCount,
         comboLabel: this.comboLabel,
+        cruiseControl: this.cruiseControl,
+        highBeamMode: this.highBeamMode,
+        photoMode: this.photoMode,
+        dirtLevel: this.dirtLevel,
+        boostPct: Math.round(this.boostPct),
+        bonusBadge: this.bonusBadge,
         online: (() => {
           const os = this.multiplayer.getSnapshot();
           return {
@@ -4501,23 +4779,26 @@ export class GameEngine {
     const leftSignalLit = this.turnSignal === 'left' && signalLit;
     const rightSignalLit = this.turnSignal === 'right' && signalLit;
     this.bikeRig.setSignals(leftSignalLit, rightSignalLit);
+    const isHighBeam = this.highBeamMode === 2;
     this.headlightBeamMesh.visible =
-      beamActive && this.lastIsNight && !(this.cameraMode === 'first' && this.playerState.onBike && !this.inTaxi);
+      beamActive && (this.lastIsNight || isHighBeam) && !(this.cameraMode === 'first' && this.playerState.onBike && !this.inTaxi);
     const isXenon = mods.headlightType === 'xenon';
+    this.headlightBeamMesh.scale.set(isHighBeam ? 1.4 : 1, isHighBeam ? 1.25 : 1, isHighBeam ? 1.85 : 1);
     this.headlightBeamMat.color.setHex(isXenon ? 0x60a5fa : 0xfef08a);
-    this.headlightBeamMat.opacity = isXenon ? 0.14 : 0.1;
+    this.headlightBeamMat.opacity = (isXenon ? 0.14 : 0.1) * (isHighBeam ? 1.55 : 1);
 
-    this.headlightPoolMesh.visible = beamActive && this.lastIsNight;
+    this.headlightPoolMesh.visible = beamActive && (this.lastIsNight || isHighBeam);
     if (this.headlightPoolMesh.visible) {
       const roadYaw = this.bikeState.rotY + this.bikeState.steerAngle * 0.45;
       this.headlightPoolMesh.position.set(
-        this.bikeState.x + Math.sin(roadYaw) * 0.65,
+        this.bikeState.x + Math.sin(roadYaw) * (isHighBeam ? 2.4 : 0.65),
         groundHeightAt(this.bikeState.x, this.bikeState.z) + 0.045,
-        this.bikeState.z + Math.cos(roadYaw) * 0.65
+        this.bikeState.z + Math.cos(roadYaw) * (isHighBeam ? 2.4 : 0.65)
       );
       this.headlightPoolMesh.rotation.set(0, roadYaw, 0);
+      this.headlightPoolMesh.scale.set(isHighBeam ? 1.45 : 1, 1, isHighBeam ? 1.75 : 1);
       this.headlightPoolMat.color.setHex(isXenon ? 0x7dd3fc : 0xfde68a);
-      this.headlightPoolMat.opacity = isXenon ? 0.48 : 0.36;
+      this.headlightPoolMat.opacity = (isXenon ? 0.48 : 0.36) * (isHighBeam ? 1.25 : 1);
     }
     this.bikeRig.setBackfire(this.backfireFlash);
 

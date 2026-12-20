@@ -6,8 +6,6 @@ import {
   ShoppingBasket,
   RotateCcw,
   Home,
-  Volume2,
-  VolumeX,
   Download,
   Share,
   Gamepad2,
@@ -20,7 +18,15 @@ import {
   ChevronRight,
   Bike,
   CheckCircle2,
+  UserCheck,
+  LogIn,
 } from 'lucide-react';
+import type { User } from 'firebase/auth';
+import {
+  signInWithGoogleForSupport,
+  signOutSupportAuth,
+  subscribeSupportAuth,
+} from '../firebase';
 import { APP_VERSION, CHANGELOG_RELEASES } from '../game/changelog';
 import { HOUSES, MOTORCYCLES, xpForNextLevel } from '../game/config';
 import { SaveData } from '../game/types';
@@ -42,7 +48,6 @@ interface TitleMenuProps {
   onOpenMissions: () => void;
   onOpenProgression: (tab?: 'daily' | 'profile' | 'themes') => void;
   onOpenSettings: () => void;
-  onToggleMute: () => void;
 }
 
 export const TitleMenu: React.FC<TitleMenuProps> = ({
@@ -60,13 +65,35 @@ export const TitleMenu: React.FC<TitleMenuProps> = ({
   onOpenMissions,
   onOpenProgression,
   onOpenSettings,
-  onToggleMute,
 }) => {
   const [confirmNewGame, setConfirmNewGame] = useState(false);
   const [showControlsGuide, setShowControlsGuide] = useState(false);
   const [showIOSGuide, setShowIOSGuide] = useState(false);
   const [bgFailed, setBgFailed] = useState(false);
+  const [googleUser, setGoogleUser] = useState<User | null>(null);
+  const [authBusy, setAuthBusy] = useState(false);
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
+
+  React.useEffect(() => {
+    const unsub = subscribeSupportAuth((u) => setGoogleUser(u));
+    return unsub;
+  }, []);
+
+  const handleGoogleAccountClick = async () => {
+    if (authBusy) return;
+    setAuthBusy(true);
+    try {
+      if (googleUser) {
+        await signOutSupportAuth();
+      } else {
+        await signInWithGoogleForSupport();
+      }
+    } catch {
+      // Errors are intentionally ignored on the compact menu badge; full details live in Profile tab
+    } finally {
+      setAuthBusy(false);
+    }
+  };
 
   const hasExistingProgress =
     saveData.totalDistanceKm > 0.05 ||
@@ -454,12 +481,41 @@ export const TitleMenu: React.FC<TitleMenuProps> = ({
           </div>
         </div>
 
-        {/* BOTTOM BAR: Refined Version Label + Single Unified Responsive Dock */}
+        {/* BOTTOM BAR: Version, Real Google Sign-In Chip & Clean 4-Item Dock (No Mute Button) */}
         <div className="flex flex-col-reverse items-stretch gap-2 pt-1 sm:flex-row sm:items-end sm:justify-between">
-          <div className="flex items-center justify-center gap-2.5 text-[11px] font-medium text-slate-200/90 drop-shadow-[0_1px_2px_rgba(2,6,23,0.95)] sm:justify-start">
+          <div className="flex flex-wrap items-center justify-center gap-2 text-[11px] font-medium text-slate-200/90 drop-shadow-[0_1px_2px_rgba(2,6,23,0.95)] sm:justify-start">
             <span className="font-mono-num font-bold text-amber-300/95">v{APP_VERSION}</span>
             <span className="text-slate-400">·</span>
             <span>StorexDev</span>
+            <button
+              type="button"
+              onClick={() => void handleGoogleAccountClick()}
+              disabled={authBusy}
+              title={
+                googleUser
+                  ? `Google Hesabı: ${googleUser.email ?? googleUser.displayName ?? ''} (Çıkış için dokun)`
+                  : 'Google Hesabıyla Giriş Yap'
+              }
+              className={`ml-1 inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[10px] font-bold transition-colors cursor-pointer ${
+                googleUser
+                  ? 'border-emerald-400/45 bg-emerald-950/75 text-emerald-200 hover:bg-emerald-900/80'
+                  : 'border-white/20 bg-slate-950/75 text-slate-200 hover:bg-slate-800'
+              }`}
+            >
+              {googleUser ? (
+                <>
+                  <UserCheck className="h-3 w-3 text-emerald-300" />
+                  <span className="max-w-[110px] truncate">
+                    {googleUser.displayName?.split(' ')[0] || 'Bağlı'}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <LogIn className="h-3 w-3 text-amber-300" />
+                  <span>{authBusy ? 'Bağlanıyor...' : 'Google Giriş'}</span>
+                </>
+              )}
+            </button>
             {saveData.founderMode && (
               <span className="inline-flex items-center gap-1 font-bold text-amber-300 sm:hidden">
                 <Crown className="h-3 w-3" /> Kurucu
@@ -470,7 +526,7 @@ export const TitleMenu: React.FC<TitleMenuProps> = ({
           <div
             role="group"
             aria-label="Hızlı erişim menüsü"
-            className="grid w-full grid-cols-5 divide-x divide-white/10 overflow-hidden rounded-2xl border border-slate-300/22 bg-gradient-to-b from-[#152238]/95 to-[#0a1220]/97 shadow-[inset_0_1px_0_rgba(255,255,255,0.13),0_12px_26px_rgba(2,6,23,0.62)] sm:flex sm:w-auto"
+            className="grid w-full grid-cols-4 divide-x divide-white/10 overflow-hidden rounded-2xl border border-slate-300/22 bg-gradient-to-b from-[#152238]/95 to-[#0a1220]/97 shadow-[inset_0_1px_0_rgba(255,255,255,0.13),0_12px_26px_rgba(2,6,23,0.62)] sm:flex sm:w-auto"
           >
             <button type="button" onClick={onOpenHouses} className={dockItemClass}>
               <Home className="h-4 w-4 sm:h-5 sm:w-5 text-teal-400 transition-transform duration-150 group-hover:scale-110" />
@@ -496,22 +552,6 @@ export const TitleMenu: React.FC<TitleMenuProps> = ({
               <Sparkles className="h-4 w-4 sm:h-5 sm:w-5 text-amber-300 transition-transform duration-150 group-hover:scale-110" />
               <span className="text-[10px] sm:text-[11px] font-semibold text-amber-200 leading-none whitespace-nowrap">
                 {pendingUpdateVersion ? 'Güncelle' : 'Yenilik'}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              data-audio-control="true"
-              onClick={onToggleMute}
-              className={dockItemClass}
-            >
-              {saveData.settings.muted ? (
-                <VolumeX className="h-4 w-4 sm:h-5 sm:w-5 text-rose-400 transition-transform duration-150 group-hover:scale-110" />
-              ) : (
-                <Volume2 className="h-4 w-4 sm:h-5 sm:w-5 text-slate-100 transition-transform duration-150 group-hover:scale-110" />
-              )}
-              <span className="text-[10px] sm:text-[11px] font-semibold text-slate-100 leading-none whitespace-nowrap">
-                {saveData.settings.muted ? 'Sessiz' : 'Ses'}
               </span>
             </button>
 
@@ -629,27 +669,27 @@ export const TitleMenu: React.FC<TitleMenuProps> = ({
             <div className="mt-3 space-y-2 text-xs text-slate-300">
               <div className="flex justify-between gap-2 border-b border-white/10 pb-1.5">
                 <span className="text-slate-400">Dokunmatik</span>
-                <span className="font-semibold text-white text-right">Sol Yön + Sinyal · Sağ Pedallar</span>
+                <span className="font-semibold text-white text-right">Sol Yön · Yat · Hız Sabitle · Pedallar</span>
               </div>
               <div className="flex justify-between gap-2 border-b border-white/10 pb-1.5">
                 <span className="text-slate-400">Kamera Bakışı</span>
-                <span className="font-semibold text-white text-right">Ekranda Parmağını Kaydır</span>
+                <span className="font-semibold text-white text-right">Ekranda Kaydır · P Fotoğraf</span>
               </div>
               <div className="flex justify-between gap-2 border-b border-white/10 pb-1.5">
                 <span className="text-slate-400">Klavye Sürüş</span>
-                <span className="font-semibold text-white text-right">WASD · G Ara Gaz · B Lastik Yakma</span>
+                <span className="font-semibold text-white text-right">WASD · G Ara Gaz · B Lastik Yak</span>
               </div>
               <div className="flex justify-between gap-2 border-b border-white/10 pb-1.5">
-                <span className="text-slate-400">Kaydırma &amp; Tek Teker</span>
-                <span className="font-semibold text-white text-right">Boşluk &amp; Shift · Z/X Sinyal</span>
+                <span className="text-slate-400">Sürüş Modları</span>
+                <span className="font-semibold text-white text-right">X Yatış · K Sabitle · L Uzun Far · Shift Turbo</span>
               </div>
               <div className="flex justify-between gap-2 border-b border-white/10 pb-1.5">
                 <span className="text-slate-400">Yaya &amp; Etkileşim</span>
                 <span className="font-semibold text-white text-right">F Bin/İn · E Etkileşim · T Sigara</span>
               </div>
               <div className="flex justify-between gap-2">
-                <span className="text-slate-400">Harita &amp; Dövüş</span>
-                <span className="font-semibold text-white text-right">M Harita · J/K · R Kurtar</span>
+                <span className="text-slate-400">Harita &amp; Kurtar</span>
+                <span className="font-semibold text-white text-right">M Harita · C Kamera · R Kurtar</span>
               </div>
             </div>
             <button

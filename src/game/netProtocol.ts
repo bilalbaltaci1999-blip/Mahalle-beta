@@ -18,9 +18,9 @@ export const SERVER_SNAPSHOT_HZ = 10;
 export const MAX_FOOT_SPEED_MPS = 16; // Walk/sprint + latency headroom
 export const MAX_BIKE_SPEED_MPS = 78; // ~280 km/h (BMW S1000RR tuned + headroom)
 
-export const WORLD_BOUND_X = 201;
-export const WORLD_BOUND_Z_MIN = -201;
-export const WORLD_BOUND_Z_MAX = 147;
+export const WORLD_BOUND_X = 336;
+export const WORLD_BOUND_Z_MIN = -336;
+export const WORLD_BOUND_Z_MAX = 186;
 export const WORLD_BOUND_Y_MIN = -2;
 export const WORLD_BOUND_Y_MAX = 25;
 
@@ -33,6 +33,11 @@ export const ALLOWED_BIKE_IDS = new Set([
   'yamaha_r25',
   'ktm_duke_390',
   'bmw_s1000rr',
+  'stealth_450_mx',
+  'turuncu_450_sxf',
+  'mavi_wr450f',
+  'yesil_kx450',
+  'kirmizi_crf250f',
 ]);
 
 export const ALLOWED_ANIM_STATES = new Set([

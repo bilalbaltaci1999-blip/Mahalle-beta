@@ -371,7 +371,7 @@ export function buildNeighborhoodWorld(
       fog: false,
     })
   );
-  const skyDome = new THREE.Mesh(track(new THREE.SphereGeometry(290, 24, 16)), skyDomeMat);
+  const skyDome = new THREE.Mesh(track(new THREE.SphereGeometry(560, 24, 16)), skyDomeMat);
   group.add(skyDome);
 
   // Starry night sky hemisphere (fades in smoothly after dusk)
@@ -443,27 +443,28 @@ export function buildNeighborhoodWorld(
   }
   group.add(cloudGroup);
 
-  // Base terrain plane (640m x 640m) cleanly depressed below roads (y=-0.055) and dipping under coastal sea (z>=148)
-  const terrainGeo = track(new THREE.PlaneGeometry(640, 640, 48, 48));
+  // Expanded terrain plane (960m x 960m) cleanly depressed below roads (y=-0.055) and dipping under coastal sea (z>=188)
+  const terrainGeo = track(new THREE.PlaneGeometry(960, 960, 56, 56));
   terrainGeo.rotateX(-Math.PI / 2);
   const posAttr = terrainGeo.attributes.position;
   for (let i = 0; i < posAttr.count; i++) {
     const vx = posAttr.getX(i);
     const vz = posAttr.getZ(i);
     let vy = -0.055;
-    if (vz >= 148) {
+    if (vz >= 188) {
       // Drop terrain smoothly below seabed so grass never clips through coastal waves
-      vy = -0.055 - Math.min(1.4, (vz - 148) * 0.25);
-    } else if (vz < 146) {
-      const edge = Math.max(Math.abs(vx), Math.max(0, -vz)) - 196;
+      vy = -0.055 - Math.min(1.6, (vz - 188) * 0.25);
+    } else if (vz < 186) {
+      const edge = Math.max(Math.abs(vx), Math.max(0, -vz)) - 328;
       if (edge > 0) {
-        const hill = Math.min(22, Math.pow(edge * 0.075, 1.45) * 2.2);
+        const hill = Math.min(28, Math.pow(edge * 0.068, 1.42) * 2.5);
         vy += hill;
       }
     }
     posAttr.setY(i, vy);
   }
   terrainGeo.computeVertexNormals();
+  grassTex.repeat.set(64, 64);
   const terrainMat = track(new THREE.MeshStandardMaterial({ map: grassTex, roughness: 0.94, metalness: 0.0 }));
   const terrainMesh = new THREE.Mesh(terrainGeo, terrainMat);
   terrainMesh.receiveShadow = true;
@@ -517,9 +518,9 @@ export function buildNeighborhoodWorld(
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.88, 0.96, 1.0), clamp(foam * 0.68, 0.0, 0.75));`
       );
   };
-  const seaMesh = new THREE.Mesh(track(new THREE.PlaneGeometry(640, 175, 32, 12)), seaMat);
+  const seaMesh = new THREE.Mesh(track(new THREE.PlaneGeometry(960, 220, 32, 12)), seaMat);
   seaMesh.rotation.x = -Math.PI / 2;
-  seaMesh.position.set(0, -0.14, 236);
+  seaMesh.position.set(0, -0.14, 298);
   group.add(seaMesh);
 
   // Sidewalk blocks (top at y = +0.085m) with red-white Turkish curbs & richer interlocking stone depth
@@ -574,16 +575,17 @@ export function buildNeighborhoodWorld(
   addBlockPad(0, 141, 278, 16);
   addBlockPad(-146, 24, 44, 42);
 
-  // Coastal safety stone wall & promenade footing along z=148.5 (keeps bikes out of water & covers sea edge cleanly)
+  // Expanded Southern Coastal Kordon Plaza + Safety Seawall at z = 188.5
+  addBlockPad(0, 181, 660, 14);
   const coastalWallMat = track(new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.82 }));
-  const seaWallFooting = new THREE.Mesh(track(new THREE.BoxGeometry(282, 0.36, 2.2)), curbMat);
-  seaWallFooting.position.set(0, -0.05, 148.8);
+  const seaWallFooting = new THREE.Mesh(track(new THREE.BoxGeometry(664, 0.38, 2.2)), curbMat);
+  seaWallFooting.position.set(0, -0.05, 188.8);
   seaWallFooting.receiveShadow = true;
-  const seaWall = new THREE.Mesh(track(new THREE.BoxGeometry(282, 1.15, 1.2)), coastalWallMat);
-  seaWall.position.set(0, 0.58, 148.5);
+  const seaWall = new THREE.Mesh(track(new THREE.BoxGeometry(664, 1.15, 1.2)), coastalWallMat);
+  seaWall.position.set(0, 0.58, 188.5);
   seaWall.receiveShadow = true;
   group.add(seaWallFooting, seaWall);
-  colliders.push({ minX: -141, maxX: 141, minZ: 147.8, maxZ: 149.2, maxY: 1.2, tag: 'seawall' });
+  colliders.push({ minX: -332, maxX: 332, minZ: 187.8, maxZ: 189.2, maxY: 1.2, tag: 'seawall' });
 
   // Asphalt Road Network (layered cleanly with real-meter UVs and richer mineral grain depth)
   const roadMat = track(
@@ -626,6 +628,86 @@ export function buildNeighborhoodWorld(
   // Western Training Park Asphalt Pad + Industrial Connector
   addRoad(-146, -72, 56, 48, 'pad');
   addRoad(-134, 22, 42, 12, 'ew');
+
+  // Expanded Outer Turkish Neighborhood Boulevard Loop & Coastal Highway (clean, uncluttered)
+  addRoad(0, -248, 512, 14, 'ew');
+  addRoad(0, 168, 660, 16, 'ew');
+  addRoad(-248, -40, 14, 428, 'ns');
+  addRoad(248, -40, 14, 428, 'ns');
+  addRoad(0, -180, 14, 140, 'ns');
+  addRoad(0, 147, 14, 44, 'ns');
+  addRoad(-180, 0, 140, 14, 'ew');
+  addRoad(180, 0, 140, 14, 'ew');
+
+  // InstancedMesh Outer Turkish Neighborhood Skyline & Cypress Backdrop (1 draw call each = ultra fast!)
+  const outerAptGeo = track(new THREE.BoxGeometry(1, 1, 1));
+  const outerAptMat = track(new THREE.MeshStandardMaterial({ color: 0xe6dac6, roughness: 0.88, metalness: 0.04 }));
+  const aptSpots: Array<{ x: number; z: number; w: number; h: number; d: number; c: number }> = [];
+  const aptPalette = [0xf2e8d5, 0xe7d2ba, 0xd8d3c9, 0xead5c8, 0xdbe3e8, 0xf0dfc0];
+  for (let i = -3; i <= 3; i++) {
+    // North outer skyline row (far behind outer boulevard)
+    const nx = i * 68;
+    aptSpots.push({ x: nx, z: -282, w: 22, h: 16 + ((Math.abs(i * 7) % 4) * 3.5), d: 14, c: aptPalette[Math.abs(i) % aptPalette.length] });
+    // East & West neighborhood blocks (clean spacing, never touching roads)
+    if (i < 2) {
+      const bz = i * 66 - 62;
+      aptSpots.push({ x: -284, z: bz, w: 16, h: 14 + ((Math.abs(i * 5) % 3) * 3), d: 22, c: aptPalette[Math.abs(i + 2) % aptPalette.length] });
+      aptSpots.push({ x: 284, z: bz, w: 16, h: 13 + ((Math.abs(i * 3) % 4) * 3), d: 22, c: aptPalette[Math.abs(i + 4) % aptPalette.length] });
+    }
+  }
+  const outerAptInst = new THREE.InstancedMesh(outerAptGeo, outerAptMat, aptSpots.length);
+  const outerRoofGeo = track(new THREE.BoxGeometry(1.06, 0.08, 1.06));
+  const outerRoofMat = track(new THREE.MeshStandardMaterial({ color: 0xa64b34, roughness: 0.82 }));
+  const outerRoofInst = new THREE.InstancedMesh(outerRoofGeo, outerRoofMat, aptSpots.length);
+  const _m4 = new THREE.Matrix4();
+  const _qId = new THREE.Quaternion();
+  const _vPos = new THREE.Vector3();
+  const _vScale = new THREE.Vector3();
+  const _col = new THREE.Color();
+  aptSpots.forEach((a, idx) => {
+    _vPos.set(a.x, a.h * 0.5 - 0.05, a.z);
+    _vScale.set(a.w, a.h, a.d);
+    _m4.compose(_vPos, _qId, _vScale);
+    outerAptInst.setMatrixAt(idx, _m4);
+    _col.setHex(a.c);
+    outerAptInst.setColorAt(idx, _col);
+
+    _vPos.set(a.x, a.h + 0.35, a.z);
+    _vScale.set(a.w, 1.2, a.d);
+    _m4.compose(_vPos, _qId, _vScale);
+    outerRoofInst.setMatrixAt(idx, _m4);
+  });
+  outerAptInst.instanceMatrix.needsUpdate = true;
+  if (outerAptInst.instanceColor) outerAptInst.instanceColor.needsUpdate = true;
+  outerAptInst.computeBoundingSphere();
+  outerRoofInst.instanceMatrix.needsUpdate = true;
+  outerRoofInst.computeBoundingSphere();
+  group.add(outerAptInst, outerRoofInst);
+
+  // Mediterranean Cypress / Pine Tree Ring along outer perimeter (InstancedMesh = crisp & lag-free)
+  const treeCoords: Array<[number, number, number]> = [];
+  for (let x = -236; x <= 236; x += 26) {
+    treeCoords.push([x, -264, 0.9 + ((Math.abs(x) % 5) * 0.1)]);
+    if (Math.abs(x) > 16) {
+      treeCoords.push([x, 154, 0.85 + ((Math.abs(x) % 4) * 0.08)]);
+    }
+  }
+  for (let z = -236; z <= 140; z += 30) {
+    treeCoords.push([-264, z, 0.95]);
+    treeCoords.push([264, z, 0.95]);
+  }
+  const cypGeo = track(new THREE.ConeGeometry(1.5, 6.2, 6));
+  const cypMat = track(new THREE.MeshStandardMaterial({ color: 0x2d6a4f, roughness: 0.9 }));
+  const cypInst = new THREE.InstancedMesh(cypGeo, cypMat, treeCoords.length);
+  treeCoords.forEach(([tx, tz, ts], idx) => {
+    _vPos.set(tx, 3.0 * ts, tz);
+    _vScale.set(ts, ts, ts);
+    _m4.compose(_vPos, _qId, _vScale);
+    cypInst.setMatrixAt(idx, _m4);
+  });
+  cypInst.instanceMatrix.needsUpdate = true;
+  cypInst.computeBoundingSphere();
+  group.add(cypInst);
 
   // Eastern Countryside Dirt Road Loop (cleanly joins x=118 East Ring edge)
   const dirtMat = track(new THREE.MeshStandardMaterial({ map: dirtTex, roughness: 0.94, metalness: 0.0 }));
@@ -1561,7 +1643,41 @@ export function buildNeighborhoodWorld(
     doorSill.position.set(0, 0.012, frontSign * 4.775);
     const doorMat = new THREE.Mesh(sharedDoormatGeo, doorMatRug);
     doorMat.position.set(0, 0.022, frontSign * 4.25);
-    hbGroup.add(pLBase, pRBase, pBBase, pFLBase, pFRBase, doorSill, doorMat);
+
+    // Exterior Turkish House Upgrades: Porch Canopy, Warm Wall Lanterns & Flower Boxes (no Z-fighting)
+    const canopyRoofMat = track(new THREE.MeshStandardMaterial({ color: idx % 2 === 0 ? 0x9f2c24 : 0x1e4e5f, roughness: 0.72 }));
+    const porchCanopy = new THREE.Mesh(track(new THREE.BoxGeometry(3.4, 0.14, 1.45)), canopyRoofMat);
+    porchCanopy.position.set(0, 3.18, frontSign * 5.65);
+    porchCanopy.rotation.x = frontSign * 0.18;
+    porchCanopy.castShadow = true;
+    const canopyPostGeo = track(new THREE.BoxGeometry(0.11, 3.1, 0.11));
+    const canopyPostL = new THREE.Mesh(canopyPostGeo, darkMetalMat);
+    canopyPostL.position.set(-1.55, 1.55, frontSign * 6.22);
+    const canopyPostR = new THREE.Mesh(canopyPostGeo, darkMetalMat);
+    canopyPostR.position.set(1.55, 1.55, frontSign * 6.22);
+
+    const porchLanternMat = track(new THREE.MeshStandardMaterial({ color: 0xfde68a, emissive: 0xf59e0b, emissiveIntensity: 0.85, roughness: 0.35 }));
+    const lanternGeo = track(new THREE.BoxGeometry(0.22, 0.28, 0.22));
+    const lanternL = new THREE.Mesh(lanternGeo, porchLanternMat);
+    lanternL.position.set(-1.72, 2.38, frontSign * 5.14);
+    const lanternR = new THREE.Mesh(lanternGeo, porchLanternMat);
+    lanternR.position.set(1.72, 2.38, frontSign * 5.14);
+
+    // Side decorative stone cornices & window flower boxes
+    const flowerBoxMat = track(new THREE.MeshStandardMaterial({ color: 0x7c3f24, roughness: 0.88 }));
+    const flowerBloomMat = track(new THREE.MeshStandardMaterial({ color: idx % 3 === 0 ? 0xef4444 : idx % 3 === 1 ? 0xec4899 : 0xfacc15, roughness: 0.8 }));
+    [-3.45, 3.45].forEach((fx) => {
+      const box = new THREE.Mesh(track(new THREE.BoxGeometry(1.45, 0.22, 0.32)), flowerBoxMat);
+      box.position.set(fx, 1.05, frontSign * 5.18);
+      const bloom = new THREE.Mesh(track(new THREE.BoxGeometry(1.28, 0.16, 0.24)), flowerBloomMat);
+      bloom.position.set(fx, 1.24, frontSign * 5.18);
+      const awning = new THREE.Mesh(track(new THREE.BoxGeometry(1.75, 0.1, 0.72)), canopyRoofMat);
+      awning.position.set(fx, 2.86, frontSign * 5.3);
+      awning.rotation.x = frontSign * 0.28;
+      hbGroup.add(box, bloom, awning);
+    });
+
+    hbGroup.add(pLBase, pRBase, pBBase, pFLBase, pFRBase, doorSill, doorMat, porchCanopy, canopyPostL, canopyPostR, lanternL, lanternR);
 
     // --- INTERIOR FINISHES (Parquet Floor, Cream Plaster Walls, Ceiling, Open Wooden Door, Pendant Lamp) ---
     const intFloor = new THREE.Mesh(sharedInteriorFloorGeo, interiorParquetMat);
