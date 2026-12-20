@@ -767,7 +767,7 @@ export const MissionsModal: React.FC<{
   );
 };
 
-type SettingsTab = 'audio' | 'ride' | 'world';
+type SettingsTab = 'general' | 'ride' | 'audio';
 
 export const SettingsModal: React.FC<{
   settings: GameSettings;
@@ -790,19 +790,21 @@ export const SettingsModal: React.FC<{
   onChange,
   onResetSave,
 }) => {
-  const [tab, setTab] = useState<SettingsTab>('ride');
+  const [tab, setTab] = useState<SettingsTab>('general');
   const [confirmReset, setConfirmReset] = useState(false);
 
   const renderSegmented = <T extends string>(
     label: string,
     value: T,
-    options: Array<{ value: T; title: string; hint?: string }>,
+    options: Array<{ value: T; title: string }>,
     onSelect: (v: T) => void
   ) => (
     <div className="space-y-1.5">
-      <div className="text-xs font-semibold text-slate-200">{label}</div>
+      <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+        {label}
+      </div>
       <div
-        className={`grid gap-2 ${
+        className={`grid gap-1.5 ${
           options.length === 2
             ? 'grid-cols-2'
             : options.length === 3
@@ -817,16 +819,13 @@ export const SettingsModal: React.FC<{
               key={opt.value}
               type="button"
               onClick={() => onSelect(opt.value)}
-              className={`min-h-[42px] rounded-xl border px-3 py-2 text-left transition-colors ${
+              className={`min-h-[38px] rounded-xl border px-2.5 text-xs font-bold transition-colors ${
                 active
-                  ? 'border-amber-400 bg-amber-500/15 text-amber-200'
-                  : 'border-white/10 bg-slate-900/70 text-slate-300 hover:bg-slate-800/80'
+                  ? 'border-amber-400 bg-amber-500 text-slate-950'
+                  : 'border-white/10 bg-slate-900/75 text-slate-200 hover:border-white/25 hover:bg-slate-800'
               }`}
             >
-              <div className="text-xs font-bold leading-tight">{opt.title}</div>
-              {opt.hint && (
-                <div className="mt-0.5 text-[10px] text-slate-400 leading-tight">{opt.hint}</div>
-              )}
+              {opt.title}
             </button>
           );
         })}
@@ -834,24 +833,26 @@ export const SettingsModal: React.FC<{
     </div>
   );
 
-  const renderToggle = (label: string, sublabel: string, checked: boolean, onToggle: () => void) => (
+  const renderToggle = (
+    label: string,
+    checked: boolean,
+    onToggle: () => void,
+    accentClass = 'bg-amber-500'
+  ) => (
     <button
       type="button"
       onClick={onToggle}
-      className="flex w-full min-h-[48px] items-center justify-between gap-3 rounded-xl border border-white/10 bg-slate-900/60 px-3.5 py-2.5 text-left hover:bg-slate-800/70"
+      className="flex w-full min-h-[44px] items-center justify-between gap-3 rounded-xl border border-white/10 bg-slate-900/70 px-3.5 py-2 text-left hover:bg-slate-800/75 transition-colors"
     >
-      <div>
-        <div className="text-xs font-semibold text-white">{label}</div>
-        <div className="text-[11px] text-slate-400">{sublabel}</div>
-      </div>
+      <span className="text-xs font-semibold text-slate-100">{label}</span>
       <span
-        className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
-          checked ? 'bg-amber-500' : 'bg-slate-700'
+        className={`relative inline-flex h-5 w-10 shrink-0 items-center rounded-full transition-colors ${
+          checked ? accentClass : 'bg-slate-700'
         }`}
       >
         <span
-          className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-            checked ? 'translate-x-6' : 'translate-x-1'
+          className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${
+            checked ? 'translate-x-[22px]' : 'translate-x-1'
           }`}
         />
       </span>
@@ -867,7 +868,7 @@ export const SettingsModal: React.FC<{
     step: number,
     onSlide: (v: number) => void
   ) => (
-    <div className="rounded-xl border border-white/10 bg-slate-900/60 p-3.5 space-y-2">
+    <div className="rounded-xl border border-white/10 bg-slate-900/70 px-3.5 py-2.5 space-y-1.5">
       <div className="flex items-center justify-between text-xs">
         <span className="font-semibold text-slate-200">{label}</span>
         <span className="font-mono-num font-bold text-amber-300">{displayValue}</span>
@@ -887,99 +888,21 @@ export const SettingsModal: React.FC<{
   return (
     <ModalFrame title="AYARLAR" onClose={onClose}>
       <div className="space-y-4">
-        {/* Founder Mode Special Card (StorexDev) */}
-        <button
-          type="button"
-          onClick={onToggleFounderMode}
-          className={`flex w-full items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left transition-colors ${
-            founderMode
-              ? 'border-amber-400 bg-amber-500/15'
-              : 'border-white/12 bg-slate-900/80 hover:bg-slate-800/80'
-          }`}
-        >
-          <div className="flex items-center gap-3 min-w-0">
-            <span
-              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
-                founderMode ? 'bg-amber-400 text-slate-950' : 'bg-slate-800 text-amber-300'
-              }`}
-            >
-              <Crown className="h-5 w-5" />
-            </span>
-            <div className="min-w-0">
-              <div className="text-xs sm:text-sm font-bold text-white">
-                Kurucu Modu (StorexDev Özel)
-              </div>
-              <div className="text-[11px] text-slate-300">
-                Aktifken tüm motosikletler, modifiye parçaları, evler ve kuşçu ürünleri 0 ₺ olur.
-              </div>
-            </div>
-          </div>
-          <span
-            className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
-              founderMode ? 'bg-amber-400' : 'bg-slate-700'
-            }`}
-          >
-            <span
-              className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-                founderMode ? 'translate-x-6' : 'translate-x-1'
-              }`}
-            />
-          </span>
-        </button>
-
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-slate-900/75 px-3.5 py-2.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <PWAInstallButton />
-            <div className="text-xs text-slate-300">
-              Sürüm:{' '}
-              <span className="font-mono-num font-bold text-emerald-300">v{APP_VERSION}</span>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {onOpenSupport && (
-              <button
-                type="button"
-                onClick={onOpenSupport}
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-emerald-500/35 bg-emerald-950/60 px-3.5 py-1.5 text-xs font-bold text-emerald-200 hover:bg-emerald-900/70 transition-colors whitespace-nowrap"
-              >
-                <LifeBuoy className="h-3.5 w-3.5" />
-                Hata Bildir &amp; Destek
-              </button>
-            )}
-            {onOpenUpdateCenter && (
-              <button
-                type="button"
-                onClick={onOpenUpdateCenter}
-                className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-3.5 py-1.5 text-xs font-bold transition-colors whitespace-nowrap ${
-                  pendingUpdateVersion
-                    ? 'border-amber-400/60 bg-amber-500 text-slate-950 hover:bg-amber-400'
-                    : 'border-white/15 bg-slate-800 text-slate-100 hover:bg-slate-700'
-                }`}
-              >
-                <RefreshCw className="h-3.5 w-3.5" />
-                {pendingUpdateVersion
-                  ? `Güncelle (v${pendingUpdateVersion})`
-                  : 'Güncelleme Merkezi'}
-              </button>
-            )}
-          </div>
-        </div>
-
-        <div className="grid grid-cols-3 gap-2 rounded-xl border border-white/10 bg-slate-900/70 p-1">
+        {/* Clean 3-tab Switcher */}
+        <div className="grid grid-cols-3 gap-1.5 rounded-xl border border-white/10 bg-slate-900 p-1">
           {[
-            { id: 'ride' as const, label: 'Sürüş & Süspansiyon' },
+            { id: 'general' as const, label: 'Genel' },
+            { id: 'ride' as const, label: 'Sürüş' },
             { id: 'audio' as const, label: 'Ses' },
-            { id: 'world' as const, label: 'Grafik & Dünya' },
           ].map((item) => (
             <button
               key={item.id}
               type="button"
               onClick={() => setTab(item.id)}
-              className={`min-h-[38px] rounded-lg px-2.5 py-1.5 text-xs font-bold transition-colors ${
+              className={`min-h-[36px] rounded-lg px-2 text-xs font-bold transition-colors ${
                 tab === item.id
                   ? 'bg-amber-500 text-slate-950'
-                  : 'text-slate-300 hover:bg-slate-800/80 hover:text-white'
+                  : 'text-slate-300 hover:bg-slate-800 hover:text-white'
               }`}
             >
               {item.label}
@@ -987,27 +910,150 @@ export const SettingsModal: React.FC<{
           ))}
         </div>
 
+        {/* GENERAL TAB — Calm, Organized, Zero Clutter */}
+        {tab === 'general' && (
+          <div className="space-y-3.5">
+            {renderSegmented(
+              'Grafik & Performans',
+              settings.graphicsQuality,
+              [
+                { value: 'low', title: 'Akıcı (Pil)' },
+                { value: 'medium', title: 'Dengeli' },
+                { value: 'high', title: 'Yüksek' },
+              ],
+              (graphicsQuality) => onChange({ ...settings, graphicsQuality })
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              {renderSegmented(
+                'Gün / Gece',
+                settings.timeMode,
+                [
+                  { value: 'auto', title: 'Oto' },
+                  { value: 'day', title: 'Gündüz' },
+                  { value: 'evening', title: 'Akşam' },
+                  { value: 'night', title: 'Gece' },
+                ],
+                (timeMode) => onChange({ ...settings, timeMode })
+              )}
+
+              {renderSegmented(
+                'Hava Durumu',
+                settings.weatherMode,
+                [
+                  { value: 'auto', title: 'Oto' },
+                  { value: 'clear', title: 'Açık' },
+                  { value: 'cloudy', title: 'Bulutlu' },
+                  { value: 'rain', title: 'Yağmur' },
+                ],
+                (weatherMode) => onChange({ ...settings, weatherMode })
+              )}
+            </div>
+
+            {renderSegmented(
+              'Mahalle Yoğunluğu',
+              settings.trafficDensity,
+              [
+                { value: 'low', title: 'Sakin' },
+                { value: 'medium', title: 'Normal' },
+                { value: 'high', title: 'Kalabalık' },
+              ],
+              (trafficDensity) => onChange({ ...settings, trafficDensity })
+            )}
+
+            {renderToggle(
+              'Kurucu Modu (StorexDev · 0 ₺)',
+              founderMode,
+              onToggleFounderMode,
+              'bg-amber-400'
+            )}
+
+            {/* Subtle Utility Strip */}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <PWAInstallButton />
+                {onOpenSupport && (
+                  <button
+                    type="button"
+                    onClick={onOpenSupport}
+                    className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-950/50 px-3 text-[11px] font-semibold text-emerald-200 hover:bg-emerald-900/60"
+                  >
+                    <LifeBuoy className="h-3.5 w-3.5" />
+                    Destek
+                  </button>
+                )}
+                {onOpenUpdateCenter && (
+                  <button
+                    type="button"
+                    onClick={onOpenUpdateCenter}
+                    className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border px-3 text-[11px] font-semibold ${
+                      pendingUpdateVersion
+                        ? 'border-amber-400/60 bg-amber-500 text-slate-950'
+                        : 'border-white/12 bg-slate-900 text-slate-200 hover:bg-slate-800'
+                    }`}
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    {pendingUpdateVersion ? `v${pendingUpdateVersion}` : `v${APP_VERSION}`}
+                  </button>
+                )}
+              </div>
+
+              {confirmReset ? (
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onResetSave();
+                      setConfirmReset(false);
+                      onClose();
+                    }}
+                    className="min-h-[34px] rounded-lg bg-rose-600 px-3 text-[11px] font-bold text-white"
+                  >
+                    Onayla
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmReset(false)}
+                    className="min-h-[34px] rounded-lg border border-white/15 px-2.5 text-[11px] text-slate-300"
+                  >
+                    İptal
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setConfirmReset(true)}
+                  className="min-h-[34px] rounded-lg border border-rose-500/30 px-3 text-[11px] font-semibold text-rose-300 hover:bg-rose-950/50"
+                >
+                  Kaydı Sıfırla
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* RIDE TAB */}
         {tab === 'ride' && (
           <div className="space-y-3.5">
             {renderSegmented(
-              'Süspansiyon & Amortisör Sertliği',
-              settings.suspensionMode,
+              'Yön Kontrolü',
+              settings.steeringControlStyle,
               [
-                { value: 'soft', title: 'Konfor', hint: 'Yumuşak yaylanma' },
-                { value: 'balanced', title: 'Dengeli', hint: 'Şehir içi ideal' },
-                { value: 'sport', title: 'Spor', hint: 'Sert tepki' },
+                { value: 'buttons', title: 'Yön Tuşları' },
+                { value: 'joystick', title: 'Joystick' },
               ],
-              (suspensionMode) => onChange({ ...settings, suspensionMode })
+              (steeringControlStyle) => onChange({ ...settings, steeringControlStyle })
             )}
 
             {renderSegmented(
-              'Sol Yön Kontrolü (Motosiklette)',
-              settings.steeringControlStyle,
+              'Süspansiyon Sertliği',
+              settings.suspensionMode,
               [
-                { value: 'buttons', title: 'Yön Tuşları', hint: 'Sol / Sağ dokunma' },
-                { value: 'joystick', title: 'Joystick', hint: 'Hassas analog kol' },
+                { value: 'soft', title: 'Konfor' },
+                { value: 'balanced', title: 'Dengeli' },
+                { value: 'sport', title: 'Spor' },
               ],
-              (steeringControlStyle) => onChange({ ...settings, steeringControlStyle })
+              (suspensionMode) => onChange({ ...settings, suspensionMode })
             )}
 
             {renderSlider(
@@ -1022,24 +1068,23 @@ export const SettingsModal: React.FC<{
 
             {renderToggle(
               'Kamera Sarsıntısı',
-              'Çarpışma ve sert inişlerde dinamik kamera tepkisi',
               settings.cameraShake,
               () => onChange({ ...settings, cameraShake: !settings.cameraShake })
             )}
           </div>
         )}
 
+        {/* AUDIO TAB */}
         {tab === 'audio' && (
           <div className="space-y-3">
             {renderToggle(
               'Tüm Sesleri Kapat',
-              'Motor, korna ve sokak seslerini sessize alır',
               settings.muted,
               () => onChange({ ...settings, muted: !settings.muted })
             )}
 
             {renderSlider(
-              'Ana Ses Düzeyi',
+              'Ana Ses',
               `${Math.round(settings.masterVolume * 100)}%`,
               settings.masterVolume,
               0,
@@ -1049,7 +1094,7 @@ export const SettingsModal: React.FC<{
             )}
 
             {renderSlider(
-              'Motor & Egzoz Sesi',
+              'Motor & Egzoz',
               `${Math.round(settings.engineVolume * 100)}%`,
               settings.engineVolume,
               0,
@@ -1059,7 +1104,7 @@ export const SettingsModal: React.FC<{
             )}
 
             {renderSlider(
-              'Efekt & Rüzgar Sesi',
+              'Efekt & Rüzgar',
               `${Math.round(settings.sfxVolume * 100)}%`,
               settings.sfxVolume,
               0,
@@ -1067,142 +1112,6 @@ export const SettingsModal: React.FC<{
               0.05,
               (sfxVolume) => onChange({ ...settings, sfxVolume })
             )}
-          </div>
-        )}
-
-        {tab === 'world' && (
-          <div className="space-y-3.5">
-            <div className="space-y-1.5">
-              <div className="text-xs font-semibold text-slate-200">Hızlı Cihaz Profili</div>
-              <div className="grid grid-cols-3 gap-2">
-                {(
-                  [
-                    {
-                      id: 'perf',
-                      title: 'Pil & Akıcı',
-                      hint: 'Eski telefonlar / yüksek FPS',
-                      patch: { graphicsQuality: 'low' as const, trafficDensity: 'low' as const, cameraShake: false },
-                    },
-                    {
-                      id: 'balanced',
-                      title: 'Dengeli',
-                      hint: 'Çoğu cihaz için önerilen',
-                      patch: { graphicsQuality: 'medium' as const, trafficDensity: 'medium' as const, cameraShake: true },
-                    },
-                    {
-                      id: 'ultra',
-                      title: 'Ultra Görsel',
-                      hint: 'Güçlü telefon & bilgisayar',
-                      patch: { graphicsQuality: 'high' as const, trafficDensity: 'high' as const, cameraShake: true },
-                    },
-                  ] as const
-                ).map((preset) => {
-                  const active =
-                    settings.graphicsQuality === preset.patch.graphicsQuality &&
-                    settings.trafficDensity === preset.patch.trafficDensity;
-                  return (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      onClick={() => onChange({ ...settings, ...preset.patch })}
-                      className={`min-h-[48px] rounded-xl border px-2.5 py-2 text-left transition-colors ${
-                        active
-                          ? 'border-emerald-400 bg-emerald-500/15 text-emerald-200'
-                          : 'border-white/10 bg-slate-900/75 text-slate-200 hover:border-white/25 hover:bg-slate-800/80'
-                      }`}
-                    >
-                      <div className="text-xs font-bold leading-tight">{preset.title}</div>
-                      <div className="mt-0.5 text-[10px] text-slate-400 leading-tight">{preset.hint}</div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {renderSegmented(
-              'Grafik Kalitesi',
-              settings.graphicsQuality,
-              [
-                { value: 'low', title: 'Düşük', hint: 'Pil & yüksek FPS' },
-                { value: 'medium', title: 'Orta', hint: 'Dengeli gölgeler' },
-                { value: 'high', title: 'Yüksek', hint: 'Detay & parlama' },
-              ],
-              (graphicsQuality) => onChange({ ...settings, graphicsQuality })
-            )}
-
-            {renderSegmented(
-              'Gün / Gece Zamanı',
-              settings.timeMode,
-              [
-                { value: 'auto', title: 'Otomatik' },
-                { value: 'day', title: 'Gündüz' },
-                { value: 'evening', title: 'Günbatımı' },
-                { value: 'night', title: 'Gece' },
-              ],
-              (timeMode) => onChange({ ...settings, timeMode })
-            )}
-
-            {renderSegmented(
-              'Hava Durumu',
-              settings.weatherMode,
-              [
-                { value: 'auto', title: 'Otomatik' },
-                { value: 'clear', title: 'Güneşli' },
-                { value: 'cloudy', title: 'Bulutlu' },
-                { value: 'rain', title: 'Yağmurlu' },
-              ],
-              (weatherMode) => onChange({ ...settings, weatherMode })
-            )}
-
-            {renderSegmented(
-              'Yaya Yoğunluğu',
-              settings.trafficDensity,
-              [
-                { value: 'low', title: 'Az', hint: 'Sakin sokaklar' },
-                { value: 'medium', title: 'Orta', hint: 'Normal mahalle' },
-                { value: 'high', title: 'Kalabalık', hint: 'Canlı kaldırım' },
-              ],
-              (trafficDensity) => onChange({ ...settings, trafficDensity })
-            )}
-
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-rose-500/25 bg-rose-950/20 px-4 py-3 text-xs">
-              <div>
-                <div className="font-semibold text-rose-300">Kayıtlı İlerlemeyi Sıfırla</div>
-                <div className="text-[11px] text-slate-400">
-                  Para, motosikletler, evler ve görevler başlangıca döner.
-                </div>
-              </div>
-              {confirmReset ? (
-                <div className="flex gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onResetSave();
-                      setConfirmReset(false);
-                      onClose();
-                    }}
-                    className="min-h-[38px] rounded-lg bg-rose-600 px-3 py-1.5 font-bold text-white"
-                  >
-                    Evet, Sıfırla
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setConfirmReset(false)}
-                    className="min-h-[38px] rounded-lg border border-white/15 px-3 py-1.5 text-slate-300"
-                  >
-                    Vazgeç
-                  </button>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setConfirmReset(true)}
-                  className="min-h-[38px] shrink-0 rounded-lg border border-rose-400/40 px-3.5 py-1.5 font-semibold text-rose-300 hover:bg-rose-950/60"
-                >
-                  Sıfırla
-                </button>
-              )}
-            </div>
           </div>
         )}
       </div>

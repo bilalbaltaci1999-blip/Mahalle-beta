@@ -103,6 +103,8 @@ export interface MarketItemSpec {
   subtitle: string;
   price: number;
   energyRestore: number;
+  hungerRestore?: number;
+  thirstRestore?: number;
   icon: 'water' | 'simit' | 'ayran' | 'toast' | 'chocolate' | 'energy' | 'medkit';
   consumable: boolean;
 }
@@ -312,6 +314,7 @@ export interface SaveData {
   completedNpcQuestIds: string[];
   npcQuestFlags: Record<string, boolean>;
   ownedHairStyles: HairStyleId[];
+  dayNumber?: number;
   settings: GameSettings;
 }
 
@@ -366,6 +369,8 @@ export interface HudSnapshot {
   nearBike: boolean;
   fuel: number;
   energy: number;
+  hunger: number;
+  thirst: number;
   isSitting: boolean;
   sittingTarget?: 'sofa' | 'bench' | null;
   isSleeping: boolean;
@@ -386,6 +391,8 @@ export interface HudSnapshot {
   nextLevelXp: number;
   cameraMode: CameraMode;
   timeLabel: string;
+  dayNumber: number;
+  dayPeriodLabel: string;
   weatherLabel: string;
   interaction: InteractionPrompt | null;
   activeMission: {

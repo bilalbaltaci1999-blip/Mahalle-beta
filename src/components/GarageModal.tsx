@@ -162,7 +162,7 @@ export const GarageModal: React.FC<GarageModalProps> = ({
   );
 
   return (
-    <div className="fixed inset-0 z-30 flex flex-col lg:flex-row pointer-events-none safe-top safe-bottom safe-left safe-right">
+    <div className="fixed inset-0 z-30 flex flex-col md:flex-row landscape:flex-row pointer-events-none safe-top safe-bottom safe-left safe-right">
       {/* 3D SHOWROOM STAGE */}
       <div
         ref={stageRef}
@@ -173,34 +173,34 @@ export const GarageModal: React.FC<GarageModalProps> = ({
         onLostPointerCapture={() => {
           dragRef.current = null;
         }}
-        className="relative flex-1 min-h-[40dvh] lg:min-h-0 touch-none select-none cursor-grab active:cursor-grabbing pointer-events-auto"
+        className="relative flex-1 min-h-[36dvh] md:min-h-0 landscape:min-h-0 touch-none select-none cursor-grab active:cursor-grabbing pointer-events-auto"
       >
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-slate-950/78 to-transparent" />
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-slate-950/75 to-transparent" />
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-slate-950/78 to-transparent" />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-slate-950/75 to-transparent" />
 
         {/* Stage Top Header */}
-        <div className="pointer-events-auto absolute top-3 left-3 right-3 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 rounded-xl border border-white/15 bg-slate-950/90 px-3 py-2 shadow-xl">
+        <div className="pointer-events-auto absolute top-2 left-2 right-2 sm:top-3 sm:left-3 sm:right-3 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 rounded-xl border border-white/15 bg-slate-950/90 px-2.5 py-1.5 sm:px-3 sm:py-2 shadow-xl">
             <Warehouse className="h-4 w-4 text-amber-400 shrink-0" />
             <div className="min-w-0">
-              <div className="font-display text-lg font-extrabold tracking-wide text-white leading-none">
+              <div className="font-display text-base sm:text-lg font-extrabold tracking-wide text-white leading-none">
                 GARAJ & GALERİ
               </div>
-              <div className="hidden sm:block text-[10px] text-slate-300">
+              <div className="hidden lg:block text-[10px] text-slate-300">
                 {saveData.ownedBikeIds.length}/{MOTORCYCLES.length} motosiklet garajında
               </div>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2">
-            <div className="rounded-xl border border-emerald-400/35 bg-slate-950/90 px-3 py-2 font-mono-num text-xs sm:text-sm font-bold text-emerald-300 shadow-xl">
+          <div className="flex items-center gap-1.5">
+            <div className="rounded-xl border border-emerald-400/35 bg-slate-950/90 px-2.5 py-1.5 sm:px-3 sm:py-2 font-mono-num text-xs font-bold text-emerald-300 shadow-xl">
               {saveData.money.toLocaleString('tr-TR')} ₺
             </div>
             <button
               type="button"
               onClick={onClose}
               aria-label="Kapat"
-              className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/15 bg-slate-950/90 text-slate-200 hover:bg-slate-800 hover:text-white shadow-xl"
+              className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl border border-white/15 bg-slate-950/90 text-slate-200 hover:bg-slate-800 hover:text-white shadow-xl"
             >
               <X className="h-4 w-4" />
             </button>
@@ -209,7 +209,7 @@ export const GarageModal: React.FC<GarageModalProps> = ({
 
         {/* Bottom Camera & Selected Bike Quick Badge */}
         <div
-          className="pointer-events-auto absolute bottom-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2"
+          className="pointer-events-auto absolute bottom-2 left-2 right-2 sm:bottom-3 sm:left-3 sm:right-3 flex flex-wrap items-center justify-between gap-1.5"
           onPointerDown={(e) => e.stopPropagation()}
         >
           <div className="flex items-center gap-1 rounded-xl border border-white/15 bg-slate-950/90 p-1 shadow-xl">
@@ -263,27 +263,27 @@ export const GarageModal: React.FC<GarageModalProps> = ({
         </div>
       </div>
 
-      {/* CLEAN GARAGE BROWSER DRAWER */}
-      <div className="pointer-events-auto flex max-h-[56dvh] lg:max-h-full lg:h-full w-full lg:w-[432px] xl:w-[456px] flex-col border-t lg:border-t-0 lg:border-l border-white/15 bg-slate-950 shadow-2xl">
+      {/* CLEAN GARAGE BROWSER DRAWER — Side-by-side on mobile landscape */}
+      <div className="pointer-events-auto flex max-h-[54dvh] md:max-h-full landscape:max-h-full md:h-full landscape:h-full w-full md:w-[310px] landscape:w-[310px] lg:w-[398px] xl:w-[432px] shrink-0 flex-col border-t md:border-t-0 landscape:border-t-0 md:border-l landscape:border-l border-white/15 bg-slate-950 shadow-2xl">
         {/* Selected Bike Hero Summary */}
-        <div className="shrink-0 border-b border-white/10 p-3.5 sm:p-4 space-y-3">
-          <div className="flex items-start justify-between gap-3">
+        <div className="shrink-0 border-b border-white/10 p-2.5 lg:p-3.5 space-y-2">
+          <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded-md border border-amber-400/35 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold uppercase text-amber-300">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="rounded-md border border-amber-400/35 bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-bold uppercase text-amber-300">
                   {selectedSpec.classLabel}
                 </span>
-                <span className="font-mono-num text-[11px] font-bold text-slate-400">
+                <span className="font-mono-num text-[10px] font-bold text-slate-400">
                   {selectedSpec.displacementLabel}
                 </span>
               </div>
-              <h2 className="mt-1 font-display text-2xl font-extrabold tracking-wide text-white leading-tight">
+              <h2 className="mt-0.5 font-display text-lg lg:text-2xl font-extrabold tracking-wide text-white leading-tight truncate">
                 {selectedSpec.name}
               </h2>
-              <p className="text-[11px] text-slate-400 leading-snug">{selectedSpec.subtitle}</p>
+              <p className="hidden lg:block text-[11px] text-slate-400 leading-snug">{selectedSpec.subtitle}</p>
             </div>
             <div className="shrink-0 text-right">
-              <div className="font-mono-num text-sm font-extrabold text-amber-300">
+              <div className="font-mono-num text-xs lg:text-sm font-extrabold text-amber-300">
                 {selectedOwned
                   ? isActive
                     ? 'Aktif'
@@ -293,12 +293,12 @@ export const GarageModal: React.FC<GarageModalProps> = ({
                   : `${selectedSpec.price.toLocaleString('tr-TR')} ₺`}
               </div>
               {isFounder && !selectedOwned && (
-                <div className="text-[10px] text-amber-400/80">Kurucu Modu</div>
+                <div className="text-[9px] text-amber-400/80">Kurucu</div>
               )}
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-x-4 gap-y-2">
+          <div className="grid grid-cols-2 gap-x-3 gap-y-1">
             {renderSpecBar('Son Hız', selectedSpec.maxSpeedKmh, 300, `${selectedSpec.maxSpeedKmh} km/s`)}
             {renderSpecBar('İvme', selectedSpec.acceleration * 100, 100, `${Math.round(selectedSpec.acceleration * 100)}`)}
             {renderSpecBar('Frenleme', selectedSpec.braking * 100, 100, `${Math.round(selectedSpec.braking * 100)}`)}
@@ -307,7 +307,7 @@ export const GarageModal: React.FC<GarageModalProps> = ({
         </div>
 
         {/* Scrollable Motorcycle Roster */}
-        <div className="flex-1 overflow-y-auto px-3.5 py-3 sm:px-4 space-y-2">
+        <div className="flex-1 min-h-0 overflow-y-auto px-2.5 py-2 lg:px-4 lg:py-3 space-y-1.5 lg:space-y-2">
           {msg && (
             <div
               className={`rounded-xl border px-3 py-2 text-xs font-semibold ${
@@ -400,20 +400,20 @@ export const GarageModal: React.FC<GarageModalProps> = ({
         </div>
 
         {/* Sticky Footer: Select/Buy + Jump Directly to Modify Workshop */}
-        <div className="shrink-0 border-t border-white/10 bg-slate-950 p-3 sm:p-3.5 flex items-center gap-2">
+        <div className="shrink-0 border-t border-white/10 bg-slate-950 p-2 lg:p-3 flex items-center gap-1.5 lg:gap-2">
           <button
             type="button"
             disabled={isActive || (!selectedOwned && !isFounder && saveData.money < effectivePrice)}
             onClick={handlePrimaryAction}
-            className="flex-1 min-h-[44px] rounded-xl bg-amber-500 px-4 text-xs sm:text-sm font-extrabold text-slate-950 hover:bg-amber-400 disabled:bg-slate-800 disabled:text-slate-400"
+            className="flex-1 min-h-[38px] lg:min-h-[44px] rounded-xl bg-amber-500 px-3 text-[11px] lg:text-sm font-extrabold text-slate-950 hover:bg-amber-400 disabled:bg-slate-800 disabled:text-slate-400 truncate"
           >
             {isActive
-              ? 'Aktif Motosiklet'
+              ? 'Aktif Motor'
               : selectedOwned
               ? 'Bu Motoru Seç'
               : isFounder
-              ? 'Ücretsiz Al (Kurucu)'
-              : `Satın Al (${effectivePrice.toLocaleString('tr-TR')} ₺)`}
+              ? 'Ücretsiz Al'
+              : `Al (${effectivePrice.toLocaleString('tr-TR')} ₺)`}
           </button>
 
           <button
@@ -424,10 +424,10 @@ export const GarageModal: React.FC<GarageModalProps> = ({
               }
               onOpenModify();
             }}
-            className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-amber-400/45 bg-slate-900 px-4 text-xs font-bold text-amber-300 hover:bg-slate-800 hover:text-amber-200 whitespace-nowrap"
+            className="flex min-h-[38px] lg:min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-amber-400/45 bg-slate-900 px-3 text-[11px] lg:text-xs font-bold text-amber-300 hover:bg-slate-800 hover:text-amber-200 whitespace-nowrap"
           >
             <Wrench className="h-3.5 w-3.5" />
-            Modifiye Et
+            Modifiye
           </button>
         </div>
       </div>

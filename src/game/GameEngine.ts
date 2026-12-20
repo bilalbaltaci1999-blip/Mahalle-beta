@@ -139,7 +139,12 @@ export class GameEngine {
   private signalPeakSteer = 0;
   private mountBlendTimer = 0;
   private timeOfDay = 0.38; // 0..1 (0.25=morning, 0.5=noon, 0.75=evening, 0/1=night)
+  private dayNumber = 1;
   private energy = 100;
+  private hunger = 100;
+  private thirst = 100;
+  private lowHungerWarned = false;
+  private lowThirstWarned = false;
   private isSitting = false;
   private sittingHouseId: string | null = null;
   private sittingBenchId: string | null = null;
@@ -279,6 +284,7 @@ export class GameEngine {
   ) {
     this.container = container;
     this.saveData = this.cloneSave(initialSave);
+    this.dayNumber = Math.max(1, Math.floor(initialSave.dayNumber ?? 1));
     this.onHudUpdate = callbacks.onHudUpdate;
     this.onScreenRequest = callbacks.onScreenRequest;
     this.onSaveChange = callbacks.onSaveChange;
@@ -958,9 +964,22 @@ export class GameEngine {
   }
 
   public restoreEnergy(amount: number): void {
-    if (!Number.isFinite(amount) || amount <= 0) return;
-    this.energy = Math.min(100, this.energy + amount);
-    if (this.energy > 12) this.lowEnergyWarned = false;
+    this.consumeNeedItems(amount, 0, 0);
+  }
+
+  public consumeNeedItems(energy: number, hunger = 0, thirst = 0): void {
+    if (Number.isFinite(energy) && energy > 0) {
+      this.energy = Math.min(100, this.energy + energy);
+      if (this.energy > 12) this.lowEnergyWarned = false;
+    }
+    if (Number.isFinite(hunger) && hunger > 0) {
+      this.hunger = Math.min(100, this.hunger + hunger);
+      if (this.hunger > 15) this.lowHungerWarned = false;
+    }
+    if (Number.isFinite(thirst) && thirst > 0) {
+      this.thirst = Math.min(100, this.thirst + thirst);
+      if (this.thirst > 15) this.lowThirstWarned = false;
+    }
   }
 
   public triggerTrashToss(): void {
@@ -1516,7 +1535,11 @@ export class GameEngine {
     this.sleepMidApplied = false;
     this.sleepHouseId = null;
     this.energy = 100;
+    this.hunger = 100;
+    this.thirst = 100;
     this.lowEnergyWarned = false;
+    this.lowHungerWarned = false;
+    this.lowThirstWarned = false;
     if (!this.playerState.onBike) {
       this.mountBike();
     }
@@ -1727,12 +1750,24 @@ export class GameEngine {
   private updateAtmosphere(dt: number): {
     isNight: boolean;
     timeLabel: string;
+    dayPeriodLabel: string;
     weatherLabel: string;
     weatherGripMult: number;
   } {
     const mode = this.saveData.settings.timeMode;
     if (mode === 'auto') {
-      this.timeOfDay = (this.timeOfDay + dt * 0.0045) % 1;
+      // Calm, realistic pace: 1 full 24h game day = 16 real minutes (40s per game hour)
+      const prevTime = this.timeOfDay;
+      const nextTime = prevTime + dt * (1 / 960);
+      if (nextTime >= 1) {
+        this.timeOfDay = nextTime % 1;
+        this.dayNumber += 1;
+        this.saveData = { ...this.saveData, dayNumber: this.dayNumber };
+        this.saveDirty = true;
+        this.notify(`Yeni gün başladı · Gün ${this.dayNumber}`, 'info');
+      } else {
+        this.timeOfDay = nextTime;
+      }
     } else if (mode === 'day') {
       this.timeOfDay = 0.42;
     } else if (mode === 'evening') {
@@ -1744,7 +1779,7 @@ export class GameEngine {
     const wMode = this.saveData.settings.weatherMode;
     if (wMode === 'auto') {
       this.weatherTimer += dt;
-      if (this.weatherTimer > 75) {
+      if (this.weatherTimer > 240) {
         this.weatherTimer = 0;
         this.currentWeather =
           this.currentWeather === 'clear'
@@ -1844,10 +1879,18 @@ export class GameEngine {
     const hour = Math.floor(this.timeOfDay * 24);
     const min = Math.floor(((this.timeOfDay * 24) % 1) * 60);
     const timeLabel = `${String(hour).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
+    const dayPeriodLabel =
+      hour >= 5 && hour < 12
+        ? 'Sabah'
+        : hour >= 12 && hour < 17
+        ? 'Öğle'
+        : hour >= 17 && hour < 21
+        ? 'Akşam'
+        : 'Gece';
     const weatherLabel =
       this.currentWeather === 'rain' ? 'Yağmurlu' : this.currentWeather === 'cloudy' ? 'Bulutlu' : 'Açık';
     const weatherGripMult = this.currentWeather === 'rain' ? 0.86 : 1.0;
-    return { isNight: lampOn, timeLabel, weatherLabel, weatherGripMult };
+    return { isNight: lampOn, timeLabel, dayPeriodLabel, weatherLabel, weatherGripMult };
   }
 
   private findNearestInteraction(): InteractionPrompt | null {
@@ -2145,10 +2188,9 @@ export class GameEngine {
       }
       this.onSaveChange(this.saveData);
       this.persistSave(this.saveData);
-      this.energy = Math.min(100, this.energy + 25);
-      this.lowEnergyWarned = false;
+      this.consumeNeedItems(25, 30, 35);
       this.audio.playCashRegister();
-      this.notify('Taze demli çay & simit molası! (+45 XP · +25 Enerji)', 'success');
+      this.notify('Taze demli çay & simit molası! (+25 Enerji · +30 Yemek · +35 Su)', 'success');
       if (xpRes.leveledUp) {
         this.notify(`Seviye Atladın! Yeni Seviye: ${this.saveData.level}`, 'success');
       }
@@ -2328,7 +2370,7 @@ export class GameEngine {
         }
       }
 
-      const { isNight, timeLabel, weatherLabel, weatherGripMult } = this.updateAtmosphere(dt);
+      const { isNight, timeLabel, dayPeriodLabel, weatherLabel, weatherGripMult } = this.updateAtmosphere(dt);
 
       // Traffic light 16s cycle (0..7 NS green, 7..8 yellow, 8..15 EW green, 15..16 yellow)
       this.trafficLightTimer = (this.trafficLightTimer + dt) % 16;
@@ -2337,7 +2379,7 @@ export class GameEngine {
         (this.trafficLightTimer >= 7 && this.trafficLightTimer < 8) || this.trafficLightTimer >= 15;
       this.world.updateTrafficLights(nsGreen, tlYellow);
 
-      this.runTickBody(dt, isNight, timeLabel, weatherLabel, weatherGripMult, nsGreen);
+      this.runTickBody(dt, isNight, timeLabel, dayPeriodLabel, weatherLabel, weatherGripMult, nsGreen);
       this.tickErrorCount = 0;
     } catch (err) {
       this.tickErrorCount += 1;
@@ -2352,6 +2394,7 @@ export class GameEngine {
     dt: number,
     isNight: boolean,
     timeLabel: string,
+    dayPeriodLabel: string,
     weatherLabel: string,
     weatherGripMult: number,
     nsGreen: boolean
@@ -2618,18 +2661,21 @@ export class GameEngine {
       if (this.sleepTimer <= 1.05 && !this.sleepMidApplied) {
         this.sleepMidApplied = true;
         this.timeOfDay = 0.3125; // 07:30 morning
-        if (
-          this.saveData.settings.timeMode === 'evening' ||
-          this.saveData.settings.timeMode === 'night'
-        ) {
-          this.saveData = {
-            ...this.saveData,
-            settings: { ...this.saveData.settings, timeMode: 'auto' },
-          };
-          this.onSaveChange(this.saveData);
-          this.persistSave(this.saveData);
-        }
+        this.dayNumber += 1;
+        this.saveData = {
+          ...this.saveData,
+          dayNumber: this.dayNumber,
+          settings:
+            this.saveData.settings.timeMode === 'evening' ||
+            this.saveData.settings.timeMode === 'night'
+              ? { ...this.saveData.settings, timeMode: 'auto' }
+              : this.saveData.settings,
+        };
+        this.onSaveChange(this.saveData);
+        this.persistSave(this.saveData);
         this.energy = 100;
+        this.hunger = Math.max(55, this.hunger - 12);
+        this.thirst = Math.max(55, this.thirst - 15);
         this.lowEnergyWarned = false;
         const h = this.sleepHouseId
           ? HOUSES.find((item) => item.id === this.sleepHouseId)
@@ -2644,7 +2690,7 @@ export class GameEngine {
       if (this.sleepTimer <= 0) {
         this.isSleeping = false;
         this.sleepHouseId = null;
-        this.notify('Günaydın! Güzel uyudun, enerjin %100 doldu.', 'success');
+        this.notify(`Günaydın! Gün ${this.dayNumber} · enerjin %100 doldu.`, 'success');
       }
       this.playerRig.animate(dt, 'sleep', 0, 0, 0);
     } else if (this.isSitting) {
@@ -2846,9 +2892,24 @@ export class GameEngine {
       }
     }
 
+    // Gentle realistic food & water consumption during active gameplay
+    if (!this.isSleeping) {
+      const sprintBonus = !this.playerState.onBike && this.input.sprint ? 0.045 : 0;
+      this.hunger = Math.max(0, this.hunger - (0.055 + sprintBonus) * dt);
+      this.thirst = Math.max(0, this.thirst - (0.078 + sprintBonus * 1.2) * dt);
+    }
+
     if (this.energy <= 0 && !this.lowEnergyWarned) {
       this.lowEnergyWarned = true;
       this.notify('Enerjin bitti! Akşam eve gidip yatağında uyu ya da koltukta dinlen.', 'warn');
+    }
+    if (this.hunger <= 15 && !this.lowHungerWarned) {
+      this.lowHungerWarned = true;
+      this.notify('Acıktın! Marketten simit veya tost alıp yiyebilirsin.', 'warn');
+    }
+    if (this.thirst <= 15 && !this.lowThirstWarned) {
+      this.lowThirstWarned = true;
+      this.notify('Susadın! Marketten su veya ayran alıp içebilirsin.', 'warn');
     }
 
     const px = this.playerState.onBike ? this.bikeState.x : this.playerState.x;
@@ -3330,6 +3391,8 @@ export class GameEngine {
         nextLevelXp: xpForNextLevel(this.saveData.level),
         cameraMode: this.cameraMode,
         timeLabel,
+        dayNumber: this.dayNumber,
+        dayPeriodLabel,
         weatherLabel,
         interaction: activeInteraction,
         activeMission: this.missions.activeMission
@@ -3357,6 +3420,8 @@ export class GameEngine {
         bikePos: { x: this.bikeState.x, z: this.bikeState.z },
         discoveredZoneIds: this.saveData.discoveredZoneIds,
         energy: Math.round(this.energy),
+        hunger: Math.round(this.hunger),
+        thirst: Math.round(this.thirst),
         isSitting: this.isSitting,
         sittingTarget: this.isSitting ? (this.sittingBenchId ? 'bench' : 'sofa') : null,
         isSleeping: this.isSleeping,

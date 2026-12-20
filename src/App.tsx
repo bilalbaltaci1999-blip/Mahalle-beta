@@ -83,6 +83,8 @@ const INITIAL_HUD: HudSnapshot = {
   nextLevelXp: 180,
   cameraMode: 'third',
   timeLabel: '09:00',
+  dayNumber: 1,
+  dayPeriodLabel: 'Sabah',
   weatherLabel: 'Açık',
   interaction: null,
   activeMission: null,
@@ -92,6 +94,8 @@ const INITIAL_HUD: HudSnapshot = {
   bikePos: { x: -2.6, z: -14 },
   discoveredZoneIds: [],
   energy: 100,
+  hunger: 100,
+  thirst: 100,
   isSitting: false,
   isSleeping: false,
   inTaxi: false,
@@ -727,9 +731,13 @@ export default function App() {
       else nextInv[item.id] = cur - 1;
       return { ...s, inventory: nextInv };
     });
-    engineRef.current?.restoreEnergy(item.energyRestore);
+    engineRef.current?.consumeNeedItems(
+      item.energyRestore,
+      item.hungerRestore ?? 0,
+      item.thirstRestore ?? 0
+    );
     engineRef.current?.audio.playUiClick();
-    return { ok: true, msg: `${item.name} tüketildi (+${item.energyRestore} Enerji).` };
+    return { ok: true, msg: `${item.name} tüketildi (${item.subtitle}).` };
   };
 
   const handleAtmDeposit = (amount: number): { ok: boolean; msg: string } => {
@@ -1202,6 +1210,8 @@ export default function App() {
         <MarketModal
           saveData={saveData}
           energy={hud.energy}
+          hunger={hud.hunger}
+          thirst={hud.thirst}
           onBuy={handleMarketBuy}
           onUseItem={handleUseInventoryItem}
           onClose={() => setScreen('playing')}

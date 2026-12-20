@@ -2598,15 +2598,6 @@ export function buildNeighborhoodWorld(
   group.add(teaGazebo);
 
   // Optimized sidewalk street lamps (zero road obstruction; shared geometries + emissives + 2 pooled point lights)
-  const lampPoolMat = track(
-    new THREE.MeshBasicMaterial({
-      color: 0xfef08a,
-      transparent: true,
-      opacity: 0,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    })
-  );
   const lampBulbMat = track(
     new THREE.MeshStandardMaterial({
       color: 0xfef9c3,
@@ -2641,7 +2632,6 @@ export function buildNeighborhoodWorld(
   const lampBaseGeo = track(new THREE.CylinderGeometry(0.16, 0.2, 0.35, 8));
   const lampArmGeo = track(new THREE.BoxGeometry(0.75, 0.08, 0.08));
   const lampGlobeGeo = track(new THREE.SphereGeometry(0.22, 10, 8));
-  const lampPoolGeo = track(new THREE.CircleGeometry(3.8, 18));
   lampCoords.forEach((lc) => {
     const pole = new THREE.Group();
     pole.position.set(lc.x, 0.08, lc.z);
@@ -2653,10 +2643,7 @@ export function buildNeighborhoodWorld(
     arm.position.set(lc.x > 0 ? -0.32 : 0.32, 4.45, 0);
     const globe = new THREE.Mesh(lampGlobeGeo, lampBulbMat);
     globe.position.set(lc.x > 0 ? -0.62 : 0.62, 4.28, 0);
-    const pool = new THREE.Mesh(lampPoolGeo, lampPoolMat);
-    pool.rotation.x = -Math.PI / 2;
-    pool.position.set(lc.x > 0 ? -0.62 : 0.62, 0.025, 0);
-    pole.add(base, shaft, arm, globe, pool);
+    pole.add(base, shaft, arm, globe);
     group.add(pole);
     colliders.push({
       minX: lc.x - 0.18,
@@ -4026,7 +4013,6 @@ export function buildNeighborhoodWorld(
     cloudGroup.rotation.y += dt * 0.008;
     cloudMat.opacity = Math.max(0.08, 0.52 * (1 - nightFactor * 0.8));
 
-    lampPoolMat.opacity = nightFactor > 0.15 ? Math.min(0.32, nightFactor * 0.34) : 0;
     if (nearestLampLight && nearestLampLight.intensity > 0.05 && lampCoords.length > 0) {
       let bestDistSq = Infinity;
       let secondDistSq = Infinity;

@@ -486,6 +486,7 @@ export function validateSaveData(raw: unknown): SaveData {
       if (!out.includes('fade')) out.unshift('fade');
       return out;
     })(),
+    dayNumber: Math.max(1, Math.floor(clampNumber(obj.dayNumber, 1, 99999, 1))),
     settings: {
       masterVolume: clampNumber(rawSettings.masterVolume, 0, 1, base.settings.masterVolume),
       sfxVolume: clampNumber(rawSettings.sfxVolume, 0, 1, base.settings.sfxVolume),

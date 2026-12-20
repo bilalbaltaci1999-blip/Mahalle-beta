@@ -353,7 +353,7 @@ export const ModifyModal: React.FC<ModifyModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-30 flex flex-col lg:flex-row pointer-events-none safe-top safe-bottom safe-left safe-right">
+    <div className="fixed inset-0 z-30 flex flex-col md:flex-row landscape:flex-row pointer-events-none safe-top safe-bottom safe-left safe-right">
       {/* 3D SHOWROOM STAGE */}
       <div
         ref={stageRef}
@@ -364,13 +364,13 @@ export const ModifyModal: React.FC<ModifyModalProps> = ({
         onLostPointerCapture={() => {
           dragRef.current = null;
         }}
-        className="relative flex-1 min-h-[38dvh] lg:min-h-0 touch-none select-none cursor-grab active:cursor-grabbing pointer-events-auto"
+        className="relative flex-1 min-h-[36dvh] md:min-h-0 landscape:min-h-0 touch-none select-none cursor-grab active:cursor-grabbing pointer-events-auto"
       >
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-slate-950/78 to-transparent" />
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-slate-950/70 to-transparent" />
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-slate-950/78 to-transparent" />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-slate-950/70 to-transparent" />
 
         {/* Top Bar */}
-        <div className="pointer-events-auto absolute top-3 left-3 right-3 flex items-center justify-between gap-2">
+        <div className="pointer-events-auto absolute top-2 left-2 right-2 sm:top-3 sm:left-3 sm:right-3 flex items-center justify-between gap-1.5">
           <div className="flex items-center gap-2 rounded-xl border border-amber-400/35 bg-slate-950/90 px-3 py-2 shadow-xl">
             <Wrench className="h-4 w-4 text-amber-400 shrink-0" />
             <div className="min-w-0">
@@ -383,23 +383,23 @@ export const ModifyModal: React.FC<ModifyModalProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2">
+          <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={onOpenGarage}
-              className="hidden sm:inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-white/15 bg-slate-950/90 px-3 text-xs font-bold text-slate-200 hover:bg-slate-800 hover:text-white shadow-xl"
+              className="hidden sm:inline-flex min-h-[36px] lg:min-h-[40px] items-center gap-1.5 rounded-xl border border-white/15 bg-slate-950/90 px-2.5 text-[11px] lg:text-xs font-bold text-slate-200 hover:bg-slate-800 hover:text-white shadow-xl"
             >
               <Warehouse className="h-3.5 w-3.5 text-amber-300" />
-              Garaja Geç
+              <span className="hidden md:inline">Garaj</span>
             </button>
-            <div className="rounded-xl border border-emerald-400/35 bg-slate-950/90 px-3 py-2 font-mono-num text-xs sm:text-sm font-bold text-emerald-300 shadow-xl">
+            <div className="rounded-xl border border-emerald-400/35 bg-slate-950/90 px-2.5 py-1.5 lg:px-3 lg:py-2 font-mono-num text-xs font-bold text-emerald-300 shadow-xl">
               {saveData.money.toLocaleString('tr-TR')} ₺
             </div>
             <button
               type="button"
               onClick={onClose}
               aria-label="Kapat"
-              className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/15 bg-slate-950/90 text-slate-200 hover:bg-slate-800 hover:text-white shadow-xl"
+              className="flex h-9 w-9 lg:h-10 lg:w-10 items-center justify-center rounded-xl border border-white/15 bg-slate-950/90 text-slate-200 hover:bg-slate-800 hover:text-white shadow-xl"
             >
               <X className="h-4 w-4" />
             </button>
@@ -408,7 +408,7 @@ export const ModifyModal: React.FC<ModifyModalProps> = ({
 
         {/* Bottom Camera Controls */}
         <div
-          className="pointer-events-auto absolute bottom-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2"
+          className="pointer-events-auto absolute bottom-2 left-2 right-2 sm:bottom-3 sm:left-3 sm:right-3 flex flex-wrap items-center justify-between gap-1.5"
           onPointerDown={(e) => e.stopPropagation()}
         >
           <div className="flex items-center gap-1 rounded-xl border border-white/15 bg-slate-950/90 p-1 shadow-xl">
@@ -462,11 +462,11 @@ export const ModifyModal: React.FC<ModifyModalProps> = ({
         </div>
       </div>
 
-      {/* DEDICATED MODIFICATION PANEL */}
-      <div className="pointer-events-auto flex max-h-[58dvh] lg:max-h-full lg:h-full w-full lg:w-[440px] xl:w-[468px] flex-col border-t lg:border-t-0 lg:border-l border-white/15 bg-slate-950 shadow-2xl">
+      {/* DEDICATED MODIFICATION PANEL — Side-by-side on mobile landscape */}
+      <div className="pointer-events-auto flex max-h-[56dvh] md:max-h-full landscape:max-h-full md:h-full landscape:h-full w-full md:w-[320px] landscape:w-[320px] lg:w-[412px] xl:w-[448px] shrink-0 flex-col border-t md:border-t-0 landscape:border-t-0 md:border-l landscape:border-l border-white/15 bg-slate-950 shadow-2xl">
         {/* Category Tabs */}
-        <div className="shrink-0 border-b border-white/10 p-2.5 sm:p-3">
-          <div className="grid grid-cols-5 gap-1.5 rounded-xl border border-white/10 bg-slate-900 p-1">
+        <div className="shrink-0 border-b border-white/10 p-2 lg:p-3">
+          <div className="grid grid-cols-5 gap-1 rounded-xl border border-white/10 bg-slate-900 p-1">
             {tabs.map((item) => {
               const active = tab === item.id;
               return (
@@ -474,7 +474,7 @@ export const ModifyModal: React.FC<ModifyModalProps> = ({
                   key={item.id}
                   type="button"
                   onClick={() => handleTabChange(item.id)}
-                  className={`flex min-h-[40px] flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-1 text-[10px] sm:text-[11px] font-bold transition-colors ${
+                  className={`flex min-h-[36px] lg:min-h-[40px] flex-col items-center justify-center gap-0.5 rounded-lg px-0.5 py-1 text-[9px] lg:text-[11px] font-bold transition-colors ${
                     active
                       ? 'bg-amber-500 text-slate-950 shadow'
                       : 'text-slate-300 hover:bg-slate-800 hover:text-white'
@@ -489,7 +489,7 @@ export const ModifyModal: React.FC<ModifyModalProps> = ({
         </div>
 
         {/* Scrollable Content */}
-        <div className="flex-1 overflow-y-auto px-3.5 py-3.5 sm:px-4 space-y-4">
+        <div className="flex-1 min-h-0 overflow-y-auto px-2.5 py-2.5 lg:px-4 lg:py-3.5 space-y-3 lg:space-y-4">
           {isFounder && (
             <div className="flex items-center gap-2 rounded-xl border border-amber-400/40 bg-amber-950/55 px-3 py-2 text-[11px] font-semibold text-amber-200">
               <Crown className="h-4 w-4 text-amber-300 shrink-0" />
@@ -907,11 +907,11 @@ export const ModifyModal: React.FC<ModifyModalProps> = ({
         </div>
 
         {/* Sticky Footer: Cost Breakdown & Apply */}
-        <div className="shrink-0 border-t border-white/10 bg-slate-950 p-3 sm:p-3.5 space-y-2.5">
+        <div className="shrink-0 border-t border-white/10 bg-slate-950 p-2 lg:p-3.5 space-y-1.5 lg:space-y-2.5">
           {breakdown.items.length > 0 && (
-            <div className="flex items-center justify-between text-[11px] text-slate-300">
+            <div className="flex items-center justify-between text-[10px] lg:text-[11px] text-slate-300">
               <span className="truncate pr-2">
-                {breakdown.items.length} değişiklik: {breakdown.items.map((i) => i.label).join(', ')}
+                {breakdown.items.length} parça: {breakdown.items.map((i) => i.label).join(', ')}
               </span>
               <span className="shrink-0 font-mono-num font-bold text-amber-300">
                 {effectiveCost === 0 ? '0 ₺' : `${effectiveCost.toLocaleString('tr-TR')} ₺`}
@@ -919,12 +919,12 @@ export const ModifyModal: React.FC<ModifyModalProps> = ({
             </div>
           )}
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 lg:gap-2">
             <button
               type="button"
               disabled={!hasChanges}
               onClick={handleReset}
-              className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-slate-900 px-3.5 text-xs font-bold text-slate-200 hover:bg-slate-800 disabled:opacity-40"
+              className="flex min-h-[38px] lg:min-h-[44px] items-center justify-center gap-1 rounded-xl border border-white/15 bg-slate-900 px-3 text-[11px] lg:text-xs font-bold text-slate-200 hover:bg-slate-800 disabled:opacity-40 whitespace-nowrap"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               Geri Al
@@ -933,15 +933,15 @@ export const ModifyModal: React.FC<ModifyModalProps> = ({
               type="button"
               disabled={!hasChanges || (!isFounder && saveData.money < effectiveCost)}
               onClick={handleApply}
-              className="flex-1 min-h-[44px] rounded-xl bg-amber-500 px-4 text-xs sm:text-sm font-extrabold text-slate-950 hover:bg-amber-400 disabled:bg-slate-800 disabled:text-slate-500"
+              className="flex-1 min-h-[38px] lg:min-h-[44px] rounded-xl bg-amber-500 px-3 text-[11px] lg:text-sm font-extrabold text-slate-950 hover:bg-amber-400 disabled:bg-slate-800 disabled:text-slate-500 truncate"
             >
               {!hasChanges
                 ? 'Değişiklik Yok'
                 : effectiveCost === 0
                 ? isFounder && breakdown.total > 0
-                  ? 'Ücretsiz Uygula (Kurucu)'
-                  : 'Değişiklikleri Uygula'
-                : `Satın Al ve Uygula (${effectiveCost.toLocaleString('tr-TR')} ₺)`}
+                  ? 'Ücretsiz Uygula'
+                  : 'Uygula'
+                : `Uygula (${effectiveCost.toLocaleString('tr-TR')} ₺)`}
             </button>
           </div>
         </div>

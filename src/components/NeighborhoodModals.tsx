@@ -89,10 +89,12 @@ const CompactModalFrame: React.FC<{
 export const MarketModal: React.FC<{
   saveData: SaveData;
   energy: number;
+  hunger?: number;
+  thirst?: number;
   onBuy: (item: MarketItemSpec) => { ok: boolean; msg: string };
   onUseItem: (item: MarketItemSpec) => { ok: boolean; msg: string };
   onClose: () => void;
-}> = ({ saveData, energy, onBuy, onUseItem, onClose }) => {
+}> = ({ saveData, energy, hunger = 100, thirst = 100, onBuy, onUseItem, onClose }) => {
   const [feedback, setFeedback] = useState<{ text: string; tone: 'ok' | 'err' } | null>(null);
   const [tab, setTab] = useState<'shop' | 'bag'>('shop');
 
@@ -108,7 +110,7 @@ export const MarketModal: React.FC<{
   return (
     <CompactModalFrame
       title="MAHALLE MARKET"
-      subtitle={`Enerji: %${Math.round(energy)} · Çantada ${ownedItems.reduce((s, e) => s + e.qty, 0)} ürün`}
+      subtitle={`Enerji %${Math.round(energy)} · Yemek %${Math.round(hunger)} · Su %${Math.round(thirst)}`}
       rightBadge={
         <span className="font-mono-num rounded-lg border border-emerald-500/35 bg-emerald-500/15 px-2.5 py-1 text-sm font-bold text-emerald-300">
           {saveData.money.toLocaleString('tr-TR')} ₺
@@ -222,7 +224,7 @@ export const MarketModal: React.FC<{
                   <div className="min-w-0">
                     <div className="truncate text-sm font-bold text-white">{item.name}</div>
                     <p className="text-[11px] text-slate-400">
-                      Adet: {qty} · +{item.energyRestore} Enerji
+                      Adet: {qty} · {item.subtitle}
                     </p>
                   </div>
                 </div>

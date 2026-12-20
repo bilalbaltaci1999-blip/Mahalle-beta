@@ -1,10 +1,11 @@
 import React, { useMemo } from 'react';
 import {
-  Wrench,
   Fuel,
   ShieldAlert,
   MapPin,
   Zap,
+  UtensilsCrossed,
+  Droplets,
   Crown,
   CornerUpRight,
   CornerUpLeft,
@@ -102,31 +103,43 @@ function clampToRadarEdge(wx: number, wz: number, px: number, pz: number, inset 
   };
 }
 
-function chipFillColor(pct: number): string {
-  if (pct <= 22) return 'bg-rose-500';
-  if (pct <= 48) return 'bg-amber-400';
-  return 'bg-emerald-500';
-}
-
-const StatusChip: React.FC<{
+const SurvivalBar: React.FC<{
   pct: number;
   label: string;
+  barClass: string;
+  iconClass: string;
   children: React.ReactNode;
-}> = ({ pct, label, children }) => {
+}> = ({ pct, label, barClass, iconClass, children }) => {
   const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+  const isLow = clamped <= 22;
   return (
     <div
       title={`${label}: %${clamped}`}
       aria-label={`${label} yüzde ${clamped}`}
-      className="relative flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center overflow-hidden rounded-lg border-2 border-white/85 bg-slate-950/65 shadow-md"
+      className="flex items-center gap-1.5"
     >
-      <div
-        className={`absolute inset-x-0 bottom-0 transition-all duration-300 ${chipFillColor(clamped)}`}
-        style={{ height: `${clamped}%` }}
-      />
-      <div className="relative z-10 text-white drop-shadow-[0_1px_2px_rgba(2,6,23,0.9)]">
+      <span
+        className={`flex h-4 w-4 shrink-0 items-center justify-center ${
+          isLow ? 'text-rose-400 animate-pulse' : iconClass
+        }`}
+      >
         {children}
+      </span>
+      <div className="relative h-2 flex-1 overflow-hidden rounded-full bg-slate-800/95 ring-1 ring-white/10">
+        <div
+          className={`h-full rounded-full transition-all duration-300 ${
+            isLow ? 'bg-rose-500' : barClass
+          }`}
+          style={{ width: `${clamped}%` }}
+        />
       </div>
+      <span
+        className={`w-7 shrink-0 text-right font-mono-num text-[9px] font-bold leading-none ${
+          isLow ? 'text-rose-300' : 'text-slate-200'
+        }`}
+      >
+        {clamped}
+      </span>
     </div>
   );
 };
@@ -398,17 +411,32 @@ export const GameHud: React.FC<GameHudProps> = ({
             </svg>
           </button>
 
-          {/* Compact Visual Status Icon Chips (Energy / Fuel / Bike Health) */}
-          <div className="flex items-center gap-1.5 pl-0.5">
-            <StatusChip pct={hud.energy} label="Enerji">
-              <Zap className="h-3.5 w-3.5 sm:h-4 sm:w-4 fill-current" />
-            </StatusChip>
-            <StatusChip pct={hud.fuel} label="Yakıt">
-              <Fuel className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-            </StatusChip>
-            <StatusChip pct={hud.bikeHealth} label="Motor Sağlığı">
-              <Wrench className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-            </StatusChip>
+          {/* Clean 3-Bar Survival Panel: ONLY Enerji, Yemek, Su */}
+          <div className="w-[126px] sm:w-[138px] rounded-xl border border-white/18 bg-slate-950/82 px-2 py-1.5 shadow-lg space-y-1">
+            <SurvivalBar
+              pct={hud.energy}
+              label="Enerji"
+              barClass="bg-amber-400"
+              iconClass="text-amber-300"
+            >
+              <Zap className="h-3 w-3 fill-current" />
+            </SurvivalBar>
+            <SurvivalBar
+              pct={hud.hunger}
+              label="Yemek"
+              barClass="bg-orange-400"
+              iconClass="text-orange-300"
+            >
+              <UtensilsCrossed className="h-3 w-3" />
+            </SurvivalBar>
+            <SurvivalBar
+              pct={hud.thirst}
+              label="Su"
+              barClass="bg-sky-400"
+              iconClass="text-sky-300"
+            >
+              <Droplets className="h-3 w-3" />
+            </SurvivalBar>
           </div>
 
           {/* Minimal Floating Outlined Objective / Tip Strips (No bulky card boxes) */}
@@ -494,9 +522,13 @@ export const GameHud: React.FC<GameHudProps> = ({
 
         {/* TOP-RIGHT: Minimal Outlined Time / Level / Vivid Green Money + Single Circular Menu Button */}
         <div className="pointer-events-auto flex flex-col items-end gap-1 shrink-0 text-right">
-          <div className="flex items-baseline gap-2.5 font-display text-lg sm:text-xl font-extrabold tracking-wide text-white leading-none hud-outline">
-            <span>Sv.{hud.level}</span>
-            <span className="font-mono-num text-base sm:text-lg">{hud.timeLabel}</span>
+          <div className="flex items-baseline gap-2 font-display text-base sm:text-lg font-extrabold tracking-wide text-white leading-none hud-outline">
+            <span className="text-amber-300">Gün {hud.dayNumber}</span>
+            <span className="text-xs sm:text-sm font-bold text-slate-200">{hud.dayPeriodLabel}</span>
+            <span className="font-mono-num text-sm sm:text-base">{hud.timeLabel}</span>
+          </div>
+          <div className="font-display text-xs sm:text-sm font-bold tracking-wide text-slate-200 leading-none hud-outline-sm">
+            Sv.{hud.level}
           </div>
 
           <div className="font-display text-[26px] sm:text-[32px] font-extrabold tracking-wide leading-none text-[#4ade80] hud-outline">
