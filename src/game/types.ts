@@ -419,6 +419,14 @@ export interface HudSnapshot {
   discoveredZoneIds: string[];
   comboCount?: number;
   comboLabel?: string;
+  online?: {
+    status: 'offline' | 'connecting' | 'connected' | 'reconnecting' | 'error';
+    roomId: string | null;
+    roomCount: number;
+    maxPlayers: number;
+    pingMs: number | null;
+    radarDots: Array<{ id: string; name: string; x: number; z: number; onBike: boolean }>;
+  };
 }
 
 export interface InputState {

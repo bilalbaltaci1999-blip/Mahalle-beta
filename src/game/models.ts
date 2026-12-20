@@ -1174,7 +1174,7 @@ export function buildCharacterModel(
       map: contactTex,
       transparent: true,
       depthWrite: false,
-      opacity: 0.45,
+      opacity: isNpc ? 0.45 : 0.64,
     })
   );
   shadowPlane.rotation.x = -Math.PI / 2;
@@ -2210,13 +2210,13 @@ export function buildCharacterModel(
     cigEmberMesh.position.y = 0.118;
     cigGroup.add(cigEmberMesh);
 
-    // Subtle soft additive ember glow halo visible during lighting & inhale draws
+    // Subtle realistic ember glow halo (tight around burning tip, never a giant orange bubble)
     cigEmberHalo = new THREE.Mesh(
-      new THREE.SphereGeometry(0.013, 8, 6),
+      new THREE.SphereGeometry(0.0068, 8, 6),
       new THREE.MeshBasicMaterial({
         color: 0xff6b22,
         transparent: true,
-        opacity: 0.24,
+        opacity: 0.16,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
       })
@@ -2848,9 +2848,10 @@ export function buildCharacterModel(
       leftArmRig.shoulder.updateWorldMatrix(true, true);
     }
 
-    // Lock cigarette world position & world quaternion mathematically into handWrist local space:
-    // At smokeLift = 1, orange filter (local y=0) sits EXACTLY on mouthAnchor and ember (+Y) points STRICTLY outward!
-    _smokeBlendPos.lerpVectors(_smokeRelaxPos, _smokeMouthWorld, smokeLift);
+    // Keep cigarette physically carried inside hand pinch so it never floats disconnected in mid-air
+    const mouthSnap = THREE.MathUtils.smoothstep(smokeLift, 0.72, 1.0);
+    _smokeRelaxPos.set(-0.014, -0.056, 0.028).applyMatrix4(leftArmRig.handWrist.matrixWorld);
+    _smokeBlendPos.lerpVectors(_smokeRelaxPos, _smokeMouthWorld, mouthSnap);
     _smokeBlendQuat.slerpQuaternions(_smokeRelaxQuat, _smokeTargetQuat, smokeLift);
 
     cigGroup.position.copy(_smokeBlendPos);
@@ -2931,8 +2932,8 @@ export function buildCharacterModel(
     }
     if (cigEmberHalo) {
       const lMat = cigEmberHalo.material as THREE.MeshBasicMaterial;
-      lMat.opacity = 0.18 + inhaleGlow * 0.44;
-      cigEmberHalo.scale.setScalar(0.85 + inhaleGlow * 1.1);
+      lMat.opacity = 0.1 + inhaleGlow * 0.28;
+      cigEmberHalo.scale.setScalar(0.85 + Math.min(0.5, inhaleGlow * 0.48));
     }
   };
 

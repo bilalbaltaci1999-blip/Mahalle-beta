@@ -14,6 +14,7 @@ import {
   Flag,
   X,
   Moon,
+  Users,
 } from 'lucide-react';
 import { DISCOVERY_ZONES, HOUSES } from '../game/config';
 import {
@@ -33,6 +34,7 @@ interface GameHudProps {
   customWaypoint?: CityWaypoint | null;
   onClearWaypoint?: () => void;
   onOpenMap?: () => void;
+  onOpenOnline?: () => void;
   onOpenUpdateCenter?: () => void;
   onOpenMenu: (screen: GameScreen) => void;
   onCancelMission: () => void;
@@ -171,6 +173,7 @@ export const GameHud: React.FC<GameHudProps> = ({
   customWaypoint = null,
   onClearWaypoint,
   onOpenMap,
+  onOpenOnline,
   onOpenMenu,
   onCancelMission,
   onAcceptDynamicEvent,
@@ -402,6 +405,21 @@ export const GameHud: React.FC<GameHudProps> = ({
                   </g>
                 )}
 
+                {hud.online?.radarDots &&
+                  hud.online.radarDots.map((dot) => {
+                    const pt = clampToRadarEdge(dot.x, dot.z, px, pz, 4);
+                    return (
+                      <g key={dot.id} transform={`translate(${pt.x}, ${pt.y})`}>
+                        <circle
+                          r={pt.clamped ? 2.6 : 3.2}
+                          fill="#22d3ee"
+                          stroke="#0f172a"
+                          strokeWidth="0.9"
+                        />
+                      </g>
+                    );
+                  })}
+
                 <g transform={`translate(${RADAR_CENTER}, ${RADAR_CENTER}) rotate(${rotDeg})`}>
                   <polygon points="0,6 -4.2,-4 0,-1.6 4.2,-4" fill="#ef4444" stroke="#ffffff" strokeWidth="1.1" />
                 </g>
@@ -520,18 +538,18 @@ export const GameHud: React.FC<GameHudProps> = ({
           </div>
         </div>
 
-        {/* TOP-RIGHT: Minimal Outlined Time / Level / Vivid Green Money + Single Circular Menu Button */}
-        <div className="pointer-events-auto flex flex-col items-end gap-1 shrink-0 text-right">
-          <div className="flex items-baseline gap-2 font-display text-base sm:text-lg font-extrabold tracking-wide text-white leading-none hud-outline">
+        {/* TOP-RIGHT: Minimal Outlined Time / Level / Vivid Green Money + Compact Menu & Online Buttons */}
+        <div className="pointer-events-auto flex flex-col items-end gap-0.5 shrink-0 text-right">
+          <div className="flex items-baseline gap-1.5 font-display text-sm sm:text-lg font-extrabold tracking-wide text-white leading-none hud-outline-sm">
             <span className="text-amber-300">Gün {hud.dayNumber}</span>
-            <span className="text-xs sm:text-sm font-bold text-slate-200">{hud.dayPeriodLabel}</span>
-            <span className="font-mono-num text-sm sm:text-base">{hud.timeLabel}</span>
+            <span className="text-[11px] sm:text-sm font-bold text-slate-100">{hud.dayPeriodLabel}</span>
+            <span className="font-mono-num text-xs sm:text-base font-bold tracking-normal">{hud.timeLabel}</span>
           </div>
-          <div className="font-display text-xs sm:text-sm font-bold tracking-wide text-slate-200 leading-none hud-outline-sm">
+          <div className="font-display text-[11px] sm:text-sm font-bold tracking-wide text-slate-200 leading-none hud-outline-sm">
             Sv.{hud.level}
           </div>
 
-          <div className="font-display text-[26px] sm:text-[32px] font-extrabold tracking-wide leading-none text-[#4ade80] hud-outline">
+          <div className="font-display text-[22px] sm:text-[30px] font-extrabold tracking-wide leading-none text-[#4ade80] hud-outline">
             ₺{hud.money.toLocaleString('tr-TR')}
           </div>
 
@@ -552,21 +570,43 @@ export const GameHud: React.FC<GameHudProps> = ({
             </div>
           )}
 
-          <button
-            type="button"
-            onClick={() => onOpenMenu('paused')}
-            aria-label="Menü ve Duraklat"
-            title="Menü / Duraklat"
-            className="relative mt-1 flex h-11 w-11 sm:h-12 sm:w-12 items-center justify-center rounded-full border-2 border-white/85 bg-slate-950/68 text-white shadow-lg transition-all hover:bg-slate-900/80 active:scale-95 cursor-pointer"
-          >
-            <NotebookMenuIcon />
-            {pendingUpdateVersion && (
-              <span
-                aria-hidden="true"
-                className="absolute top-0 right-0 h-3 w-3 rounded-full border border-slate-950 bg-amber-400"
-              />
+          <div className="mt-1 flex items-center gap-1.5">
+            {onOpenOnline && (
+              <button
+                type="button"
+                onClick={onOpenOnline}
+                aria-label="Online Mahalle"
+                title="Online Mahalle"
+                className={`relative flex h-9 sm:h-10 items-center justify-center gap-1 rounded-full border-2 px-2.5 text-[11px] sm:text-xs font-extrabold shadow-lg transition-all active:scale-95 cursor-pointer ${
+                  hud.online?.status === 'connected'
+                    ? 'border-cyan-300/90 bg-slate-950/80 text-cyan-200 hover:bg-slate-900'
+                    : hud.online?.status === 'connecting' || hud.online?.status === 'reconnecting'
+                      ? 'border-amber-300/85 bg-slate-950/80 text-amber-200 hover:bg-slate-900'
+                      : 'border-white/75 bg-slate-950/68 text-white hover:bg-slate-900/80'
+                }`}
+              >
+                <Users className="h-3.5 w-3.5" />
+                <span className="font-mono-num">
+                  {hud.online?.status === 'connected' ? hud.online.roomCount : 'ON'}
+                </span>
+              </button>
             )}
-          </button>
+            <button
+              type="button"
+              onClick={() => onOpenMenu('paused')}
+              aria-label="Menü ve Duraklat"
+              title="Menü / Duraklat"
+              className="relative flex h-9 w-9 sm:h-11 sm:w-11 items-center justify-center rounded-full border-2 border-white/85 bg-slate-950/68 text-white shadow-lg transition-all hover:bg-slate-900/80 active:scale-95 cursor-pointer"
+            >
+              <NotebookMenuIcon />
+              {pendingUpdateVersion && (
+                <span
+                  aria-hidden="true"
+                  className="absolute top-0 right-0 h-2.5 w-2.5 rounded-full border border-slate-950 bg-amber-400"
+                />
+              )}
+            </button>
+          </div>
         </div>
       </div>
 

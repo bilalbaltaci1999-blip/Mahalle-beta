@@ -1,6 +1,6 @@
-// Modular extension boundaries for future real-money Store / Rewarded Ads (Capacitor/Google Play)
-// and future Online Multiplayer (WebSocket / Server-authoritative rooms).
-// Currently offline single-player only; no fake payment or fake online claims are made.
+// Modular extension boundaries for future real-money Store / Rewarded Ads (Capacitor/Google Play).
+// Online multiplayer is now implemented via WebSocket (server.ts + src/game/multiplayerClient.ts).
+// No fake payment or fake online claims are made.
 
 export interface StoreProductInfo {
   sku: string;

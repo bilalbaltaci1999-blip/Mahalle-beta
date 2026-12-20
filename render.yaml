@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: mahalle-krali-ws
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: npm install && npm run build:server
+    startCommand: npm run start
+    healthCheckPath: /api/online/status
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: MULTIPLAYER_SESSION_SECRET
+        generateValue: true
+      - key: ALLOWED_ORIGINS
+        value: https://mahalle-beta-six.vercel.app

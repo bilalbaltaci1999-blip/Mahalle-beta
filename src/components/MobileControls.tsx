@@ -351,187 +351,134 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
         )}
 
         {onBike ? (
-          <div className="relative h-[166px] w-[178px] sm:h-[202px] sm:w-[232px]">
-            {/* Upper-Left Utility: Camera (subtle small glass circle) */}
+          <div className="relative h-[152px] w-[172px] sm:h-[192px] sm:w-[224px]">
+            {/* Upper-Left Utility: Camera */}
             <button
               type="button"
               onClick={() => onAction('camera')}
               aria-label="Kamera Değiştir"
               title="Kamera"
-              className="absolute top-[16px] left-0 flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full border border-white/40 bg-slate-950/58 text-white/90 shadow-md active:scale-95 transition-transform"
+              className="absolute top-[12px] left-0 flex h-8 w-8 sm:h-10 sm:w-10 items-center justify-center rounded-full border border-white/40 bg-slate-950/60 text-white/90 shadow-md active:scale-95 transition-transform"
             >
-              <Camera className="h-4 w-4" />
+              <Camera className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             </button>
 
-            {/* Upper-Center: Dismount (crisp white ring) */}
+            {/* Upper-Center: Dismount */}
             <button
               type="button"
               onClick={() => onAction('mount')}
               aria-label="Motordan İn"
               title="Motordan İn"
-              className="absolute top-[2px] left-[44px] sm:left-[62px] flex h-10 w-10 sm:h-[52px] sm:w-[52px] items-center justify-center rounded-full border-2 border-white/85 bg-slate-950/58 text-white shadow-lg active:scale-95 transition-transform"
+              className="absolute top-0 left-[42px] sm:left-[60px] flex h-9 w-9 sm:h-[50px] sm:w-[50px] items-center justify-center rounded-full border-2 border-white/85 bg-slate-950/60 text-white shadow-lg active:scale-95 transition-transform"
             >
               <DismountRiderIcon />
             </button>
 
-            {/* Upper-Right: Headlight (sky blue ring when on) */}
+            {/* Upper-Right: Headlight */}
             <button
               type="button"
               onClick={() => onAction('headlight')}
               aria-label="Far"
               title="Far"
-              className={`absolute top-0 right-[20px] sm:right-[30px] flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-full border-2 shadow-lg active:scale-95 transition-transform ${
+              className={`absolute top-0 right-[18px] sm:right-[28px] flex h-9 w-9 sm:h-11 sm:w-11 items-center justify-center rounded-full border-2 shadow-lg active:scale-95 transition-transform ${
                 headlightOn
                   ? 'border-sky-300/95 bg-sky-600/50 text-sky-100'
-                  : 'border-white/55 bg-slate-950/58 text-white/80'
+                  : 'border-white/55 bg-slate-950/60 text-white/80'
               }`}
             >
               <HeadlightBeamIcon />
             </button>
 
-            {/* Mid-Left Utility: Horn (subtle glass circle) */}
+            {/* Mid-Left Utility: Horn */}
             <button
               type="button"
               onClick={() => onAction('horn')}
               aria-label="Korna"
               title="Korna"
-              className="absolute top-[64px] sm:top-[82px] left-[2px] sm:left-[6px] flex h-9 w-9 sm:h-11 sm:w-11 items-center justify-center rounded-full border border-white/45 bg-slate-950/58 text-white/90 shadow-md active:scale-95 transition-transform"
+              className="absolute top-[56px] sm:top-[76px] left-[2px] sm:left-[6px] flex h-8 w-8 sm:h-10 sm:w-10 items-center justify-center rounded-full border border-white/45 bg-slate-950/60 text-white/90 shadow-md active:scale-95 transition-transform"
             >
-              <Volume2 className="h-4 w-4 sm:h-4.5 sm:w-4.5" />
+              <Volume2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             </button>
 
-            {/* Mid-Center: Handbrake / Drift (crisp yellow ring) */}
+            {/* Mid-Center: Handbrake / Drift */}
             <button
               type="button"
               {...holdButton('drift')}
               aria-label="Kaydırma / El Freni"
               title="Kaydırma"
-              className="touch-none-zone absolute top-[56px] sm:top-[74px] left-[48px] sm:left-[70px] flex h-11 w-11 sm:h-[52px] sm:w-[52px] items-center justify-center rounded-full border-2 border-amber-300/90 bg-slate-950/60 text-amber-200 shadow-lg active:bg-amber-400/35 active:scale-95 transition-transform"
+              className="touch-none-zone absolute top-[48px] sm:top-[68px] left-[44px] sm:left-[66px] flex h-10 w-10 sm:h-[50px] sm:w-[50px] items-center justify-center rounded-full border-2 border-amber-300/90 bg-slate-950/62 text-amber-200 shadow-lg active:bg-amber-400/35 active:scale-95 transition-transform"
             >
               <HandbrakeLeverIcon />
             </button>
 
-            {/* Mid-Right: Wheelie (translucent emerald ring) */}
+            {/* Mid-Right: Wheelie */}
             <button
               type="button"
               {...holdButton('wheelie')}
               aria-label="Tek Teker"
               title="Tek Teker (Basılı Tut)"
-              className="touch-none-zone absolute top-[44px] sm:top-[54px] right-0 flex h-[48px] w-[48px] sm:h-[58px] sm:w-[58px] items-center justify-center rounded-full border-2 border-emerald-300/90 bg-emerald-600/48 text-emerald-100 shadow-lg active:bg-emerald-400/55 active:scale-95 transition-transform"
+              className="touch-none-zone absolute top-[38px] sm:top-[50px] right-0 flex h-[44px] w-[44px] sm:h-[56px] sm:w-[56px] items-center justify-center rounded-full border-2 border-emerald-300/90 bg-emerald-600/48 text-emerald-100 shadow-lg active:bg-emerald-400/55 active:scale-95 transition-transform"
             >
               <WheelieBikeIcon />
             </button>
 
-            {/* Bottom-Left Utility: Ara Gaz / Kesici (orange-amber flame circle) */}
+            {/* Bottom-Left Utility: Ara Gaz / Kesici */}
             <button
               type="button"
               {...holdButton('rev')}
               aria-label="Ara Gaz"
               title="Ara Gaz (Basılı Tut)"
-              className="touch-none-zone absolute bottom-[4px] left-0 flex h-9 w-9 sm:h-11 sm:w-11 items-center justify-center rounded-full border-2 border-orange-400/90 bg-orange-950/60 text-orange-200 shadow-lg active:bg-orange-500/55 active:scale-95 transition-transform"
+              className="touch-none-zone absolute bottom-[4px] left-0 flex h-8 w-8 sm:h-10 sm:w-10 items-center justify-center rounded-full border-2 border-orange-400/90 bg-orange-950/62 text-orange-200 shadow-lg active:bg-orange-500/55 active:scale-95 transition-transform"
             >
-              <Flame className="h-4 w-4 sm:h-5 sm:w-5" />
+              <Flame className="h-3.5 w-3.5 sm:h-4.5 sm:w-4.5" />
             </button>
 
-            {/* Bottom-Left Primary: Brake Pedal (large red ring) */}
+            {/* Bottom-Left Primary: Brake Pedal */}
             <button
               type="button"
               {...holdButton('brake')}
               aria-label="Fren"
               title="Fren"
-              className="touch-none-zone absolute bottom-0 left-[44px] sm:left-[62px] flex h-[54px] w-[54px] sm:h-[66px] sm:w-[66px] items-center justify-center rounded-full border-2 border-rose-400/95 bg-rose-950/56 text-white shadow-lg active:bg-rose-500/50 active:scale-95 transition-transform"
+              className="touch-none-zone absolute bottom-0 left-[40px] sm:left-[58px] flex h-[50px] w-[50px] sm:h-[64px] sm:w-[64px] items-center justify-center rounded-full border-2 border-rose-400/95 bg-rose-950/58 text-white shadow-lg active:bg-rose-500/50 active:scale-95 transition-transform"
             >
               <BrakePedalIcon />
             </button>
 
-            {/* Bottom-Right Primary: Gas Pedal (largest green ring) */}
+            {/* Bottom-Right Primary: Gas Pedal */}
             <button
               type="button"
               {...holdButton('throttle')}
               aria-label="Gaz"
               title="Gaz"
-              className="touch-none-zone absolute bottom-0 right-0 flex h-[64px] w-[64px] sm:h-[78px] sm:w-[78px] items-center justify-center rounded-full border-2 border-emerald-400/95 bg-emerald-950/58 text-white shadow-xl active:bg-emerald-500/50 active:scale-95 transition-transform"
+              className="touch-none-zone absolute bottom-0 right-0 flex h-[60px] w-[60px] sm:h-[76px] sm:w-[76px] items-center justify-center rounded-full border-2 border-emerald-400/95 bg-emerald-950/60 text-white shadow-xl active:bg-emerald-500/50 active:scale-95 transition-transform"
             >
               <GasPedalIcon />
             </button>
           </div>
         ) : (
           <div className="flex flex-col items-end gap-2">
-            <div className="flex items-center gap-1.5">
-              {isSmoking && (
-                <>
-                  <button
-                    type="button"
-                    onPointerDown={(e) => {
-                      e.preventDefault();
-                      onAction('ash_flick');
-                    }}
-                    aria-label="Kül Çırp"
-                    title="Kül Çırp (B)"
-                    className="touch-none-zone flex h-9 w-9 items-center justify-center rounded-full border border-slate-300/70 bg-slate-900/70 text-slate-200 shadow-lg active:scale-95 transition-transform"
-                  >
-                    <Sparkles className="h-3.5 w-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onPointerDown={(e) => {
-                      e.preventDefault();
-                      onAction('smoke_ring');
-                    }}
-                    aria-label="Duman Çemberi"
-                    title="Duman Çemberi (U)"
-                    className="touch-none-zone flex h-10 w-10 items-center justify-center rounded-full border-2 border-sky-300/90 bg-sky-700/60 text-white shadow-lg active:bg-sky-500/70 active:scale-95 transition-transform"
-                  >
-                    <CircleDot className="h-4 w-4" />
-                  </button>
-                  <button
-                    type="button"
-                    {...holdButton('inhale')}
-                    aria-label="Nefes Çek (Basılı Tut)"
-                    title="Nefes Çek (Y Basılı Tut)"
-                    className="touch-none-zone flex h-10 px-2.5 items-center justify-center gap-1 rounded-full border-2 border-amber-300/95 bg-amber-600/72 text-white text-[10px] font-extrabold shadow-lg active:bg-amber-500/85 active:scale-95 transition-transform whitespace-nowrap"
-                  >
-                    <Wind className="h-3.5 w-3.5" />
-                    <span>Çek</span>
-                  </button>
-                </>
-              )}
-              <button
-                type="button"
-                onClick={() => onAction('smoke')}
-                aria-label={isSmoking ? 'Sigarayı Söndür' : 'Sigara Yak'}
-                title={isSmoking ? 'Sigarayı Söndür (T)' : 'Sigara Yak (T)'}
-                className={`flex h-10 w-10 items-center justify-center rounded-full border-2 shadow-lg active:scale-95 transition-transform ${
-                  isSmoking
-                    ? 'border-orange-400 bg-orange-600/75 text-white'
-                    : 'border-white/60 bg-slate-950/60 text-white'
-                }`}
-              >
-                <Cigarette className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => onAction('camera')}
-                aria-label="Kamera Sıfırla"
-                title="Kamera"
-                className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-white/60 bg-slate-950/60 text-white active:scale-95 transition-transform"
-              >
-                <Camera className="h-4 w-4" />
-              </button>
+            {/* Upper Row: Camera, Mount (when near bike), Kick, Punch */}
+            <div className="flex items-center gap-2">
               {nearBike && (
                 <button
                   type="button"
                   onClick={() => onAction('mount')}
                   aria-label="Motora Bin"
                   title="Bin"
-                  className="flex h-11 w-11 items-center justify-center rounded-full border-2 border-emerald-300/95 bg-emerald-600/50 text-white shadow-lg active:scale-95 transition-transform"
+                  className="flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-full border-2 border-emerald-300/95 bg-emerald-600/60 text-white shadow-lg active:scale-95 transition-transform"
                 >
-                  <Bike className="h-5 w-5" />
+                  <Bike className="h-4.5 w-4.5 sm:h-5 sm:w-5" />
                 </button>
               )}
-            </div>
-
-            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => onAction('camera')}
+                aria-label="Kamera Sıfırla"
+                title="Kamera"
+                className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full border border-white/55 bg-slate-950/62 text-white shadow-md active:scale-95 transition-transform"
+              >
+                <Camera className="h-4 w-4" />
+              </button>
               <button
                 type="button"
                 onPointerDown={(e) => {
@@ -540,7 +487,7 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
                 }}
                 aria-label="Tekme At"
                 title="Tekme (K)"
-                className="touch-none-zone flex h-12 w-12 sm:h-13 sm:w-13 items-center justify-center rounded-full border-2 border-rose-400/95 bg-rose-950/60 text-rose-100 shadow-lg active:bg-rose-500/55 active:scale-95 transition-transform"
+                className="touch-none-zone flex h-11 w-11 sm:h-12 sm:w-12 items-center justify-center rounded-full border-2 border-rose-400/95 bg-rose-950/64 text-rose-100 shadow-lg active:bg-rose-500/55 active:scale-95 transition-transform"
               >
                 <KickBootIcon />
               </button>
@@ -552,35 +499,91 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
                 }}
                 aria-label="Yumruk At"
                 title="Yumruk (J)"
-                className="touch-none-zone flex h-13 w-13 sm:h-14 sm:w-14 items-center justify-center rounded-full border-2 border-amber-300/95 bg-amber-950/60 text-amber-100 shadow-lg active:bg-amber-500/55 active:scale-95 transition-transform"
+                className="touch-none-zone flex h-12 w-12 sm:h-13 sm:w-13 items-center justify-center rounded-full border-2 border-amber-300/95 bg-amber-950/64 text-amber-100 shadow-lg active:bg-amber-500/55 active:scale-95 transition-transform"
               >
                 <PunchFistIcon />
               </button>
             </div>
 
-            <div className="flex items-end gap-2.5">
+            {/* Bottom Row: Smoke toggle, Sprint, Jump */}
+            <div className="flex items-end gap-2">
+              <button
+                type="button"
+                onClick={() => onAction('smoke')}
+                aria-label={isSmoking ? 'Sigarayı Söndür' : 'Sigara Yak'}
+                title={isSmoking ? 'Sigarayı Söndür (T)' : 'Sigara Yak (T)'}
+                className={`flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-full border-2 shadow-lg active:scale-95 transition-transform ${
+                  isSmoking
+                    ? 'border-orange-300 bg-orange-600/80 text-white'
+                    : 'border-white/55 bg-slate-950/62 text-white'
+                }`}
+              >
+                <Cigarette className="h-4 w-4 sm:h-4.5 sm:w-4.5" />
+              </button>
               <button
                 type="button"
                 {...holdButton('sprint')}
                 aria-label="Koş"
                 title="Koş"
-                className="touch-none-zone flex h-12 w-12 sm:h-13 sm:w-13 items-center justify-center rounded-full border-2 border-white/75 bg-slate-950/60 text-white active:bg-white/25 active:scale-95 transition-transform"
+                className="touch-none-zone flex h-11 w-11 sm:h-12 sm:w-12 items-center justify-center rounded-full border-2 border-white/75 bg-slate-950/62 text-white shadow-lg active:bg-white/25 active:scale-95 transition-transform"
               >
-                <Zap className="h-5 w-5" />
+                <Zap className="h-4.5 w-4.5 sm:h-5 sm:w-5" />
               </button>
               <button
                 type="button"
                 {...holdButton('jump')}
                 aria-label="Zıpla"
                 title="Zıpla"
-                className="touch-none-zone flex h-15 w-15 sm:h-16 sm:w-16 items-center justify-center rounded-full border-2 border-emerald-400/95 bg-emerald-950/58 text-white shadow-xl active:bg-emerald-500/50 active:scale-95 transition-transform"
+                className="touch-none-zone flex h-[56px] w-[56px] sm:h-[62px] sm:w-[62px] items-center justify-center rounded-full border-2 border-emerald-400/95 bg-emerald-950/62 text-white shadow-xl active:bg-emerald-500/50 active:scale-95 transition-transform"
               >
-                <ArrowUp className="h-7 w-7" />
+                <ArrowUp className="h-6 w-6 sm:h-7 sm:w-7" />
               </button>
             </div>
           </div>
         )}
       </div>
+
+      {/* BOTTOM-CENTER SMOKING MICRO-DOCK: Equal circular glass buttons, zero center-screen clutter */}
+      {!onBike && isSmoking && (
+        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 flex justify-center pb-2.5 sm:pb-3.5 safe-bottom">
+          <div className="pointer-events-auto flex items-center gap-2.5 rounded-full border border-white/18 bg-slate-950/60 px-2.5 py-1.5 shadow-xl">
+            <button
+              type="button"
+              onPointerDown={(e) => {
+                e.preventDefault();
+                onAction('ash_flick');
+              }}
+              aria-label="Kül Çırp"
+              title="Kül Çırp (B)"
+              className="touch-none-zone flex h-10 w-10 items-center justify-center rounded-full border border-slate-300/70 bg-slate-900/80 text-slate-100 active:scale-95 transition-transform"
+            >
+              <Sparkles className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              {...holdButton('inhale')}
+              aria-label="Nefes Çek (Basılı Tut)"
+              title="Nefes Çek (Y Basılı Tut)"
+              className="touch-none-zone flex h-12 w-12 flex-col items-center justify-center rounded-full border-2 border-amber-300 bg-amber-600/80 text-white shadow-lg active:bg-amber-500 active:scale-95 transition-transform"
+            >
+              <Wind className="h-4 w-4" />
+              <span className="text-[9px] font-extrabold leading-none mt-0.5">Çek</span>
+            </button>
+            <button
+              type="button"
+              onPointerDown={(e) => {
+                e.preventDefault();
+                onAction('smoke_ring');
+              }}
+              aria-label="Duman Çemberi"
+              title="Duman Çemberi (U)"
+              className="touch-none-zone flex h-10 w-10 items-center justify-center rounded-full border-2 border-sky-300/90 bg-sky-700/70 text-white active:bg-sky-500 active:scale-95 transition-transform"
+            >
+              <CircleDot className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

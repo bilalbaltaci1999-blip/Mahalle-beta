@@ -6,6 +6,7 @@ import { GarageModal } from './components/GarageModal';
 import { MaintenanceScreen } from './components/MaintenanceScreen';
 import { MobileControls } from './components/MobileControls';
 import { ModifyModal } from './components/ModifyModal';
+import { OnlinePanel } from './components/OnlinePanel';
 import {
   AtmModal,
   BarberModal,
@@ -39,6 +40,8 @@ import {
   xpForNextLevel,
 } from './game/config';
 import { GameEngine } from './game/GameEngine';
+import { OnlineUiSnapshot } from './game/multiplayerClient';
+import { MAX_PLAYERS_PER_ROOM } from './game/netProtocol';
 import { CityWaypoint } from './game/navigation';
 import {
   applyXpGain,
@@ -127,6 +130,23 @@ export default function App() {
   const [customWaypoint, setCustomWaypoint] = useState<CityWaypoint | null>(null);
   const [dailyRewardsOpen, setDailyRewardsOpen] = useState<boolean>(false);
   const [supportOpen, setSupportOpen] = useState<boolean>(false);
+  const [onlineOpen, setOnlineOpen] = useState<boolean>(false);
+  const [onlineUi, setOnlineUi] = useState<OnlineUiSnapshot>({
+    status: 'offline',
+    roomId: null,
+    playerId: null,
+    playerName: initialLoad.data.playerName || 'Mahalleli',
+    isVerified: false,
+    roomCount: 0,
+    maxPlayers: MAX_PLAYERS_PER_ROOM,
+    pingMs: null,
+    errorText: null,
+    players: [],
+    radarDots: [],
+    rooms: [],
+    messages: [],
+    blockedIds: [],
+  });
   const dailyAutoShownRef = useRef<boolean>(false);
   const {
     changelogOpen,
@@ -171,6 +191,7 @@ export default function App() {
           onScreenRequest: (nextScreen) => setScreen(nextScreen),
           onSaveChange: applySaveFromEngine,
         });
+        engine.setOnlineUiCallback(setOnlineUi);
         engineRef.current = engine;
         setEngineReady(true);
       } catch (err) {
@@ -951,6 +972,7 @@ export default function App() {
             onOpenUpdateCenter={openChangelog}
             onOpenMenu={(next) => openModalFrom('playing', next)}
             onOpenMap={() => openModalFrom('playing', 'map')}
+            onOpenOnline={() => setOnlineOpen(true)}
             onClearWaypoint={() => setCustomWaypoint(null)}
             onCancelMission={() => engineRef.current?.cancelMission()}
             onAcceptDynamicEvent={(missionId) => engineRef.current?.startMission(missionId)}
@@ -996,6 +1018,17 @@ export default function App() {
                   className="min-h-[38px] rounded-xl border border-fuchsia-400/35 bg-fuchsia-950/55 px-2 font-semibold text-fuchsia-200 text-xs hover:bg-fuchsia-900/65"
                 >
                   Mahalle Haritası (M)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setScreen('playing');
+                    setOnlineOpen(true);
+                  }}
+                  className="min-h-[38px] rounded-xl border border-cyan-400/40 bg-cyan-950/60 px-2 font-semibold text-cyan-200 text-xs hover:bg-cyan-900/70"
+                >
+                  Online Mahalle
+                  {onlineUi.status === 'connected' ? ` (${onlineUi.roomCount}/${onlineUi.maxPlayers})` : ''}
                 </button>
                 <button
                   type="button"
@@ -1313,6 +1346,18 @@ export default function App() {
           onClose={() => setSupportOpen(false)}
         />
       )}
+
+      <OnlinePanel
+        open={onlineOpen}
+        snapshot={onlineUi}
+        onClose={() => setOnlineOpen(false)}
+        onConnect={(roomId) => engineRef.current?.connectOnline(roomId)}
+        onDisconnect={() => engineRef.current?.disconnectOnline()}
+        onJoinRoom={(roomId) => engineRef.current?.joinOnlineRoom(roomId)}
+        onSendChat={(text) => engineRef.current?.sendOnlineChat(text)}
+        onBlockPlayer={(id, blocked) => engineRef.current?.blockOnlinePlayer(id, blocked)}
+        onReportPlayer={(id, reason) => engineRef.current?.reportOnlinePlayer(id, reason)}
+      />
 
       {!showSplash && !isMaintenanceActive && dailyRewardsOpen && !changelogOpen && (
         <DailyRewardsModal
