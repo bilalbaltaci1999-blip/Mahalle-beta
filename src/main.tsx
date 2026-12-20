@@ -63,8 +63,10 @@ if ('serviceWorker' in navigator) {
         win.__checkMahalleUpdate = checkUpdate;
 
         window.setInterval(() => {
-          void checkUpdate();
-        }, 25 * 1000);
+          if (document.visibilityState === 'visible') {
+            void checkUpdate();
+          }
+        }, 120 * 1000);
         window.addEventListener('focus', () => {
           void checkUpdate();
         });

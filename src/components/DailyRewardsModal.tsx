@@ -39,7 +39,7 @@ export const DailyRewardsModal: React.FC<DailyRewardsModalProps> = ({
   const todayReward = DAILY_LOGIN_REWARDS[activeDay - 1] ?? DAILY_LOGIN_REWARDS[0];
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/82 p-2 sm:p-4 backdrop-blur-sm safe-top safe-bottom safe-left safe-right">
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/88 p-2 sm:p-4 safe-top safe-bottom safe-left safe-right">
       <div className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-amber-400/35 bg-slate-950 shadow-2xl">
         {/* Compact Sticky Header */}
         <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/10 bg-gradient-to-r from-amber-500/15 via-slate-950 to-slate-950 px-3.5 py-2.5 sm:px-5 sm:py-3.5">

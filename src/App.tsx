@@ -282,8 +282,19 @@ export default function App() {
   // Toggle City Map with M key during gameplay (and Escape to close modals)
   useEffect(() => {
     if (showSplash || changelogOpen || isMaintenanceActive) return;
-    const closableScreens: GameScreen[] = ['map', 'market', 'atm', 'barber', 'npc_dialog', 'trash'];
-    if (screen !== 'playing' && !closableScreens.includes(screen)) return;
+    const playClosable: GameScreen[] = ['map', 'market', 'atm', 'barber', 'npc_dialog', 'trash'];
+    const originClosable: GameScreen[] = [
+      'garage',
+      'clothes',
+      'houses',
+      'petshop',
+      'missions',
+      'settings',
+      'progression',
+    ];
+    if (screen !== 'playing' && !playClosable.includes(screen) && !originClosable.includes(screen)) {
+      return;
+    }
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
@@ -293,18 +304,29 @@ export default function App() {
         e.preventDefault();
         engineRef.current?.audio.playUiClick();
         setScreen((prev) => (prev === 'map' ? 'playing' : 'map'));
-      } else if (e.code === 'Escape' && closableScreens.includes(screen)) {
-        e.preventDefault();
-        engineRef.current?.audio.playUiClick();
-        if (screen === 'barber') {
-          engineRef.current?.endBarberPreview();
+      } else if (e.code === 'Escape') {
+        if (playClosable.includes(screen)) {
+          e.preventDefault();
+          engineRef.current?.audio.playUiClick();
+          if (screen === 'barber') {
+            engineRef.current?.endBarberPreview();
+          }
+          setScreen('playing');
+        } else if (originClosable.includes(screen)) {
+          e.preventDefault();
+          engineRef.current?.audio.playUiClick();
+          if (screen === 'garage') {
+            engineRef.current?.endBikePreview();
+          } else if (screen === 'clothes') {
+            engineRef.current?.updateClothingPreview(saveDataRef.current.clothing);
+          }
+          setScreen(modalOrigin);
         }
-        setScreen('playing');
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [screen, showSplash, changelogOpen, isMaintenanceActive]);
+  }, [screen, modalOrigin, showSplash, changelogOpen, isMaintenanceActive]);
 
   // Auto-clear custom map waypoint upon arrival
   useEffect(() => {
@@ -1015,7 +1037,7 @@ export default function App() {
 
       {/* PAUSE MODAL — Compact, Scrollable, Zero Clipping on Mobile Landscape */}
       {screen === 'paused' && (
-        <div className="fixed inset-0 z-30 flex items-center justify-center bg-slate-950/78 p-2.5 sm:p-4 backdrop-blur-sm safe-top safe-bottom safe-left safe-right">
+        <div className="fixed inset-0 z-30 flex items-center justify-center bg-slate-950/84 p-2.5 sm:p-4 safe-top safe-bottom safe-left safe-right">
           <div className="flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-white/12 bg-slate-950 shadow-2xl">
             <div className="shrink-0 border-b border-white/10 px-4 py-2.5 sm:px-5 sm:py-3.5 text-center">
               <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-wide text-white leading-none">
@@ -1179,7 +1201,7 @@ export default function App() {
         <ClothesModal
           saveData={saveData}
           onClose={() => {
-            engineRef.current?.updateClothingPreview(saveData.clothing);
+            engineRef.current?.updateClothingPreview(saveDataRef.current.clothing);
             setScreen(modalOrigin);
           }}
           onPreview={(cfg) => engineRef.current?.updateClothingPreview(cfg)}

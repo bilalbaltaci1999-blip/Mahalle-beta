@@ -325,6 +325,7 @@ export const GarageModal: React.FC<GarageModalProps> = ({
           onPointerMove={handleViewportPointerMove}
           onPointerUp={handleViewportPointerUp}
           onPointerCancel={handleViewportPointerUp}
+          onLostPointerCapture={handleViewportPointerUp}
           onWheel={(e) => {
             onZoomGarage(e.deltaY * 0.0022);
           }}

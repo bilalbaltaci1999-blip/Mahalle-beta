@@ -697,6 +697,7 @@ export class GameEngine {
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
+    this.composer?.setPixelRatio(this.renderer.getPixelRatio());
     this.composer?.setSize(w, h);
     this.bloomPass?.setSize(w, h);
   };
@@ -727,7 +728,9 @@ export class GameEngine {
       if (code === 'KeyX') this.input.signalRightJustPressed = true;
       if (code === 'KeyJ' || code === 'KeyQ') this.input.punchJustPressed = true;
       if (code === 'KeyK' || code === 'KeyV') this.input.kickJustPressed = true;
-      if (code === 'KeyR' && this.screen === 'playing') this.rescuePlayer();
+      if (code === 'KeyR' && this.screen === 'playing' && !this.isSleeping && !this.transitionTargetApt) {
+        this.rescuePlayer();
+      }
       if (code === 'Escape' && this.screen === 'playing') {
         this.onScreenRequest('paused');
       }
@@ -992,13 +995,18 @@ export class GameEngine {
     this.audio.applySettings(next.settings);
 
     if (prevQuality !== next.settings.graphicsQuality) {
+      this.fpsAdjustedDown = false;
+      this.shadowDisabledByFps = false;
+      this.lowFpsAccum = 0;
       this.useBloom = !this.isSoftwareGl && !this.isMobile && next.settings.graphicsQuality === 'high';
       const maxDpr = this.getTargetMaxDpr(next.settings.graphicsQuality);
-      if (!this.isSoftwareGl && !this.fpsAdjustedDown) {
-        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
+      if (!this.isSoftwareGl) {
+        const nextDpr = Math.min(window.devicePixelRatio || 1, maxDpr);
+        this.renderer.setPixelRatio(nextDpr);
+        this.composer?.setPixelRatio(nextDpr);
       }
       this.renderer.shadowMap.enabled =
-        !this.isSoftwareGl && !this.shadowDisabledByFps && next.settings.graphicsQuality !== 'low';
+        !this.isSoftwareGl && next.settings.graphicsQuality !== 'low';
       this.sunLight.castShadow = this.renderer.shadowMap.enabled;
       this.handleResize();
     }
@@ -1104,7 +1112,8 @@ export class GameEngine {
       this.garageShowroom.dispose();
       this.garageShowroom = null;
     }
-    this.playerRig.root.visible = this.playerState.onBike || true;
+    this.playerRig.root.visible =
+      !this.inTaxi && !(this.playerState.onBike && this.cameraMode === 'first');
     const spec = this.getActiveBikeSpec();
     this.rebuildActiveBikeMesh(spec.id, this.getActiveBikeMods());
   }
@@ -1148,13 +1157,31 @@ export class GameEngine {
   }
 
   public teleportToHouse(houseSpawn: { x: number; z: number; rotY: number }): void {
+    this.isSitting = false;
+    this.sittingBenchId = null;
+    this.sittingHouseId = null;
+    this.isSleeping = false;
+    this.sleepHouseId = null;
+    this.turnSignal = 'off';
+    if (this.inTaxi) {
+      this.inTaxi = false;
+      this.taxiRig.root.visible = false;
+      this.bikeRig.root.visible = true;
+      this.world.setParkedTaxiVisible(true);
+    }
     this.bikeState.x = houseSpawn.x;
     this.bikeState.z = houseSpawn.z;
     this.bikeState.y = groundHeightAt(houseSpawn.x, houseSpawn.z);
     this.bikeState.vx = 0;
+    this.bikeState.vy = 0;
     this.bikeState.vz = 0;
     this.bikeState.speed = 0;
     this.bikeState.rotY = houseSpawn.rotY;
+    this.bikeState.tippedOver = false;
+    this.bikeState.tipTimer = 0;
+    this.bikeState.leanAngle = 0;
+    this.bikeState.wheelieAngle = 0;
+    this.bikeState.wheelieVel = 0;
     this.cameraManualOffset = 0;
     this.cameraYaw = houseSpawn.rotY;
     if (!this.playerState.onBike) {
@@ -1166,14 +1193,31 @@ export class GameEngine {
   public goToHouseRoof(houseId: string): void {
     const h = HOUSES.find((item) => item.id === houseId);
     if (!h) return;
+    this.isSitting = false;
+    this.sittingBenchId = null;
+    this.sittingHouseId = null;
+    this.isSleeping = false;
+    this.sleepHouseId = null;
+    this.turnSignal = 'off';
+    if (this.inTaxi) {
+      this.inTaxi = false;
+      this.taxiRig.root.visible = false;
+      this.bikeRig.root.visible = true;
+      this.world.setParkedTaxiVisible(true);
+    }
     if (this.playerState.onBike) {
       this.bikeState.x = h.spawnPos.x;
       this.bikeState.z = h.spawnPos.z;
       this.bikeState.y = groundHeightAt(h.spawnPos.x, h.spawnPos.z);
       this.bikeState.vx = 0;
+      this.bikeState.vy = 0;
       this.bikeState.vz = 0;
       this.bikeState.speed = 0;
       this.bikeState.rotY = h.spawnPos.rotY;
+      this.bikeState.tippedOver = false;
+      this.bikeState.tipTimer = 0;
+      this.bikeState.wheelieAngle = 0;
+      this.bikeState.wheelieVel = 0;
       this.dismountBike();
     }
     this.playerState.x = h.position.x - 0.35;
@@ -1201,6 +1245,11 @@ export class GameEngine {
           Math.hypot(b.position.x - this.playerState.x, b.position.z - this.playerState.z)
       )[0];
     if (!h) return;
+    this.isSitting = false;
+    this.sittingBenchId = null;
+    this.sittingHouseId = null;
+    this.isSleeping = false;
+    this.sleepHouseId = null;
     this.playerState.x = h.spawnPos.x;
     this.playerState.z = h.spawnPos.z;
     this.playerState.y = groundHeightAt(h.spawnPos.x, h.spawnPos.z);
@@ -1221,6 +1270,12 @@ export class GameEngine {
   }
 
   public rescuePlayer(): void {
+    this.isSitting = false;
+    this.sittingBenchId = null;
+    this.sittingHouseId = null;
+    this.isSleeping = false;
+    this.sleepHouseId = null;
+    this.turnSignal = 'off';
     const px = this.playerState.onBike ? this.bikeState.x : this.playerState.x;
     const pz = this.playerState.onBike ? this.bikeState.z : this.playerState.z;
     const safe = findNearestSafeRoadPos(px, pz, this.world.colliders);
@@ -1236,6 +1291,7 @@ export class GameEngine {
     this.bikeState.tipTimer = 0;
     this.bikeState.leanAngle = 0;
     this.bikeState.wheelieAngle = 0;
+    this.bikeState.wheelieVel = 0;
     if (!this.playerState.onBike) {
       this.playerState.x = safe.x - Math.cos(safe.rotY) * 1.15;
       this.playerState.z = safe.z + Math.sin(safe.rotY) * 1.15;
@@ -1243,12 +1299,16 @@ export class GameEngine {
       this.playerState.vx = 0;
       this.playerState.vy = 0;
       this.playerState.vz = 0;
+      this.playerState.grounded = true;
     }
     this.cameraManualOffset = 0;
     this.freeCamYaw = safe.rotY;
     this.cameraYaw = safe.rotY;
     this.audio.playUiClick();
-    this.notify('Motosiklet en yakın güvenli yola çıkarıldı.', 'info');
+    this.notify(
+      this.inTaxi ? 'Taksi en yakın güvenli yola çıkarıldı.' : 'Motosiklet en yakın güvenli yola çıkarıldı.',
+      'info'
+    );
   }
 
   public summonBikeToPlayer(): boolean {
@@ -1625,7 +1685,7 @@ export class GameEngine {
     this.world.roadMaterialNS.roughness = roadRoughness;
     this.rainPoints.visible = this.currentWeather === 'rain';
     if (this.rainPoints.visible) {
-      this.rainPoints.position.set(this.bikeState.x, 0, this.bikeState.z);
+      this.rainPoints.position.set(focusPx, 0, focusPz);
       const posAttr = this.rainPoints.geometry.attributes.position as THREE.BufferAttribute;
       for (let i = 0; i < posAttr.count; i++) {
         let ry = posAttr.getY(i) - dt * 16;
@@ -1639,21 +1699,21 @@ export class GameEngine {
     const sunY = Math.max(12, Math.sin(sunAngle) * 75);
     const sunX = Math.cos(sunAngle) * 65;
     // Texel-snap directional shadow frustum to reduce shadow shimmer and improve GPU cache locality
-    const snapX = Math.round(this.bikeState.x / 1.5) * 1.5;
-    const snapZ = Math.round(this.bikeState.z / 1.5) * 1.5;
+    const snapX = Math.round(focusPx / 1.5) * 1.5;
+    const snapZ = Math.round(focusPz / 1.5) * 1.5;
     this.sunLight.position.set(snapX + sunX, sunY, snapZ + 30);
     this.sunLight.target.position.set(snapX, 0, snapZ);
 
     // Opposite cool rim light & celestial Sun/Moon sphere
-    this.rimLight.position.set(this.bikeState.x - sunX * 0.7, 34, this.bikeState.z - 36);
+    this.rimLight.position.set(focusPx - sunX * 0.7, 34, focusPz - 36);
     this.rimLight.intensity = THREE.MathUtils.lerp(0.45, 0.22, nightFactor);
 
     const discElevation = Math.sin(sunAngle) * 145;
     this.sunDisc.visible = this.currentWeather !== 'rain';
     this.sunDisc.position.set(
-      this.bikeState.x + Math.cos(sunAngle) * 195,
+      focusPx + Math.cos(sunAngle) * 195,
       nightFactor > 0.5 ? Math.max(48, Math.abs(discElevation) + 32) : Math.max(16, discElevation),
-      this.bikeState.z + 95
+      focusPz + 95
     );
     this.sunDiscMat.color.setHex(
       nightFactor > 0.5 ? 0xe2e8f0 : eveningFactor > 0.3 ? 0xfb923c : 0xfef3c7
@@ -2003,6 +2063,7 @@ export class GameEngine {
       this.playerState.vy = 0;
       this.playerState.vz = 0;
       this.isSitting = true;
+      this.sittingBenchId = null;
       this.sittingHouseId = prompt.houseId ?? null;
       this.notify('Koltuğa oturdun. Dinlenirken enerjin doluyor.', 'info');
     } else if (prompt.type === 'sleep_bed') {
@@ -2042,6 +2103,7 @@ export class GameEngine {
       const taxiIds = ['taxi_1_merkez', 'taxi_2_sahil', 'taxi_3_sanayi', 'taxi_4_villalar'];
       if (!this.inTaxi) {
         this.inTaxi = true;
+        this.turnSignal = 'off';
         this.world.setParkedTaxiVisible(false);
         this.bikeRig.root.visible = false;
         this.taxiRig.root.visible = true;
@@ -2134,19 +2196,22 @@ export class GameEngine {
           const targetMax = this.getTargetMaxDpr(this.saveData.settings.graphicsQuality);
           const safeDpr = Math.min(window.devicePixelRatio || 1, Math.max(1.25, targetMax * 0.78));
           this.renderer.setPixelRatio(safeDpr);
+          this.composer?.setPixelRatio(safeDpr);
           this.handleResize();
           this.lowFpsAccum = 0;
-        } else if (this.fpsAdjustedDown && !this.shadowDisabledByFps && this.lowFpsAccum > 3.2) {
+        } else if (this.fpsAdjustedDown && !this.shadowDisabledByFps && this.lowFpsAccum > 3.5) {
           this.shadowDisabledByFps = true;
           this.renderer.shadowMap.enabled = false;
           this.sunLight.castShadow = false;
         }
       } else {
-        this.lowFpsAccum = Math.max(0, this.lowFpsAccum - rawDt * 0.45);
-        if (this.fpsAdjustedDown && rawDt < 0.024 && this.lowFpsAccum <= 0) {
+        this.lowFpsAccum = Math.max(0, this.lowFpsAccum - rawDt * 0.35);
+        if (this.fpsAdjustedDown && rawDt < 0.022 && this.lowFpsAccum <= 0) {
           this.fpsAdjustedDown = false;
           const maxDpr = this.getTargetMaxDpr(this.saveData.settings.graphicsQuality);
-          this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
+          const restoreDpr = Math.min(window.devicePixelRatio || 1, maxDpr);
+          this.renderer.setPixelRatio(restoreDpr);
+          this.composer?.setPixelRatio(restoreDpr);
           this.useBloom = !this.isMobile && this.saveData.settings.graphicsQuality === 'high';
           this.handleResize();
         }
@@ -2239,7 +2304,9 @@ export class GameEngine {
 
     if (this.input.hornJustPressed) {
       this.audio.playHorn(spec.bikeClass);
-      this.ai.reactToHorn(this.bikeState.x, this.bikeState.z);
+      const hx = this.playerState.onBike ? this.bikeState.x : this.playerState.x;
+      const hz = this.playerState.onBike ? this.bikeState.z : this.playerState.z;
+      this.ai.reactToHorn(hx, hz);
     }
     if (this.input.headlightJustPressed) {
       this.headlightOn = !this.headlightOn;
@@ -2275,6 +2342,7 @@ export class GameEngine {
       if (this.inTaxi) {
         if (Math.abs(this.bikeState.speed) < 6.5) {
           this.inTaxi = false;
+          this.turnSignal = 'off';
           this.taxiRig.root.visible = false;
           this.bikeRig.root.visible = true;
           this.world.setParkedTaxiVisible(true);
@@ -2306,21 +2374,35 @@ export class GameEngine {
       this.input.wheelie = false;
     }
 
-    const bikeEvents = stepMotorcyclePhysics(
-      this.bikeState,
-      spec,
-      mods,
-      currentFuel,
-      currentHealth,
-      this.input,
-      this.playerState.onBike,
-      this.world.colliders,
-      this.saveData.settings.steeringSensitivity,
-      dt,
-      weatherGripMult,
-      this.bikeRig.wheelRadius,
-      this.saveData.settings.suspensionMode
-    );
+    const bikeEvents = this.isSleeping
+      ? {
+          crashed: false,
+          impactSpeed: 0,
+          damageTaken: 0,
+          fuelUsed: 0,
+          distanceDeltaM: 0,
+          skidIntensity: 0,
+          isBurnout: false,
+          isRevving: false,
+          rpmRatio: 0.15,
+          gear: 1,
+          surfaceType: 'asphalt' as const,
+        }
+      : stepMotorcyclePhysics(
+          this.bikeState,
+          spec,
+          mods,
+          currentFuel,
+          currentHealth,
+          this.input,
+          this.playerState.onBike,
+          this.world.colliders,
+          this.saveData.settings.steeringSensitivity,
+          dt,
+          weatherGripMult,
+          this.bikeRig.wheelRadius,
+          this.saveData.settings.suspensionMode
+        );
 
     if (this.inTaxi) {
       this.bikeState.leanAngle = 0;

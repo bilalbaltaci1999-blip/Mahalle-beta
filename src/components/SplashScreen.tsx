@@ -8,15 +8,26 @@ interface SplashScreenProps {
 export const SplashScreen: React.FC<SplashScreenProps> = ({ ready = true, onComplete }) => {
   const [exiting, setExiting] = useState(false);
   const finishedRef = useRef(false);
+  const exitTimerRef = useRef<number>(0);
 
   const triggerExit = useCallback(() => {
     if (finishedRef.current) return;
     finishedRef.current = true;
     setExiting(true);
-    window.setTimeout(() => {
+    exitTimerRef.current = window.setTimeout(() => {
+      exitTimerRef.current = 0;
       onComplete();
     }, 380);
   }, [onComplete]);
+
+  useEffect(() => {
+    return () => {
+      if (exitTimerRef.current) {
+        window.clearTimeout(exitTimerRef.current);
+        exitTimerRef.current = 0;
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (!ready) return;

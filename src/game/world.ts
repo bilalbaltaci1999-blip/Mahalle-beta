@@ -665,6 +665,7 @@ export function buildNeighborhoodWorld(
   });
   manholeInst.instanceMatrix.needsUpdate = true;
   manholeInst.computeBoundingSphere();
+  disposables.push(manholeInst);
   group.add(manholeInst);
 
   // Road markings (center dashed lines + crosswalks + edge lane lines via 2 InstancedMeshes!)
@@ -757,6 +758,7 @@ export function buildNeighborhoodWorld(
   });
   whiteMarkInst.instanceMatrix.needsUpdate = true;
   whiteMarkInst.computeBoundingSphere();
+  disposables.push(yellowDashInst, whiteMarkInst);
   group.add(yellowDashInst, whiteMarkInst);
 
   // All speed bumps, slalom cones, and stray roadway ramps cleared for clean unobstructed neighborhood driving
@@ -4089,23 +4091,26 @@ export function buildNeighborhoodWorld(
         }
       }
     }
-    // Pulse doorbell LEDs
+    // Pulse doorbell LEDs only when active or resetting once to idle
     for (let i = 0; i < doorbells.length; i++) {
       const b = doorbells[i];
       if (b.pulseTimer > 0) {
         b.pulseTimer = Math.max(0, b.pulseTimer - dt);
-        b.ledMat.emissiveIntensity = 0.6 + Math.abs(Math.sin(b.pulseTimer * 16)) * 2.6;
-        b.ledMat.emissive.setHex(0x22c55e);
-      } else {
-        b.ledMat.emissiveIntensity = 0.55;
-        b.ledMat.emissive.setHex(0xf59e0b);
+        if (b.pulseTimer > 0) {
+          b.ledMat.emissiveIntensity = 0.6 + Math.abs(Math.sin(b.pulseTimer * 16)) * 2.6;
+          b.ledMat.emissive.setHex(0x22c55e);
+        } else {
+          b.ledMat.emissiveIntensity = 0.55;
+          b.ledMat.emissive.setHex(0xf59e0b);
+        }
       }
     }
-    // Idle breathing + gentle face turn for stationary interactive neighborhood NPCs
+    // Idle breathing + gentle face turn for stationary interactive neighborhood NPCs (distance-culled)
     for (let i = 0; i < interactiveNpcs.length; i++) {
       const npc = interactiveNpcs[i];
-      npc.rig.animate(dt, 'idle', 0, 0, 0);
       const dist = Math.hypot(playerX - npc.x, playerZ - npc.z);
+      if (dist > 65) continue;
+      npc.rig.animate(dt, 'idle', 0, 0, 0);
       const desiredRot = dist < 5.2 ? Math.atan2(playerX - npc.x, playerZ - npc.z) : npc.baseRotY;
       let diff = desiredRot - npc.rig.root.rotation.y;
       while (diff > Math.PI) diff -= Math.PI * 2;

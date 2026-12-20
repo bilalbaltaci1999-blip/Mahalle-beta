@@ -665,17 +665,42 @@ export class MahalleAIManager {
         while (diff < -Math.PI) diff += Math.PI * 2;
         p.rotY += diff * Math.min(1, dt * (p.state === 'flee' ? 8.5 : 6));
 
+        const prevX = p.x;
+        const prevZ = p.z;
         const moveSpeed = p.state === 'flee' ? p.speed * 2.25 : p.speed;
         p.x += Math.sin(p.rotY) * moveSpeed * dt;
         p.z += Math.cos(p.rotY) * moveSpeed * dt;
 
         const pCol = resolveCircleAABB(p.x, p.z, 0.42, this.colliders);
         if (pCol.hit && p.state === 'flee') {
-          // Bounce along sidewalk away from wall instead of getting stuck running into a building
+          // Slide tangentially along the wall normal instead of getting stuck running into a building
+          const nx = pCol.x - p.x;
+          const nz = pCol.z - p.z;
+          const nLen = Math.hypot(nx, nz);
+          if (nLen > 0.001) {
+            const tx = -nz / nLen;
+            const tz = nx / nLen;
+            const awayDot = tx * (pCol.x - focusX) + tz * (pCol.z - focusZ);
+            const sign = awayDot >= 0 ? 1 : -1;
+            const slideYaw = Math.atan2(tx * sign, tz * sign);
+            p.rotY = slideYaw;
+            const slideCol = resolveCircleAABB(
+              prevX + tx * sign * moveSpeed * dt,
+              prevZ + tz * sign * moveSpeed * dt,
+              0.42,
+              this.colliders
+            );
+            p.x = slideCol.x;
+            p.z = slideCol.z;
+          } else {
+            p.x = pCol.x;
+            p.z = pCol.z;
+          }
           p.wpIndex = (p.wpIndex + 1) % loop.length;
+        } else {
+          p.x = pCol.x;
+          p.z = pCol.z;
         }
-        p.x = pCol.x;
-        p.z = pCol.z;
 
         if (Math.hypot(p.x - bike.x, p.z - bike.z) < 68) {
           p.rig.animate(dt, p.state === 'flee' ? 'run' : 'walk', p.state === 'flee' ? 1.0 : 0.9, 0, 0);

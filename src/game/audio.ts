@@ -29,6 +29,7 @@ export class GameAudioEngine {
   private engineActive = false;
 
   private noiseBuffer: AudioBuffer | null = null;
+  private reverbImpulseBuffer: AudioBuffer | null = null;
   private skidNoiseNode: AudioBufferSourceNode | null = null;
   private skidFilter: BiquadFilterNode | null = null;
   private skidGain: GainNode | null = null;
@@ -48,6 +49,7 @@ export class GameAudioEngine {
   private menuMusicAllowed = false;
   private menuMusicGain: GainNode | null = null;
   private menuMusicStopTimer: number | null = null;
+  private menuMusicDisconnectTimer: number | null = null;
   private menuMusicListeners = new Set<(playing: boolean) => void>();
 
   public subscribeMenuMusic(cb: (playing: boolean) => void): () => void {
@@ -1137,6 +1139,7 @@ export class GameAudioEngine {
   private createReverbImpulse(seconds = 2.4, decay = 2.6): AudioBuffer | null {
     const ctx = this.ctx;
     if (!ctx) return null;
+    if (this.reverbImpulseBuffer) return this.reverbImpulseBuffer;
     const rate = Math.max(8000, ctx.sampleRate || 44100);
     const len = Math.max(1, Math.floor(rate * seconds));
     const impulse = ctx.createBuffer(2, len, rate);
@@ -1147,6 +1150,7 @@ export class GameAudioEngine {
         data[i] = (Math.random() * 2 - 1) * env;
       }
     }
+    this.reverbImpulseBuffer = impulse;
     return impulse;
   }
 
@@ -1193,7 +1197,7 @@ export class GameAudioEngine {
 
       // Ensure masterGain is audible (respects muted & volume)
       if (!this.settings.muted) {
-        const targetMaster = Math.max(0.25, this.settings.masterVolume || 0.75);
+        const targetMaster = Math.max(0.01, Math.min(1, this.settings.masterVolume));
         master.gain.cancelScheduledValues(ctx.currentTime);
         master.gain.setValueAtTime(targetMaster, ctx.currentTime);
       }
@@ -1620,6 +1624,10 @@ export class GameAudioEngine {
       window.clearTimeout(this.menuMusicStopTimer);
       this.menuMusicStopTimer = null;
     }
+    if (this.menuMusicDisconnectTimer !== null) {
+      window.clearTimeout(this.menuMusicDisconnectTimer);
+      this.menuMusicDisconnectTimer = null;
+    }
     const g = this.menuMusicGain;
     const ctx = this.ctx;
     this.menuMusicGain = null;
@@ -1635,7 +1643,8 @@ export class GameAudioEngine {
         const clampedFade = Math.max(0.25, fadeSec);
         g.gain.setValueAtTime(Math.max(0.0001, g.gain.value), now);
         g.gain.exponentialRampToValueAtTime(0.0001, now + clampedFade);
-        window.setTimeout(() => {
+        this.menuMusicDisconnectTimer = window.setTimeout(() => {
+          this.menuMusicDisconnectTimer = null;
           try {
             g.disconnect();
           } catch {
@@ -1662,6 +1671,8 @@ export class GameAudioEngine {
     } catch {
       // Ignore audio cleanup errors
     }
+    this.reverbImpulseBuffer = null;
+    this.noiseBuffer = null;
     this.ctx = null;
   }
 }

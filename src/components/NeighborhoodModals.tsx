@@ -56,7 +56,7 @@ const CompactModalFrame: React.FC<{
   onClose: () => void;
   children: React.ReactNode;
 }> = ({ title, subtitle, rightBadge, onClose, children }) => (
-  <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/75 p-3 backdrop-blur-[2px]">
+  <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/82 p-3">
     <div className="w-full max-w-2xl max-h-[88vh] flex flex-col rounded-2xl border border-white/15 bg-slate-950 shadow-2xl overflow-hidden">
       <div className="flex items-center justify-between gap-3 border-b border-white/10 px-4 py-3 sm:px-5">
         <div className="min-w-0">
@@ -446,6 +446,9 @@ export const BarberModal: React.FC<{
           dragRef.current = null;
         }}
         onPointerCancel={() => {
+          dragRef.current = null;
+        }}
+        onLostPointerCapture={() => {
           dragRef.current = null;
         }}
       >

@@ -525,7 +525,7 @@ export const GameHud: React.FC<GameHudProps> = ({
             onClick={() => onOpenMenu('paused')}
             aria-label="Menü ve Duraklat"
             title="Menü / Duraklat"
-            className="relative mt-1 flex h-11 w-11 sm:h-12 sm:w-12 items-center justify-center rounded-full border-2 border-white/85 bg-slate-950/38 text-white shadow-lg backdrop-blur-[2px] transition-all hover:bg-slate-900/55 active:scale-95 cursor-pointer"
+            className="relative mt-1 flex h-11 w-11 sm:h-12 sm:w-12 items-center justify-center rounded-full border-2 border-white/85 bg-slate-950/68 text-white shadow-lg transition-all hover:bg-slate-900/80 active:scale-95 cursor-pointer"
           >
             <NotebookMenuIcon />
             {pendingUpdateVersion && (
@@ -542,7 +542,7 @@ export const GameHud: React.FC<GameHudProps> = ({
       {hud.notification && (
         <div className="pointer-events-none fixed top-20 sm:top-16 left-1/2 -translate-x-1/2 z-30 max-w-[88vw]">
           <div
-            className={`rounded-full border px-4 py-1.5 text-xs sm:text-sm font-bold shadow-xl text-center backdrop-blur-sm ${
+            className={`rounded-full border px-4 py-1.5 text-xs sm:text-sm font-bold shadow-xl text-center ${
               hud.notification.tone === 'success'
                 ? 'border-emerald-400/55 bg-slate-950/88 text-emerald-300'
                 : hud.notification.tone === 'error'
@@ -708,7 +708,7 @@ export const GameHud: React.FC<GameHudProps> = ({
 
       {/* Calm Full-Screen Sleep Transition Overlay */}
       {hud.isSleeping && (
-        <div className="pointer-events-auto fixed inset-0 z-50 flex flex-col items-center justify-center bg-slate-950/95 backdrop-blur-md transition-opacity duration-500">
+        <div className="pointer-events-auto fixed inset-0 z-50 flex flex-col items-center justify-center bg-slate-950/97 transition-opacity duration-500">
           <Moon className="h-12 w-12 text-amber-300 animate-pulse" />
           <div className="mt-4 font-display text-3xl font-extrabold tracking-wide text-white">
             İyi Uykular...

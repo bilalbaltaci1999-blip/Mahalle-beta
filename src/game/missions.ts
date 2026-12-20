@@ -153,7 +153,7 @@ export class MissionManager {
     }
 
     const dist = Math.hypot(wp.x - playerX, wp.z - playerZ);
-    if (dist < 3.6) {
+    if (dist < 4.6) {
       this.stepIndex++;
       if (this.stepIndex >= this.activeMission.waypoints.length) {
         const done = this.activeMission;

@@ -461,13 +461,15 @@ export class GarageShowroom {
       emissiveIntensity: 0.18,
       roughness: 0.4,
     });
+    const padBaseGeo = new THREE.CylinderGeometry(1.22, 1.3, 0.045, 32);
+    const padTrimGeo = new THREE.RingGeometry(1.18, 1.22, 32);
     for (const pad of OUTER_PADS) {
-      const padBase = new THREE.Mesh(new THREE.CylinderGeometry(1.22, 1.3, 0.045, 32), padMat);
+      const padBase = new THREE.Mesh(padBaseGeo, padMat);
       padBase.position.set(pad.x, 0.0225, pad.z);
       padBase.receiveShadow = true;
       this.scene.add(padBase);
 
-      const padTrim = new THREE.Mesh(new THREE.RingGeometry(1.18, 1.22, 32), padRingMat);
+      const padTrim = new THREE.Mesh(padTrimGeo, padRingMat);
       padTrim.rotation.x = -Math.PI / 2;
       padTrim.position.set(pad.x, 0.047, pad.z);
       this.scene.add(padTrim);
@@ -496,7 +498,10 @@ export class GarageShowroom {
     this.rimLight.position.set(-5.0, 4.2, -5.5);
     this.scene.add(this.rimLight);
 
-    if (!this.isSoftwareGl) {
+    const isTouchMobile =
+      typeof window !== 'undefined' &&
+      (window.matchMedia?.('(pointer: coarse)').matches || /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent));
+    if (!this.isSoftwareGl && !isTouchMobile) {
       try {
         if (!rectAreaInitialized) {
           RectAreaLightUniformsLib.init();
@@ -597,8 +602,10 @@ export class GarageShowroom {
 
   public applyTheme(theme: GarageTheme): void {
     this.currentTheme = theme;
+    const bg = this.scene.background instanceof THREE.Color ? this.scene.background : new THREE.Color();
+    this.scene.background = bg;
     if (theme === 'classic') {
-      this.scene.background = new THREE.Color(0x282523);
+      bg.setHex(0x282523);
       (this.scene.fog as THREE.Fog).color.setHex(0x282523);
       this.wallMat.color.setHex(0x3e3934);
       this.trimMat.color.setHex(0x57534e);
@@ -614,7 +621,7 @@ export class GarageShowroom {
         rl.color.setHex(0xfff7ed);
       }
     } else if (theme === 'modern') {
-      this.scene.background = new THREE.Color(0x161d29);
+      bg.setHex(0x161d29);
       (this.scene.fog as THREE.Fog).color.setHex(0x161d29);
       this.wallMat.color.setHex(0x263142);
       this.trimMat.color.setHex(0x334155);
@@ -631,7 +638,7 @@ export class GarageShowroom {
       }
     } else {
       // industrial
-      this.scene.background = new THREE.Color(0x141316);
+      bg.setHex(0x141316);
       (this.scene.fog as THREE.Fog).color.setHex(0x141316);
       this.wallMat.color.setHex(0x1e2026);
       this.trimMat.color.setHex(0x27272a);

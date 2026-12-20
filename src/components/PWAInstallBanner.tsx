@@ -316,7 +316,11 @@ export function useChangelogModal(options?: { onBeforeAutoRouteUpdate?: () => vo
 
     // Immediate check on entry so anyone joining during maintenance lands directly on Bakım Ekranı
     void checkRemoteVersion(false, false);
-    const interval = window.setInterval(() => void checkRemoteVersion(false, false), 15 * 1000);
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void checkRemoteVersion(false, false);
+      }
+    }, 120 * 1000);
     window.addEventListener('mahalle:update-available', onSwUpdate);
     window.addEventListener('focus', onFocusOrOnline);
     window.addEventListener('online', onFocusOrOnline);

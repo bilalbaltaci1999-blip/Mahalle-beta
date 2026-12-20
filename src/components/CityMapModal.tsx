@@ -572,6 +572,7 @@ export const CityMapModal: React.FC<CityMapModalProps> = ({
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
+          onLostPointerCapture={handlePointerUp}
           onWheel={handleWheel}
           className="h-full w-full touch-none cursor-grab active:cursor-grabbing block"
         />

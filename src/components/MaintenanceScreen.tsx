@@ -95,7 +95,7 @@ export const MaintenanceScreen: React.FC<MaintenanceScreenProps> = ({
           <div className="text-center text-[11px] text-slate-400">
             {lastStatusText
               ? lastStatusText
-              : 'Oyun her 15 saniyede bir otomatik kontrol edilir.'}
+              : 'Oyun 2 dakikada bir otomatik kontrol edilir.'}
             {lastCheckedAt ? ` · Son kontrol: ${lastCheckedAt}` : ''}
           </div>
         </div>

@@ -23,8 +23,7 @@ import { APP_VERSION } from '../game/changelog';
 import { HOUSES, MOTORCYCLES, xpForNextLevel } from '../game/config';
 import { SaveData } from '../game/types';
 import { usePWAInstall } from './PWAInstallBanner';
-
-const MENU_BG_URL = '/src/assets/images/mahalle_gece_menu_1797707108339.jpg';
+import MENU_BG_URL from '../assets/images/mahalle_gece_menu_1797707108339.jpg';
 
 interface TitleMenuProps {
   saveData: SaveData;
@@ -105,7 +104,7 @@ export const TitleMenu: React.FC<TitleMenuProps> = ({
   };
 
   const navTileClass =
-    'flex min-h-[46px] sm:min-h-[48px] items-center justify-center gap-2 rounded-xl border border-slate-300/18 bg-gradient-to-b from-[#17243c]/90 to-[#0b1322]/94 px-3 py-2 text-slate-50 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_8px_18px_rgba(2,6,23,0.45)] backdrop-blur-md transition-all duration-150 hover:from-[#1f304f]/94 hover:to-[#101c30]/96 hover:border-amber-300/40 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300 whitespace-nowrap cursor-pointer';
+    'flex min-h-[46px] sm:min-h-[48px] items-center justify-center gap-2 rounded-xl border border-slate-300/18 bg-gradient-to-b from-[#17243c]/94 to-[#0b1322]/96 px-3 py-2 text-slate-50 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_8px_18px_rgba(2,6,23,0.45)] transition-all duration-150 hover:from-[#1f304f]/96 hover:to-[#101c30]/98 hover:border-amber-300/40 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300 whitespace-nowrap cursor-pointer';
 
   const dockItemClass =
     'relative flex min-h-[50px] sm:min-w-[66px] flex-col items-center justify-center gap-1 px-2 py-1.5 text-slate-100 transition-colors duration-150 hover:bg-white/10 active:bg-white/15 focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-amber-300 cursor-pointer';
@@ -173,7 +172,7 @@ export const TitleMenu: React.FC<TitleMenuProps> = ({
             </div>
 
             {/* Compact mobile-only balance strip */}
-            <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-300/18 bg-[#0e1729]/88 px-3 py-2 shadow-lg backdrop-blur-md sm:hidden">
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-300/18 bg-[#0e1729]/92 px-3 py-2 shadow-lg sm:hidden">
               <div className="min-w-0">
                 <div className="font-display text-base font-extrabold tracking-wide text-white leading-none">
                   SEVİYE {saveData.level}
@@ -255,7 +254,7 @@ export const TitleMenu: React.FC<TitleMenuProps> = ({
               <button
                 type="button"
                 onClick={onOpenMissions}
-                className="flex min-h-[46px] sm:min-h-[48px] items-center justify-center gap-2 rounded-xl border border-rose-300/35 bg-gradient-to-b from-[#dc2626]/92 to-[#991b1b]/95 px-3 py-2 text-white shadow-[inset_0_1px_0_rgba(255,220,220,0.3),0_8px_18px_rgba(2,6,23,0.45)] backdrop-blur-md transition-all duration-150 hover:brightness-110 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-200 whitespace-nowrap cursor-pointer"
+                className="flex min-h-[46px] sm:min-h-[48px] items-center justify-center gap-2 rounded-xl border border-rose-300/35 bg-gradient-to-b from-[#dc2626]/95 to-[#991b1b]/96 px-3 py-2 text-white shadow-[inset_0_1px_0_rgba(255,220,220,0.3),0_8px_18px_rgba(2,6,23,0.45)] transition-all duration-150 hover:brightness-110 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-200 whitespace-nowrap cursor-pointer"
               >
                 <Flag className="h-4 w-4 shrink-0" />
                 <span className="font-display text-lg font-extrabold tracking-wide leading-none">
@@ -277,7 +276,7 @@ export const TitleMenu: React.FC<TitleMenuProps> = ({
               <button
                 type="button"
                 onClick={() => onOpenProgression('daily')}
-                className="flex min-h-[46px] sm:min-h-[48px] items-center justify-center gap-2 rounded-xl border border-amber-300/40 bg-gradient-to-b from-[#1e2d48]/92 to-[#0e172a]/95 px-3 py-2 text-amber-200 shadow-[inset_0_1px_0_rgba(253,224,71,0.18),0_8px_18px_rgba(2,6,23,0.45)] backdrop-blur-md transition-all duration-150 hover:border-amber-300/65 hover:text-amber-100 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300 whitespace-nowrap cursor-pointer"
+                className="flex min-h-[46px] sm:min-h-[48px] items-center justify-center gap-2 rounded-xl border border-amber-300/40 bg-gradient-to-b from-[#1e2d48]/95 to-[#0e172a]/96 px-3 py-2 text-amber-200 shadow-[inset_0_1px_0_rgba(253,224,71,0.18),0_8px_18px_rgba(2,6,23,0.45)] transition-all duration-150 hover:border-amber-300/65 hover:text-amber-100 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300 whitespace-nowrap cursor-pointer"
               >
                 <Award className="h-4 w-4 text-amber-300 shrink-0" />
                 <span className="font-display text-lg font-extrabold tracking-wide leading-none">
@@ -315,7 +314,7 @@ export const TitleMenu: React.FC<TitleMenuProps> = ({
 
           {/* TOP-RIGHT COMPACT STATUS CARD (Tablet & Desktop) */}
           <div className="hidden sm:flex flex-col items-end gap-2 shrink-0">
-            <div className="min-w-[208px] rounded-2xl border border-slate-300/20 bg-gradient-to-b from-[#152136]/88 to-[#0a1220]/92 px-4 py-3 text-center shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_14px_30px_rgba(2,6,23,0.62)] backdrop-blur-md">
+            <div className="min-w-[208px] rounded-2xl border border-slate-300/20 bg-gradient-to-b from-[#152136]/92 to-[#0a1220]/95 px-4 py-3 text-center shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_14px_30px_rgba(2,6,23,0.62)]">
               <div className="font-display text-2xl font-extrabold tracking-wide text-white leading-none">
                 SEVİYE {saveData.level}
               </div>
@@ -349,7 +348,7 @@ export const TitleMenu: React.FC<TitleMenuProps> = ({
               <button
                 type="button"
                 onClick={onOpenChangelog}
-                className="flex items-center gap-2 rounded-xl border border-amber-400/50 bg-[#0d1628]/92 px-3.5 py-2 text-left shadow-xl backdrop-blur-md transition-colors hover:bg-[#16233b] cursor-pointer"
+                className="flex items-center gap-2 rounded-xl border border-amber-400/50 bg-[#0d1628]/95 px-3.5 py-2 text-left shadow-xl transition-colors hover:bg-[#16233b] cursor-pointer"
               >
                 <span className="h-2 w-2 rounded-full bg-amber-400 shrink-0" />
                 <div>
@@ -374,10 +373,10 @@ export const TitleMenu: React.FC<TitleMenuProps> = ({
                 type="button"
                 data-audio-control="true"
                 onClick={onToggleMenuMusic}
-                className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold backdrop-blur-sm transition-colors cursor-pointer whitespace-nowrap ${
+                className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                   menuMusicPlaying
-                    ? 'border-amber-300/50 bg-amber-500/20 text-amber-200 hover:bg-amber-500/30'
-                    : 'border-white/15 bg-slate-950/65 text-slate-200 hover:border-amber-300/40 hover:text-white'
+                    ? 'border-amber-300/50 bg-amber-950/80 text-amber-200 hover:bg-amber-900/85'
+                    : 'border-white/15 bg-slate-950/82 text-slate-200 hover:border-amber-300/40 hover:text-white'
                 }`}
               >
                 <Music className="h-3 w-3 shrink-0" />
@@ -394,7 +393,7 @@ export const TitleMenu: React.FC<TitleMenuProps> = ({
           <div
             role="group"
             aria-label="Hızlı erişim menüsü"
-            className="grid w-full grid-cols-5 divide-x divide-white/10 overflow-hidden rounded-2xl border border-slate-300/20 bg-gradient-to-b from-[#142036]/90 to-[#0a1220]/94 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_10px_24px_rgba(2,6,23,0.58)] backdrop-blur-md sm:flex sm:w-auto"
+            className="grid w-full grid-cols-5 divide-x divide-white/10 overflow-hidden rounded-2xl border border-slate-300/20 bg-gradient-to-b from-[#142036]/94 to-[#0a1220]/96 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_10px_24px_rgba(2,6,23,0.58)] sm:flex sm:w-auto"
           >
             <button
               type="button"
@@ -485,7 +484,7 @@ export const TitleMenu: React.FC<TitleMenuProps> = ({
 
       {/* NEW GAME SIGNBOARD CONFIRMATION MODAL */}
       {confirmNewGame && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-sm">
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/84 p-4">
           <div className="w-full max-w-sm rounded-2xl border-4 border-[#b91c1c] bg-gradient-to-b from-[#fffdf5] to-[#fef3c7] p-5 text-center shadow-2xl">
             <h2 className="font-display text-3xl font-extrabold tracking-wide text-slate-900">
               YENİ OYUN
@@ -518,7 +517,7 @@ export const TitleMenu: React.FC<TitleMenuProps> = ({
 
       {/* iOS PWA ADD TO HOME SCREEN GUIDE */}
       {showIOSGuide && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm">
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/86 p-4">
           <div className="w-full max-w-sm rounded-2xl border border-white/15 bg-slate-900 p-5 shadow-2xl">
             <div className="flex items-center justify-between">
               <h3 className="font-display text-xl font-bold text-white">
@@ -551,7 +550,7 @@ export const TitleMenu: React.FC<TitleMenuProps> = ({
 
       {/* CONTROLS GUIDE MODAL */}
       {showControlsGuide && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm">
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/86 p-4">
           <div className="w-full max-w-sm rounded-2xl border border-white/15 bg-slate-900 p-5 shadow-2xl">
             <div className="flex items-center justify-between">
               <h3 className="font-display text-2xl font-bold text-white">

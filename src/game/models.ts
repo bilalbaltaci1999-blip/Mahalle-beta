@@ -5739,7 +5739,11 @@ export function buildMotorcycleModel(
     }
   };
 
+  let lastLightKey = '';
   const setLights = (headlightOn: boolean, braking: boolean, xenon: boolean) => {
+    const key = `${headlightOn ? 1 : 0}${braking ? 1 : 0}${xenon ? 1 : 0}`;
+    if (key === lastLightKey) return;
+    lastLightKey = key;
     headlightMat.emissive.set(xenon ? 0x93c5fd : 0xfef08a);
     headlightMat.emissiveIntensity = headlightOn ? 2.9 : 0.15;
     drlMat.emissiveIntensity = headlightOn ? 2.1 : 0.4;
@@ -5753,7 +5757,11 @@ export function buildMotorcycleModel(
     plateMat.emissiveIntensity = headlightOn ? 1.05 : 0.72;
   };
 
+  let lastSignalKey = '';
   const setSignals = (leftLit: boolean, rightLit: boolean) => {
+    const key = `${leftLit ? 1 : 0}${rightLit ? 1 : 0}`;
+    if (key === lastSignalKey) return;
+    lastSignalKey = key;
     leftSignalMat.emissiveIntensity = leftLit ? 2.8 : 0.12;
     leftSignalMat.color.setHex(leftLit ? 0xfbbf24 : 0x92400e);
     rightSignalMat.emissiveIntensity = rightLit ? 2.8 : 0.12;
@@ -5778,6 +5786,7 @@ export function buildMotorcycleModel(
     }
   };
 
+  let lastCockpitClothingKey = '';
   const setCockpitHands: MotorcycleRig['setCockpitHands'] = (
     visible,
     throttleOn,
@@ -5787,21 +5796,25 @@ export function buildMotorcycleModel(
     cockpitHandsGroup.visible = visible;
     if (!visible) return;
     if (clothing) {
-      cockpitHandSleeveMat.color.set(
-        clothing.jacketStyle === 'tshirt'
-          ? 0xe3b191
-          : clothing.jacketStyle === 'vest'
-          ? 0xe2e8f0
-          : clothing.jacketColor
-      );
-      const useBareHands = clothing.helmetType !== 'full';
-      for (const gw of gripWrists) {
-        gw.pivot.traverse((obj) => {
-          const mesh = obj as THREE.Mesh;
-          if (mesh.isMesh && mesh.material !== carbonMat) {
-            mesh.material = useBareHands ? cockpitHandSkinMat : cockpitGloveMat;
-          }
-        });
+      const clothKey = `${clothing.jacketStyle}|${clothing.jacketColor}|${clothing.helmetType}`;
+      if (clothKey !== lastCockpitClothingKey) {
+        lastCockpitClothingKey = clothKey;
+        cockpitHandSleeveMat.color.set(
+          clothing.jacketStyle === 'tshirt'
+            ? 0xe3b191
+            : clothing.jacketStyle === 'vest'
+            ? 0xe2e8f0
+            : clothing.jacketColor
+        );
+        const useBareHands = clothing.helmetType !== 'full';
+        for (const gw of gripWrists) {
+          gw.pivot.traverse((obj) => {
+            const mesh = obj as THREE.Mesh;
+            if (mesh.isMesh && mesh.material !== carbonMat) {
+              mesh.material = useBareHands ? cockpitHandSkinMat : cockpitGloveMat;
+            }
+          });
+        }
       }
     }
     const throttleTwist = throttleOn ? -0.24 : 0;
