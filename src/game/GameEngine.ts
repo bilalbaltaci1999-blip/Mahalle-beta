@@ -343,6 +343,11 @@ export class GameEngine {
   private fpsAdjustedDown = false;
   private shadowDisabledByFps = false;
   private tickErrorCount = 0;
+  private resizeObserver: ResizeObserver | null = null;
+  private resizeTimers: number[] = [];
+  private lastViewportW = 0;
+  private lastViewportH = 0;
+  private lastRenderErrorMs = 0;
 
   constructor(
     container: HTMLElement,
@@ -391,12 +396,16 @@ export class GameEngine {
     this.renderer.toneMappingExposure = 1.1;
     const maxDpr = this.getTargetMaxDpr(initialSave.settings.graphicsQuality);
     this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, maxDpr));
-    const initW = Math.max(1, container.clientWidth || window.innerWidth);
-    const initH = Math.max(1, container.clientHeight || window.innerHeight);
-    this.renderer.setSize(initW, initH);
+    const initSize = this.getViewportSize();
+    this.lastViewportW = initSize.w;
+    this.lastViewportH = initSize.h;
+    this.renderer.setSize(initSize.w, initSize.h, false);
     this.renderer.shadowMap.enabled = !this.isSoftwareGl && initialSave.settings.graphicsQuality !== 'low';
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
 
+    this.renderer.domElement.style.display = 'block';
+    this.renderer.domElement.style.width = '100%';
+    this.renderer.domElement.style.height = '100%';
     this.renderer.domElement.style.touchAction = 'none';
     container.appendChild(this.renderer.domElement);
 
@@ -418,7 +427,7 @@ export class GameEngine {
 
     this.camera = new THREE.PerspectiveCamera(
       62,
-      (container.clientWidth || window.innerWidth) / Math.max(1, container.clientHeight || window.innerHeight),
+      initSize.w / Math.max(1, initSize.h),
       0.35,
       640
     );
@@ -771,17 +780,28 @@ export class GameEngine {
 
     // Restore exact player/bike/needs/time position after auto-update or maintenance reload
     this.restoreResumeSnapshot();
+    this.snapCameraImmediate();
 
     this.bindEvents();
     this.lastTimeMs = performance.now();
     this.tick();
   }
 
+  private getViewportSize(): { w: number; h: number } {
+    const rect = this.container.getBoundingClientRect();
+    const vv = window.visualViewport;
+    const rawW = rect.width > 1 ? rect.width : this.container.clientWidth || vv?.width || window.innerWidth || 1280;
+    const rawH = rect.height > 1 ? rect.height : this.container.clientHeight || vv?.height || window.innerHeight || 720;
+    return {
+      w: Math.max(1, Math.round(rawW)),
+      h: Math.max(1, Math.round(rawH)),
+    };
+  }
+
   private ensureBloomComposer(): void {
     if (this.composer || this.isSoftwareGl || this.isMobile) return;
     try {
-      const w = Math.max(1, this.container.clientWidth || window.innerWidth);
-      const h = Math.max(1, this.container.clientHeight || window.innerHeight);
+      const { w, h } = this.getViewportSize();
       this.composer = new EffectComposer(this.renderer);
       this.composer.addPass(new RenderPass(this.scene, this.camera));
       this.bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.24, 0.28, 0.94);
@@ -811,6 +831,12 @@ export class GameEngine {
 
   private bindEvents(): void {
     window.addEventListener('resize', this.handleResize);
+    window.addEventListener('orientationchange', this.handleOrientationChange);
+    window.visualViewport?.addEventListener('resize', this.handleResize);
+    if (typeof ResizeObserver !== 'undefined') {
+      this.resizeObserver = new ResizeObserver(() => this.handleResize());
+      this.resizeObserver.observe(this.container);
+    }
     window.addEventListener('keydown', this.handleKeyDown);
     window.addEventListener('keyup', this.handleKeyUp);
     window.addEventListener('blur', this.handleWindowBlur);
@@ -907,13 +933,30 @@ export class GameEngine {
     }
   };
 
+  private handleOrientationChange = (): void => {
+    for (const id of this.resizeTimers) {
+      window.clearTimeout(id);
+    }
+    this.resizeTimers = [];
+    this.handleResize();
+    for (const delay of [80, 260, 600]) {
+      this.resizeTimers.push(window.setTimeout(() => this.handleResize(), delay));
+    }
+  };
+
   private handleResize = (): void => {
     if (this.disposed) return;
-    const w = Math.max(1, this.container.clientWidth || window.innerWidth);
-    const h = Math.max(1, this.container.clientHeight || window.innerHeight);
-    this.camera.aspect = w / h;
+    const { w, h } = this.getViewportSize();
+    const nextAspect = w / Math.max(1, h);
+    const safeAspect = Number.isFinite(nextAspect) && nextAspect > 0.2 ? nextAspect : 16 / 9;
+    this.lastViewportW = w;
+    this.lastViewportH = h;
+    this.camera.aspect = safeAspect;
+    if (!this.clothingPreviewActive && !this.barberPreviewActive && this.camera.view?.enabled) {
+      this.camera.clearViewOffset();
+    }
     this.camera.updateProjectionMatrix();
-    this.renderer.setSize(w, h);
+    this.renderer.setSize(w, h, false);
     this.composer?.setPixelRatio(this.renderer.getPixelRatio());
     this.composer?.setSize(w, h);
     this.bloomPass?.setSize(w, h);
@@ -1455,6 +1498,16 @@ export class GameEngine {
     } else if (screen !== 'clothes' && this.clothingPreviewActive) {
       this.endClothingPreview();
     }
+    if (screen === 'playing' && prevScreen !== 'playing') {
+      this.handleResize();
+      if (!this.clothingPreviewActive && !this.barberPreviewActive && this.camera.view?.enabled) {
+        this.camera.clearViewOffset();
+        this.camera.updateProjectionMatrix();
+      }
+      if (prevScreen === 'title') {
+        this.snapCameraImmediate();
+      }
+    }
     // Immediately wake loop when switching from idle title/opaque modal to an active 3D screen
     if (!this.disposed && prevScreen !== screen) {
       cancelAnimationFrame(this.frameId);
@@ -1543,15 +1596,32 @@ export class GameEngine {
   }
 
   public endBarberPreview(): void {
-    if (!this.barberPreviewActive) return;
+    const wasActive = this.barberPreviewActive;
     this.barberPreviewActive = false;
     this.clothingFillLight.visible = false;
+    if (this.camera.view?.enabled) {
+      this.camera.clearViewOffset();
+    }
+    if (!wasActive) {
+      this.camera.updateProjectionMatrix();
+      return;
+    }
     this.playerRig.updateClothing(this.saveData.clothing);
-    this.camera.clearViewOffset();
-    this.camera.position.copy(this.barberSavedCamPos);
-    this.camera.quaternion.copy(this.barberSavedCamQuat);
-    this.camera.fov = this.barberSavedFov;
-    this.camera.updateProjectionMatrix();
+    if (
+      Number.isFinite(this.barberSavedCamPos.x) &&
+      Number.isFinite(this.barberSavedCamPos.y) &&
+      Number.isFinite(this.barberSavedCamPos.z) &&
+      Number.isFinite(this.barberSavedFov) &&
+      this.barberSavedFov > 10 &&
+      this.barberSavedFov < 130
+    ) {
+      this.camera.position.copy(this.barberSavedCamPos);
+      this.camera.quaternion.copy(this.barberSavedCamQuat);
+      this.camera.fov = this.barberSavedFov;
+      this.camera.updateProjectionMatrix();
+    } else {
+      this.snapCameraImmediate();
+    }
   }
 
   public beginClothingPreview(): void {
@@ -1612,15 +1682,32 @@ export class GameEngine {
   }
 
   public endClothingPreview(): void {
-    if (!this.clothingPreviewActive) return;
+    const wasActive = this.clothingPreviewActive;
     this.clothingPreviewActive = false;
     this.clothingFillLight.visible = false;
+    if (this.camera.view?.enabled) {
+      this.camera.clearViewOffset();
+    }
+    if (!wasActive) {
+      this.camera.updateProjectionMatrix();
+      return;
+    }
     this.playerRig.updateClothing(this.saveData.clothing);
-    this.camera.clearViewOffset();
-    this.camera.position.copy(this.clothingSavedCamPos);
-    this.camera.quaternion.copy(this.clothingSavedCamQuat);
-    this.camera.fov = this.clothingSavedFov;
-    this.camera.updateProjectionMatrix();
+    if (
+      Number.isFinite(this.clothingSavedCamPos.x) &&
+      Number.isFinite(this.clothingSavedCamPos.y) &&
+      Number.isFinite(this.clothingSavedCamPos.z) &&
+      Number.isFinite(this.clothingSavedFov) &&
+      this.clothingSavedFov > 10 &&
+      this.clothingSavedFov < 130
+    ) {
+      this.camera.position.copy(this.clothingSavedCamPos);
+      this.camera.quaternion.copy(this.clothingSavedCamQuat);
+      this.camera.fov = this.clothingSavedFov;
+      this.camera.updateProjectionMatrix();
+    } else {
+      this.snapCameraImmediate();
+    }
   }
 
   public setCameraMode(mode: CameraMode, persist = true): void {
@@ -1868,6 +1955,7 @@ export class GameEngine {
     if (!this.playerState.onBike) {
       this.mountBike();
     }
+    this.snapCameraImmediate();
     this.notify('Evine ışınlandın.', 'success');
   }
 
@@ -1913,6 +2001,7 @@ export class GameEngine {
     this.cameraManualOffset = 0;
     this.freeCamYaw = this.playerState.rotY;
     this.cameraYaw = this.playerState.rotY;
+    this.snapCameraImmediate();
     this.audio.playUiClick();
     this.notify(`${h.name} çatısına çıktın! Kuşlarına yem verebilirsin.`, 'info');
   }
@@ -1941,6 +2030,7 @@ export class GameEngine {
     this.playerRig.root.position.set(this.playerState.x, this.playerState.y, this.playerState.z);
     this.freeCamYaw = h.spawnPos.rotY;
     this.cameraYaw = h.spawnPos.rotY;
+    this.snapCameraImmediate();
     this.audio.playUiClick();
     this.notify('Çatıdan aşağı indin.', 'info');
   }
@@ -1985,6 +2075,7 @@ export class GameEngine {
     this.cameraManualOffset = 0;
     this.freeCamYaw = safe.rotY;
     this.cameraYaw = safe.rotY;
+    this.snapCameraImmediate();
     this.audio.playUiClick();
     this.notify(
       this.inTaxi ? 'Taksi en yakın güvenli yola çıkarıldı.' : 'Motosiklet en yakın güvenli yola çıkarıldı.',
@@ -3003,6 +3094,12 @@ export class GameEngine {
     }
 
     try {
+      // Zero-cost self-healing viewport check (eliminates stale iOS rotation canvas dimensions)
+      const { w: liveW, h: liveH } = this.getViewportSize();
+      if (liveW !== this.lastViewportW || liveH !== this.lastViewportH) {
+        this.handleResize();
+      }
+
       // One-way, zero-resize thermal protection (never calls setPixelRatio or handleResize mid-gameplay!)
       if (!this.isSoftwareGl && this.screen === 'playing') {
         if (rawDt > 0.048 && rawDt < 0.35) {
@@ -3034,10 +3131,11 @@ export class GameEngine {
       this.tickErrorCount = 0;
     } catch (err) {
       this.tickErrorCount += 1;
-      recordLiveError('error', 'GameEngine.tick', err);
-      if (this.tickErrorCount < 8) {
-        this.frameId = window.setTimeout(this.tick, 250);
+      if (this.tickErrorCount <= 8 || this.tickErrorCount % 10 === 0) {
+        recordLiveError('error', 'GameEngine.tick', err);
       }
+      const backoffMs = Math.min(1000, 250 + Math.max(0, this.tickErrorCount - 1) * 100);
+      this.frameId = window.setTimeout(this.tick, backoffMs);
     }
   };
 
@@ -4254,8 +4352,12 @@ export class GameEngine {
       } else {
         this.renderer.render(this.scene, this.camera);
       }
-    } catch {
-      // Skip single frame render error if context is resetting
+    } catch (err) {
+      const nowMs = performance.now();
+      if (nowMs - this.lastRenderErrorMs > 5000) {
+        this.lastRenderErrorMs = nowMs;
+        recordLiveError('error', 'GameEngine.renderFrame', err);
+      }
     }
   }
 
@@ -4491,7 +4593,58 @@ export class GameEngine {
     }
   }
 
+  private snapCameraImmediate(): void {
+    if (!Number.isFinite(this.cameraPitch)) this.cameraPitch = this.cameraMode === 'first' ? 0.02 : 0.32;
+    if (!Number.isFinite(this.cameraYaw)) this.cameraYaw = this.playerState.onBike ? this.bikeState.rotY : this.playerState.rotY;
+    if (!Number.isFinite(this.cameraManualOffset)) this.cameraManualOffset = 0;
+    if (!Number.isFinite(this.freeCamYaw)) this.freeCamYaw = this.playerState.rotY;
+    if (this.camera.view?.enabled) {
+      this.camera.clearViewOffset();
+    }
+    const targetYaw = this.playerState.onBike ? this.bikeState.rotY + this.cameraManualOffset : this.freeCamYaw;
+    this.cameraYaw = targetYaw;
+    const focusX = this.playerState.onBike ? this.bikeState.x : this.playerState.x;
+    const focusY = this.playerState.onBike
+      ? this.bikeState.y + (this.inTaxi ? 1.55 : 1.15)
+      : this.isSitting
+      ? this.playerState.y + 0.82
+      : this.playerState.y + 1.35;
+    const focusZ = this.playerState.onBike ? this.bikeState.z : this.playerState.z;
+    const baseDist = this.inTaxi ? 6.9 : this.playerState.onBike ? 5.1 : 4.0;
+    const camHorizDist = Math.max(2.4, Math.cos(Math.max(0, this.cameraPitch) * 0.6) * baseDist);
+    const camHeight =
+      Math.sin(this.cameraPitch) * baseDist * 1.15 +
+      (this.inTaxi ? 1.05 : this.playerState.onBike ? 0.65 : 0.75);
+    const finalX = focusX - Math.sin(this.cameraYaw) * camHorizDist;
+    const finalZ = focusZ - Math.cos(this.cameraYaw) * camHorizDist;
+    const idealY = Math.max(groundHeightAt(finalX, finalZ) + 0.52, focusY + camHeight);
+    this.camera.position.set(finalX, idealY, finalZ);
+    this.camera.up.set(0, 1, 0);
+    this.camera.lookAt(focusX, focusY, focusZ);
+    this.camera.fov = this.playerState.onBike ? 60 : 58;
+    this.camera.near = 0.35;
+    this.camera.updateProjectionMatrix();
+  }
+
   private updateCamera(dt: number): void {
+    // Hard safeguard: never allow a leaked preview viewOffset or NaN camera state during gameplay
+    if (!this.clothingPreviewActive && !this.barberPreviewActive && this.camera.view?.enabled) {
+      this.camera.clearViewOffset();
+      this.camera.updateProjectionMatrix();
+    }
+    if (!Number.isFinite(this.cameraPitch)) this.cameraPitch = this.cameraMode === 'first' ? 0.02 : 0.32;
+    if (!Number.isFinite(this.cameraManualOffset)) this.cameraManualOffset = 0;
+    if (!Number.isFinite(this.freeCamYaw)) this.freeCamYaw = this.playerState.rotY;
+    if (!Number.isFinite(this.cameraYaw)) this.cameraYaw = this.playerState.onBike ? this.bikeState.rotY : this.freeCamYaw;
+    if (
+      !Number.isFinite(this.camera.position.x) ||
+      !Number.isFinite(this.camera.position.y) ||
+      !Number.isFinite(this.camera.position.z) ||
+      !Number.isFinite(this.camera.fov) ||
+      !Number.isFinite(this.camera.near)
+    ) {
+      this.snapCameraImmediate();
+    }
     if (this.playerState.onBike) {
       if (this.camDragPointerId === null) {
         this.camIdleTimer += dt;
@@ -4794,8 +4947,16 @@ export class GameEngine {
     this.disposed = true;
     cancelAnimationFrame(this.frameId);
     clearTimeout(this.frameId);
+    for (const id of this.resizeTimers) {
+      window.clearTimeout(id);
+    }
+    this.resizeTimers = [];
+    this.resizeObserver?.disconnect();
+    this.resizeObserver = null;
 
     window.removeEventListener('resize', this.handleResize);
+    window.removeEventListener('orientationchange', this.handleOrientationChange);
+    window.visualViewport?.removeEventListener('resize', this.handleResize);
     window.removeEventListener('keydown', this.handleKeyDown);
     window.removeEventListener('keyup', this.handleKeyUp);
     window.removeEventListener('blur', this.handleWindowBlur);

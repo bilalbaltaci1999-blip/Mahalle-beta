@@ -189,8 +189,8 @@ export const ModifyModal: React.FC<ModifyModalProps> = ({
       const el = stageRef.current;
       if (!el) return;
       const r = el.getBoundingClientRect();
-      const vw = Math.max(1, window.innerWidth);
-      const vh = Math.max(1, window.innerHeight);
+      const vw = Math.max(1, window.visualViewport?.width || window.innerWidth);
+      const vh = Math.max(1, window.visualViewport?.height || window.innerHeight);
       if (r.width < 20 || r.height < 20) return;
       onSetGarageStageBounds({
         centerXRatio: (r.left + r.width * 0.5) / vw,
@@ -203,9 +203,13 @@ export const ModifyModal: React.FC<ModifyModalProps> = ({
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(syncBounds) : null;
     if (ro && stageRef.current) ro.observe(stageRef.current);
     window.addEventListener('resize', syncBounds);
+    window.addEventListener('orientationchange', syncBounds);
+    window.visualViewport?.addEventListener('resize', syncBounds);
     return () => {
       ro?.disconnect();
       window.removeEventListener('resize', syncBounds);
+      window.removeEventListener('orientationchange', syncBounds);
+      window.visualViewport?.removeEventListener('resize', syncBounds);
     };
   }, [onSetGarageStageBounds]);
 

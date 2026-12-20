@@ -1,4 +1,4 @@
-export const APP_VERSION = '2.7.0';
+export const APP_VERSION = '2.7.1';
 export const MAINTENANCE_LOCK = false;
 export const CHANGELOG_STORAGE_KEY = 'mahalle_krali_seen_version';
 export const PREVIOUS_VERSION_STORAGE_KEY = 'mahalle_krali_prev_version';
@@ -30,8 +30,32 @@ export interface ChangelogRelease {
 
 export const CHANGELOG_RELEASES: ChangelogRelease[] = [
   {
-    version: '2.7.0',
+    version: '2.7.1',
     dateLabel: 'Güncel Sürüm',
+    title: 'Kamera & Ekran Kayması Kökten Çözüldü + Kararlılık Taraması',
+    summary:
+      'Oyuna girerken motosikletin ekranın altında kaybolmasına ve karakterin sadece başının görünmesine neden olan iPhone/mobil ekran boyutu hatası kökten giderildi. Kamera, önizleme ve döngü koruma iyileştirmeleri eklendi.',
+    highlights: [
+      {
+        category: '3D Ekran & Kamera Kayması Düzeltmesi',
+        tag: 'duzeltme',
+        text: 'Dikey/yatay geçişlerde ve Safari/PWA tam ekran değişimlerinde 3D tuvalin eski yükseklikte takılı kalması engellendi. Ekran kökü ve tuval boyutu her karede canlı viewport ölçüsüne kilitlendi.',
+      },
+      {
+        category: 'Kamera Hizalama & NaN Koruması',
+        tag: 'iyilestirme',
+        text: 'Oyuna giriş, ışınlanma, çatı, kurtarma ve önizleme çıkışlarında kamera doğrudan oyuncunun ve motorun arkasına sabitleniyor; olası kayık görünüm ofsetleri otomatik temizleniyor.',
+      },
+      {
+        category: 'Oyun Döngüsü & Hata Raporlama Güçlendirmesi',
+        tag: 'duzeltme',
+        text: 'Geçici çizim hatalarının oyun döngüsünü tamamen durdurması engellendi ve çizim hataları sınırlı hızda canlı hata raporlayıcıya bağlandı.',
+      },
+    ],
+  },
+  {
+    version: '2.7.0',
+    dateLabel: 'Önceki Sürüm',
     title: '5 Motocross/Enduro Motor, Yatış Modu, Turbo, Stoppie, Yeni Modifiye & Kurucu Kasa Paneli',
     summary:
       'Önceki tüm bulut destek, sigara modu, hayatta kalma barları ve online özellikler korunarak 5 detaylı motocross/enduro motor, aero yatış modu (X), turbo (Shift), stoppie, livery/koruma/neon modifiyesi, kokpit kamerası, hızlı kask aç/kapa ve Storex Kurucu Kasa Paneli oyuna tam olarak entegre edildi.',
