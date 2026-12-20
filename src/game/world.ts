@@ -1,15 +1,17 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
+  DEFAULT_BIKE_MODS,
   DISCOVERY_ZONES,
   HOUSES,
   INTERACTIVE_NPCS,
   MAX_BIRDS_PER_COOP,
+  MOTORCYCLES,
   PET_BIRDS,
   ROAD_WIDTH,
   SPEED_TRAPS,
 } from './config';
-import { buildCharacterModel, buildLoftedBody, buildTurkishTaxiModel, CharacterRig } from './models';
+import { buildCharacterModel, buildLoftedBody, buildMotorcycleModel, buildTurkishTaxiModel, CharacterRig } from './models';
 import { WalkableRoofZone } from './physics';
 import {
   createAsphaltBumpTexture,
@@ -3324,7 +3326,7 @@ export function buildNeighborhoodWorld(
     tag: 'taxi_wall',
   });
 
-  // 2) Burgundy woven carpet under Nuri Baba
+  // 2) Burgundy woven carpet under Hasan Dayı
   const carpet = new THREE.Mesh(track(new THREE.BoxGeometry(3.4, 0.03, 2.15)), redCarpetMat);
   carpet.position.set(0, 0.015, -0.35);
   carpet.receiveShadow = true;
@@ -3518,6 +3520,33 @@ export function buildNeighborhoodWorld(
     title: 'Hasan Dayı Taksi Durağı',
     subtitle: 'Sarı taksiye bin ve mahallede yolcu taşı (+850..1.450 ₺)',
     actionLabel: 'Taksiye Bin',
+  });
+
+  // 5 Detailed Motocross / Enduro Bikes parked side-by-side on the open central plaza (x: -2..14, z: 7)
+  const mxDisplayIds = [
+    'stealth_450_mx',
+    'turuncu_450_sxf',
+    'mavi_wr450f',
+    'yesil_kx450',
+    'kirmizi_crf250f',
+  ] as const;
+  mxDisplayIds.forEach((mxId, idx) => {
+    const spec = MOTORCYCLES.find((m) => m.id === mxId);
+    if (!spec) return;
+    const mxRig = buildMotorcycleModel(
+      spec.bikeClass,
+      DEFAULT_BIKE_MODS(spec.defaultColor),
+      contactTex,
+      false,
+      spec.id
+    );
+    const bx = -2 + idx * 3.8;
+    const bz = 7;
+    mxRig.root.position.set(bx, groundHeightAt(bx, bz), bz);
+    mxRig.root.rotation.y = Math.PI; // Facing North toward plaza center
+    mxRig.chassisGroup.rotation.z = 0.08; // Slight kickstand tilt
+    group.add(mxRig.root);
+    disposables.push(mxRig);
   });
 
   const roofFeedHotspots = new Map<string, WorldHotspot>();

@@ -15,10 +15,13 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import {
+  ACCESSORY_OPTIONS,
   DEFAULT_BIKE_MODS,
   DEFAULT_PLATE_TEXT,
   EXHAUST_OPTIONS,
+  LIVERY_OPTIONS,
   MOTORCYCLES,
+  NEON_COLORS,
   normalizePlateText,
   PAINT_PALETTE,
   PLATE_PRESETS,
@@ -27,7 +30,17 @@ import {
   SEAT_COLORS,
 } from '../game/config';
 import { GarageStageBounds } from '../game/garageShowroom';
-import { BikeMods, DecalType, GarageCameraPreset, HeadlightType, MirrorType, RimType, SaveData } from '../game/types';
+import {
+  BikeMods,
+  DecalType,
+  GarageCameraPreset,
+  GuardAccessoryType,
+  HeadlightType,
+  LiveryType,
+  MirrorType,
+  RimType,
+  SaveData,
+} from '../game/types';
 
 type ModTab = 'paint' | 'performance' | 'exhaust' | 'chassis' | 'lights_plate';
 
@@ -102,6 +115,25 @@ function computeModCost(saved: BikeMods, draft: BikeMods): { total: number; item
     let cost = 0;
     for (let l = saved.tireLevel + 1; l <= draft.tireLevel; l++) cost += l * 450;
     items.push({ label: `Lastik Sv.${draft.tireLevel}`, cost });
+  }
+  if ((draft.turboLevel ?? 0) > (saved.turboLevel ?? 0)) {
+    let cost = 0;
+    for (let l = (saved.turboLevel ?? 0) + 1; l <= (draft.turboLevel ?? 0); l++) cost += l * 950;
+    items.push({ label: `Turbo Sv.${draft.turboLevel}`, cost });
+  }
+  if ((draft.liveryType ?? 'factory') !== (saved.liveryType ?? 'factory') && draft.liveryType !== 'factory') {
+    const cost = LIVERY_OPTIONS.find((l) => l.value === draft.liveryType)?.price ?? 480;
+    items.push({ label: 'Özel Kaplama', cost });
+  }
+  if ((draft.guardAccessory ?? 'none') !== (saved.guardAccessory ?? 'none') && draft.guardAccessory !== 'none') {
+    const cost = ACCESSORY_OPTIONS.find((a) => a.value === draft.guardAccessory)?.price ?? 450;
+    items.push({ label: 'Koruma Aksesuarı', cost });
+  }
+  const neonChanged =
+    (draft.underglowEnabled ?? false) !== (saved.underglowEnabled ?? false) ||
+    (draft.neonColor ?? 'none') !== (saved.neonColor ?? 'none');
+  if (neonChanged && draft.underglowEnabled && draft.neonColor && draft.neonColor !== 'none') {
+    items.push({ label: 'Alt Neon Işık', cost: 450 });
   }
   const savedPlate = normalizePlateText(saved.plateText);
   const draftPlate = normalizePlateText(draft.plateText);
@@ -202,9 +234,10 @@ export const ModifyModal: React.FC<ModifyModalProps> = ({
   const statCompare = useMemo(() => {
     const calc = (m: BikeMods) => {
       const exBoost = exhaustBonus(m.exhaustType);
+      const turboLv = m.turboLevel ?? 0;
       return {
-        speed: Math.round(activeSpec.maxSpeedKmh * (1 + m.engineLevel * 0.055 + exBoost * 0.004)),
-        accel: Math.min(100, Math.round(activeSpec.acceleration * 100 + m.engineLevel * 8 + exBoost * 0.7)),
+        speed: Math.round(activeSpec.maxSpeedKmh * (1 + m.engineLevel * 0.055 + turboLv * 0.04 + exBoost * 0.004)),
+        accel: Math.min(100, Math.round(activeSpec.acceleration * 100 + m.engineLevel * 8 + turboLv * 7 + exBoost * 0.7)),
         brake: Math.min(100, Math.round(activeSpec.braking * 100 + m.brakeLevel * 9)),
         grip: Math.min(100, Math.round(activeSpec.grip * 100 + m.tireLevel * 8 + m.suspensionLevel * 5)),
       };
@@ -418,6 +451,7 @@ export const ModifyModal: React.FC<ModifyModalProps> = ({
                 { id: 'front', label: 'Ön' },
                 { id: 'side', label: 'Yan' },
                 { id: 'rear', label: 'Arka' },
+                { id: 'cockpit', label: 'Kokpit' },
               ] as const
             ).map((p) => (
               <button
@@ -654,6 +688,70 @@ export const ModifyModal: React.FC<ModifyModalProps> = ({
                   </div>
                 </div>
               </div>
+
+              <div>
+                <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-300">
+                  Özel Livery / Kaplama Serisi
+                </div>
+                <div className="grid grid-cols-1 gap-1.5">
+                  {LIVERY_OPTIONS.map((lv) => {
+                    const active = (draft.liveryType ?? 'factory') === lv.value;
+                    return (
+                      <button
+                        key={lv.value}
+                        type="button"
+                        onClick={() => updateDraft({ liveryType: lv.value as LiveryType })}
+                        className={`flex items-center justify-between rounded-xl border px-3 py-2 text-left text-xs ${
+                          active ? 'border-amber-400 bg-amber-500/15 text-white' : 'border-white/10 bg-slate-900/75 text-slate-300'
+                        }`}
+                      >
+                        <div>
+                          <div className="font-bold">{lv.label}</div>
+                          <div className="text-[10px] text-slate-400">{lv.desc}</div>
+                        </div>
+                        <span className="font-mono-num text-[10px] font-bold text-amber-300">
+                          {(savedMods.liveryType ?? 'factory') === lv.value
+                            ? 'Mevcut'
+                            : lv.price === 0 || isFounder
+                            ? '0 ₺'
+                            : `${lv.price} ₺`}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-300">
+                  Koruma Aksesuarı
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {ACCESSORY_OPTIONS.map((acc) => {
+                    const active = (draft.guardAccessory ?? 'none') === acc.value;
+                    return (
+                      <button
+                        key={acc.value}
+                        type="button"
+                        onClick={() => updateDraft({ guardAccessory: acc.value as GuardAccessoryType })}
+                        className={`flex flex-col items-start rounded-xl border p-2.5 text-left text-xs ${
+                          active ? 'border-amber-400 bg-amber-500/15 text-white' : 'border-white/10 bg-slate-900/75 text-slate-300'
+                        }`}
+                      >
+                        <span className="font-bold">{acc.label}</span>
+                        <span className="text-[10px] text-slate-400 leading-tight">{acc.desc}</span>
+                        <span className="mt-1 font-mono-num text-[10px] font-bold text-amber-300">
+                          {(savedMods.guardAccessory ?? 'none') === acc.value
+                            ? 'Takılı'
+                            : acc.price === 0 || isFounder
+                            ? '0 ₺'
+                            : `${acc.price} ₺`}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
           )}
 
@@ -683,6 +781,14 @@ export const ModifyModal: React.FC<ModifyModalProps> = ({
                 draft.tireLevel,
                 450,
                 (tireLevel) => updateDraft({ tireLevel })
+              )}
+              {renderLevelCard(
+                'Turbo / Besleme Kiti',
+                'Shift tuşuyla ekstra ivme ve üst hız artışı',
+                savedMods.turboLevel ?? 0,
+                draft.turboLevel ?? 0,
+                950,
+                (turboLevel) => updateDraft({ turboLevel })
               )}
             </div>
           )}
@@ -845,6 +951,63 @@ export const ModifyModal: React.FC<ModifyModalProps> = ({
                       </span>
                     </button>
                   ))}
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-white/10 bg-slate-900/75 p-3 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-300">
+                    Alt Neon Aydınlatma
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const nextEnabled = !(draft.underglowEnabled ?? false);
+                      updateDraft({
+                        underglowEnabled: nextEnabled,
+                        neonColor:
+                          nextEnabled && (!draft.neonColor || draft.neonColor === 'none')
+                            ? '#38bdf8'
+                            : draft.neonColor,
+                      });
+                    }}
+                    className={`rounded-lg px-2.5 py-1 text-[10px] font-extrabold ${
+                      draft.underglowEnabled
+                        ? 'bg-sky-500 text-slate-950'
+                        : 'bg-slate-800 text-slate-300'
+                    }`}
+                  >
+                    {draft.underglowEnabled ? 'Açık' : 'Kapalı'}
+                  </button>
+                </div>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {NEON_COLORS.map((nc) => {
+                    const active =
+                      nc.hex === 'none'
+                        ? !draft.underglowEnabled || draft.neonColor === 'none'
+                        : Boolean(draft.underglowEnabled && draft.neonColor === nc.hex);
+                    return (
+                      <button
+                        key={nc.hex}
+                        type="button"
+                        onClick={() =>
+                          updateDraft({
+                            underglowEnabled: nc.hex !== 'none',
+                            neonColor: nc.hex,
+                          })
+                        }
+                        className={`flex items-center gap-1.5 rounded-lg border px-2 py-1.5 text-[10px] font-bold ${
+                          active ? 'border-amber-400 bg-amber-500/15 text-white' : 'border-white/10 bg-slate-950 text-slate-300'
+                        }`}
+                      >
+                        <span
+                          className="h-3 w-3 shrink-0 rounded-full border border-white/30"
+                          style={{ backgroundColor: nc.hex === 'none' ? '#334155' : nc.hex }}
+                        />
+                        <span className="truncate">{nc.name}</span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 

@@ -123,6 +123,11 @@ const INITIAL_HUD: HudSnapshot = {
   isSleeping: false,
   isSmoking: false,
   inTaxi: false,
+  isAeroTuck: false,
+  isAirborne: false,
+  airtimeSec: 0,
+  isStoppie: false,
+  isTurbo: false,
 };
 
 export default function App() {
@@ -1026,6 +1031,7 @@ export default function App() {
             onBike={hud.onBike}
             nearBike={hud.nearBike}
             isSmoking={Boolean(hud.isSmoking)}
+            isAeroTuck={Boolean(hud.isAeroTuck)}
             headlightOn={hud.headlightOn}
             turnSignal={hud.turnSignal}
             cameraMode={hud.cameraMode}
@@ -1416,6 +1422,16 @@ export default function App() {
         <SettingsModal
           settings={saveData.settings}
           founderMode={saveData.founderMode}
+          playerName={saveData.playerName}
+          money={saveData.money}
+          bankBalance={saveData.bankBalance ?? 0}
+          onVaultUpdate={(nextMoney, nextBank) =>
+            commitSave((s) => ({
+              ...s,
+              money: Math.max(0, Math.min(999_999_999, Math.round(nextMoney))),
+              bankBalance: Math.max(0, Math.min(999_999_999, Math.round(nextBank))),
+            }))
+          }
           pendingUpdateVersion={pendingUpdate?.version ?? null}
           onOpenUpdateCenter={openChangelog}
           onOpenSupport={() => setSupportOpen(true)}

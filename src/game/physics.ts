@@ -42,6 +42,7 @@ export interface BikePhysicsState {
   isRevving?: boolean;
   driftIntensity: number;
   grounded: boolean;
+  airtimeSec?: number;
   tippedOver: boolean;
   tipTimer: number;
   cleanRideAccumM: number;
@@ -56,6 +57,10 @@ export interface PhysicsStepEvents {
   skidIntensity: number;
   isBurnout: boolean;
   isRevving: boolean;
+  isAeroTuck: boolean;
+  isTurbo: boolean;
+  isStoppie: boolean;
+  airtimeSec: number;
   rpmRatio: number;
   gear: number;
   surfaceType: 'asphalt' | 'dirt' | 'offroad';
@@ -320,6 +325,10 @@ export function stepMotorcyclePhysics(
     skidIntensity: 0,
     isBurnout: false,
     isRevving: false,
+    isAeroTuck: false,
+    isTurbo: false,
+    isStoppie: false,
+    airtimeSec: 0,
     rpmRatio: 0.15,
     gear: 1,
     surfaceType: initialSurface,
@@ -350,9 +359,21 @@ export function stepMotorcyclePhysics(
     return events;
   }
 
-  // Upgrade multipliers from Modifiye + Exhaust performance bonus
+  // Upgrade multipliers from Modifiye + Exhaust + Turbo + Aero-Tuck
   const exhaustBonusPct = EXHAUST_OPTIONS.find((e) => e.value === mods.exhaustType)?.powerBonusPct ?? 0;
   const exhaustPowerMult = 1 + exhaustBonusPct / 100;
+  const isAeroTuck = playerOnBike && Boolean(input.aeroTuck);
+  const turboLevel = Math.max(0, Math.min(3, mods.turboLevel ?? 0));
+  const isTurbo =
+    playerOnBike && Boolean(input.turbo) && (input.throttle || input.wheelie) && !input.brake && fuel > 0.2;
+  const turboSpeedMult = isTurbo ? 1.12 + turboLevel * 0.04 : 1.0;
+  const turboAccelMult = isTurbo ? 1.24 + turboLevel * 0.08 : 1.0;
+  const aeroSpeedMult = isAeroTuck ? 1.12 : 1.0;
+  const aeroAccelMult = isAeroTuck ? 1.08 : 1.0;
+
+  events.isAeroTuck = isAeroTuck;
+  events.isTurbo = isTurbo;
+
   const engineMult = (1 + mods.engineLevel * 0.12) * exhaustPowerMult;
   const brakeMult = 1 + mods.brakeLevel * 0.15;
   const suspMult = 1 + mods.suspensionLevel * 0.14;
@@ -367,8 +388,9 @@ export function stepMotorcyclePhysics(
   const healthFactor = health < 25 ? 0.65 : 1.0;
   const fuelFactor = fuel <= 0.1 ? 0.35 : 1.0; // Limp mode if out of fuel so player can reach Mahalle Petrol
 
-  const maxFwdSpeed = (spec.maxSpeedKmh / 3.6) * engineMult * healthFactor * fuelFactor;
-  const accel = spec.acceleration * engineMult * healthFactor * fuelFactor;
+  const maxFwdSpeed =
+    (spec.maxSpeedKmh / 3.6) * engineMult * healthFactor * fuelFactor * aeroSpeedMult * turboSpeedMult;
+  const accel = spec.acceleration * engineMult * healthFactor * fuelFactor * aeroAccelMult * turboAccelMult;
   const brakeForce = spec.braking * brakeMult;
 
   const surface = getSurfaceType(bike.x, bike.z);
@@ -632,8 +654,12 @@ export function stepMotorcyclePhysics(
     bike.y = gh;
     bike.vy = 0;
     bike.grounded = true;
+    bike.airtimeSec = 0;
+    events.airtimeSec = 0;
   } else {
     bike.grounded = false;
+    bike.airtimeSec = (bike.airtimeSec ?? 0) + dt;
+    events.airtimeSec = bike.airtimeSec;
   }
 
   // Independent Front Telescopic Fork & Rear Amortisör (Shock Absorber) Dynamics
@@ -681,9 +707,12 @@ export function stepMotorcyclePhysics(
   bike.rearComp += bike.rearCompVel * dt;
   bike.rearComp = Math.max(-0.032, Math.min(0.085, bike.rearComp));
 
-  // Derive overall chassis vertical travel & pitch from front/rear shock travel
+  // Derive overall chassis vertical travel & pitch from front/rear shock travel (+ stoppie rear lift on hard front brake)
+  const isStoppie = isBrakingFwd && fwdVel > 7.5 && !wantsBurnout;
+  events.isStoppie = isStoppie;
   const avgShockDrop = (bike.frontComp + bike.rearComp) * 0.5;
-  const targetPitch = (bike.frontComp - bike.rearComp) * 0.85;
+  const stoppiePitch = isStoppie ? Math.min(0.28, (fwdVel - 7.5) * 0.016) : 0;
+  const targetPitch = (bike.frontComp - bike.rearComp) * 0.85 + stoppiePitch;
   bike.pitchAngle += (targetPitch - bike.pitchAngle) * Math.min(1, dt * 18);
 
   // Spring-damper main chassis bounce (landing / vertical shock)

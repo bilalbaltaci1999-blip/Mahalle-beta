@@ -13,6 +13,7 @@ import {
 } from './errorReporter';
 import {
   ACHIEVEMENTS,
+  DEFAULT_BIKE_MODS,
   DEFAULT_HOUSE_DECOR,
   DISCOVERY_ZONES,
   HOUSES,
@@ -260,6 +261,7 @@ export class GameEngine {
   private playerState: PlayerPhysicsState;
   private bikeState: BikePhysicsState;
 
+  private aeroTuckToggled = false;
   private input: InputState = {
     moveX: 0,
     moveY: 0,
@@ -267,6 +269,8 @@ export class GameEngine {
     brake: false,
     drift: false,
     wheelie: false,
+    aeroTuck: false,
+    turbo: false,
     jump: false,
     sprint: false,
     hornJustPressed: false,
@@ -802,20 +806,7 @@ export class GameEngine {
 
   private getActiveBikeMods(): BikeMods {
     const spec = this.getActiveBikeSpec();
-    return this.saveData.bikeModsById[spec.id] ?? {
-      paintColor: spec.defaultColor,
-      seatColor: '#1f2937',
-      rimType: 'classic',
-      rimColor: '#cbd5e1',
-      exhaustType: 'stock',
-      mirrorType: 'round',
-      headlightType: 'halogen',
-      decalType: 'none',
-      engineLevel: 0,
-      brakeLevel: 0,
-      suspensionLevel: 0,
-      tireLevel: 0,
-    };
+    return this.saveData.bikeModsById[spec.id] ?? DEFAULT_BIKE_MODS(spec.defaultColor);
   }
 
   private bindEvents(): void {
@@ -951,9 +942,26 @@ export class GameEngine {
       if (code === 'KeyL') this.input.headlightJustPressed = true;
       if (code === 'KeyC') this.input.cameraJustPressed = true;
       if (code === 'KeyZ') this.input.signalLeftJustPressed = true;
-      if (code === 'KeyX') this.input.signalRightJustPressed = true;
-      if (code === 'KeyJ' || code === 'KeyQ') this.input.punchJustPressed = true;
-      if (code === 'KeyK' || code === 'KeyV') this.input.kickJustPressed = true;
+      if (code === 'KeyX') {
+        if (this.playerState.onBike && !this.inTaxi) {
+          this.aeroTuckToggled = !this.aeroTuckToggled;
+          this.notify(
+            this.aeroTuckToggled ? 'Yatış Modu Açık (+%12 Hız, +%8 İvme)' : 'Yatış Modu Kapalı',
+            'info'
+          );
+        } else {
+          this.input.signalRightJustPressed = true;
+        }
+      }
+      if (code === 'KeyV') {
+        if (this.playerState.onBike) {
+          this.input.signalRightJustPressed = true;
+        } else {
+          this.input.kickJustPressed = true;
+        }
+      }
+      if (code === 'KeyJ' || (code === 'KeyQ' && !this.playerState.onBike)) this.input.punchJustPressed = true;
+      if (code === 'KeyK' && !this.playerState.onBike) this.input.kickJustPressed = true;
       if (code === 'KeyT' && this.screen === 'playing' && !this.isSleeping && !this.transitionTargetApt) {
         this.toggleSmoking();
       }
@@ -1272,6 +1280,7 @@ export class GameEngine {
       | 'puff'
       | 'smoke_ring'
       | 'ash_flick'
+      | 'aero_tuck'
   ): void {
     this.audio.unlock();
     if (action === 'horn') this.input.hornJustPressed = true;
@@ -1286,6 +1295,13 @@ export class GameEngine {
     else if (action === 'smoke') this.toggleSmoking();
     else if (action === 'smoke_ring' || action === 'puff') this.triggerSmokeRing();
     else if (action === 'ash_flick') this.triggerAshFlick();
+    else if (action === 'aero_tuck' && this.playerState.onBike && !this.inTaxi) {
+      this.aeroTuckToggled = !this.aeroTuckToggled;
+      this.notify(
+        this.aeroTuckToggled ? 'Yatış Modu Açık (+%12 Hız, +%8 İvme)' : 'Yatış Modu Kapalı',
+        'info'
+      );
+    }
   }
 
   public toggleSmoking(): void {
@@ -2129,6 +2145,7 @@ export class GameEngine {
 
   private dismountBike(): void {
     this.playerState.onBike = false;
+    this.aeroTuckToggled = false;
     this.turnSignal = 'off';
     this.signalBlinkTimer = 0;
     this.signalPrevLit = false;
@@ -2177,7 +2194,12 @@ export class GameEngine {
     this.input.throttle = Boolean(this.touchInput.throttle) || joyThrottle || kUp > 0;
     this.input.brake = Boolean(this.touchInput.brake) || joyBrake || kDown < 0;
     this.input.drift = Boolean(this.touchInput.drift) || this.keys.has('Space');
-    this.input.wheelie = Boolean(this.touchInput.wheelie) || this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
+    this.input.wheelie = Boolean(this.touchInput.wheelie) || (this.playerState.onBike && this.keys.has('KeyQ'));
+    this.input.aeroTuck = this.playerState.onBike && !this.inTaxi && this.aeroTuckToggled;
+    this.input.turbo =
+      this.playerState.onBike &&
+      !this.inTaxi &&
+      (Boolean(this.touchInput.turbo) || this.keys.has('ShiftLeft') || this.keys.has('ShiftRight'));
     this.input.burnout = this.playerState.onBike && (Boolean(this.touchInput.burnout) || this.keys.has('KeyB'));
     this.input.rev = Boolean(this.touchInput.rev) || this.keys.has('KeyG');
     this.input.jump = this.keys.has('Space') || Boolean(this.touchInput.jump);
@@ -2185,7 +2207,7 @@ export class GameEngine {
     this.input.inhale = Boolean(this.touchInput.inhale) || this.keys.has('KeyY');
   }
 
-  private spawnSmoke(x: number, y: number, z: number, dark: boolean, isBurnout = false): void {
+  private spawnSmoke(x: number, y: number, z: number, dark: boolean, isBurnout = false, tintHex?: number): void {
     for (const p of this.smokePool) {
       if (p.life <= 0) {
         p.maxLife = isBurnout ? 1.15 + Math.random() * 0.45 : 0.65;
@@ -2193,8 +2215,8 @@ export class GameEngine {
         p.mesh.position.set(x, y, z);
         p.mesh.scale.setScalar(isBurnout ? 0.85 : 0.6);
         const mat = p.mesh.material as THREE.MeshBasicMaterial;
-        mat.color.setHex(dark ? 0x64748b : isBurnout ? 0xf8fafc : 0xe2e8f0);
-        mat.opacity = isBurnout ? 0.62 : 0.45;
+        mat.color.setHex(tintHex ?? (dark ? 0x64748b : isBurnout ? 0xf8fafc : 0xe2e8f0));
+        mat.opacity = tintHex ? 0.52 : isBurnout ? 0.62 : 0.45;
         p.mesh.visible = true;
         p.vx = (Math.random() - 0.5) * (isBurnout ? 1.9 : 1.2);
         p.vy = isBurnout ? 1.15 + Math.random() * 0.85 : 0.7 + Math.random() * 0.6;
@@ -3239,6 +3261,9 @@ export class GameEngine {
 
     if (this.inTaxi) {
       this.input.wheelie = false;
+      this.input.aeroTuck = false;
+      this.input.turbo = false;
+      this.aeroTuckToggled = false;
     }
 
     const bikeEvents = this.isSleeping
@@ -3251,6 +3276,10 @@ export class GameEngine {
           skidIntensity: 0,
           isBurnout: false,
           isRevving: false,
+          isAeroTuck: false,
+          isTurbo: false,
+          isStoppie: false,
+          airtimeSec: 0,
           rpmRatio: 0.15,
           gear: 1,
           surfaceType: 'asphalt' as const,
@@ -3355,7 +3384,7 @@ export class GameEngine {
         Math.min(1, Math.abs(this.bikeState.speed) / 42),
         this.bikeState.leanAngle,
         this.bikeState.wheelieAngle,
-        this.bikeRig.ridePose
+        this.aeroTuckToggled && !this.inTaxi ? 'tuck' : this.bikeRig.ridePose
       );
       const speedRatio = Math.min(1, Math.abs(this.bikeState.speed) / 30);
       const bikeDrain =
@@ -4003,8 +4032,8 @@ export class GameEngine {
             this.skidTimer = 0;
             this.stampSkidMark(rearX, rearZ, this.bikeState.rotY, false);
           }
-        } else if (bikeEvents.surfaceType !== 'asphalt' && Math.abs(this.bikeState.speed) > 6.5) {
-          this.spawnSmoke(rearX, this.bikeState.y + 0.14, rearZ, true, false);
+        } else if (bikeEvents.surfaceType !== 'asphalt' && Math.abs(this.bikeState.speed) > 5.0) {
+          this.spawnSmoke(rearX, this.bikeState.y + 0.16, rearZ, true, false, 0x92673a);
         } else if (effectiveThrottle && Math.abs(this.bikeState.speed) < 6) {
           const exhX = this.bikeState.x - Math.sin(this.bikeState.rotY) * 0.9;
           const exhZ = this.bikeState.z - Math.cos(this.bikeState.rotY) * 0.9;
@@ -4146,6 +4175,11 @@ export class GameEngine {
         isDrifting: this.bikeState.isDrifting,
         isBurnout: Boolean(this.bikeState.isBurnout),
         isRevving: Boolean(this.bikeState.isRevving),
+        isAeroTuck: bikeEvents.isAeroTuck,
+        isTurbo: bikeEvents.isTurbo,
+        isStoppie: bikeEvents.isStoppie,
+        isAirborne: !this.bikeState.grounded && bikeEvents.airtimeSec > 0.12,
+        airtimeSec: bikeEvents.airtimeSec,
         wantedStars: this.ai.wantedStars,
         wantedCooldownPct: Math.max(0, Math.min(100, Math.round((this.ai.wantedCooldown / 24) * 100))),
         money: this.saveData.money,
@@ -4498,11 +4532,13 @@ export class GameEngine {
     if (this.cameraMode === 'first' && this.playerState.onBike && !this.inTaxi) {
       this.bikeRig.root.updateMatrixWorld(true);
 
-      const eyeY = this.bikeRig.forkGroup.position.y + 0.42;
-      const eyeZ = Math.min(
-        this.bikeRig.riderSeatAnchor.position.z + 0.08,
-        this.bikeRig.forkGroup.position.z - 0.56
-      );
+      const tuckDrop = this.aeroTuckToggled ? 0.14 : 0;
+      const eyeY = this.bikeRig.forkGroup.position.y + 0.42 - tuckDrop;
+      const eyeZ =
+        Math.min(
+          this.bikeRig.riderSeatAnchor.position.z + 0.08,
+          this.bikeRig.forkGroup.position.z - 0.56
+        ) + (this.aeroTuckToggled ? 0.16 : 0);
       _camDesiredPos.set(0, eyeY, eyeZ);
       this.bikeRig.chassisGroup.localToWorld(_camDesiredPos);
       if (this.camTransitionTimer > 0) {
@@ -4527,10 +4563,11 @@ export class GameEngine {
         -Math.sin(this.bikeState.rotY) * Math.sin(-bank)
       );
       this.camera.lookAt(_camTarget);
+      const speedFovBoost = (this.aeroTuckToggled ? 5 : 0) + (this.input.turbo ? 6 : 0);
       const targetFov =
-        this.camera.aspect < 1
+        (this.camera.aspect < 1
           ? THREE.MathUtils.clamp(82 + (1 - this.camera.aspect) * 14, 78, 92)
-          : 78;
+          : 78) + speedFovBoost;
       let projDirty = false;
       if (Math.abs(this.camera.near - 0.12) > 0.005) {
         this.camera.near = 0.12;

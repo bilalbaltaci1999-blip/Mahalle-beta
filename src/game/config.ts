@@ -9,9 +9,11 @@ import {
   ExhaustType,
   GameSettings,
   GarageTheme,
+  GuardAccessoryType,
   HouseDecor,
   HouseSpec,
   InteractiveNpcSpec,
+  LiveryType,
   MarketItemSpec,
   MissionObjective,
   MotorcycleSpec,
@@ -186,6 +188,106 @@ export const MOTORCYCLES: MotorcycleSpec[] = [
     engineBasePitch: 76,
     defaultColor: '#f8fafc',
   },
+  {
+    id: 'stealth_450_mx',
+    name: 'Stealth 450 MX Karbon',
+    subtitle: 'Mat Siyah & Karbon Motocross · Hafif ve Patlayıcı Tork',
+    classLabel: 'Motocross',
+    displacementLabel: '450 cc',
+    bikeClass: 'motocross',
+    price: 15800,
+    maxSpeedKmh: 168,
+    acceleration: 29.4,
+    braking: 36,
+    handling: 3.68,
+    weight: 108,
+    grip: 1.18,
+    suspensionStiffness: 0.92,
+    throttleResponse: 1.32,
+    stability: 1.02,
+    engineBasePitch: 60,
+    defaultColor: '#18181b',
+  },
+  {
+    id: 'turuncu_450_sxf',
+    name: 'Turuncu 450 SX-F Enduro',
+    subtitle: 'Yarış Turuncusu Enduro · Yüksek Süspansiyon & Sert Tork',
+    classLabel: 'Enduro',
+    displacementLabel: '450 cc',
+    bikeClass: 'motocross',
+    price: 16400,
+    maxSpeedKmh: 172,
+    acceleration: 30.2,
+    braking: 37,
+    handling: 3.72,
+    weight: 106,
+    grip: 1.2,
+    suspensionStiffness: 0.95,
+    throttleResponse: 1.34,
+    stability: 1.04,
+    engineBasePitch: 59,
+    defaultColor: '#ea580c',
+  },
+  {
+    id: 'mavi_wr450f',
+    name: 'Mavi WR450F Ralli',
+    subtitle: 'Ralli Mavisi Arazi Canavarı · Dengeli Uzun Yol',
+    classLabel: 'Ralli Enduro',
+    displacementLabel: '450 cc',
+    bikeClass: 'motocross',
+    price: 14900,
+    maxSpeedKmh: 164,
+    acceleration: 27.6,
+    braking: 35,
+    handling: 3.64,
+    weight: 114,
+    grip: 1.16,
+    suspensionStiffness: 0.9,
+    throttleResponse: 1.26,
+    stability: 1.06,
+    engineBasePitch: 62,
+    defaultColor: '#1d4ed8',
+  },
+  {
+    id: 'yesil_kx450',
+    name: 'Yeşil KX450 Yarış',
+    subtitle: 'Yarış Yeşili Pist Cross · Agresif Üst Devir',
+    classLabel: 'Motocross',
+    displacementLabel: '450 cc',
+    bikeClass: 'motocross',
+    price: 15500,
+    maxSpeedKmh: 170,
+    acceleration: 28.8,
+    braking: 36,
+    handling: 3.7,
+    weight: 110,
+    grip: 1.19,
+    suspensionStiffness: 0.94,
+    throttleResponse: 1.3,
+    stability: 1.03,
+    engineBasePitch: 61,
+    defaultColor: '#16a34a',
+  },
+  {
+    id: 'kirmizi_crf250f',
+    name: 'Kırmızı CRF250F Klasik',
+    subtitle: 'Klasik Kırmızı Arazi · Kıvrak, Hafif ve Kontrolü Kolay',
+    classLabel: 'Enduro',
+    displacementLabel: '250 cc',
+    bikeClass: 'motocross',
+    price: 10900,
+    maxSpeedKmh: 142,
+    acceleration: 23.8,
+    braking: 31,
+    handling: 3.78,
+    weight: 102,
+    grip: 1.14,
+    suspensionStiffness: 0.88,
+    throttleResponse: 1.18,
+    stability: 1.08,
+    engineBasePitch: 66,
+    defaultColor: '#dc2626',
+  },
 ];
 
 export const DEFAULT_PLATE_TEXT = '34 MK 01';
@@ -222,7 +324,50 @@ export const DEFAULT_BIKE_MODS = (color: string): BikeMods => ({
   suspensionLevel: 0,
   tireLevel: 0,
   plateText: DEFAULT_PLATE_TEXT,
+  liveryType: 'factory',
+  guardAccessory: 'none',
+  neonColor: 'none',
+  underglowEnabled: false,
+  turboLevel: 0,
 });
+
+export const LIVERY_OPTIONS: Array<{
+  value: LiveryType;
+  label: string;
+  desc: string;
+  price: number;
+}> = [
+  { value: 'factory', label: 'Fabrika', desc: 'Orijinal düz görünüm', price: 0 },
+  { value: 'stealth_carbon', label: 'Karbon Stealth', desc: 'Mat karbon yan paneller', price: 480 },
+  { value: 'race_46', label: 'Yarış 46', desc: 'Sarı-siyah pist numarası', price: 620 },
+  { value: 'neon_street', label: 'Neon Sokak', desc: 'Parlak çizgi şeritler', price: 750 },
+  { value: 'turkish_special', label: 'Ay Yıldız', desc: 'Kırmızı-beyaz özel seri', price: 850 },
+];
+
+export const ACCESSORY_OPTIONS: Array<{
+  value: GuardAccessoryType;
+  label: string;
+  desc: string;
+  price: number;
+}> = [
+  { value: 'none', label: 'Yok', desc: 'Standart çıplak gövde', price: 0 },
+  { value: 'crash_bar', label: 'Koruma Demiri', desc: 'Çelik motor koruma kafesi', price: 450 },
+  { value: 'handguards', label: 'El Koruma', desc: 'Gidon el koruma kalkanları', price: 320 },
+  { value: 'full_kit', label: 'Tam Set', desc: 'Koruma demiri + el koruma', price: 690 },
+];
+
+export const NEON_COLORS: Array<{
+  name: string;
+  hex: string;
+  price: number;
+}> = [
+  { name: 'Kapalı', hex: 'none', price: 0 },
+  { name: 'Buz Mavi', hex: '#38bdf8', price: 450 },
+  { name: 'Neon Mor', hex: '#a855f7', price: 450 },
+  { name: 'Zümrüt', hex: '#22c55e', price: 450 },
+  { name: 'Kırmızı', hex: '#ef4444', price: 450 },
+  { name: 'Amber', hex: '#f59e0b', price: 450 },
+];
 
 export const EXHAUST_OPTIONS: Array<{
   value: ExhaustType;

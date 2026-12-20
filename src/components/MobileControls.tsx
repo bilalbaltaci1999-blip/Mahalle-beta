@@ -17,6 +17,7 @@ interface MobileControlsProps {
   onBike: boolean;
   nearBike: boolean;
   isSmoking?: boolean;
+  isAeroTuck?: boolean;
   headlightOn: boolean;
   turnSignal: TurnSignalState;
   cameraMode?: CameraMode;
@@ -25,7 +26,7 @@ interface MobileControlsProps {
   steeringControlStyle?: SteeringControlStyle;
   onTouchInput: (partial: Partial<InputState>) => void;
   onAction: (
-    action: 'horn' | 'interact' | 'mount' | 'headlight' | 'camera' | 'signal_left' | 'signal_right' | 'punch' | 'kick' | 'smoke' | 'puff' | 'smoke_ring' | 'ash_flick'
+    action: 'horn' | 'interact' | 'mount' | 'headlight' | 'camera' | 'signal_left' | 'signal_right' | 'punch' | 'kick' | 'smoke' | 'puff' | 'smoke_ring' | 'ash_flick' | 'aero_tuck'
   ) => void;
 }
 
@@ -118,6 +119,7 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
   onBike,
   nearBike,
   isSmoking = false,
+  isAeroTuck = false,
   headlightOn,
   turnSignal,
   cameraMode = 'third',
@@ -246,6 +248,28 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
               <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 fill-current" aria-hidden="true">
                 <path d="M9 5l7 7-7 7V5z" />
               </svg>
+            </button>
+            <button
+              type="button"
+              onClick={() => onAction('aero_tuck')}
+              aria-label="Yatış Modu"
+              title="Yatış Modu (X · +%12 Hız)"
+              className={`flex h-7 items-center justify-center rounded-full border px-2.5 text-[10px] font-black tracking-wide active:scale-95 transition-transform ${
+                isAeroTuck
+                  ? 'border-cyan-300 bg-cyan-500/85 text-slate-950 shadow-[0_0_10px_rgba(34,211,238,0.6)]'
+                  : 'border-white/30 bg-slate-950/58 text-white/85'
+              }`}
+            >
+              YAT
+            </button>
+            <button
+              type="button"
+              {...holdButton('turbo')}
+              aria-label="Turbo"
+              title="Turbo (Shift Basılı Tut)"
+              className="touch-none-zone flex h-7 items-center justify-center rounded-full border border-fuchsia-300/80 bg-fuchsia-700/60 px-2.5 text-[10px] font-black tracking-wide text-white active:bg-fuchsia-500 active:scale-95 transition-transform"
+            >
+              TURBO
             </button>
           </div>
         )}
@@ -417,15 +441,16 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
               <HandbrakeLeverIcon />
             </button>
 
-            {/* Mid-Right: Wheelie */}
+            {/* Mid-Right: Wheelie (ÖN KALDIR) */}
             <button
               type="button"
               {...holdButton('wheelie')}
-              aria-label="Tek Teker"
-              title="Tek Teker (Basılı Tut)"
-              className="touch-none-zone absolute top-[38px] sm:top-[50px] right-0 flex h-[44px] w-[44px] sm:h-[56px] sm:w-[56px] items-center justify-center rounded-full border-2 border-emerald-300/90 bg-emerald-600/48 text-emerald-100 shadow-lg active:bg-emerald-400/55 active:scale-95 transition-transform"
+              aria-label="Ön Kaldır"
+              title="Ön Kaldır (Q · Basılı Tut)"
+              className="touch-none-zone absolute top-[38px] sm:top-[50px] right-0 flex h-[44px] w-[44px] sm:h-[56px] sm:w-[56px] flex-col items-center justify-center rounded-full border-2 border-emerald-300/90 bg-emerald-600/48 text-emerald-100 shadow-lg active:bg-emerald-400/55 active:scale-95 transition-transform"
             >
               <WheelieBikeIcon />
+              <span className="text-[7px] font-black leading-none tracking-tight -mt-0.5">KALDIR</span>
             </button>
 
             {/* Bottom-Left Utility: Ara Gaz / Kesici */}

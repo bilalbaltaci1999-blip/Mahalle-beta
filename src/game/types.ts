@@ -26,9 +26,14 @@ export type BikeModelId =
   | 'yamaha_nmax_155'
   | 'yamaha_r25'
   | 'ktm_duke_390'
-  | 'bmw_s1000rr';
+  | 'bmw_s1000rr'
+  | 'stealth_450_mx'
+  | 'turuncu_450_sxf'
+  | 'mavi_wr450f'
+  | 'yesil_kx450'
+  | 'kirmizi_crf250f';
 
-export type MotorcycleClass = 'starter' | 'scooter' | 'city' | 'naked' | 'muscle' | 'sport';
+export type MotorcycleClass = 'starter' | 'scooter' | 'city' | 'naked' | 'muscle' | 'sport' | 'motocross';
 
 export type TurnSignalState = 'off' | 'left' | 'right';
 export type GarageCameraPreset = 'three_quarter' | 'front' | 'side' | 'rear' | 'cockpit';
@@ -392,6 +397,11 @@ export interface HudSnapshot {
   isDrifting: boolean;
   isBurnout: boolean;
   isRevving: boolean;
+  isAeroTuck?: boolean;
+  isAirborne?: boolean;
+  airtimeSec?: number;
+  isStoppie?: boolean;
+  isTurbo?: boolean;
   wantedStars: number;
   wantedCooldownPct: number;
   money: number;
@@ -446,6 +456,8 @@ export interface InputState {
   wheelie: boolean;
   burnout?: boolean;
   rev?: boolean;
+  aeroTuck?: boolean;
+  turbo?: boolean;
   jump: boolean;
   sprint: boolean;
   hornJustPressed: boolean;

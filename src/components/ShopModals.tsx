@@ -772,6 +772,10 @@ type SettingsTab = 'general' | 'ride' | 'audio';
 export const SettingsModal: React.FC<{
   settings: GameSettings;
   founderMode: boolean;
+  playerName?: string;
+  money?: number;
+  bankBalance?: number;
+  onVaultUpdate?: (nextMoney: number, nextBank: number) => void;
   pendingUpdateVersion?: string | null;
   onOpenUpdateCenter?: () => void;
   onOpenSupport?: () => void;
@@ -782,6 +786,10 @@ export const SettingsModal: React.FC<{
 }> = ({
   settings,
   founderMode,
+  playerName = '',
+  money = 0,
+  bankBalance = 0,
+  onVaultUpdate,
   pendingUpdateVersion = null,
   onOpenUpdateCenter,
   onOpenSupport,
@@ -792,6 +800,9 @@ export const SettingsModal: React.FC<{
 }) => {
   const [tab, setTab] = useState<SettingsTab>('general');
   const [confirmReset, setConfirmReset] = useState(false);
+  const [vaultAmount, setVaultAmount] = useState('500000');
+  const isStorexFounder = founderMode || playerName.toLowerCase().includes('storex');
+  const parsedVaultAmount = Math.max(0, Math.min(999_999_999, Math.round(Number(vaultAmount) || 0)));
 
   const renderSegmented = <T extends string>(
     label: string,
@@ -976,6 +987,107 @@ export const SettingsModal: React.FC<{
               founderMode,
               onToggleFounderMode,
               'bg-amber-400'
+            )}
+
+            {isStorexFounder && onVaultUpdate && (
+              <div className="rounded-xl border border-amber-400/40 bg-amber-500/10 p-3.5 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Crown className="h-4 w-4 text-amber-300 shrink-0" />
+                    <span className="text-xs font-extrabold uppercase tracking-wider text-amber-200">
+                      Storex Kurucu / Dev Kasa Paneli
+                    </span>
+                  </div>
+                  <span className="font-mono-num text-[10px] font-bold text-amber-300">
+                    Maks 999.999.999 ₺
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="rounded-lg border border-white/10 bg-slate-950/80 px-3 py-2">
+                    <div className="text-[10px] font-semibold uppercase text-slate-400">Nakit</div>
+                    <div className="font-mono-num text-sm font-bold text-emerald-400">
+                      {money.toLocaleString('tr-TR')} ₺
+                    </div>
+                  </div>
+                  <div className="rounded-lg border border-white/10 bg-slate-950/80 px-3 py-2">
+                    <div className="text-[10px] font-semibold uppercase text-slate-400">Banka</div>
+                    <div className="font-mono-num text-sm font-bold text-sky-300">
+                      {bankBalance.toLocaleString('tr-TR')} ₺
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onVaultUpdate(Math.min(999_999_999, money + 10_000_000), bankBalance)
+                    }
+                    className="min-h-[36px] rounded-lg border border-emerald-400/40 bg-emerald-500/20 px-2.5 text-xs font-bold text-emerald-200 hover:bg-emerald-500/30 transition-colors"
+                  >
+                    +10M Nakit
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onVaultUpdate(money, Math.min(999_999_999, bankBalance + 100_000_000))
+                    }
+                    className="min-h-[36px] rounded-lg border border-sky-400/40 bg-sky-500/20 px-2.5 text-xs font-bold text-sky-200 hover:bg-sky-500/30 transition-colors"
+                  >
+                    +100M Banka
+                  </button>
+                </div>
+
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    type="number"
+                    min={0}
+                    max={999999999}
+                    step={10000}
+                    value={vaultAmount}
+                    onChange={(e) => setVaultAmount(e.target.value)}
+                    placeholder="Özel tutar"
+                    className="min-h-[36px] flex-1 rounded-lg border border-white/15 bg-slate-950 px-3 font-mono-num text-xs text-white focus:border-amber-400 focus:outline-none"
+                  />
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      disabled={parsedVaultAmount <= 0}
+                      onClick={() =>
+                        onVaultUpdate(
+                          Math.min(999_999_999, money + parsedVaultAmount),
+                          bankBalance
+                        )
+                      }
+                      className="min-h-[36px] rounded-lg border border-white/15 bg-slate-900 px-3 text-xs font-bold text-emerald-300 hover:bg-slate-800 disabled:opacity-40"
+                    >
+                      Nakit Ekle
+                    </button>
+                    <button
+                      type="button"
+                      disabled={parsedVaultAmount <= 0}
+                      onClick={() =>
+                        onVaultUpdate(
+                          money,
+                          Math.min(999_999_999, bankBalance + parsedVaultAmount)
+                        )
+                      }
+                      className="min-h-[36px] rounded-lg border border-white/15 bg-slate-900 px-3 text-xs font-bold text-sky-300 hover:bg-slate-800 disabled:opacity-40"
+                    >
+                      Bankaya Ekle
+                    </button>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => onVaultUpdate(999_999_999, 999_999_999)}
+                  className="w-full min-h-[38px] rounded-lg bg-amber-400 px-3 text-xs font-extrabold text-slate-950 hover:bg-amber-300 transition-colors"
+                >
+                  Sınırsız Bakiye Doldur (999.999.999 ₺)
+                </button>
+              </div>
             )}
 
             {/* Subtle Utility Strip */}

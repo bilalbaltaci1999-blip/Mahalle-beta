@@ -20,7 +20,9 @@ export type RidePoseStyle =
   | 'superbike'
   | 'upright'
   | 'city'
-  | 'cruiser';
+  | 'cruiser'
+  | 'motocross'
+  | 'tuck';
 
 export interface LoftStationZ {
   z: number;
@@ -3047,29 +3049,38 @@ export function buildCharacterModel(
       const isSport = rideStyle === 'sport' || rideStyle === 'superbike';
       const isScooter = rideStyle === 'scooter' || rideStyle === 'retro_scooter';
       const isNaked = rideStyle === 'naked' || rideStyle === 'city';
+      const isTuck = rideStyle === 'tuck';
+      const isMotocrossPose = rideStyle === 'motocross';
 
-      const baseLean =
-        rideStyle === 'superbike'
-          ? 0.56
-          : rideStyle === 'sport'
-          ? 0.48
-          : rideStyle === 'naked'
-          ? 0.3
-          : rideStyle === 'commuter' || rideStyle === 'upright' || rideStyle === 'city'
-          ? 0.28
-          : rideStyle === 'retro_scooter'
-          ? 0.24
-          : rideStyle === 'scooter'
-          ? 0.28
-          : 0.26;
-      const torsoLean = baseLean + Math.min(0.16, Math.max(0, speedFactor) * 0.12);
+      const baseLean = isTuck
+        ? 0.94
+        : isMotocrossPose
+        ? 0.34
+        : rideStyle === 'superbike'
+        ? 0.56
+        : rideStyle === 'sport'
+        ? 0.48
+        : rideStyle === 'naked'
+        ? 0.3
+        : rideStyle === 'commuter' || rideStyle === 'upright' || rideStyle === 'city'
+        ? 0.28
+        : rideStyle === 'retro_scooter'
+        ? 0.24
+        : rideStyle === 'scooter'
+        ? 0.28
+        : 0.26;
+      const torsoLean = baseLean + (isTuck ? 0.08 : Math.min(0.16, Math.max(0, speedFactor) * 0.12));
       const wheelieCounter = Math.min(0.58, wheelieRad * 0.38);
 
-      torso.position.y = 0.91;
+      torso.position.y = isTuck ? 0.84 : 0.91;
       torso.rotation.x = torsoLean - wheelieCounter;
       torso.rotation.z = leanRad * 0.3;
       // Head counter-tilts upright and turns slightly into corners
-      head.rotation.set(-torsoLean * 0.72 + wheelieCounter * 0.5, -leanRad * 0.35, -leanRad * 0.2);
+      head.rotation.set(
+        isTuck ? -torsoLean * 0.86 + wheelieCounter * 0.5 : -torsoLean * 0.72 + wheelieCounter * 0.5,
+        -leanRad * 0.35,
+        -leanRad * 0.2
+      );
 
       // Natural stop-at-light LEFT foot (+X, away from exhaust) dab while RIGHT foot (-X) stays on peg/floor
       const stopFactor = 1 - Math.min(1, Math.max(0, speedFactor) * 6.5);
@@ -3132,7 +3143,11 @@ export function buildCharacterModel(
 
       // Baseline arm pose (immediately refined to exact grip coordinates by aimArmsToGrips)
       const armReach =
-        (rideStyle === 'superbike'
+        (isTuck
+          ? -1.32
+          : isMotocrossPose
+          ? -1.04
+          : rideStyle === 'superbike'
           ? -1.12
           : rideStyle === 'sport'
           ? -1.08
@@ -3142,8 +3157,18 @@ export function buildCharacterModel(
           ? -1.08
           : -1.02) -
         Math.min(0.28, wheelieCounter * 0.45);
-      const elbowBend = (isSport ? -0.4 : isScooter ? -0.34 : -0.38) + Math.min(0.22, wheelieCounter * 0.35);
-      const shoulderSplay = isSport ? 0.12 : rideStyle === 'naked' ? 0.22 : 0.16;
+      const elbowBend =
+        (isTuck ? -0.68 : isMotocrossPose ? -0.52 : isSport ? -0.4 : isScooter ? -0.34 : -0.38) +
+        Math.min(0.22, wheelieCounter * 0.35);
+      const shoulderSplay = isTuck
+        ? 0.08
+        : isMotocrossPose
+        ? 0.3
+        : isSport
+        ? 0.12
+        : rideStyle === 'naked'
+        ? 0.22
+        : 0.16;
       leftArmRig.shoulder.rotation.set(armReach, 0, -shoulderSplay);
       rightArmRig.shoulder.rotation.set(armReach, 0, shoulderSplay);
       leftArmRig.elbow.rotation.set(elbowBend, 0, 0);
@@ -3734,6 +3759,7 @@ function defaultModelForClass(bikeClass: MotorcycleClass): BikeModelId {
   if (bikeClass === 'scooter') return 'honda_pcx_125';
   if (bikeClass === 'naked' || bikeClass === 'muscle') return 'ktm_duke_390';
   if (bikeClass === 'sport') return 'yamaha_r25';
+  if (bikeClass === 'motocross') return 'stealth_450_mx';
   return 'yamaha_ybr_125';
 }
 
@@ -3776,6 +3802,12 @@ export function buildMotorcycleModel(
   const isPcx = modelId === 'honda_pcx_125';
   const isBlueberry = modelId === 'kuba_blueberry_50';
   const isZnu = modelId === 'mondial_50_znu';
+  const isMotocross =
+    modelId === 'stealth_450_mx' ||
+    modelId === 'turuncu_450_sxf' ||
+    modelId === 'mavi_wr450f' ||
+    modelId === 'yesil_kx450' ||
+    modelId === 'kirmizi_crf250f';
 
   const paintMat = new THREE.MeshPhysicalMaterial({
     color: initialMods.paintColor,
@@ -3947,6 +3979,8 @@ export function buildMotorcycleModel(
     ? 0.264
     : isYbr
     ? 0.295
+    : isMotocross
+    ? 0.342
     : isR25
     ? 0.308
     : isDuke
@@ -3959,6 +3993,8 @@ export function buildMotorcycleModel(
     ? 0.068
     : isYbr
     ? 0.062
+    : isMotocross
+    ? 0.064
     : isBmw
     ? 0.082
     : 0.075;
@@ -3971,6 +4007,8 @@ export function buildMotorcycleModel(
     ? 0.088
     : isYbr
     ? 0.076
+    : isMotocross
+    ? 0.084
     : isR25
     ? 0.102
     : isDuke
@@ -3991,6 +4029,8 @@ export function buildMotorcycleModel(
     ? 1.37
     : isR25
     ? 1.39
+    : isMotocross
+    ? 1.47
     : 1.45; // bmw_s1000rr
 
   const rearZ = -wheelbase * 0.5;
@@ -4019,6 +4059,19 @@ export function buildMotorcycleModel(
     tire.castShadow = true;
     wg.add(tire);
 
+    // Aggressive off-road knobby tread blocks on motocross/enduro bikes
+    if (isMotocross) {
+      const knobGeo = new THREE.BoxGeometry(tireThick * 1.18, 0.024, 0.036);
+      const knobCount = 18;
+      for (let k = 0; k < knobCount; k++) {
+        const ka = (k * Math.PI * 2) / knobCount;
+        const knob = new THREE.Mesh(knobGeo, rubberMat);
+        knob.position.set(0, Math.cos(ka) * (wheelR - 0.002), Math.sin(ka) * (wheelR - 0.002));
+        knob.rotation.x = ka;
+        wg.add(knob);
+      }
+    }
+
     const rimR = wheelR * 0.625;
     const barrel = new THREE.Mesh(
       new THREE.CylinderGeometry(rimR, rimR, tireThick * 1.44, 22, 1, true),
@@ -4041,7 +4094,7 @@ export function buildMotorcycleModel(
     hub.rotation.z = Math.PI / 2;
     wg.add(hub);
 
-    // Classic Spokes per model character
+    // Classic Spokes per model character (wire-spoked MX rims for motocross)
     const gClassic = new THREE.Group();
     if (isSmallScooter) {
       for (let i = 0; i < 6; i++) {
@@ -4053,6 +4106,13 @@ export function buildMotorcycleModel(
       for (let i = 0; i < 5; i++) {
         const s = new THREE.Mesh(new THREE.BoxGeometry(0.022, wheelR * 1.2, 0.022), rimMat);
         s.rotation.x = (i * Math.PI) / 5;
+        gClassic.add(s);
+      }
+    } else if (isMotocross) {
+      for (let i = 0; i < 16; i++) {
+        const s = new THREE.Mesh(new THREE.CylinderGeometry(0.0042, 0.0042, wheelR * 1.22, 6), chromeMat);
+        s.rotation.x = (i * Math.PI) / 16;
+        s.position.x = (i % 2 === 0 ? 1 : -1) * 0.018;
         gClassic.add(s);
       }
     } else {
@@ -4377,10 +4437,10 @@ export function buildMotorcycleModel(
   frontWheel.position.set(0, -forkLen, forkZOffset);
   frontLowerAssembly.add(frontWheel);
 
-  const useGoldUsdForks = isR25 || isBmw || isDuke;
+  const useGoldUsdForks = isR25 || isBmw || isDuke || isMotocross;
   const forkHalfSpread = isSmallScooter ? 0.095 : isYbr ? 0.104 : 0.118;
 
-  const frontDiscR = wheelR * (isDuke || isBmw ? 0.54 : 0.5);
+  const frontDiscR = wheelR * (isDuke || isBmw || isMotocross ? 0.54 : 0.5);
   const frontCaliperSides = isBmw ? [-1, 1] : [1];
   for (const s of frontCaliperSides) {
     const caliper = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.072, 0.052), caliperMat);
@@ -4610,10 +4670,45 @@ export function buildMotorcycleModel(
     frontLowerAssembly.add(crest);
   }
 
+  if (isMotocross) {
+    // High dirtbike motocross front fender (beak style) + racing number plate
+    const mxFender = new THREE.Mesh(
+      buildLoftedBody(
+        [
+          { z: -0.08, yCenter: 0.0, rx: 0.075, ry: 0.016, power: 2.2 },
+          { z: 0.14, yCenter: -0.01, rx: 0.082, ry: 0.018, power: 2.4 },
+          { z: 0.34, yCenter: -0.045, rx: 0.068, ry: 0.014, power: 2.4 },
+          { z: 0.44, yCenter: -0.072, rx: 0.036, ry: 0.009, power: 2.2 },
+        ],
+        14
+      ),
+      paintMat
+    );
+    mxFender.position.set(0, -0.06, 0.06);
+    mxFender.castShadow = true;
+    forkGroup.add(mxFender);
+
+    const mxPlate = new THREE.Mesh(
+      new THREE.BoxGeometry(0.24, 0.22, 0.028),
+      new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.28, metalness: 0.08 })
+    );
+    mxPlate.position.set(0, 0.09, 0.11);
+    mxPlate.rotation.x = -0.22;
+    forkGroup.add(mxPlate);
+
+    const mxPlateStripe = new THREE.Mesh(
+      new THREE.BoxGeometry(0.244, 0.055, 0.03),
+      paintMat
+    );
+    mxPlateStripe.position.set(0, 0.175, 0.09);
+    mxPlateStripe.rotation.x = -0.22;
+    forkGroup.add(mxPlateStripe);
+  }
+
   // Handlebars, Grips, Controls, Reservoir Cup & Cockpit
-  const barHeight = isSport ? 0.116 : isDuke ? 0.15 : isAnyScooter ? 0.155 : 0.16;
-  const barWidth = isSport ? 0.56 : isDuke ? 0.72 : isSmallScooter ? 0.58 : 0.64;
-  const barZ = isSport ? -0.055 : isMaxiScooter ? -0.07 : isDuke || isYbr ? -0.055 : -0.035;
+  const barHeight = isSport ? 0.116 : isMotocross ? 0.2 : isDuke ? 0.15 : isAnyScooter ? 0.155 : 0.16;
+  const barWidth = isSport ? 0.56 : isMotocross ? 0.78 : isDuke ? 0.72 : isSmallScooter ? 0.58 : 0.64;
+  const barZ = isSport ? -0.055 : isMotocross ? -0.045 : isMaxiScooter ? -0.07 : isDuke || isYbr ? -0.055 : -0.035;
 
   const gripSockets: Array<{ socket: THREE.Group; side: -1 | 1 }> = [];
   let leftGripAnchor = new THREE.Object3D();
@@ -6358,6 +6453,88 @@ export function buildMotorcycleModel(
   });
   chassisGroup.add(decalGroup);
 
+  // --- LIVERY PACKAGES, CRASH BARS, HANDGUARDS & NEON UNDERGLOW ---
+  const liveryGroup = new THREE.Group();
+  const liveryAccentMat = new THREE.MeshStandardMaterial({
+    color: 0xfacc15,
+    roughness: 0.22,
+    metalness: 0.45,
+  });
+  const liverySecondaryMat = new THREE.MeshStandardMaterial({
+    color: 0x0f172a,
+    roughness: 0.28,
+    metalness: 0.35,
+  });
+  ([-1, 1] as const).forEach((side) => {
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(0.015, 0.068, 0.46), liveryAccentMat);
+    strip.position.set(
+      side * (isSport ? 0.168 : isSmallScooter ? 0.2 : isMaxiScooter ? 0.225 : 0.175),
+      wheelR + (isSmallScooter ? 0.37 : 0.42),
+      0.14
+    );
+    strip.rotation.x = -0.14;
+    liveryGroup.add(strip);
+
+    const badge = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.042, 0.24), liverySecondaryMat);
+    badge.position.set(
+      side * (isSport ? 0.172 : isSmallScooter ? 0.204 : isMaxiScooter ? 0.229 : 0.179),
+      wheelR + (isSmallScooter ? 0.32 : 0.36),
+      0.12
+    );
+    badge.rotation.x = -0.14;
+    liveryGroup.add(badge);
+  });
+  liveryGroup.visible = false;
+  chassisGroup.add(liveryGroup);
+
+  const crashBarGroup = new THREE.Group();
+  ([-1, 1] as const).forEach((side) => {
+    const barCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(side * 0.14, wheelR + 0.08, 0.16),
+      new THREE.Vector3(side * 0.32, wheelR + 0.12, 0.12),
+      new THREE.Vector3(side * 0.34, wheelR + 0.28, 0.06),
+      new THREE.Vector3(side * 0.16, wheelR + 0.32, 0.04),
+    ]);
+    const tube = new THREE.Mesh(new THREE.TubeGeometry(barCurve, 14, 0.016, 8, false), chromeMat);
+    crashBarGroup.add(tube);
+  });
+  crashBarGroup.visible = false;
+  chassisGroup.add(crashBarGroup);
+
+  const handguardsGroup = new THREE.Group();
+  ([-1, 1] as const).forEach((side) => {
+    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.075, 0.048), paintMat);
+    guard.position.set(side * (barWidth * 0.44), barHeight + 0.02, barZ + 0.065);
+    guard.rotation.y = side * -0.25;
+    handguardsGroup.add(guard);
+  });
+  handguardsGroup.visible = isMotocross;
+  forkGroup.add(handguardsGroup);
+
+  const underglowMat = new THREE.MeshBasicMaterial({
+    color: 0x38bdf8,
+    transparent: true,
+    opacity: 0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const underglowBar = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.018, 0.72), underglowMat);
+  underglowBar.position.set(0, wheelR - 0.11, -0.02);
+  chassisGroup.add(underglowBar);
+
+  const underglowGlowMat = new THREE.MeshBasicMaterial({
+    color: 0x38bdf8,
+    transparent: true,
+    opacity: 0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const underglowGlow = new THREE.Mesh(new THREE.PlaneGeometry(1.55, 2.35), underglowGlowMat);
+  underglowGlow.rotation.x = -Math.PI / 2;
+  underglowGlow.position.set(0, 0.032, 0.05);
+  root.add(underglowGlow);
+
   // --- MODEL-SPECIFIC EXHAUST SYSTEMS ---
   const blueHeatMat = new THREE.MeshStandardMaterial({
     color: 0x3b82f6,
@@ -6757,6 +6934,8 @@ export function buildMotorcycleModel(
     ? 'scooter'
     : isYbr
     ? 'commuter'
+    : isMotocross
+    ? 'motocross'
     : isDuke
     ? 'naked'
     : isBmw
@@ -6795,7 +6974,7 @@ export function buildMotorcycleModel(
       exh.proPod.visible = isProRace;
 
       exh.header.material =
-        isProRace || isShorty || isGp || isTi || isBmw || isDuke ? titaniumMat : chromeMat;
+        isProRace || isShorty || isGp || isTi || isBmw || isDuke || isMotocross ? titaniumMat : chromeMat;
 
       exh.blueCollar.visible = !isLeftExtra && isTi;
       exh.muffler.material = isTi
@@ -6816,8 +6995,42 @@ export function buildMotorcycleModel(
     decalGroup.visible = mods.decalType !== 'none';
     decalMat.color.set(mods.decalType === 'flame' ? '#f97316' : '#fef08a');
 
+    // Livery package overlays
+    const liv = mods.liveryType ?? 'factory';
+    liveryGroup.visible = liv !== 'factory';
+    if (liv === 'stealth_carbon') {
+      liveryAccentMat.color.set('#3f3f46');
+      liverySecondaryMat.color.set('#18181b');
+    } else if (liv === 'race_46') {
+      liveryAccentMat.color.set('#facc15');
+      liverySecondaryMat.color.set('#0f172a');
+    } else if (liv === 'neon_street') {
+      liveryAccentMat.color.set('#22d3ee');
+      liverySecondaryMat.color.set('#a855f7');
+    } else if (liv === 'turkish_special') {
+      liveryAccentMat.color.set('#ef4444');
+      liverySecondaryMat.color.set('#f8fafc');
+    }
+
+    // Protective guard accessories
+    const guard = mods.guardAccessory ?? 'none';
+    crashBarGroup.visible = guard === 'crash_bar' || guard === 'full_kit';
+    handguardsGroup.visible = isMotocross || guard === 'handguards' || guard === 'full_kit';
+
+    // Neon underglow chassis bar & ground halo
+    const hasNeon = Boolean(mods.underglowEnabled && mods.neonColor && mods.neonColor !== 'none');
+    if (hasNeon && mods.neonColor) {
+      underglowMat.color.set(mods.neonColor);
+      underglowMat.opacity = 0.92;
+      underglowGlowMat.color.set(mods.neonColor);
+      underglowGlowMat.opacity = 0.28;
+    } else {
+      underglowMat.opacity = 0;
+      underglowGlowMat.opacity = 0;
+    }
+
     caliperMat.color.set(
-      mods.brakeLevel > 0 || isBmw || isDuke
+      mods.brakeLevel > 0 || isBmw || isDuke || isMotocross
         ? 0xdc2626
         : isR25
         ? 0xd97706

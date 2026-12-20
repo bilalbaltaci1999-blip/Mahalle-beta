@@ -5,6 +5,7 @@ import {
   Footprints,
   Glasses,
   RotateCcw,
+  Shield,
   Shirt,
   Sparkles,
   User,
@@ -559,6 +560,49 @@ export const WardrobeModal: React.FC<WardrobeModalProps> = ({
           {/* TAB: KASK & AKSESUAR */}
           {tab === 'gear' && (
             <div className="space-y-4">
+              <button
+                type="button"
+                onClick={() =>
+                  update({
+                    helmetType: draft.helmetType === 'none' ? 'full' : 'none',
+                  })
+                }
+                className={`flex w-full items-center justify-between rounded-xl border px-3.5 py-3 text-left transition-colors ${
+                  draft.helmetType !== 'none'
+                    ? 'border-emerald-400/60 bg-emerald-500/15'
+                    : 'border-white/10 bg-slate-900/75 hover:border-white/25'
+                }`}
+              >
+                <div className="flex items-center gap-2.5">
+                  <Shield
+                    className={`h-4 w-4 ${
+                      draft.helmetType !== 'none' ? 'text-emerald-300' : 'text-slate-400'
+                    }`}
+                  />
+                  <div>
+                    <div className="text-xs font-bold text-white">
+                      Kask: {draft.helmetType === 'none' ? 'Kapalı' : 'Açık'}
+                    </div>
+                    <div className="text-[10px] text-slate-400">
+                      {draft.helmetType === 'none'
+                        ? 'Tek dokunuşla kapalı kaskı tak'
+                        : 'Tek dokunuşla kaskı çıkar'}
+                    </div>
+                  </div>
+                </div>
+                <span
+                  className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
+                    draft.helmetType !== 'none' ? 'bg-emerald-400' : 'bg-slate-700'
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                      draft.helmetType !== 'none' ? 'translate-x-6' : 'translate-x-1'
+                    }`}
+                  />
+                </span>
+              </button>
+
               <div>
                 <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-300">
                   Kask Seçimi
