@@ -119,13 +119,13 @@ const SurvivalBar: React.FC<{
       className="flex items-center gap-1.5"
     >
       <span
-        className={`flex h-4 w-4 shrink-0 items-center justify-center ${
+        className={`flex h-4 w-4 shrink-0 items-center justify-center drop-shadow-[0_1px_2px_rgba(2,6,23,0.95)] ${
           isLow ? 'text-rose-400 animate-pulse' : iconClass
         }`}
       >
         {children}
       </span>
-      <div className="relative h-2 flex-1 overflow-hidden rounded-full bg-slate-800/95 ring-1 ring-white/10">
+      <div className="h-2 w-14 sm:w-16 overflow-hidden rounded-full border border-white/75 bg-slate-950/55 shadow">
         <div
           className={`h-full rounded-full transition-all duration-300 ${
             isLow ? 'bg-rose-500' : barClass
@@ -134,8 +134,8 @@ const SurvivalBar: React.FC<{
         />
       </div>
       <span
-        className={`w-7 shrink-0 text-right font-mono-num text-[9px] font-bold leading-none ${
-          isLow ? 'text-rose-300' : 'text-slate-200'
+        className={`w-6 shrink-0 font-mono-num text-[10px] font-extrabold leading-none hud-outline-sm ${
+          isLow ? 'text-rose-300' : 'text-white'
         }`}
       >
         {clamped}
@@ -411,15 +411,15 @@ export const GameHud: React.FC<GameHudProps> = ({
             </svg>
           </button>
 
-          {/* Clean 3-Bar Survival Panel: ONLY Enerji, Yemek, Su */}
-          <div className="w-[126px] sm:w-[138px] rounded-xl border border-white/18 bg-slate-950/82 px-2 py-1.5 shadow-lg space-y-1">
+          {/* Minimal Floating Outlined Survival Bars (Previous HUD style: no boxy card) */}
+          <div className="flex flex-col items-start gap-1 pl-0.5">
             <SurvivalBar
               pct={hud.energy}
               label="Enerji"
               barClass="bg-amber-400"
               iconClass="text-amber-300"
             >
-              <Zap className="h-3 w-3 fill-current" />
+              <Zap className="h-3.5 w-3.5 fill-current" />
             </SurvivalBar>
             <SurvivalBar
               pct={hud.hunger}
@@ -427,7 +427,7 @@ export const GameHud: React.FC<GameHudProps> = ({
               barClass="bg-orange-400"
               iconClass="text-orange-300"
             >
-              <UtensilsCrossed className="h-3 w-3" />
+              <UtensilsCrossed className="h-3.5 w-3.5" />
             </SurvivalBar>
             <SurvivalBar
               pct={hud.thirst}
@@ -435,7 +435,7 @@ export const GameHud: React.FC<GameHudProps> = ({
               barClass="bg-sky-400"
               iconClass="text-sky-300"
             >
-              <Droplets className="h-3 w-3" />
+              <Droplets className="h-3.5 w-3.5" />
             </SurvivalBar>
           </div>
 
@@ -717,7 +717,7 @@ export const GameHud: React.FC<GameHudProps> = ({
         <p className="hidden lg:[@media(hover:hover)_and_(pointer:fine)]:block text-[11px] font-medium text-white/80 hud-outline-sm">
           {hud.onBike
             ? 'WASD Sürüş · G Ara Gaz · W+S / B Lastik Yakma · Boşluk Kaydırma/Zıpla · Shift Tek Teker · Z/X Sinyal · F Bin/İn · E Etkileşim · M Harita · H Korna · L Far · C Kamera · R Kurtar'
-            : 'WASD Yürü · Shift Koş · Boşluk Zıpla · Sol Tık / J / Q Yumruk · Sağ Tık / K / V Tekme · T Sigara · F Motora Bin · E Etkileşim · M Harita · C Kamera · R Kurtar'}
+            : 'WASD Yürü · Shift Koş · Boşluk Zıpla · Sol Tık / J / Q Yumruk · Sağ Tık / K / V Tekme · T Sigara · Y Nefes Çek · F Motora Bin · E Etkileşim · M Harita · C Kamera · R Kurtar'}
         </p>
       </div>
 

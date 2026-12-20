@@ -6,6 +6,7 @@ import {
   Cigarette,
   Flame,
   Volume2,
+  Wind,
   Zap,
 } from 'lucide-react';
 import { InputState, SteeringControlStyle, TurnSignalState } from '../game/types';
@@ -21,7 +22,7 @@ interface MobileControlsProps {
   steeringControlStyle?: SteeringControlStyle;
   onTouchInput: (partial: Partial<InputState>) => void;
   onAction: (
-    action: 'horn' | 'interact' | 'mount' | 'headlight' | 'camera' | 'signal_left' | 'signal_right' | 'punch' | 'kick' | 'smoke'
+    action: 'horn' | 'interact' | 'mount' | 'headlight' | 'camera' | 'signal_left' | 'signal_right' | 'punch' | 'kick' | 'smoke' | 'puff'
   ) => void;
 }
 
@@ -455,6 +456,17 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
         ) : (
           <div className="flex flex-col items-end gap-2">
             <div className="flex items-center gap-2">
+              {isSmoking && (
+                <button
+                  type="button"
+                  onClick={() => onAction('puff')}
+                  aria-label="Nefes Çek"
+                  title="Nefes Çek (Y)"
+                  className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-amber-300/85 bg-amber-600/65 text-white shadow-lg active:scale-95 transition-transform"
+                >
+                  <Wind className="h-4 w-4" />
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => onAction('smoke')}

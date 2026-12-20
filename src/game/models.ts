@@ -282,7 +282,11 @@ export interface CharacterRig {
   setSmoking?: (active: boolean, smokingTimeSec?: number, burnProgress?: number) => void;
   getCigaretteTipWorld?: (out: THREE.Vector3) => boolean;
   getMouthWorld?: (out: THREE.Vector3) => boolean;
+  getLighterFlameWorld?: (out: THREE.Vector3) => boolean;
   isSmokingExhalePhase?: () => boolean;
+  isSmokingInhalePhase?: () => boolean;
+  isSmokingLightingPhase?: () => boolean;
+  consumeAshFlickEvent?: () => boolean;
   dispose: () => void;
 }
 
@@ -1163,11 +1167,19 @@ export function buildCharacterModel(
           roughness: 0.56,
           metalness: 0.02,
         });
-  const faceMat = new THREE.MeshStandardMaterial({
-    map: faceTex,
-    roughness: 0.52,
-    metalness: 0.02,
-  });
+  const faceMat = isNpc
+    ? new THREE.MeshStandardMaterial({
+        map: faceTex,
+        roughness: 0.56,
+        metalness: 0.02,
+      })
+    : new THREE.MeshPhysicalMaterial({
+        map: faceTex,
+        roughness: 0.48,
+        metalness: 0.02,
+        clearcoat: 0.08,
+        clearcoatRoughness: 0.65,
+      });
   const jacketMat = isNpc
     ? new THREE.MeshStandardMaterial({
         color: initialClothing.jacketColor,
@@ -1235,12 +1247,12 @@ export function buildCharacterModel(
     npcRes && !npcAppearance?.hairColor
       ? npcRes.mats.hair
       : new THREE.MeshStandardMaterial({
-          map: isNpc ? hairTex : null,
+          map: !isNpc ? hairTex : null,
           bumpMap: isNpc ? null : fabricBump,
           bumpScale: 0.008,
           color: npcAppearance?.hairColor ?? initialClothing.hairColor ?? '#181412',
-          roughness: 0.82,
-          metalness: 0.04,
+          roughness: isNpc ? 0.82 : 0.72,
+          metalness: 0.06,
         });
   const trimMat = npcRes
     ? npcRes.mats.trim
@@ -1321,9 +1333,40 @@ export function buildCharacterModel(
   torso.add(belt);
 
   if (!isNpc) {
-    const beltBuckle = new THREE.Mesh(new THREE.BoxGeometry(0.056, 0.042, 0.02), metalMat);
-    beltBuckle.position.set(0, 0.025, 0.106);
-    torso.add(beltBuckle);
+    // Detailed rectangular belt buckle frame + center prong tongue + 5 stitched belt loops
+    const buckleFrame = new THREE.Group();
+    buckleFrame.position.set(0, 0.025, 0.109);
+    const barTop = new THREE.Mesh(new THREE.BoxGeometry(0.058, 0.008, 0.014), metalMat);
+    barTop.position.y = 0.018;
+    const barBot = barTop.clone();
+    barBot.position.y = -0.018;
+    const barL = new THREE.Mesh(new THREE.BoxGeometry(0.009, 0.044, 0.014), metalMat);
+    barL.position.x = -0.025;
+    const barR = barL.clone();
+    barR.position.x = 0.025;
+    const prong = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.028, 0.016), metalMat);
+    prong.position.set(0, 0.004, 0.003);
+    const backing = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.032, 0.008), trimMat);
+    backing.position.z = -0.003;
+    buckleFrame.add(barTop, barBot, barL, barR, prong, backing);
+    torso.add(buckleFrame);
+
+    const loopAngles = [-0.52, -1.35, Math.PI, 1.35, 0.52];
+    for (const ang of loopAngles) {
+      const loop = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.06, 0.014), pantsMat);
+      loop.position.set(Math.sin(ang) * 0.157, 0.026, Math.cos(ang) * 0.109 + 0.002);
+      loop.rotation.y = ang;
+      torso.add(loop);
+    }
+
+    // Subtle brass shoulder seam rivets/yoke accents
+    [-0.142, 0.142].forEach((xOff) => {
+      const yokeSeam = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.006, 0.008), trimMat);
+      yokeSeam.position.set(xOff, 0.452, 0.068);
+      yokeSeam.rotation.z = xOff < 0 ? 0.18 : -0.18;
+      yokeSeam.rotation.y = xOff < 0 ? -0.35 : 0.35;
+      torso.add(yokeSeam);
+    });
   }
 
   // --- STYLE-SPECIFIC GARMENTS ---
@@ -1382,10 +1425,15 @@ export function buildCharacterModel(
   const leatherGroup = new THREE.Group();
   const vestGroup = new THREE.Group();
   if (!isNpc) {
-    const zipperMesh = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.43, 0.016), metalMat);
+    const zipperMesh = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.43, 0.014), metalMat);
     zipperMesh.position.set(0.022, 0.27, 0.124);
     zipperMesh.rotation.z = -0.06;
     leatherGroup.add(zipperMesh);
+
+    const zipPull = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.026, 0.008), metalMat);
+    zipPull.position.set(0.01, 0.44, 0.133);
+    zipPull.rotation.z = 0.08;
+    leatherGroup.add(zipPull);
 
     [-0.075, 0.075].forEach((xOff) => {
       const lapel = new THREE.Mesh(new THREE.BoxGeometry(0.082, 0.15, 0.022), jacketMat);
@@ -1393,6 +1441,11 @@ export function buildCharacterModel(
       lapel.rotation.z = xOff < 0 ? 0.34 : -0.34;
       lapel.rotation.x = -0.14;
       leatherGroup.add(lapel);
+
+      const snapStud = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.008, 8), metalMat);
+      snapStud.rotation.x = Math.PI / 2;
+      snapStud.position.set(xOff * 1.15, 0.468, 0.13);
+      leatherGroup.add(snapStud);
     });
     torso.add(leatherGroup);
 
@@ -1445,9 +1498,13 @@ export function buildCharacterModel(
     bomberCollar.position.set(0, 0.51, -0.002);
     bomberGroup.add(bomberCollar);
 
-    const bomberZip = new THREE.Mesh(new THREE.BoxGeometry(0.015, 0.44, 0.016), metalMat);
+    const bomberZip = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.44, 0.015), metalMat);
     bomberZip.position.set(0, 0.285, 0.126);
     bomberGroup.add(bomberZip);
+
+    const bomberPull = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.024, 0.008), metalMat);
+    bomberPull.position.set(0, 0.462, 0.135);
+    bomberGroup.add(bomberPull);
 
     const bomberChestPocket = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.016, 0.016), trimMat);
     bomberChestPocket.position.set(-0.088, 0.36, 0.116);
@@ -1524,6 +1581,14 @@ export function buildCharacterModel(
       );
   head.add(new THREE.Mesh(neckGeo, skinMat));
 
+  if (!isNpc) {
+    // Subtle Adam's apple contour on player's anterior neck
+    const adamsApple = new THREE.Mesh(new THREE.SphereGeometry(0.015, 8, 6), skinMat);
+    adamsApple.scale.set(0.85, 0.72, 0.78);
+    adamsApple.position.set(0, 0.052, 0.053);
+    head.add(adamsApple);
+  }
+
   // Sculpted human head (chin -> jaw -> cheekbones -> brow -> cranium) mapped with faceTex
   const headGeo = npcRes
     ? npcRes.geos.head
@@ -1557,11 +1622,33 @@ export function buildCharacterModel(
   );
   head.add(noseBridge);
 
+  if (!isNpc) {
+    // Refined nostril wings & subtle nose tip dome on player
+    const noseTip = new THREE.Mesh(new THREE.SphereGeometry(0.013, 8, 6), skinMat);
+    noseTip.scale.set(1.02, 0.84, 0.96);
+    noseTip.position.set(0, 0.153, 0.118);
+    head.add(noseTip);
+    [-0.011, 0.011].forEach((nx) => {
+      const wing = new THREE.Mesh(new THREE.SphereGeometry(0.0085, 6, 5), skinMat);
+      wing.scale.set(0.95, 0.72, 0.82);
+      wing.position.set(nx, 0.148, 0.112);
+      head.add(wing);
+    });
+  }
+
   [-0.098, 0.098].forEach((xOff) => {
     const ear = new THREE.Mesh(new THREE.SphereGeometry(0.022, 7, 6), skinMat);
     ear.scale.set(0.42, 1.2, 0.78);
     ear.position.set(xOff, 0.174, -0.008);
     head.add(ear);
+    if (!isNpc) {
+      const earRim = new THREE.Mesh(new THREE.TorusGeometry(0.016, 0.0042, 6, 12, Math.PI * 1.4), skinMat);
+      earRim.position.set(xOff + Math.sign(xOff) * 0.004, 0.176, -0.009);
+      earRim.rotation.y = Math.sign(xOff) * (Math.PI / 2 - 0.18);
+      earRim.rotation.z = -0.3;
+      earRim.scale.set(0.85, 1.18, 1);
+      head.add(earRim);
+    }
   });
 
   // Sculpted Hairstyle (fade, wavy, buzz, cap, or ponytail)
@@ -1835,10 +1922,14 @@ export function buildCharacterModel(
         ],
         10
       );
-  const gripFingerCurlGeo = isNpc
-    ? null
-    : new THREE.CylinderGeometry(0.024, 0.022, 0.072, 10, 1, false, 0, Math.PI * 1.25);
-  const gripThumbGeo = isNpc ? null : new THREE.CapsuleGeometry(0.01, 0.028, 4, 8);
+  const fingerGeo = isNpc ? null : new THREE.CapsuleGeometry(0.0074, 0.034, 4, 6);
+  const gripThumbGeo = isNpc ? null : new THREE.CapsuleGeometry(0.0096, 0.03, 4, 8);
+  const playerFingerSets: {
+    index?: THREE.Mesh;
+    middle?: THREE.Mesh;
+    ring?: THREE.Mesh;
+    pinky?: THREE.Mesh;
+  }[] = [];
 
   const makeArm = (side: -1 | 1) => {
     const shoulder = new THREE.Group();
@@ -1872,32 +1963,80 @@ export function buildCharacterModel(
     handWrist.add(hand);
     handMeshes.push(hand);
 
-    if (gripFingerCurlGeo && gripThumbGeo) {
-      // Curved finger arch wrapping downward (-Y) & inward (-Z) around handlebar grip
-      const fingerWrap = new THREE.Mesh(gripFingerCurlGeo, gloveMat);
-      fingerWrap.rotation.z = -Math.PI / 2;
-      fingerWrap.rotation.x = -0.15;
-      fingerWrap.position.set(0, -0.032, -0.006);
-      handWrist.add(fingerWrap);
-      handMeshes.push(fingerWrap);
+    const fingerSet: {
+      index?: THREE.Mesh;
+      middle?: THREE.Mesh;
+      ring?: THREE.Mesh;
+      pinky?: THREE.Mesh;
+    } = {};
 
-      // Opposable thumb on medial side (-side * X) clamping underside of grip
+    if (!isNpc && fingerGeo && gripThumbGeo) {
+      // Sculpted 4 individual articulated fingers (index/middle spread cleanly when holding cigarette)
+      const fSpecs = [
+        { key: 'index' as const, x: -side * 0.025, scaleY: 1.0, zRot: -side * 0.06 },
+        { key: 'middle' as const, x: -side * 0.008, scaleY: 1.08, zRot: 0 },
+        { key: 'ring' as const, x: side * 0.009, scaleY: 1.0, zRot: side * 0.04 },
+        { key: 'pinky' as const, x: side * 0.024, scaleY: 0.84, zRot: side * 0.09 },
+      ];
+      for (const fs of fSpecs) {
+        const fMesh = new THREE.Mesh(fingerGeo, gloveMat);
+        fMesh.position.set(fs.x, -0.056, 0.01);
+        fMesh.rotation.set(0.32, 0, fs.zRot);
+        fMesh.scale.set(fs.key === 'pinky' ? 0.86 : 1, fs.scaleY, 1);
+        handWrist.add(fMesh);
+        handMeshes.push(fMesh);
+        fingerSet[fs.key] = fMesh;
+      }
+
+      // Opposable thumb on medial side (-side * X)
       const thumb = new THREE.Mesh(gripThumbGeo, gloveMat);
-      thumb.position.set(-side * 0.032, -0.026, -0.012);
-      thumb.rotation.z = side * 0.85;
-      thumb.rotation.x = 0.55;
+      thumb.position.set(-side * 0.033, -0.027, 0.012);
+      thumb.rotation.z = side * 0.78;
+      thumb.rotation.x = 0.58;
       handWrist.add(thumb);
       handMeshes.push(thumb);
     }
+    playerFingerSets.push(fingerSet);
 
-    // Subtle wristwatch accent on player's left wrist (local +X is left)
+    // Detailed wristwatch on player's anatomical left wrist (local +X is left)
     if (!isNpc && side === 1) {
-      const watchBand = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.022, 12), trimMat);
+      const watchBand = new THREE.Mesh(new THREE.CylinderGeometry(0.0355, 0.0355, 0.022, 16), trimMat);
       watchBand.position.set(0, 0.02, 0);
       handWrist.add(watchBand);
-      const watchDial = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.018, 0.012), metalMat);
-      watchDial.position.set(0, 0.02, 0.032);
-      handWrist.add(watchDial);
+
+      const watchClasp = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.016, 0.008), metalMat);
+      watchClasp.position.set(0, 0.02, -0.035);
+      handWrist.add(watchClasp);
+
+      const watchBezel = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.017, 0.009, 16), metalMat);
+      watchBezel.rotation.x = Math.PI / 2;
+      watchBezel.position.set(0, 0.02, 0.034);
+      handWrist.add(watchBezel);
+
+      const watchDialFace = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.0135, 0.0135, 0.01, 14),
+        new THREE.MeshStandardMaterial({ color: 0x09111f, roughness: 0.25, metalness: 0.45 })
+      );
+      watchDialFace.rotation.x = Math.PI / 2;
+      watchDialFace.position.set(0, 0.02, 0.0345);
+      handWrist.add(watchDialFace);
+
+      const watchHandH = new THREE.Mesh(new THREE.BoxGeometry(0.0022, 0.007, 0.002), metalMat);
+      watchHandH.position.set(-0.002, 0.022, 0.04);
+      watchHandH.rotation.z = 0.6;
+      handWrist.add(watchHandH);
+      const watchHandM = new THREE.Mesh(new THREE.BoxGeometry(0.0016, 0.01, 0.002), metalMat);
+      watchHandM.position.set(0.0025, 0.023, 0.04);
+      watchHandM.rotation.z = -0.8;
+      handWrist.add(watchHandM);
+    }
+
+    // Subtle sleeve cuff trim on player jacket wrists
+    if (!isNpc) {
+      const cuffTrim = new THREE.Mesh(new THREE.TorusGeometry(0.034, 0.005, 6, 14), trimMat);
+      cuffTrim.rotation.x = Math.PI / 2;
+      cuffTrim.position.set(0, -wristOffsetLen + 0.01, 0);
+      elbow.add(cuffTrim);
     }
 
     torso.add(shoulder);
@@ -1907,81 +2046,177 @@ export function buildCharacterModel(
   const leftArmRig = makeArm(-1);
   const rightArmRig = makeArm(1);
 
-  // --- REALISTIC 3D CIGARETTE PROP (attached to player's anatomical right hand, no wristwatch) ---
+  // --- REALISTIC 3D CIGARETTE & POCKET LIGHTER PROPS (Player only) ---
   const mouthAnchor = new THREE.Object3D();
-  mouthAnchor.position.set(0, 0.056, 0.118);
+  mouthAnchor.position.set(0, 0.118, 0.118);
   head.add(mouthAnchor);
 
   const cigGroup = new THREE.Group();
   cigGroup.visible = false;
   const cigTipAnchor = new THREE.Object3D();
   let cigPaperMesh: THREE.Mesh | null = null;
+  let cigCharMesh: THREE.Mesh | null = null;
   let cigAshMesh: THREE.Mesh | null = null;
   let cigEmberMesh: THREE.Mesh | null = null;
   let cigEmberMat: THREE.MeshStandardMaterial | null = null;
-  let cigEmberLight: THREE.Mesh | null = null;
+  let cigEmberHalo: THREE.Mesh | null = null;
+
+  const lighterGroup = new THREE.Group();
+  lighterGroup.visible = false;
+  let lighterLid: THREE.Mesh | null = null;
+  let flameOuter: THREE.Mesh | null = null;
+  let flameCore: THREE.Mesh | null = null;
+  let flameHalo: THREE.Mesh | null = null;
+  const lighterFlameAnchor = new THREE.Object3D();
+
   let smokingActive = false;
   let smokingTime = 0;
   let smokingBurn = 0;
   let smokingInExhale = false;
+  let smokingInInhale = false;
+  let smokingInLighting = false;
+  let lastAshFlickCycle = -1;
+  let ashFlickEventPending = false;
+  const rightHandFingers = playerFingerSets[0] ?? {};
 
   if (!isNpc) {
-    // Positioned naturally pinched between index & middle fingers of anatomical right hand
-    cigGroup.position.set(-0.014, -0.048, 0.032);
-    cigGroup.rotation.set(Math.PI * 0.48, 0.08, -0.22);
+    // Cigarette positioned naturally pinched between index & middle fingers of anatomical right hand
+    cigGroup.position.set(-0.016, -0.062, 0.025);
+    cigGroup.rotation.set(Math.PI * 0.44, 0.1, -0.18);
 
     const filterMat = new THREE.MeshStandardMaterial({ color: 0xc98a4b, roughness: 0.86, metalness: 0.02 });
-    const paperMat = new THREE.MeshStandardMaterial({ color: 0xf4f4f0, roughness: 0.92, metalness: 0.0 });
-    const ashMat = new THREE.MeshStandardMaterial({ color: 0x52525b, roughness: 0.98, metalness: 0.0 });
+    const paperMat = new THREE.MeshStandardMaterial({ color: 0xf4f4f0, roughness: 0.94, metalness: 0.0 });
+    const charMat = new THREE.MeshStandardMaterial({ color: 0x26211e, roughness: 0.96, metalness: 0.0 });
+    const ashMat = new THREE.MeshStandardMaterial({ color: 0x71717a, roughness: 0.99, metalness: 0.0 });
     cigEmberMat = new THREE.MeshStandardMaterial({
       color: 0xff3b00,
       emissive: 0xff5a12,
-      emissiveIntensity: 0.8,
-      roughness: 0.65,
+      emissiveIntensity: 0.85,
+      roughness: 0.55,
     });
 
-    const filterMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.0044, 0.0044, 0.028, 8), filterMat);
+    const filterMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0045, 0.028, 10), filterMat);
     filterMesh.position.y = 0.014;
     cigGroup.add(filterMesh);
 
     const goldRing = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.00455, 0.00455, 0.003, 8),
-      new THREE.MeshStandardMaterial({ color: 0xd4af37, roughness: 0.4, metalness: 0.7 })
+      new THREE.CylinderGeometry(0.00465, 0.00465, 0.0032, 10),
+      new THREE.MeshStandardMaterial({ color: 0xd4af37, roughness: 0.32, metalness: 0.8 })
     );
-    goldRing.position.y = 0.029;
+    goldRing.position.y = 0.0295;
     cigGroup.add(goldRing);
 
-    cigPaperMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.0043, 0.0043, 0.068, 8), paperMat);
-    cigPaperMesh.position.y = 0.064;
+    cigPaperMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.00435, 0.0044, 0.072, 10), paperMat);
+    cigPaperMesh.position.y = 0.066;
     cigGroup.add(cigPaperMesh);
 
-    cigAshMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.0041, 0.0043, 0.012, 8), ashMat);
-    cigAshMesh.position.y = 0.104;
+    cigCharMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.0043, 0.00435, 0.0045, 10), charMat);
+    cigCharMesh.position.y = 0.104;
+    cigGroup.add(cigCharMesh);
+
+    cigAshMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.0043, 0.012, 10), ashMat);
+    cigAshMesh.position.y = 0.112;
     cigGroup.add(cigAshMesh);
 
-    cigEmberMesh = new THREE.Mesh(new THREE.SphereGeometry(0.0046, 8, 6), cigEmberMat);
+    cigEmberMesh = new THREE.Mesh(new THREE.SphereGeometry(0.0047, 8, 6), cigEmberMat);
     cigEmberMesh.scale.set(1, 0.72, 1);
-    cigEmberMesh.position.y = 0.109;
+    cigEmberMesh.position.y = 0.118;
     cigGroup.add(cigEmberMesh);
 
-    // Subtle soft additive ember glow halo visible during inhale draws & dusk/night
-    cigEmberLight = new THREE.Mesh(
-      new THREE.SphereGeometry(0.01, 8, 6),
+    // Subtle soft additive ember glow halo visible during lighting & inhale draws
+    cigEmberHalo = new THREE.Mesh(
+      new THREE.SphereGeometry(0.013, 8, 6),
       new THREE.MeshBasicMaterial({
         color: 0xff6b22,
         transparent: true,
-        opacity: 0.22,
+        opacity: 0.24,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
       })
     );
-    cigEmberLight.position.y = 0.11;
-    cigGroup.add(cigEmberLight);
+    cigEmberHalo.position.y = 0.119;
+    cigGroup.add(cigEmberHalo);
 
-    cigTipAnchor.position.set(0, 0.112, 0);
+    cigTipAnchor.position.set(0, 0.121, 0);
     cigGroup.add(cigTipAnchor);
 
     leftArmRig.handWrist.add(cigGroup);
+
+    // Pocket metallic flip lighter held in player's anatomical left hand (rightArmRig, side = 1)
+    lighterGroup.position.set(0.012, -0.056, 0.022);
+    lighterGroup.rotation.set(0.28, -0.2, 0.15);
+
+    const lighterSteelMat = new THREE.MeshStandardMaterial({
+      color: 0xcbd5e1,
+      roughness: 0.22,
+      metalness: 0.92,
+    });
+    const brassMat = new THREE.MeshStandardMaterial({
+      color: 0xd4af37,
+      roughness: 0.3,
+      metalness: 0.85,
+    });
+
+    const lighterBody = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.048, 0.014), lighterSteelMat);
+    lighterGroup.add(lighterBody);
+
+    const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.018, 0.011), brassMat);
+    chimney.position.set(-0.005, 0.031, 0);
+    lighterGroup.add(chimney);
+
+    const sparkWheel = new THREE.Mesh(new THREE.CylinderGeometry(0.0055, 0.0055, 0.008, 10), brassMat);
+    sparkWheel.rotation.x = Math.PI / 2;
+    sparkWheel.position.set(0.009, 0.029, 0);
+    lighterGroup.add(sparkWheel);
+
+    lighterLid = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.018, 0.014), lighterSteelMat);
+    lighterLid.position.set(-0.022, 0.03, 0);
+    lighterLid.rotation.z = 1.15;
+    lighterGroup.add(lighterLid);
+
+    flameOuter = new THREE.Mesh(
+      new THREE.ConeGeometry(0.0075, 0.028, 8),
+      new THREE.MeshBasicMaterial({
+        color: 0xffa726,
+        transparent: true,
+        opacity: 0.92,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      })
+    );
+    flameOuter.position.set(-0.005, 0.052, 0);
+    lighterGroup.add(flameOuter);
+
+    flameCore = new THREE.Mesh(
+      new THREE.ConeGeometry(0.004, 0.014, 7),
+      new THREE.MeshBasicMaterial({
+        color: 0x93c5fd,
+        transparent: true,
+        opacity: 0.9,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      })
+    );
+    flameCore.position.set(-0.005, 0.044, 0);
+    lighterGroup.add(flameCore);
+
+    flameHalo = new THREE.Mesh(
+      new THREE.SphereGeometry(0.022, 8, 6),
+      new THREE.MeshBasicMaterial({
+        color: 0xffb74d,
+        transparent: true,
+        opacity: 0.36,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      })
+    );
+    flameHalo.position.set(-0.005, 0.053, 0);
+    lighterGroup.add(flameHalo);
+
+    lighterFlameAnchor.position.set(-0.005, 0.06, 0);
+    lighterGroup.add(lighterFlameAnchor);
+
+    rightArmRig.handWrist.add(lighterGroup);
   }
 
   // --- ANATOMICAL TAPERED LEGS (Thigh -> Knee -> Calf -> Ergonomic 3D Sneaker) ---
@@ -2035,6 +2270,7 @@ export function buildCharacterModel(
   const joggerCuffGroups: THREE.Group[] = [];
   const slimCuffGroups: THREE.Group[] = [];
   const bootShaftGroups: THREE.Group[] = [];
+  const sneakerDetailGroups: THREE.Group[] = [];
   const shoeUpperMeshes: THREE.Mesh[] = [];
   const shoeSoleMeshes: THREE.Mesh[] = [];
 
@@ -2047,6 +2283,11 @@ export function buildCharacterModel(
     hip.add(thigh);
 
     if (!isNpc) {
+      // Subtle trouser outer side-seam piping for realistic denim/cargo tailors look
+      const sideSeamThigh = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.35, 0.01), trimMat);
+      sideSeamThigh.position.set(side * 0.076, -0.2, 0.004);
+      hip.add(sideSeamThigh);
+
       const cargoGroup = new THREE.Group();
       const pocketBody = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.135, 0.095), pantsMat);
       pocketBody.position.set(side * 0.088, -0.22, 0.008);
@@ -2071,6 +2312,10 @@ export function buildCharacterModel(
     knee.add(shin);
 
     if (!isNpc) {
+      const sideSeamShin = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.32, 0.009), trimMat);
+      sideSeamShin.position.set(side * 0.056, -0.18, -0.002);
+      knee.add(sideSeamShin);
+
       const joggerCuff = new THREE.Group();
       const cuffBand = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.042, 0.056, 12), trimMat);
       cuffBand.position.set(0, -0.352, 0);
@@ -2100,6 +2345,27 @@ export function buildCharacterModel(
     shoeSoleMeshes.push(shoeSole);
 
     if (!isNpc) {
+      const sneakerDetail = new THREE.Group();
+      const tongue = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.034, 0.016), soleMat);
+      tongue.position.set(0, 0.088, 0.022);
+      tongue.rotation.x = -0.36;
+      sneakerDetail.add(tongue);
+      // 3 crisp lace bars across sneaker instep
+      [0.048, 0.068, 0.088].forEach((lz, idx) => {
+        const lace = new THREE.Mesh(new THREE.BoxGeometry(0.054 - idx * 0.005, 0.006, 0.009), soleMat);
+        lace.position.set(0, 0.072 - idx * 0.014, lz);
+        sneakerDetail.add(lace);
+      });
+      // Heel pull tab & side quarter accent stripe
+      const heelTab = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.026, 0.008), trimMat);
+      heelTab.position.set(0, 0.084, -0.095);
+      sneakerDetail.add(heelTab);
+      const quarterStripe = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.014, 0.088), soleMat);
+      quarterStripe.position.set(side * 0.049, 0.04, 0.012);
+      sneakerDetail.add(quarterStripe);
+      footGroup.add(sneakerDetail);
+      sneakerDetailGroups.push(sneakerDetail);
+
       const bootShaft = new THREE.Group();
       const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.054, 0.115, 14), shoeMat);
       shaft.position.set(0, 0.095, -0.032);
@@ -2194,6 +2460,7 @@ export function buildCharacterModel(
     shoeMat.roughness = shoeStyle === 'classic' ? 0.34 : shoeStyle === 'boot' ? 0.5 : 0.54;
     shoeMat.metalness = shoeStyle === 'classic' ? 0.16 : shoeStyle === 'boot' ? 0.12 : 0.05;
     for (const g of bootShaftGroups) g.visible = shoeStyle === 'boot';
+    for (const g of sneakerDetailGroups) g.visible = shoeStyle === 'sneaker';
     for (const sm of shoeSoleMeshes) {
       sm.material = shoeStyle === 'sneaker' ? soleMat : bootSoleMat;
       sm.scale.y = shoeStyle === 'boot' ? 1.65 : shoeStyle === 'classic' ? 0.85 : 1.05;
@@ -2227,6 +2494,9 @@ export function buildCharacterModel(
 
   let phase = 0;
 
+  const LIGHTING_DUR = 1.6;
+  const CYCLE_LEN = 7.4;
+
   const setSmoking = (active: boolean, smokingTimeSec = 0, burnProgress = 0) => {
     smokingActive = active;
     smokingTime = smokingTimeSec;
@@ -2234,63 +2504,54 @@ export function buildCharacterModel(
     cigGroup.visible = active && !isNpc;
     if (!active) {
       smokingInExhale = false;
+      smokingInInhale = false;
+      smokingInLighting = false;
+      lastAshFlickCycle = -1;
+      ashFlickEventPending = false;
+      lighterGroup.visible = false;
+      // Restore relaxed finger positions on anatomical right hand
+      if (rightHandFingers.index) rightHandFingers.index.rotation.z = 0.06;
+      if (rightHandFingers.middle) rightHandFingers.middle.rotation.z = 0;
       return;
     }
-    if (cigPaperMesh && cigAshMesh && cigEmberMesh && cigEmberMat) {
+    if (cigPaperMesh && cigCharMesh && cigAshMesh && cigEmberMesh && cigEmberMat) {
       // Shorten rolled paper naturally as cigarette burns down
-      const remain = 1 - smokingBurn * 0.62;
-      const paperLen = 0.068 * remain;
+      const remain = 1 - smokingBurn * 0.64;
+      const paperLen = 0.072 * remain;
       cigPaperMesh.scale.y = remain;
-      cigPaperMesh.position.y = 0.03 + paperLen * 0.5;
-      const cycle = ((smokingTime % 7.4) + 7.4) % 7.4;
-      const cycleIdx = Math.floor(smokingTime / 7.4);
-      const isAshTap = cycleIdx % 2 === 1 && cycle > 5.3 && cycle < 6.0;
-      const ashLen = isAshTap ? 0.005 : 0.007 + ((cycle / 7.4) * 0.011);
+      cigPaperMesh.position.y = 0.031 + paperLen * 0.5;
+      cigCharMesh.position.y = 0.031 + paperLen + 0.0022;
+
+      const postLight = Math.max(0, smokingTime - LIGHTING_DUR);
+      const cycle = ((postLight % CYCLE_LEN) + CYCLE_LEN) % CYCLE_LEN;
+      const cycleIdx = Math.floor(postLight / CYCLE_LEN);
+      const justTapped = cycleIdx % 2 === 1 && cycle > 5.75 && cycle < 6.45;
+      const ashLen = smokingTime < LIGHTING_DUR
+        ? 0.003
+        : justTapped
+          ? 0.0045
+          : 0.006 + (cycle / CYCLE_LEN) * 0.013;
       cigAshMesh.scale.y = ashLen / 0.012;
-      cigAshMesh.position.y = 0.03 + paperLen + ashLen * 0.5;
-      cigEmberMesh.position.y = 0.03 + paperLen + ashLen * 0.85;
-      cigTipAnchor.position.y = 0.03 + paperLen + ashLen + 0.004;
-      if (cigEmberLight) cigEmberLight.position.y = cigEmberMesh.position.y;
+      cigAshMesh.position.y = 0.031 + paperLen + 0.0045 + ashLen * 0.5;
+      cigEmberMesh.position.y = 0.031 + paperLen + 0.0045 + ashLen * 0.88;
+      cigTipAnchor.position.y = 0.031 + paperLen + 0.0045 + ashLen + 0.004;
+      if (cigEmberHalo) cigEmberHalo.position.y = cigEmberMesh.position.y;
     }
   };
 
   const applySmokingOverlay = () => {
     if (!smokingActive || isNpc) {
       smokingInExhale = false;
+      smokingInInhale = false;
+      smokingInLighting = false;
+      lighterGroup.visible = false;
       return;
     }
-    const cycleLen = 7.4;
-    const t = ((smokingTime % cycleLen) + cycleLen) % cycleLen;
-    const cycleIdx = Math.floor(smokingTime / cycleLen);
 
-    // Smooth puff curve: 0 = casual hold, 1 = cigarette pressed to lips
-    let lift = 0;
-    let inhaleGlow = 0;
-    let ashFlick = 0;
-    smokingInExhale = false;
+    // Spread right hand's index & middle fingers slightly so cigarette visibly rests between them
+    if (rightHandFingers.index) rightHandFingers.index.rotation.z = -0.22;
+    if (rightHandFingers.middle) rightHandFingers.middle.rotation.z = 0.14;
 
-    if (t < 1.35) {
-      // Raise hand smoothly toward mouth
-      const k = t / 1.35;
-      lift = k * k * (3 - 2 * k);
-    } else if (t < 2.55) {
-      // Steady inhale drag with ember glow flare
-      lift = 1;
-      inhaleGlow = Math.sin(((t - 1.35) / 1.2) * Math.PI);
-    } else if (t < 3.9) {
-      // Lower hand casually away from mouth
-      const k = (t - 2.55) / 1.35;
-      lift = 1 - k * k * (3 - 2 * k);
-    } else if (t < 5.35) {
-      // Relaxed exhale plume phase
-      lift = 0;
-      smokingInExhale = t < 5.2;
-    } else if (cycleIdx % 2 === 1 && t < 6.15) {
-      // Periodic gentle wrist flick to tap ash off
-      ashFlick = Math.sin(((t - 5.35) / 0.8) * Math.PI * 2) * 0.32;
-    }
-
-    // Blend anatomical right arm (leftArmRig, side = -1) from relaxed hold to mouth
     const baseShoulderX = -0.34;
     const baseShoulderY = -0.14;
     const baseShoulderZ = -0.22;
@@ -2305,6 +2566,100 @@ export function buildCharacterModel(
     const mouthWristX = -0.38;
     const mouthWristY = 0.16;
 
+    let lift = 0;
+    let inhaleGlow = 0;
+    let ashFlick = 0;
+    smokingInExhale = false;
+    smokingInInhale = false;
+    smokingInLighting = false;
+
+    if (smokingTime < LIGHTING_DUR) {
+      // STAGE 1: Realistic Pocket Lighter Ignition Choreography
+      smokingInLighting = true;
+      const p = smokingTime / LIGHTING_DUR;
+      const raise = p < 0.32 ? p / 0.32 : p > 0.78 ? (1 - p) / 0.22 : 1;
+      const smooth = raise * raise * (3 - 2 * raise);
+      lift = p < 0.28 ? (p / 0.28) : 1;
+      lift = lift * lift * (3 - 2 * lift);
+
+      // Left hand (rightArmRig, side = +1) brings pocket lighter up directly under cigarette tip
+      lighterGroup.visible = p > 0.1 && p < 0.96;
+      const lRaise = p < 0.35 ? (p / 0.35) : p > 0.74 ? Math.max(0, (0.96 - p) / 0.22) : 1;
+      const ls = lRaise * lRaise * (3 - 2 * lRaise);
+      rightArmRig.shoulder.rotation.set(
+        THREE.MathUtils.lerp(-0.18, -1.12, ls),
+        THREE.MathUtils.lerp(0.08, -0.44, ls),
+        THREE.MathUtils.lerp(0.12, 0.08, ls)
+      );
+      rightArmRig.elbow.rotation.set(THREE.MathUtils.lerp(-0.35, -1.58, ls), 0, 0);
+      rightArmRig.handWrist.rotation.set(THREE.MathUtils.lerp(0, -0.42, ls), THREE.MathUtils.lerp(-0.4, -0.22, ls), 0);
+
+      // Flickering golden flame during spark window
+      const flameOn = p > 0.32 && p < 0.8;
+      if (flameOuter) flameOuter.visible = flameOn;
+      if (flameCore) flameCore.visible = flameOn;
+      if (flameHalo) flameHalo.visible = flameOn;
+      if (lighterLid) lighterLid.rotation.z = flameOn ? 1.18 : 0.25;
+      if (flameOn) {
+        const flicker = 0.88 + Math.sin(smokingTime * 42) * 0.14 + Math.cos(smokingTime * 67) * 0.08;
+        if (flameOuter) {
+          flameOuter.scale.set(0.92 + Math.sin(smokingTime * 31) * 0.08, flicker, 0.92);
+          flameOuter.rotation.z = Math.sin(smokingTime * 29) * 0.14;
+        }
+        if (flameCore) flameCore.scale.setScalar(0.9 + Math.cos(smokingTime * 37) * 0.08);
+        if (flameHalo) {
+          flameHalo.scale.setScalar(0.9 + flicker * 0.28);
+          (flameHalo.material as THREE.MeshBasicMaterial).opacity = 0.28 + flicker * 0.16;
+        }
+        inhaleGlow = smooth * 0.85;
+      }
+
+      head.rotation.x += 0.22 * smooth;
+      head.rotation.y -= 0.06 * smooth;
+      torso.rotation.x -= 0.025 * smooth;
+    } else {
+      // STAGE 2: Continuous realistic puff, hold, exhale & periodic ash-flick cycle
+      lighterGroup.visible = false;
+      const postLight = smokingTime - LIGHTING_DUR;
+      const t = ((postLight % CYCLE_LEN) + CYCLE_LEN) % CYCLE_LEN;
+      const cycleIdx = Math.floor(postLight / CYCLE_LEN);
+
+      if (t < 1.25) {
+        const k = t / 1.25;
+        lift = k * k * (3 - 2 * k);
+      } else if (t < 2.55) {
+        lift = 1;
+        smokingInInhale = true;
+        inhaleGlow = Math.sin(((t - 1.25) / 1.3) * Math.PI);
+      } else if (t < 3.05) {
+        // Brief natural hold before lowering hand
+        lift = 1 - ((t - 2.55) / 0.5) * 0.18;
+        inhaleGlow = 0.22;
+      } else if (t < 4.15) {
+        const k = (t - 3.05) / 1.1;
+        lift = 0.82 * (1 - k * k * (3 - 2 * k));
+        smokingInExhale = t > 3.7;
+      } else if (t < 5.5) {
+        lift = 0;
+        smokingInExhale = t < 5.35;
+      } else if (cycleIdx % 2 === 1 && t < 6.35) {
+        // Crisp wrist flick to drop ash flecks
+        ashFlick = Math.sin(((t - 5.5) / 0.85) * Math.PI * 2) * 0.38;
+        if (t > 5.75 && lastAshFlickCycle !== cycleIdx) {
+          lastAshFlickCycle = cycleIdx;
+          ashFlickEventPending = true;
+        }
+      }
+
+      if (lift > 0.02) {
+        head.rotation.x += 0.15 * lift;
+        head.rotation.y -= 0.08 * lift;
+        torso.rotation.x -= 0.04 * inhaleGlow;
+      } else if (smokingInExhale) {
+        head.rotation.x -= 0.14;
+      }
+    }
+
     leftArmRig.shoulder.rotation.set(
       THREE.MathUtils.lerp(baseShoulderX, mouthShoulderX, lift),
       THREE.MathUtils.lerp(baseShoulderY, mouthShoulderY, lift),
@@ -2316,30 +2671,21 @@ export function buildCharacterModel(
       0
     );
     leftArmRig.handWrist.rotation.set(
-      THREE.MathUtils.lerp(baseWristX, mouthWristX, lift) + ashFlick * 0.65,
+      THREE.MathUtils.lerp(baseWristX, mouthWristX, lift) + ashFlick * 0.72,
       THREE.MathUtils.lerp(baseWristY, mouthWristY, lift),
-      ashFlick * 0.9
+      ashFlick * 1.05
     );
 
-    // Subtle realistic head tilt & chest inhale lift
-    if (lift > 0.02) {
-      head.rotation.x += 0.14 * lift;
-      head.rotation.y -= 0.08 * lift;
-      torso.rotation.x -= 0.035 * inhaleGlow;
-    } else if (smokingInExhale) {
-      head.rotation.x -= 0.12;
-    }
-
-    // Ember glow flares warmly during inhale drag
+    // Ember glow flares hot orange-red during inhale draws and ignition
     if (cigEmberMat) {
-      const pulse = 0.72 + Math.sin(smokingTime * 3.8) * 0.14 + inhaleGlow * 2.15;
+      const pulse = 0.76 + Math.sin(smokingTime * 4.2) * 0.16 + inhaleGlow * 2.55;
       cigEmberMat.emissiveIntensity = pulse;
-      cigEmberMat.color.setHex(inhaleGlow > 0.25 ? 0xff7b1a : 0xff3b00);
+      cigEmberMat.color.setHex(inhaleGlow > 0.2 ? 0xff8a1f : 0xff3b00);
     }
-    if (cigEmberLight) {
-      const lMat = cigEmberLight.material as THREE.MeshBasicMaterial;
-      lMat.opacity = 0.16 + inhaleGlow * 0.42;
-      cigEmberLight.scale.setScalar(0.85 + inhaleGlow * 0.95);
+    if (cigEmberHalo) {
+      const lMat = cigEmberHalo.material as THREE.MeshBasicMaterial;
+      lMat.opacity = 0.18 + inhaleGlow * 0.48;
+      cigEmberHalo.scale.setScalar(0.85 + inhaleGlow * 1.15);
     }
   };
 
@@ -2955,7 +3301,20 @@ export function buildCharacterModel(
       mouthAnchor.getWorldPosition(out);
       return true;
     },
+    getLighterFlameWorld: (out: THREE.Vector3) => {
+      if (!smokingActive || isNpc || !lighterGroup.visible || !flameOuter?.visible) return false;
+      lighterFlameAnchor.updateWorldMatrix(true, false);
+      lighterFlameAnchor.getWorldPosition(out);
+      return true;
+    },
     isSmokingExhalePhase: () => smokingActive && smokingInExhale,
+    isSmokingInhalePhase: () => smokingActive && smokingInInhale,
+    isSmokingLightingPhase: () => smokingActive && smokingInLighting,
+    consumeAshFlickEvent: () => {
+      if (!ashFlickEventPending) return false;
+      ashFlickEventPending = false;
+      return true;
+    },
     dispose: () => disposeRigObject(root, contactTex),
   };
 }

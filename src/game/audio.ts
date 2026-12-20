@@ -1149,6 +1149,31 @@ export class GameAudioEngine {
     }
   }
 
+  public playSmokeInhale(): void {
+    if (!this.ctx || !this.sfxGain || this.ctx.state === 'closed' || !this.noiseBuffer) return;
+    try {
+      const now = this.ctx.currentTime;
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(1150, now);
+      bp.frequency.exponentialRampToValueAtTime(1750, now + 0.52);
+      bp.Q.value = 1.6;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.018, now + 0.14);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.72);
+      src.connect(bp);
+      bp.connect(g);
+      g.connect(this.sfxGain);
+      src.start(now);
+      src.stop(now + 0.75);
+    } catch {
+      // Ignore WebAudio scheduling errors
+    }
+  }
+
   public playSmokeExhale(): void {
     if (!this.ctx || !this.sfxGain || this.ctx.state === 'closed' || !this.noiseBuffer) return;
     try {
@@ -1158,17 +1183,38 @@ export class GameAudioEngine {
       const bp = this.ctx.createBiquadFilter();
       bp.type = 'bandpass';
       bp.frequency.setValueAtTime(680, now);
-      bp.frequency.exponentialRampToValueAtTime(340, now + 0.55);
-      bp.Q.value = 0.9;
+      bp.frequency.exponentialRampToValueAtTime(310, now + 0.65);
+      bp.Q.value = 0.85;
       const g = this.ctx.createGain();
       g.gain.setValueAtTime(0.001, now);
-      g.gain.linearRampToValueAtTime(0.022, now + 0.09);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 0.62);
+      g.gain.linearRampToValueAtTime(0.025, now + 0.11);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.74);
       src.connect(bp);
       bp.connect(g);
       g.connect(this.sfxGain);
       src.start(now);
-      src.stop(now + 0.65);
+      src.stop(now + 0.78);
+    } catch {
+      // Ignore WebAudio scheduling errors
+    }
+  }
+
+  public playAshTap(): void {
+    if (!this.ctx || !this.sfxGain || this.ctx.state === 'closed') return;
+    try {
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(980, now);
+      osc.frequency.exponentialRampToValueAtTime(340, now + 0.032);
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.024, now + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.036);
+      osc.connect(g);
+      g.connect(this.sfxGain);
+      osc.start(now);
+      osc.stop(now + 0.04);
     } catch {
       // Ignore WebAudio scheduling errors
     }
