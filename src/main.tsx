@@ -3,9 +3,11 @@ import {registerSW} from 'virtual:pwa-register';
 import App from './App.tsx';
 import {ErrorBoundary} from './components/ErrorBoundary.tsx';
 import {installGlobalErrorShield} from './game/errorReporter.ts';
+import {testConnection} from './firebase.ts';
 import './index.css';
 
 installGlobalErrorShield();
+void testConnection();
 
 interface MahalleWindow extends Window {
   __applyMahalleUpdate?: () => Promise<void>;

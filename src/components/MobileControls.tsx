@@ -3,6 +3,7 @@ import {
   ArrowUp,
   Bike,
   Camera,
+  Cigarette,
   Flame,
   Volume2,
   Zap,
@@ -12,6 +13,7 @@ import { InputState, SteeringControlStyle, TurnSignalState } from '../game/types
 interface MobileControlsProps {
   onBike: boolean;
   nearBike: boolean;
+  isSmoking?: boolean;
   headlightOn: boolean;
   turnSignal: TurnSignalState;
   hasInteraction: boolean;
@@ -19,7 +21,7 @@ interface MobileControlsProps {
   steeringControlStyle?: SteeringControlStyle;
   onTouchInput: (partial: Partial<InputState>) => void;
   onAction: (
-    action: 'horn' | 'interact' | 'mount' | 'headlight' | 'camera' | 'signal_left' | 'signal_right' | 'punch' | 'kick'
+    action: 'horn' | 'interact' | 'mount' | 'headlight' | 'camera' | 'signal_left' | 'signal_right' | 'punch' | 'kick' | 'smoke'
   ) => void;
 }
 
@@ -111,6 +113,7 @@ const KickBootIcon: React.FC = () => (
 export const MobileControls: React.FC<MobileControlsProps> = ({
   onBike,
   nearBike,
+  isSmoking = false,
   headlightOn,
   turnSignal,
   hasInteraction,
@@ -452,6 +455,19 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
         ) : (
           <div className="flex flex-col items-end gap-2">
             <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => onAction('smoke')}
+                aria-label={isSmoking ? 'Sigarayı Söndür' : 'Sigara Yak'}
+                title={isSmoking ? 'Sigarayı Söndür (T)' : 'Sigara Yak (T)'}
+                className={`flex h-10 w-10 items-center justify-center rounded-full border-2 shadow-lg active:scale-95 transition-transform ${
+                  isSmoking
+                    ? 'border-orange-400 bg-orange-600/75 text-white'
+                    : 'border-white/60 bg-slate-950/60 text-white'
+                }`}
+              >
+                <Cigarette className="h-4 w-4" />
+              </button>
               <button
                 type="button"
                 onClick={() => onAction('camera')}

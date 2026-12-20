@@ -1,0 +1,129 @@
+{
+  "entities": {
+    "SupportReport": {
+      "title": "SupportReport",
+      "description": "Cloud-collected player bug report and live error snapshot for MAHALLE KRALI support.",
+      "type": "object",
+      "properties": {
+        "ticketId": {
+          "type": "string",
+          "description": "Human-readable ticket code (MK-XXXXXX).",
+          "pattern": "^MK-[0-9]{6}$",
+          "maxLength": 16
+        },
+        "ownerUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the reporting player.",
+          "maxLength": 128
+        },
+        "ownerEmail": {
+          "type": "string",
+          "description": "Verified email address of the reporting player.",
+          "maxLength": 160
+        },
+        "category": {
+          "type": "string",
+          "description": "Report category selected by the player.",
+          "enum": [
+            "Donma / Kasma",
+            "Ses / Efekt",
+            "3D / Görüntü",
+            "Kayıt / Görev",
+            "Kontroller",
+            "Diğer"
+          ],
+          "maxLength": 48
+        },
+        "message": {
+          "type": "string",
+          "description": "Short player-written description of the issue.",
+          "minLength": 1,
+          "maxLength": 1200
+        },
+        "contact": {
+          "type": "string",
+          "description": "Optional contact info provided by the player.",
+          "maxLength": 100
+        },
+        "appVersion": {
+          "type": "string",
+          "description": "Game version string.",
+          "maxLength": 24
+        },
+        "screen": {
+          "type": "string",
+          "description": "Active game screen when the report was submitted.",
+          "maxLength": 40
+        },
+        "graphicsQuality": {
+          "type": "string",
+          "description": "Active graphics quality preset.",
+          "maxLength": 24
+        },
+        "deviceInfo": {
+          "type": "string",
+          "description": "Truncated viewport, hardware, and browser summary.",
+          "maxLength": 320
+        },
+        "errorLogsSummary": {
+          "type": "string",
+          "description": "Formatted summary of recent live runtime errors and freeze watchdog events.",
+          "maxLength": 2400
+        },
+        "logCount": {
+          "type": "integer",
+          "description": "Number of live error log entries included.",
+          "minimum": 0,
+          "maximum": 30
+        },
+        "status": {
+          "type": "string",
+          "description": "Workflow status of the report.",
+          "enum": ["open", "reviewing", "resolved"]
+        },
+        "adminNote": {
+          "type": "string",
+          "description": "Optional note left by the support administrator.",
+          "maxLength": 400
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the report was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the report was last updated."
+        }
+      },
+      "required": [
+        "ticketId",
+        "ownerUid",
+        "ownerEmail",
+        "category",
+        "message",
+        "contact",
+        "appVersion",
+        "screen",
+        "graphicsQuality",
+        "deviceInfo",
+        "errorLogsSummary",
+        "logCount",
+        "status",
+        "adminNote",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "auth": {
+    "providers": ["google.com"]
+  },
+  "firestore": {
+    "/supportReports/{reportId}": {
+      "schema": { "$ref": "#/entities/SupportReport" },
+      "description": "Player-submitted support tickets and live error logs. Owners can create and read their own reports; the verified admin can list, review, update status, and delete."
+    }
+  }
+}

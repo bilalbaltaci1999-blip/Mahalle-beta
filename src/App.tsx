@@ -98,6 +98,7 @@ const INITIAL_HUD: HudSnapshot = {
   thirst: 100,
   isSitting: false,
   isSleeping: false,
+  isSmoking: false,
   inTaxi: false,
 };
 
@@ -957,6 +958,7 @@ export default function App() {
           <MobileControls
             onBike={hud.onBike}
             nearBike={hud.nearBike}
+            isSmoking={Boolean(hud.isSmoking)}
             headlightOn={hud.headlightOn}
             turnSignal={hud.turnSignal}
             hasInteraction={Boolean(hud.interaction)}

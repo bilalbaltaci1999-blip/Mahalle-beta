@@ -717,7 +717,7 @@ export const GameHud: React.FC<GameHudProps> = ({
         <p className="hidden lg:[@media(hover:hover)_and_(pointer:fine)]:block text-[11px] font-medium text-white/80 hud-outline-sm">
           {hud.onBike
             ? 'WASD Sürüş · G Ara Gaz · W+S / B Lastik Yakma · Boşluk Kaydırma/Zıpla · Shift Tek Teker · Z/X Sinyal · F Bin/İn · E Etkileşim · M Harita · H Korna · L Far · C Kamera · R Kurtar'
-            : 'WASD Yürü · Shift Koş · Boşluk Zıpla · Sol Tık / J / Q Yumruk · Sağ Tık / K / V Tekme · F Motora Bin · E Etkileşim · M Harita · C Kamera · R Kurtar'}
+            : 'WASD Yürü · Shift Koş · Boşluk Zıpla · Sol Tık / J / Q Yumruk · Sağ Tık / K / V Tekme · T Sigara · F Motora Bin · E Etkileşim · M Harita · C Kamera · R Kurtar'}
         </p>
       </div>
 

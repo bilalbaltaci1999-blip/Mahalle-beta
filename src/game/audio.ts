@@ -1105,6 +1105,75 @@ export class GameAudioEngine {
     }
   }
 
+  public playLighterFlick(): void {
+    if (!this.ctx || !this.sfxGain || this.ctx.state === 'closed') return;
+    try {
+      const now = this.ctx.currentTime;
+      if (this.noiseBuffer) {
+        // Metallic flint strike burst
+        const flint = this.ctx.createBufferSource();
+        flint.buffer = this.noiseBuffer;
+        const hp = this.ctx.createBiquadFilter();
+        hp.type = 'highpass';
+        hp.frequency.setValueAtTime(3400, now);
+        const fg = this.ctx.createGain();
+        fg.gain.setValueAtTime(0.001, now);
+        fg.gain.linearRampToValueAtTime(0.11, now + 0.006);
+        fg.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+        flint.connect(hp);
+        hp.connect(fg);
+        fg.connect(this.sfxGain);
+        flint.start(now);
+        flint.stop(now + 0.06);
+
+        // Soft butane flame ignition whoosh
+        const flame = this.ctx.createBufferSource();
+        flame.buffer = this.noiseBuffer;
+        const bp = this.ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(920, now + 0.035);
+        bp.frequency.exponentialRampToValueAtTime(420, now + 0.2);
+        bp.Q.value = 1.2;
+        const lg = this.ctx.createGain();
+        lg.gain.setValueAtTime(0.001, now + 0.035);
+        lg.gain.linearRampToValueAtTime(0.055, now + 0.065);
+        lg.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+        flame.connect(bp);
+        bp.connect(lg);
+        lg.connect(this.sfxGain);
+        flame.start(now + 0.035);
+        flame.stop(now + 0.24);
+      }
+    } catch {
+      // Ignore WebAudio scheduling errors
+    }
+  }
+
+  public playSmokeExhale(): void {
+    if (!this.ctx || !this.sfxGain || this.ctx.state === 'closed' || !this.noiseBuffer) return;
+    try {
+      const now = this.ctx.currentTime;
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(680, now);
+      bp.frequency.exponentialRampToValueAtTime(340, now + 0.55);
+      bp.Q.value = 0.9;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.022, now + 0.09);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.62);
+      src.connect(bp);
+      bp.connect(g);
+      g.connect(this.sfxGain);
+      src.start(now);
+      src.stop(now + 0.65);
+    } catch {
+      // Ignore WebAudio scheduling errors
+    }
+  }
+
   public dispose(): void {
     try {
       this.oscFundamental?.stop();

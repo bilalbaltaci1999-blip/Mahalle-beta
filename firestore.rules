@@ -1,0 +1,143 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerified() && request.auth.token.email == 'bilallalalala734@gmail.com';
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 6 && id.size() <= 64 && id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function affected() {
+      return request.resource.data.diff(resource.data).affectedKeys();
+    }
+
+    function isAllowedCategory(cat) {
+      return cat in [
+        'Donma / Kasma',
+        'Ses / Efekt',
+        '3D / Görüntü',
+        'Kayıt / Görev',
+        'Kontroller',
+        'Diğer'
+      ];
+    }
+
+    function isValidSupportReport(data) {
+      return data.keys().hasAll([
+          'ticketId',
+          'ownerUid',
+          'ownerEmail',
+          'category',
+          'message',
+          'contact',
+          'appVersion',
+          'screen',
+          'graphicsQuality',
+          'deviceInfo',
+          'errorLogsSummary',
+          'logCount',
+          'status',
+          'adminNote',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ticketId',
+          'ownerUid',
+          'ownerEmail',
+          'category',
+          'message',
+          'contact',
+          'appVersion',
+          'screen',
+          'graphicsQuality',
+          'deviceInfo',
+          'errorLogsSummary',
+          'logCount',
+          'status',
+          'adminNote',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ticketId is string && data.ticketId.size() <= 16 && data.ticketId.matches('^MK-[0-9]{6}$')
+        && data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128
+        && data.ownerEmail is string && data.ownerEmail.size() >= 3 && data.ownerEmail.size() <= 160
+        && data.category is string && data.category.size() <= 48 && isAllowedCategory(data.category)
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 1200
+        && data.contact is string && data.contact.size() <= 100
+        && data.appVersion is string && data.appVersion.size() >= 1 && data.appVersion.size() <= 24
+        && data.screen is string && data.screen.size() >= 1 && data.screen.size() <= 40
+        && data.graphicsQuality is string && data.graphicsQuality.size() >= 1 && data.graphicsQuality.size() <= 24
+        && data.deviceInfo is string && data.deviceInfo.size() <= 320
+        && data.errorLogsSummary is string && data.errorLogsSummary.size() <= 2400
+        && data.logCount is int && data.logCount >= 0 && data.logCount <= 30
+        && data.status is string && data.status in ['open', 'reviewing', 'resolved']
+        && data.adminNote is string && data.adminNote.size() <= 400
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStatusTransition(prevStatus, nextStatus) {
+      return (prevStatus == 'open' && nextStatus in ['open', 'reviewing', 'resolved'])
+        || (prevStatus == 'reviewing' && nextStatus in ['reviewing', 'resolved'])
+        || (prevStatus == 'resolved' && nextStatus == 'resolved');
+    }
+
+    match /supportReports/{reportId} {
+      allow get: if isValidId(reportId)
+        && isSignedIn()
+        && resource != null
+        && (resource.data.ownerUid == request.auth.uid || isAdmin());
+
+      allow list: if isSignedIn()
+        && (resource.data.ownerUid == request.auth.uid || isAdmin());
+
+      allow create: if isValidId(reportId)
+        && isVerified()
+        && isValidSupportReport(incoming())
+        && incoming().ownerUid == request.auth.uid
+        && incoming().ownerEmail == request.auth.token.email
+        && incoming().status == 'open'
+        && incoming().adminNote == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(reportId)
+        && isAdmin()
+        && resource != null
+        && isValidSupportReport(incoming())
+        && incoming().ownerUid == resource.data.ownerUid
+        && incoming().ownerEmail == resource.data.ownerEmail
+        && incoming().ticketId == resource.data.ticketId
+        && incoming().createdAt == resource.data.createdAt
+        && incoming().updatedAt == request.time
+        && affected().hasOnly(['status', 'adminNote', 'updatedAt'])
+        && isValidStatusTransition(resource.data.status, incoming().status);
+
+      allow delete: if isValidId(reportId)
+        && isAdmin()
+        && resource != null;
+    }
+  }
+}

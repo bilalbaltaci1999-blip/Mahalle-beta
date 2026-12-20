@@ -1,4 +1,4 @@
-export const APP_VERSION = '2.5.2';
+export const APP_VERSION = '2.6.0';
 export const MAINTENANCE_LOCK = false;
 export const CHANGELOG_STORAGE_KEY = 'mahalle_krali_seen_version';
 export const PREVIOUS_VERSION_STORAGE_KEY = 'mahalle_krali_prev_version';
@@ -30,8 +30,42 @@ export interface ChangelogRelease {
 
 export const CHANGELOG_RELEASES: ChangelogRelease[] = [
   {
-    version: '2.5.2',
+    version: '2.6.0',
     dateLabel: 'Güncel Sürüm',
+    title: 'Bulut Destek, Gerçekçi Sigara Modu, Hayatta Kalma Barları & Donma Çözümü',
+    summary:
+      'Performans ve donma sorunları kökten giderildi, sorunlu arka plan müziği kaldırıldı, Firebase bulut hata raporlama sistemi açıldı, yürüyüş/oturma için gerçekçi sigara içme modu eklendi, Enerji-Yemek-Su barları getirildi, zaman akışı dengelendi ve Garaj/Modifiye/Ayarlar yatay ekran için yenilendi.',
+    highlights: [
+      {
+        category: 'Firebase Bulut Hata Raporlama & Destek',
+        tag: 'yeni',
+        text: 'Canlı hata kalkanı artık Google ile giriş yapan oyuncuların raporlarını ve canlı takılma kayıtlarını doğrudan bulut destek kutusuna gönderiyor. Yönetici hesabı gelen tüm raporları inceleyip durumlarını güncelleyebiliyor.',
+      },
+      {
+        category: 'Gerçekçi Sigara İçme Modu',
+        tag: 'yeni',
+        text: 'Yürürken veya otururken T tuşu ya da ekrandaki simgeyle açılıp kapanabilen sigara modu eklendi; çakmak sesi, parlayan kor, yavaşça kısalan kâğıt, kül silkme animasyonu ve ince yükselen duman/nefes bulutları içerir.',
+      },
+      {
+        category: 'Enerji, Yemek ve Su Barları & Dengeli Zaman',
+        tag: 'yeni',
+        text: 'Sol üst panelde yalnızca Enerji, Yemek ve Su barları gösterilecek şekilde sadeleştirildi. Market ürünleri açlık ve susuzluğu yeniler; gün/gece döngüsü 16 gerçek dakikaya çekilerek gün sayacı (Gün X) eklendi.',
+      },
+      {
+        category: 'Garaj, Modifiye, Gardırop & Ayarlar',
+        tag: 'iyilestirme',
+        text: 'Garaj ve Modifiye ayrı ekranlara bölündü ve yatay telefon ekranlarında 3D motosiklet solda net görünecek şekilde düzenlendi. Gardırop daha detaylı hale getirildi; Ayarlar 3 temiz sekmeye (Genel, Sürüş, Ses) sadeleştirildi.',
+      },
+      {
+        category: 'Donma Çözümü, Müzik Kaldırma & Sokak Düzeltmesi',
+        tag: 'duzeltme',
+        text: 'Açılış ve oyun içi takılmalara yol açan işlemler ile sorunlu arka plan müziği kaldırıldı, menülerde gereksiz bulanıklık efektleri temizlendi ve sokak lambalarının altındaki beyaz yuvarlak lekeler kaldırıldı.',
+      },
+    ],
+  },
+  {
+    version: '2.5.2',
+    dateLabel: 'Önceki Sürüm',
     title: 'Nuri Baba Taksi Durağı & Tamamen Engelsiz Ağaçsız Harita',
     summary:
       'Taksi durağı tuğla duvarlı, kırmızı-beyaz çizgili tenteli, sarı NURİ BABA TAKSİ tabelalı, kırmızı halılı, radyolu sehpalı ve kasketli Nuri Baba’lı yeni tasarıma kavuştu. Haritadaki ağaçlar dahil tüm engeller tamamen kaldırıldı.',

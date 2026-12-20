@@ -23,6 +23,8 @@ export interface SupportReport {
   graphicsQuality: string;
   deviceInfo: string;
   logs: LiveErrorEntry[];
+  cloudId?: string;
+  cloudSynced?: boolean;
 }
 
 const LOG_LIMIT = 30;
@@ -192,6 +194,18 @@ export function submitSupportReport(params: {
   }
 
   return report;
+}
+
+export function markReportCloudSynced(ticketId: string, cloudId: string): void {
+  try {
+    const existing = getSubmittedReports();
+    const updated = existing.map((item) =>
+      item.ticketId === ticketId ? { ...item, cloudId, cloudSynced: true } : item
+    );
+    localStorage.setItem(REPORTS_KEY, JSON.stringify(updated));
+  } catch {
+    // Ignore storage quota errors
+  }
 }
 
 export function formatSupportReportText(report: SupportReport): string {

@@ -374,6 +374,7 @@ export interface HudSnapshot {
   isSitting: boolean;
   sittingTarget?: 'sofa' | 'bench' | null;
   isSleeping: boolean;
+  isSmoking?: boolean;
   inTaxi: boolean;
   transitionFade?: number;
   bikeHealth: number;
