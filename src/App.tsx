@@ -128,7 +128,6 @@ const INITIAL_HUD: HudSnapshot = {
   isAirborne: false,
   airtimeSec: 0,
   isStoppie: false,
-  isTurbo: false,
 };
 
 export default function App() {

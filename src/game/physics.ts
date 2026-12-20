@@ -58,7 +58,6 @@ export interface PhysicsStepEvents {
   isBurnout: boolean;
   isRevving: boolean;
   isAeroTuck: boolean;
-  isTurbo: boolean;
   isStoppie: boolean;
   airtimeSec: number;
   rpmRatio: number;
@@ -335,7 +334,6 @@ export function stepMotorcyclePhysics(
     isBurnout: false,
     isRevving: false,
     isAeroTuck: false,
-    isTurbo: false,
     isStoppie: false,
     airtimeSec: 0,
     rpmRatio: 0.15,
@@ -368,20 +366,14 @@ export function stepMotorcyclePhysics(
     return events;
   }
 
-  // Upgrade multipliers from Modifiye + Exhaust + Turbo + Aero-Tuck
+  // Upgrade multipliers from Modifiye + Exhaust + Aero-Tuck
   const exhaustBonusPct = EXHAUST_OPTIONS.find((e) => e.value === mods.exhaustType)?.powerBonusPct ?? 0;
   const exhaustPowerMult = 1 + exhaustBonusPct / 100;
   const isAeroTuck = playerOnBike && Boolean(input.aeroTuck);
-  const turboLevel = Math.max(0, Math.min(3, mods.turboLevel ?? 0));
-  const isTurbo =
-    playerOnBike && Boolean(input.turbo) && (input.throttle || input.wheelie) && !input.brake && fuel > 0.2;
-  const turboSpeedMult = isTurbo ? 1.12 + turboLevel * 0.04 : 1.0;
-  const turboAccelMult = isTurbo ? 1.24 + turboLevel * 0.08 : 1.0;
   const aeroSpeedMult = isAeroTuck ? 1.15 : 1.0;
   const aeroAccelMult = isAeroTuck ? 1.12 : 1.0;
 
   events.isAeroTuck = isAeroTuck;
-  events.isTurbo = isTurbo;
 
   const specialLv = Math.max(0, Math.min(3, mods.specialModLevel ?? 0));
   const sp = spec.specialMod;
@@ -405,9 +397,9 @@ export function stepMotorcyclePhysics(
   const fuelFactor = fuel <= 0.1 ? 0.35 : 1.0; // Limp mode if out of fuel so player can reach Mahalle Petrol
 
   const maxFwdSpeed =
-    ((spec.maxSpeedKmh / 3.6) * engineMult + spSpeedAddMs) * healthFactor * fuelFactor * aeroSpeedMult * turboSpeedMult;
+    ((spec.maxSpeedKmh / 3.6) * engineMult + spSpeedAddMs) * healthFactor * fuelFactor * aeroSpeedMult;
   const accel =
-    (spec.acceleration * engineMult + spAccelAdd) * healthFactor * fuelFactor * aeroAccelMult * turboAccelMult;
+    (spec.acceleration * engineMult + spAccelAdd) * healthFactor * fuelFactor * aeroAccelMult;
   const brakeForce = (spec.braking + spBrakeAdd) * brakeMult;
 
   const surface = getSurfaceType(bike.x, bike.z);

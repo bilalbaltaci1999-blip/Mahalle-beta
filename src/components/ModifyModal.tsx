@@ -121,11 +121,6 @@ function computeModCost(saved: BikeMods, draft: BikeMods): { total: number; item
     for (let l = saved.tireLevel + 1; l <= draft.tireLevel; l++) cost += l * 450;
     items.push({ label: `Lastik Sv.${draft.tireLevel}`, cost });
   }
-  if ((draft.turboLevel ?? 0) > (saved.turboLevel ?? 0)) {
-    let cost = 0;
-    for (let l = (saved.turboLevel ?? 0) + 1; l <= (draft.turboLevel ?? 0); l++) cost += l * 950;
-    items.push({ label: `Turbo Sv.${draft.turboLevel}`, cost });
-  }
   if ((draft.specialModLevel ?? 0) > (saved.specialModLevel ?? 0)) {
     let cost = 0;
     for (let l = (saved.specialModLevel ?? 0) + 1; l <= (draft.specialModLevel ?? 0); l++) cost += l * 700;
@@ -262,15 +257,14 @@ export const ModifyModal: React.FC<ModifyModalProps> = ({
     const sp = activeSpec.specialMod;
     const calc = (m: BikeMods) => {
       const exBoost = exhaustBonus(m.exhaustType);
-      const turboLv = m.turboLevel ?? 0;
       const specLv = m.specialModLevel ?? 0;
       const spSpeed = sp?.speedBonusKmh ? specLv * sp.speedBonusKmh : 0;
       const spAccel = sp?.accelBonus ? specLv * sp.accelBonus : 0;
       const spBrake = sp?.brakeBonus ? specLv * sp.brakeBonus : 0;
       const spGrip = sp?.gripBonus ? specLv * sp.gripBonus : 0;
       return {
-        speed: Math.round(activeSpec.maxSpeedKmh * (1 + m.engineLevel * 0.055 + turboLv * 0.04 + exBoost * 0.004) + spSpeed),
-        accel: Math.min(100, Math.round(activeSpec.acceleration * 100 + m.engineLevel * 8 + turboLv * 7 + exBoost * 0.7 + spAccel * 100)),
+        speed: Math.round(activeSpec.maxSpeedKmh * (1 + m.engineLevel * 0.055 + exBoost * 0.004) + spSpeed),
+        accel: Math.min(100, Math.round(activeSpec.acceleration * 100 + m.engineLevel * 8 + exBoost * 0.7 + spAccel * 100)),
         brake: Math.min(100, Math.round(activeSpec.braking * 100 + m.brakeLevel * 9 + spBrake * 100)),
         grip: Math.min(100, Math.round(activeSpec.grip * 100 + m.tireLevel * 8 + m.suspensionLevel * 5 + spGrip * 100)),
       };
@@ -814,14 +808,6 @@ export const ModifyModal: React.FC<ModifyModalProps> = ({
                 draft.tireLevel,
                 450,
                 (tireLevel) => updateDraft({ tireLevel })
-              )}
-              {renderLevelCard(
-                'Turbo / Besleme Kiti',
-                'Shift tuşuyla ekstra ivme ve üst hız artışı',
-                savedMods.turboLevel ?? 0,
-                draft.turboLevel ?? 0,
-                950,
-                (turboLevel) => updateDraft({ turboLevel })
               )}
               {activeSpec.specialMod && (
                 <div className="rounded-xl border border-cyan-400/35 bg-cyan-950/25 p-1">

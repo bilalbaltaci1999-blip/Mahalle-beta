@@ -1215,22 +1215,22 @@ export function buildCharacterModel(
     npcRes && !npcAppearance?.skinColor
       ? npcRes.mats.skin
       : new THREE.MeshStandardMaterial({
-          color: npcAppearance?.skinColor ?? 0xe3b191,
-          roughness: 0.56,
-          metalness: 0.02,
+          color: npcAppearance?.skinColor ?? 0xdca583,
+          roughness: 0.64,
+          metalness: 0.01,
         });
   const faceMat = isNpc
     ? new THREE.MeshStandardMaterial({
         map: faceTex,
-        roughness: 0.56,
-        metalness: 0.02,
+        roughness: 0.62,
+        metalness: 0.01,
       })
     : new THREE.MeshPhysicalMaterial({
         map: faceTex,
-        roughness: 0.48,
-        metalness: 0.02,
-        clearcoat: 0.08,
-        clearcoatRoughness: 0.65,
+        roughness: 0.56,
+        metalness: 0.01,
+        clearcoat: 0.04,
+        clearcoatRoughness: 0.78,
       });
   const jacketMat = isNpc
     ? new THREE.MeshStandardMaterial({
@@ -1301,10 +1301,10 @@ export function buildCharacterModel(
       : new THREE.MeshStandardMaterial({
           map: !isNpc ? hairTex : null,
           bumpMap: isNpc ? null : fabricBump,
-          bumpScale: 0.008,
-          color: npcAppearance?.hairColor ?? initialClothing.hairColor ?? '#181412',
-          roughness: isNpc ? 0.82 : 0.72,
-          metalness: 0.06,
+          bumpScale: 0.012,
+          color: npcAppearance?.hairColor ?? initialClothing.hairColor ?? '#1c1511',
+          roughness: isNpc ? 0.78 : 0.64,
+          metalness: 0.08,
         });
   const trimMat = npcRes
     ? npcRes.mats.trim
@@ -1740,25 +1740,30 @@ export function buildCharacterModel(
       ? npcRes.geos.hairCap
       : buildLoftedY(
           [
-            { y: 0.175, zCenter: -0.018, rx: 0.102, rz: 0.104, power: 2.0 },
-            { y: 0.222, zCenter: -0.008, rx: 0.107, rz: 0.118, power: 2.0 },
-            { y: 0.268, zCenter: -0.005, rx: 0.092, rz: 0.104, power: 2.0 },
-            { y: 0.305, zCenter: -0.006, rx: 0.046, rz: 0.055, power: 2.0 },
+            { y: 0.172, zCenter: -0.02, rx: 0.101, rz: 0.104, power: 2.0 },
+            { y: 0.214, zCenter: -0.01, rx: 0.106, rz: 0.118, power: 2.0 },
+            { y: 0.252, zCenter: -0.006, rx: 0.098, rz: 0.11, power: 2.0 },
+            { y: 0.284, zCenter: -0.008, rx: 0.072, rz: 0.084, power: 2.0 },
+            { y: 0.301, zCenter: -0.01, rx: 0.036, rz: 0.042, power: 2.0 },
           ],
-          20
+          22
         ),
     hairMat
   );
   hairGroup.add(hairCap);
 
-  // Subtle temple sideburns connecting hair cleanly down toward ears (player only)
+  // Tapered sideburns & nape contour connecting hair cleanly toward ears (player only)
   if (!isNpc) {
     [-1, 1].forEach((side) => {
-      const sideburn = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.056, 0.022), hairMat);
-      sideburn.position.set(side * 0.094, 0.194, 0.018);
+      const sideburn = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.052, 0.02), hairMat);
+      sideburn.position.set(side * 0.094, 0.19, 0.016);
       sideburn.rotation.y = side * 0.16;
       hairGroup.add(sideburn);
     });
+    const napeFade = new THREE.Mesh(new THREE.SphereGeometry(0.082, 12, 8), hairMat);
+    napeFade.scale.set(1.06, 0.62, 0.58);
+    napeFade.position.set(0, 0.156, -0.072);
+    hairGroup.add(napeFade);
   }
 
   let playerFadeGroup: THREE.Group | null = null;
@@ -1767,31 +1772,41 @@ export function buildCharacterModel(
   let playerCapGroup: THREE.Group | null = null;
 
   if (!isNpc) {
+    // Natural layered swept fade haircut (no flat boxy crown)
     playerFadeGroup = new THREE.Group();
-    const fadeTop = new THREE.Mesh(
+    const fadeCore = new THREE.Mesh(
       buildLoftedBody(
         [
-          { z: -0.08, yCenter: 0.278, rx: 0.072, ry: 0.024, power: 2.2 },
-          { z: 0.01, yCenter: 0.295, rx: 0.082, ry: 0.032, power: 2.2, topPinch: 0.85 },
-          { z: 0.085, yCenter: 0.282, rx: 0.068, ry: 0.028, power: 2.2, topPinch: 0.8 },
-          { z: 0.115, yCenter: 0.268, rx: 0.036, ry: 0.014, power: 2.0 },
+          { z: -0.088, yCenter: 0.264, rx: 0.076, ry: 0.024, power: 2.0 },
+          { z: -0.015, yCenter: 0.284, rx: 0.088, ry: 0.028, power: 2.0, topPinch: 0.9 },
+          { z: 0.052, yCenter: 0.28, rx: 0.08, ry: 0.026, power: 2.0, topPinch: 0.88 },
+          { z: 0.104, yCenter: 0.266, rx: 0.048, ry: 0.015, power: 2.0 },
         ],
-        14
+        16
       ),
       hairMat
     );
-    playerFadeGroup.add(fadeTop);
+    playerFadeGroup.add(fadeCore);
+    // Subtle swept textured top strands for realistic silhouette at mobile resolution
+    [-0.038, -0.012, 0.016, 0.042].forEach((sx, i) => {
+      const tuft = new THREE.Mesh(new THREE.CapsuleGeometry(0.018, 0.078, 4, 8), hairMat);
+      tuft.rotation.x = Math.PI / 2 - 0.14;
+      tuft.rotation.z = 0.08 - i * 0.05;
+      tuft.position.set(sx, 0.288 + (i === 1 || i === 2 ? 0.008 : 0), 0.034 + (i === 1 ? 0.012 : 0));
+      tuft.scale.set(1.15, 1, 0.62);
+      playerFadeGroup!.add(tuft);
+    });
     hairGroup.add(playerFadeGroup);
 
     playerWavyGroup = new THREE.Group();
-    const wavyTop = new THREE.Mesh(fadeTop.geometry, hairMat);
-    wavyTop.scale.set(1.22, 1.48, 1.08);
-    wavyTop.position.y = -0.016;
-    const waveL = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), hairMat);
-    waveL.scale.set(0.85, 0.72, 1.35);
-    waveL.position.set(-0.072, 0.265, 0.01);
+    const wavyTop = new THREE.Mesh(fadeCore.geometry, hairMat);
+    wavyTop.scale.set(1.16, 1.28, 1.06);
+    wavyTop.position.y = -0.012;
+    const waveL = new THREE.Mesh(new THREE.SphereGeometry(0.052, 10, 8), hairMat);
+    waveL.scale.set(0.84, 0.72, 1.32);
+    waveL.position.set(-0.074, 0.258, 0.01);
     const waveR = waveL.clone();
-    waveR.position.x = 0.072;
+    waveR.position.x = 0.074;
     playerWavyGroup.add(wavyTop, waveL, waveR);
     hairGroup.add(playerWavyGroup);
 
@@ -1893,12 +1908,17 @@ export function buildCharacterModel(
   }
 
   if (isNpc && npcAppearance?.sunglasses) {
-    const shadesLens = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.112, 0.112, 0.03, 12, 1, true, -Math.PI * 0.28, Math.PI * 0.56),
-      visorMat
-    );
-    shadesLens.position.set(0, 0.186, 0.004);
-    head.add(shadesLens);
+    const npcShades = new THREE.Group();
+    [-1, 1].forEach((side) => {
+      const lens = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.024, 0.008), visorMat);
+      lens.position.set(side * 0.032, 0.188, 0.106);
+      lens.rotation.y = side * 0.18;
+      npcShades.add(lens);
+    });
+    const npcBridge = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.005, 0.007), trimMat);
+    npcBridge.position.set(0, 0.193, 0.109);
+    npcShades.add(npcBridge);
+    head.add(npcShades);
   }
   head.add(hairGroup);
 
@@ -1963,13 +1983,43 @@ export function buildCharacterModel(
     helmetGroup.add(fullFaceParts);
     head.add(helmetGroup);
 
-    // Sport Sunglasses
-    const shadesLens = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.114, 0.114, 0.032, 16, 1, true, -Math.PI * 0.28, Math.PI * 0.56),
-      visorMat
-    );
-    shadesLens.position.set(0, 0.186, 0.002);
-    glassesGroup.add(shadesLens);
+    // Sculpted 3D Dual-Lens Wayfarer / Aviator Sunglasses (no flat blindfold strip)
+    const shadesFrameMat = new THREE.MeshStandardMaterial({
+      color: 0x0f172a,
+      roughness: 0.22,
+      metalness: 0.55,
+    });
+    const shadesLensMat = new THREE.MeshPhysicalMaterial({
+      color: 0x0b1220,
+      roughness: 0.06,
+      metalness: 0.72,
+      clearcoat: 1.0,
+    });
+    [-1, 1].forEach((side) => {
+      const lensGrp = new THREE.Group();
+      lensGrp.position.set(side * 0.036, 0.188, 0.106);
+      lensGrp.rotation.y = side * 0.2;
+
+      const rim = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.031, 0.007), shadesFrameMat);
+      lensGrp.add(rim);
+
+      const lens = new THREE.Mesh(new THREE.BoxGeometry(0.041, 0.024, 0.0085), shadesLensMat);
+      lens.position.z = 0.001;
+      lensGrp.add(lens);
+
+      glassesGroup.add(lensGrp);
+
+      // Side temple arm running smoothly back to ear
+      const temple = new THREE.Mesh(new THREE.BoxGeometry(0.0055, 0.006, 0.108), shadesFrameMat);
+      temple.position.set(side * 0.095, 0.194, 0.042);
+      temple.rotation.y = side * -0.14;
+      glassesGroup.add(temple);
+    });
+    const bridgeBar = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.0055, 0.007), metalMat);
+    bridgeBar.position.set(0, 0.192, 0.111);
+    const browBar = new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.0045, 0.007), shadesFrameMat);
+    browBar.position.set(0, 0.203, 0.11);
+    glassesGroup.add(bridgeBar, browBar);
     head.add(glassesGroup);
   }
 
@@ -1982,26 +2032,26 @@ export function buildCharacterModel(
     ? npcRes.geos.upperArm
     : buildLoftedY(
         [
-          { y: -0.275, zCenter: 0, rx: 0.044, rz: 0.044, power: 2.0 },
-          { y: -0.16, zCenter: 0.004, rx: 0.053, rz: 0.056, power: 2.0 },
-          { y: -0.055, zCenter: 0.002, rx: 0.056, rz: 0.056, power: 2.0 },
-          { y: 0.01, zCenter: 0, rx: 0.052, rz: 0.052, power: 2.0 },
+          { y: -0.275, zCenter: 0, rx: 0.047, rz: 0.047, power: 2.0 },
+          { y: -0.155, zCenter: 0.006, rx: 0.059, rz: 0.062, power: 2.0 },
+          { y: -0.055, zCenter: 0.002, rx: 0.061, rz: 0.06, power: 2.0 },
+          { y: 0.01, zCenter: 0, rx: 0.055, rz: 0.055, power: 2.0 },
         ],
-        12
+        14
       );
   const forearmGeo = npcRes
     ? npcRes.geos.forearm
     : buildLoftedY(
         [
-          { y: -0.255, zCenter: 0, rx: 0.032, rz: 0.032, power: 2.0 },
-          { y: -0.14, zCenter: 0.003, rx: 0.04, rz: 0.042, power: 2.0 },
-          { y: -0.045, zCenter: 0.003, rx: 0.047, rz: 0.047, power: 2.0 },
-          { y: 0.0, zCenter: 0, rx: 0.044, rz: 0.044, power: 2.0 },
+          { y: -0.255, zCenter: 0, rx: 0.034, rz: 0.034, power: 2.0 },
+          { y: -0.14, zCenter: 0.004, rx: 0.043, rz: 0.045, power: 2.0 },
+          { y: -0.045, zCenter: 0.004, rx: 0.051, rz: 0.051, power: 2.0 },
+          { y: 0.0, zCenter: 0, rx: 0.046, rz: 0.046, power: 2.0 },
         ],
-        12
+        14
       );
-  const deltoidGeo = npcRes ? npcRes.geos.deltoid : new THREE.SphereGeometry(0.064, 12, 10);
-  const elbowJointGeo = npcRes ? npcRes.geos.elbowJoint : new THREE.SphereGeometry(0.044, 10, 8);
+  const deltoidGeo = npcRes ? npcRes.geos.deltoid : new THREE.SphereGeometry(0.069, 14, 12);
+  const elbowJointGeo = npcRes ? npcRes.geos.elbowJoint : new THREE.SphereGeometry(0.047, 12, 10);
   const handGeo = npcRes
     ? npcRes.geos.hand
     : buildLoftedY(
@@ -2121,16 +2171,37 @@ export function buildCharacterModel(
       handWrist.add(watchHandM);
     }
 
-    // Subtle sleeve cuff trim on player jacket wrists
+    // Subtle sleeve cuff trim on player jacket wrists + rolled short-sleeve cuff for t-shirt
+    let tshirtSleeveCuff: THREE.Mesh | null = null;
     if (!isNpc) {
       const cuffTrim = new THREE.Mesh(new THREE.TorusGeometry(0.034, 0.005, 6, 14), trimMat);
       cuffTrim.rotation.x = Math.PI / 2;
       cuffTrim.position.set(0, -wristOffsetLen + 0.01, 0);
       elbow.add(cuffTrim);
+
+      tshirtSleeveCuff = new THREE.Mesh(
+        new THREE.TorusGeometry(0.051, 0.0095, 8, 16),
+        jacketMat as THREE.MeshStandardMaterial
+      );
+      tshirtSleeveCuff.rotation.x = Math.PI / 2;
+      tshirtSleeveCuff.position.set(0, -upperArmLen + 0.012, 0);
+      tshirtSleeveCuff.visible = false;
+      shoulder.add(tshirtSleeveCuff);
     }
 
     torso.add(shoulder);
-    return { shoulder, elbow, handWrist, deltoid, upperSleeve, elbowJoint, forearmMesh, hand, handMeshes };
+    return {
+      shoulder,
+      elbow,
+      handWrist,
+      deltoid,
+      upperSleeve,
+      elbowJoint,
+      forearmMesh,
+      hand,
+      handMeshes,
+      tshirtSleeveCuff,
+    };
   };
 
   const leftArmRig = makeArm(-1);
@@ -2455,22 +2526,27 @@ export function buildCharacterModel(
 
     if (!isNpc) {
       const sneakerDetail = new THREE.Group();
-      const tongue = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.034, 0.016), soleMat);
-      tongue.position.set(0, 0.088, 0.022);
+      const tongue = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.036, 0.016), soleMat);
+      tongue.position.set(0, 0.09, 0.022);
       tongue.rotation.x = -0.36;
       sneakerDetail.add(tongue);
       // 3 crisp lace bars across sneaker instep
       [0.048, 0.068, 0.088].forEach((lz, idx) => {
-        const lace = new THREE.Mesh(new THREE.BoxGeometry(0.054 - idx * 0.005, 0.006, 0.009), soleMat);
-        lace.position.set(0, 0.072 - idx * 0.014, lz);
+        const lace = new THREE.Mesh(new THREE.BoxGeometry(0.056 - idx * 0.005, 0.006, 0.009), soleMat);
+        lace.position.set(0, 0.073 - idx * 0.014, lz);
         sneakerDetail.add(lace);
       });
-      // Heel pull tab & side quarter accent stripe
-      const heelTab = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.026, 0.008), trimMat);
-      heelTab.position.set(0, 0.084, -0.095);
+      // Sculpted toe-cap bumper, heel pull tab & midsole foxing accent
+      const toeCap = new THREE.Mesh(new THREE.SphereGeometry(0.038, 10, 8), soleMat);
+      toeCap.scale.set(1.06, 0.42, 0.85);
+      toeCap.position.set(0, 0.026, 0.124);
+      sneakerDetail.add(toeCap);
+      const heelTab = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.028, 0.009), trimMat);
+      heelTab.position.set(0, 0.086, -0.095);
       sneakerDetail.add(heelTab);
-      const quarterStripe = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.014, 0.088), soleMat);
-      quarterStripe.position.set(side * 0.049, 0.04, 0.012);
+      const quarterStripe = new THREE.Mesh(new THREE.BoxGeometry(0.007, 0.015, 0.094), trimMat);
+      quarterStripe.position.set(side * 0.05, 0.042, 0.012);
+      quarterStripe.rotation.x = 0.08;
       sneakerDetail.add(quarterStripe);
       footGroup.add(sneakerDetail);
       sneakerDetailGroups.push(sneakerDetail);
@@ -2547,6 +2623,9 @@ export function buildCharacterModel(
         arm.upperSleeve.material = jacketMat;
         arm.elbowJoint.material = jacketMat;
         arm.forearmMesh.material = jacketMat;
+      }
+      if (arm.tshirtSleeveCuff) {
+        arm.tshirtSleeveCuff.visible = jacketStyle === 'tshirt';
       }
       const hMat = cfg.helmetType === 'full' ? gloveMat : skinMat;
       for (const hm of arm.handMeshes) {
@@ -6857,50 +6936,95 @@ export function buildMotorcycleModel(
     metalness: 0.88,
   });
 
+  const buildCanisterLathe = (pts: Array<[number, number]>, segs = 20) => {
+    const geo = new THREE.LatheGeometry(
+      pts.map(([r, z]) => new THREE.Vector2(Math.max(0.001, r), z)),
+      segs
+    );
+    // LatheGeometry revolves around +Y; rotating +PI/2 around X maps +Y -> +Z (front inlet) and -Y -> -Z (rear outlet)
+    geo.rotateX(Math.PI / 2);
+    geo.computeVertexNormals();
+    return geo;
+  };
+
   const buildExhaustSide = (side: -1 | 1) => {
     const g = new THREE.Group();
-    const exhX = side * (isAnyScooter ? 0.172 : isMotocross ? 0.165 : 0.175);
+    const exhX = side * (isAnyScooter ? 0.168 : isMotocross ? 0.156 : 0.172);
     const headerPts = isAnyScooter
       ? [
-          new THREE.Vector3(side * 0.1, wheelR + 0.04, -0.14),
-          new THREE.Vector3(side * 0.16, wheelR + 0.02, -0.34),
-          new THREE.Vector3(exhX, wheelR + 0.08, -0.48),
+          new THREE.Vector3(side * 0.09, wheelR + 0.04, -0.14),
+          new THREE.Vector3(side * 0.152, wheelR + 0.028, -0.31),
+          new THREE.Vector3(exhX, wheelR + 0.088, -0.42),
         ]
       : isMotocross
       ? [
-          new THREE.Vector3(side * 0.07, wheelR + 0.25, 0.19),
-          new THREE.Vector3(side * 0.145, wheelR + 0.16, 0.1),
-          new THREE.Vector3(side * 0.155, wheelR + 0.28, -0.18),
-          new THREE.Vector3(exhX, wheelR + 0.39, -0.42),
+          new THREE.Vector3(side * 0.068, wheelR + 0.255, 0.21),
+          new THREE.Vector3(side * 0.15, wheelR + 0.215, 0.08),
+          new THREE.Vector3(side * 0.162, wheelR + 0.305, -0.16),
+          new THREE.Vector3(exhX, wheelR + 0.392, -0.365),
         ]
       : [
-          new THREE.Vector3(side * 0.08, wheelR + 0.24, 0.19),
-          new THREE.Vector3(side * 0.14, wheelR + 0.02, 0.14),
-          new THREE.Vector3(side * 0.155, wheelR - 0.015, -0.14),
-          new THREE.Vector3(exhX, wheelR + 0.075, -0.35),
+          new THREE.Vector3(side * 0.08, wheelR + 0.235, 0.19),
+          new THREE.Vector3(side * 0.142, wheelR + 0.028, 0.13),
+          new THREE.Vector3(side * 0.158, wheelR + 0.0, -0.13),
+          new THREE.Vector3(exhX, wheelR + 0.09, -0.32),
         ];
     const headerCurve = new THREE.CatmullRomCurve3(headerPts);
     const header = new THREE.Mesh(
-      new THREE.TubeGeometry(headerCurve, 18, 0.019, 10, false),
+      new THREE.TubeGeometry(headerCurve, 22, isMotocross ? 0.02 : 0.0185, 10, false),
       isBmw || isDuke || isMotocross ? titaniumMat : chromeMat
     );
+    header.castShadow = true;
     g.add(header);
 
-    const muffLen = isDuke || isBmw ? 0.32 : isSmallScooter ? 0.36 : 0.42;
-    const muffSweep = isYbr || isSmallScooter ? 0.05 : isMotocross ? 0.14 : 0.28;
-    const muffPosY = wheelR + (isYbr || isSmallScooter ? 0.075 : isMotocross ? 0.415 : isDuke ? 0.135 : 0.155);
-    const muffPosZ = isDuke || isBmw ? -0.47 : isMotocross ? -0.58 : -0.54;
+    // Subtle weld collar ring at the header-to-muffler mid-pipe joint
+    const jointPt = headerPts[headerPts.length - 1];
+    const jointRing = new THREE.Mesh(
+      new THREE.TorusGeometry(isMotocross ? 0.023 : 0.0215, 0.0055, 8, 16),
+      blueHeatMat
+    );
+    jointRing.position.copy(jointPt);
+    jointRing.rotation.x = isMotocross ? 0.18 : 0.22;
+    g.add(jointRing);
 
+    const muffLen = isDuke || isBmw ? 0.32 : isSmallScooter ? 0.34 : isMotocross ? 0.34 : 0.39;
+    const muffSweep = isYbr || isSmallScooter ? 0.06 : isMotocross ? 0.19 : 0.26;
+    const muffPosY = isMotocross
+      ? wheelR + 0.425
+      : isYbr || isSmallScooter
+      ? wheelR + 0.098
+      : isDuke
+      ? wheelR + 0.15
+      : wheelR + 0.165;
+    const muffPosZ = isMotocross ? -0.535 : isDuke || isBmw ? -0.46 : -0.51;
+
+    // Class-accurate subframe mounting hanger & mid-pipe curved heat shield
     if (!isAnyScooter) {
-      const hangerCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(side * 0.175, wheelR + 0.115, -0.39),
-        new THREE.Vector3(exhX, muffPosY + 0.025, muffPosZ + 0.05),
-      ]);
-      g.add(new THREE.Mesh(new THREE.TubeGeometry(hangerCurve, 6, 0.011, 6, false), alloyMat));
+      const hangerStart = isMotocross
+        ? new THREE.Vector3(side * 0.112, wheelR + 0.455, -0.49)
+        : new THREE.Vector3(side * 0.125, wheelR + 0.265, -0.37);
+      const hangerEnd = new THREE.Vector3(exhX, muffPosY + 0.036, muffPosZ + 0.03);
+      const hangerCurve = new THREE.CatmullRomCurve3([hangerStart, hangerEnd]);
+      const hanger = new THREE.Mesh(new THREE.TubeGeometry(hangerCurve, 6, 0.009, 8, false), alloyMat);
+      g.add(hanger);
 
-      const heatShield = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.042, 0.12), carbonMat);
-      heatShield.position.set(exhX + side * 0.016, wheelR + 0.04, -0.25);
-      heatShield.rotation.x = -0.25;
+      // Curved anodized carbon heat shield hugging the real mid-pipe cleanly (no origin scaling distortion)
+      const shieldPts = isMotocross
+        ? [
+            new THREE.Vector3(side * 0.168, wheelR + 0.255, -0.02),
+            new THREE.Vector3(side * 0.176, wheelR + 0.305, -0.14),
+            new THREE.Vector3(side * 0.172, wheelR + 0.352, -0.26),
+          ]
+        : [
+            new THREE.Vector3(side * 0.164, wheelR + 0.018, -0.04),
+            new THREE.Vector3(side * 0.17, wheelR + 0.028, -0.14),
+            new THREE.Vector3(side * 0.174, wheelR + 0.06, -0.24),
+          ];
+      const shieldCurve = new THREE.CatmullRomCurve3(shieldPts);
+      const heatShield = new THREE.Mesh(
+        new THREE.TubeGeometry(shieldCurve, 12, 0.0235, 8, false),
+        carbonMat
+      );
       g.add(heatShield);
     }
 
@@ -6909,46 +7033,75 @@ export function buildMotorcycleModel(
     mufflerPod.rotation.x = -muffSweep;
     g.add(mufflerPod);
 
-    // Variant 1: Stock / Dual / Titanium canister
+    const halfL = muffLen * 0.5;
+    const baffleMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.3, metalness: 0.85 });
+    const boreMat = new THREE.MeshBasicMaterial({ color: 0x020617 });
+
+    // Variant 1: Stock / Dual / Titanium — sculpted tapered oval canister
     const stdPod = new THREE.Group();
     mufflerPod.add(stdPod);
 
-    const muffler = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.038, isBmw ? 0.058 : 0.052, muffLen, 16),
-      isYbr || isPcx || isNmax ? matteBlackMat : isBmw ? titaniumMat : chromeMat
+    const stdR = isBmw ? 0.048 : isMotocross ? 0.044 : 0.042;
+    const stdGeo = buildCanisterLathe(
+      [
+        [0.02, halfL + 0.032],
+        [0.024, halfL + 0.01],
+        [stdR * 0.82, halfL - 0.028],
+        [stdR * 0.96, 0],
+        [stdR, -halfL + 0.03],
+        [stdR * 0.94, -halfL],
+      ],
+      20
     );
-    muffler.rotation.x = Math.PI / 2;
+    const muffler = new THREE.Mesh(
+      stdGeo,
+      isYbr || isPcx || isNmax ? matteBlackMat : isBmw || isMotocross ? titaniumMat : chromeMat
+    );
+    muffler.scale.set(0.84, 1.12, 1);
+    muffler.castShadow = true;
     stdPod.add(muffler);
 
     const clampBand = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.055, 0.055, 0.032, 16),
+      new THREE.TorusGeometry(stdR * 0.99, 0.008, 8, 22),
       carbonMat
     );
-    clampBand.rotation.x = Math.PI / 2;
+    clampBand.scale.set(0.88, 1.15, 1.45);
+    clampBand.position.z = 0.03;
     stdPod.add(clampBand);
 
+    const clampBolt = new THREE.Mesh(new THREE.CylinderGeometry(0.0065, 0.0065, 0.016, 8), alloyMat);
+    clampBolt.position.set(0, stdR * 1.16, 0.03);
+    stdPod.add(clampBolt);
+
     const blueCollar = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.057, 0.057, 0.068, 16),
+      new THREE.TorusGeometry(stdR * 0.97, 0.011, 8, 20),
       blueHeatMat
     );
-    blueCollar.rotation.x = Math.PI / 2;
-    blueCollar.position.z = -muffLen * 0.36;
+    blueCollar.scale.set(0.85, 1.12, 1.65);
+    blueCollar.position.z = halfL - 0.035;
     stdPod.add(blueCollar);
 
-    const endCap = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.053, 0.036, 0.052, 14),
-      carbonMat
+    const endCapGeo = buildCanisterLathe(
+      [
+        [stdR * 0.95, 0.006],
+        [stdR * 0.88, -0.018],
+        [stdR * 0.62, -0.044],
+        [0.022, -0.046],
+      ],
+      18
     );
-    endCap.rotation.x = Math.PI / 2;
-    endCap.position.z = -muffLen * 0.5 - 0.022;
+    const endCap = new THREE.Mesh(endCapGeo, carbonMat);
+    endCap.scale.set(0.84, 1.12, 1);
+    endCap.position.z = -halfL;
     stdPod.add(endCap);
 
-    const bore = new THREE.Mesh(
-      new THREE.CircleGeometry(0.028, 12),
-      new THREE.MeshBasicMaterial({ color: 0x020617 })
-    );
+    const dbRing = new THREE.Mesh(new THREE.TorusGeometry(0.021, 0.0038, 8, 16), baffleMat);
+    dbRing.position.z = -halfL - 0.044;
+    stdPod.add(dbRing);
+
+    const bore = new THREE.Mesh(new THREE.CircleGeometry(0.019, 14), boreMat);
     bore.rotation.y = Math.PI;
-    bore.position.z = -muffLen * 0.5 - 0.05;
+    bore.position.z = -halfL - 0.043;
     stdPod.add(bore);
 
     // Variant 2: Karbon MotoGP conical racing muffler
@@ -6956,133 +7109,130 @@ export function buildMotorcycleModel(
     gpPod.visible = false;
     mufflerPod.add(gpPod);
 
-    const gpBody = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.054, 0.036, muffLen * 0.88, 16),
-      carbonMat
+    const gpGeo = buildCanisterLathe(
+      [
+        [0.021, halfL * 0.98],
+        [0.026, halfL * 0.86],
+        [0.044, 0],
+        [0.052, -halfL * 0.82],
+        [0.048, -halfL * 0.92],
+      ],
+      20
     );
-    gpBody.rotation.x = Math.PI / 2;
+    const gpBody = new THREE.Mesh(gpGeo, carbonMat);
+    gpBody.castShadow = true;
     gpPod.add(gpBody);
 
-    const gpInletCollar = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.039, 0.034, 0.055, 14),
-      blueHeatMat
-    );
-    gpInletCollar.rotation.x = Math.PI / 2;
-    gpInletCollar.position.z = muffLen * 0.44;
+    const gpInletCollar = new THREE.Mesh(new THREE.TorusGeometry(0.027, 0.007, 8, 18), blueHeatMat);
+    gpInletCollar.position.z = halfL * 0.84;
     gpPod.add(gpInletCollar);
 
-    const gpClamp = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.056, 0.052, 0.026, 16),
-      goldAnodizedMat
-    );
-    gpClamp.rotation.x = Math.PI / 2;
-    gpClamp.position.z = -0.02;
+    const gpClamp = new THREE.Mesh(new THREE.TorusGeometry(0.046, 0.007, 8, 20), goldAnodizedMat);
+    gpClamp.position.z = -0.01;
     gpPod.add(gpClamp);
 
-    const gpTip = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.052, 0.044, 0.05, 14),
-      titaniumMat
-    );
-    gpTip.rotation.x = Math.PI / 2;
-    gpTip.position.z = -muffLen * 0.44 - 0.02;
+    const gpTip = new THREE.Mesh(new THREE.TorusGeometry(0.042, 0.009, 10, 20), titaniumMat);
+    gpTip.position.z = -halfL * 0.92;
     gpPod.add(gpTip);
 
-    const gpBore = new THREE.Mesh(
-      new THREE.CircleGeometry(0.038, 12),
-      new THREE.MeshBasicMaterial({ color: 0x020617 })
-    );
+    const gpBore = new THREE.Mesh(new THREE.CircleGeometry(0.036, 14), boreMat);
     gpBore.rotation.y = Math.PI;
-    gpBore.position.z = -muffLen * 0.44 - 0.047;
+    gpBore.position.z = -halfL * 0.92 - 0.006;
     gpPod.add(gpBore);
 
-    // Variant 3: SC Shorty aggressive stubby megaphone
+    // Variant 3: SC Shorty compact megaphone
     const shortyPod = new THREE.Group();
     shortyPod.visible = false;
-    shortyPod.position.z = 0.06;
-    shortyPod.rotation.x = -0.08;
+    shortyPod.position.z = 0.05;
+    shortyPod.rotation.x = -0.06;
     mufflerPod.add(shortyPod);
 
-    const shortyLen = 0.22;
-    const shortyBody = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.058, 0.034, shortyLen, 16),
-      titaniumMat
+    const sHalf = 0.115;
+    const shortyGeo = buildCanisterLathe(
+      [
+        [0.021, sHalf + 0.02],
+        [0.03, sHalf - 0.015],
+        [0.048, -sHalf * 0.3],
+        [0.054, -sHalf],
+        [0.049, -sHalf - 0.008],
+      ],
+      20
     );
-    shortyBody.rotation.x = Math.PI / 2;
+    const shortyBody = new THREE.Mesh(shortyGeo, titaniumMat);
+    shortyBody.castShadow = true;
     shortyPod.add(shortyBody);
 
-    const shortyHeatBand = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.056, 0.048, 0.042, 16),
-      blueHeatMat
-    );
-    shortyHeatBand.rotation.x = Math.PI / 2;
-    shortyHeatBand.position.z = -shortyLen * 0.28;
+    const shortyHeatBand = new THREE.Mesh(new THREE.TorusGeometry(0.049, 0.007, 8, 20), blueHeatMat);
+    shortyHeatBand.position.z = -sHalf * 0.35;
     shortyPod.add(shortyHeatBand);
 
-    const shortyLip = new THREE.Mesh(
-      new THREE.TorusGeometry(0.052, 0.008, 8, 16),
-      carbonMat
-    );
-    shortyLip.position.z = -shortyLen * 0.5;
+    const shortyLip = new THREE.Mesh(new THREE.TorusGeometry(0.048, 0.007, 8, 20), carbonMat);
+    shortyLip.position.z = -sHalf - 0.006;
     shortyPod.add(shortyLip);
 
-    const shortyBore = new THREE.Mesh(
-      new THREE.CircleGeometry(0.044, 12),
-      new THREE.MeshBasicMaterial({ color: 0x020617 })
-    );
+    const shortyBore = new THREE.Mesh(new THREE.CircleGeometry(0.04, 14), boreMat);
     shortyBore.rotation.y = Math.PI;
-    shortyBore.position.z = -shortyLen * 0.5 - 0.004;
+    shortyBore.position.z = -sHalf - 0.008;
     shortyPod.add(shortyBore);
 
-    // Variant 4: Pro Tam Sistem (sculpted hexagonal carbon-titanium twin racing pod)
+    // Variant 4: Pro Tam Sistem (sculpted hexagonal carbon-titanium twin-exit pod)
     const proPod = new THREE.Group();
     proPod.visible = false;
     mufflerPod.add(proPod);
 
-    const proBody = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.058, 0.052, muffLen * 1.04, 6),
-      carbonMat
+    const proGeo = buildCanisterLathe(
+      [
+        [0.022, halfL + 0.035],
+        [0.032, halfL],
+        [0.05, halfL - 0.045],
+        [0.054, 0],
+        [0.052, -halfL + 0.025],
+        [0.046, -halfL],
+      ],
+      6
     );
-    proBody.rotation.x = Math.PI / 2;
-    proBody.scale.set(0.88, 1.0, 1.15);
+    const proBody = new THREE.Mesh(proGeo, carbonMat);
+    proBody.scale.set(0.84, 1.14, 1);
+    proBody.castShadow = true;
     proPod.add(proBody);
 
-    const proInlet = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.046, 0.036, 0.06, 12),
-      blueHeatMat
-    );
-    proInlet.rotation.x = Math.PI / 2;
-    proInlet.position.z = muffLen * 0.5;
+    const proInlet = new THREE.Mesh(new THREE.TorusGeometry(0.031, 0.008, 8, 16), blueHeatMat);
+    proInlet.position.z = halfL + 0.002;
     proPod.add(proInlet);
 
-    const proStrap = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.06, 0.058, 0.028, 6),
-      titaniumMat
-    );
-    proStrap.rotation.x = Math.PI / 2;
-    proStrap.scale.set(0.9, 1.0, 1.16);
+    const proStrap = new THREE.Mesh(new THREE.TorusGeometry(0.054, 0.008, 8, 6), titaniumMat);
+    proStrap.scale.set(0.86, 1.15, 1.45);
+    proStrap.position.z = 0.02;
     proPod.add(proStrap);
 
     const proCap = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.052, 0.038, 0.058, 6),
-      carbonMat
+      buildCanisterLathe(
+        [
+          [0.047, 0.005],
+          [0.042, -0.022],
+          [0.028, -0.044],
+        ],
+        6
+      ),
+      titaniumMat
     );
-    proCap.rotation.x = Math.PI / 2;
-    proCap.scale.set(0.88, 1.0, 1.15);
-    proCap.position.z = -muffLen * 0.52 - 0.024;
+    proCap.scale.set(0.84, 1.14, 1);
+    proCap.position.z = -halfL;
     proPod.add(proCap);
 
-    const proDualTips = [-0.016, 0.016].map((ty) => {
-      const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.025, 10), titaniumMat);
-      tip.rotation.x = Math.PI / 2;
-      tip.position.set(0, ty, -muffLen * 0.52 - 0.054);
+    [-0.014, 0.014].forEach((ty) => {
+      const tip = new THREE.Mesh(new THREE.TorusGeometry(0.012, 0.0032, 8, 14), baffleMat);
+      tip.position.set(0, ty, -halfL - 0.044);
       proPod.add(tip);
-      return tip;
+      const tipBore = new THREE.Mesh(new THREE.CircleGeometry(0.011, 10), boreMat);
+      tipBore.rotation.y = Math.PI;
+      tipBore.position.set(0, ty, -halfL - 0.043);
+      proPod.add(tipBore);
     });
-    void proDualTips;
 
-    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.042, 0.24, 10), flameMat);
+    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.038, 0.22, 10), flameMat);
     flame.rotation.x = -Math.PI / 2;
-    flame.position.z = -muffLen * 0.5 - 0.16;
+    flame.position.z = -halfL - 0.14;
     flame.visible = false;
     mufflerPod.add(flame);
 
@@ -7104,16 +7254,31 @@ export function buildMotorcycleModel(
   const stockExhaust = buildExhaustSide(-1); // RIGHT (-X), opposite left-side chain/CVT
   const leftExhaust = buildExhaustSide(1);   // LEFT (+X), dual exhaust upgrade
 
-  // Contoured Rear LED Taillight, Integrated V-Strut Fender Eliminator, Blinkers & TR Plate
-  const tailLightY = isSmallScooter ? wheelR + 0.355 : isMaxiScooter ? wheelR + 0.39 : isYbr ? wheelR + 0.43 : wheelR + 0.485;
-  const tailLightZ = isSmallScooter ? -0.655 : isMaxiScooter ? -0.765 : isYbr ? rearZ - 0.175 : -0.765;
+  // Contoured Rear LED Taillight & Snug Realistic TR Plate tucked cleanly under actual fender
+  const tailLightY = isSmallScooter
+    ? wheelR + 0.355
+    : isMaxiScooter
+    ? wheelR + 0.39
+    : isYbr
+    ? wheelR + 0.43
+    : isMotocross
+    ? wheelR + 0.532
+    : wheelR + 0.485;
+  const tailLightZ = isSmallScooter
+    ? -0.655
+    : isMaxiScooter
+    ? -0.765
+    : isYbr
+    ? rearZ - 0.175
+    : isMotocross
+    ? -0.845
+    : -0.765;
 
-  // Sculpted smoked LED taillight bezel recessed into tail tip
   const taillightHousing = new THREE.Mesh(
     buildLoftedBody(
       [
-        { z: tailLightZ - 0.012, yCenter: tailLightY, rx: 0.068, ry: 0.02, power: 2.6 },
-        { z: tailLightZ + 0.024, yCenter: tailLightY + 0.004, rx: 0.082, ry: 0.026, power: 2.6 },
+        { z: tailLightZ - 0.012, yCenter: tailLightY, rx: 0.06, ry: 0.018, power: 2.6 },
+        { z: tailLightZ + 0.024, yCenter: tailLightY + 0.004, rx: 0.072, ry: 0.023, power: 2.6 },
       ],
       12
     ),
@@ -7124,8 +7289,8 @@ export function buildMotorcycleModel(
   const taillightMesh = new THREE.Mesh(
     buildLoftedBody(
       [
-        { z: tailLightZ - 0.018, yCenter: tailLightY, rx: 0.058, ry: 0.014, power: 2.6 },
-        { z: tailLightZ + 0.012, yCenter: tailLightY + 0.002, rx: 0.068, ry: 0.018, power: 2.6 },
+        { z: tailLightZ - 0.018, yCenter: tailLightY, rx: 0.052, ry: 0.012, power: 2.6 },
+        { z: tailLightZ + 0.012, yCenter: tailLightY + 0.002, rx: 0.06, ry: 0.016, power: 2.6 },
       ],
       12
     ),
@@ -7133,29 +7298,32 @@ export function buildMotorcycleModel(
   );
   chassisGroup.add(taillightMesh);
 
-  // Rear Fender / Tail-Tidy Bracket, Blinkers & Prominent Illuminated TR License Plate
-  // Positioned cleanly behind EVERY rear fender, hugger & tire crown across all 8 models
+  // Realistic compact TR motorcycle plate mounted snugly beneath the fender / tail-tidy bracket
   const plateY = isSmallScooter
     ? wheelR + 0.255
     : isMaxiScooter
     ? wheelR + 0.285
     : isYbr
-    ? wheelR + 0.31
-    : wheelR + 0.355;
-  const plateZ = isSmallScooter || isMaxiScooter || isYbr
-    ? rearZ - wheelR - 0.115
-    : rearZ - wheelR - 0.075;
+    ? wheelR + 0.315
+    : isMotocross
+    ? wheelR + 0.428
+    : wheelR + 0.36;
+  const plateZ = isMotocross
+    ? -0.895
+    : isSmallScooter || isMaxiScooter || isYbr
+    ? rearZ - wheelR * 0.85 - 0.06
+    : rearZ - wheelR * 0.78 - 0.05;
 
   [-1, 1].forEach((side) => {
     const strut = new THREE.Mesh(
       new THREE.TubeGeometry(
         new THREE.CatmullRomCurve3([
-          new THREE.Vector3(side * 0.048, tailLightY - 0.015, tailLightZ + 0.05),
-          new THREE.Vector3(side * 0.042, Math.max(plateY + 0.07, tailLightY - 0.05), (tailLightZ + plateZ) * 0.5),
-          new THREE.Vector3(side * 0.048, plateY + 0.05, plateZ + 0.018),
+          new THREE.Vector3(side * 0.036, tailLightY - 0.01, tailLightZ + 0.035),
+          new THREE.Vector3(side * 0.036, (tailLightY + plateY) * 0.5 + 0.02, (tailLightZ + plateZ) * 0.5),
+          new THREE.Vector3(side * 0.038, plateY + 0.045, plateZ + 0.012),
         ]),
         8,
-        0.011,
+        0.0085,
         6,
         false
       ),
@@ -7164,42 +7332,33 @@ export function buildMotorcycleModel(
     chassisGroup.add(strut);
   });
 
-  // Compact Swept Rear Arrow Blinkers cleanly flanking the enlarged Turkish license plate
+  // Compact flush indicator lenses kept tucked tightly beside the tail-tidy bracket
   ([-1, 1] as const).forEach((side) => {
     const mat = side === 1 ? leftSignalMat : rightSignalMat;
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.01, 0.012), matteBlackMat);
-    arm.position.set(side * 0.188, plateY + 0.06, plateZ + 0.012);
-    arm.rotation.z = side * 0.12;
-    chassisGroup.add(arm);
-
-    const rearBlinker = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.022, 0.02), mat);
-    rearBlinker.position.set(side * 0.22, plateY + 0.064, plateZ + 0.01);
-    rearBlinker.rotation.z = side * 0.12;
+    const rearBlinker = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.013, 0.014), mat);
+    rearBlinker.position.set(side * 0.125, plateY + 0.056, plateZ + 0.008);
     chassisGroup.add(rearBlinker);
   });
 
   const plateGroup = new THREE.Group();
   plateGroup.position.set(0, plateY, plateZ);
-  plateGroup.rotation.x = 0.16;
+  plateGroup.rotation.x = isMotocross ? 0.42 : 0.24;
   chassisGroup.add(plateGroup);
 
-  const plateBacker = new THREE.Mesh(new THREE.BoxGeometry(0.352, 0.214, 0.014), matteBlackMat);
+  const plateBacker = new THREE.Mesh(new THREE.BoxGeometry(0.224, 0.146, 0.01), matteBlackMat);
   plateGroup.add(plateBacker);
 
-  const plateLightHousing = new THREE.Mesh(new THREE.BoxGeometry(0.088, 0.018, 0.028), matteBlackMat);
-  plateLightHousing.position.set(0, 0.114, -0.01);
+  const plateLightHousing = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.014, 0.02), matteBlackMat);
+  plateLightHousing.position.set(0, 0.078, -0.008);
   plateGroup.add(plateLightHousing);
 
   const plateLightLedMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     emissive: 0xf0f9ff,
-    emissiveIntensity: 2.0,
+    emissiveIntensity: 1.5,
   });
-  const plateLightLed = new THREE.Mesh(
-    new THREE.BoxGeometry(0.072, 0.008, 0.012),
-    plateLightLedMat
-  );
-  plateLightLed.position.set(0, 0.106, -0.018);
+  const plateLightLed = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.006, 0.008), plateLightLedMat);
+  plateLightLed.position.set(0, 0.072, -0.014);
   plateGroup.add(plateLightLed);
 
   const { tex: plateTex, canvas: plateCanvas } = createPlateTexture(initialMods.plateText);
@@ -7209,28 +7368,27 @@ export function buildMotorcycleModel(
     map: plateTex,
     emissiveMap: plateTex,
     emissive: 0xffffff,
-    emissiveIntensity: 0.72,
+    emissiveIntensity: 0.65,
     roughness: 0.45,
     metalness: 0.02,
     polygonOffset: true,
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -1,
   });
-  const plateFace = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.204), plateMat);
-  plateFace.position.set(0, 0, -0.012);
+  const plateFace = new THREE.Mesh(new THREE.PlaneGeometry(0.212, 0.136), plateMat);
+  plateFace.position.set(0, 0, -0.009);
   plateFace.rotation.y = Math.PI;
   plateGroup.add(plateFace);
 
-  // Subtle additive taillight night glow halo kept above the plate so it never washes out plate lettering
   const tailGlowMat = new THREE.MeshBasicMaterial({
     color: 0xef4444,
     transparent: true,
-    opacity: 0.2,
+    opacity: 0.18,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
   });
-  const tailGlowMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.08), tailGlowMat);
-  tailGlowMesh.position.set(0, tailLightY + 0.045, tailLightZ - 0.048);
+  const tailGlowMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.18, 0.065), tailGlowMat);
+  tailGlowMesh.position.set(0, tailLightY + 0.03, tailLightZ - 0.036);
   tailGlowMesh.rotation.y = Math.PI;
   chassisGroup.add(tailGlowMesh);
 
@@ -7292,7 +7450,7 @@ export function buildMotorcycleModel(
         : isYbr || isPcx || isNmax
         ? matteBlackMat
         : chromeMat;
-      exh.muffler.scale.set(isTi ? 1.18 : 1, 1, isTi ? 1.18 : 1);
+      exh.muffler.scale.set(isTi ? 0.9 : 0.84, isTi ? 1.18 : 1.12, 1);
 
       exh.flame.position.z = isShorty
         ? -0.2

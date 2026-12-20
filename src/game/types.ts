@@ -114,7 +114,6 @@ export interface BikeMods {
   guardAccessory?: GuardAccessoryType;
   neonColor?: string;
   underglowEnabled?: boolean;
-  turboLevel?: number; // 0..3
   exhaustSmokeColor?: string;
   exhaustSmokeStyle?: ExhaustSmokeStyle;
   exhaustFlameColor?: string;
@@ -463,7 +462,6 @@ export interface HudSnapshot {
   isAirborne?: boolean;
   airtimeSec?: number;
   isStoppie?: boolean;
-  isTurbo?: boolean;
   wantedStars: number;
   wantedCooldownPct: number;
   money: number;
@@ -502,7 +500,6 @@ export interface HudSnapshot {
   highBeamMode?: 0 | 1 | 2;
   photoMode?: boolean;
   dirtLevel?: number;
-  boostPct?: number;
   bonusBadge?: { text: string; id: number } | null;
   online?: {
     status: 'offline' | 'connecting' | 'connected' | 'reconnecting' | 'error';
@@ -524,7 +521,6 @@ export interface InputState {
   burnout?: boolean;
   rev?: boolean;
   aeroTuck?: boolean;
-  turbo?: boolean;
   jump: boolean;
   sprint: boolean;
   hornJustPressed: boolean;

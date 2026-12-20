@@ -66,9 +66,17 @@ export class GameAudioEngine {
         this.sfxGain = this.ctx.createGain();
         this.engineGain = this.ctx.createGain();
 
+        const compressor = this.ctx.createDynamicsCompressor();
+        compressor.threshold.setValueAtTime(-24, this.ctx.currentTime);
+        compressor.knee.setValueAtTime(28, this.ctx.currentTime);
+        compressor.ratio.setValueAtTime(5, this.ctx.currentTime);
+        compressor.attack.setValueAtTime(0.008, this.ctx.currentTime);
+        compressor.release.setValueAtTime(0.22, this.ctx.currentTime);
+
         this.sfxGain.connect(this.masterGain);
         this.engineGain.connect(this.masterGain);
-        this.masterGain.connect(this.ctx.destination);
+        this.masterGain.connect(compressor);
+        compressor.connect(this.ctx.destination);
 
         this.noiseBuffer = this.createNoiseBuffer(2);
         this.setupEngineOscillators();
@@ -109,23 +117,23 @@ export class GameAudioEngine {
     if (!this.ctx || !this.engineGain) return;
 
     this.pulseGain = this.ctx.createGain();
-    this.pulseGain.gain.value = 0.72;
+    this.pulseGain.gain.value = 0.52;
 
     this.driveShaper = this.ctx.createWaveShaper();
-    this.driveShaper.curve = makeSaturationCurve(12);
+    this.driveShaper.curve = makeSaturationCurve(3.2);
     this.driveShaper.oversample = '2x';
 
-    // Warm exhaust canister body resonance (subtle, never shrill or booming)
+    // Warm subtle exhaust canister body resonance (never harsh or loud)
     this.exhaustBodyFilter = this.ctx.createBiquadFilter();
     this.exhaustBodyFilter.type = 'peaking';
-    this.exhaustBodyFilter.frequency.value = 145;
-    this.exhaustBodyFilter.Q.value = 1.2;
-    this.exhaustBodyFilter.gain.value = 2.6;
+    this.exhaustBodyFilter.frequency.value = 140;
+    this.exhaustBodyFilter.Q.value = 1.0;
+    this.exhaustBodyFilter.gain.value = 1.0;
 
     this.engineFilter = this.ctx.createBiquadFilter();
     this.engineFilter.type = 'lowpass';
-    this.engineFilter.frequency.value = 260;
-    this.engineFilter.Q.value = 1.15;
+    this.engineFilter.frequency.value = 210;
+    this.engineFilter.Q.value = 0.85;
 
     this.pulseGain.connect(this.driveShaper);
     this.driveShaper.connect(this.exhaustBodyFilter);
@@ -151,7 +159,7 @@ export class GameAudioEngine {
     this.subGainNode = this.ctx.createGain();
     this.subGainNode.gain.value = 0.65;
 
-    // Distinct intake whine / CVT belt / inline-4 gear scream / turbo spool voice
+    // Distinct intake hum / CVT belt / inline-4 gear whine voice (subtle)
     this.oscWhine = this.ctx.createOscillator();
     this.oscWhine.type = 'sine';
     this.oscWhine.frequency.value = 880;
@@ -389,7 +397,7 @@ export class GameAudioEngine {
         const wFreq = whineFreqBase * (0.45 + clampedRpm * 0.92);
         const wLevel = whineLevelBase * (throttle ? 1.0 : 0.45) * (0.15 + clampedRpm * 0.85);
         this.oscWhine.frequency.setTargetAtTime(wFreq, now, 0.04);
-        this.whineGainNode.gain.setTargetAtTime(Math.min(0.085, wLevel), now, 0.05);
+        this.whineGainNode.gain.setTargetAtTime(Math.min(0.028, wLevel * 0.42), now, 0.05);
       }
 
       this.lfoPulse.frequency.setTargetAtTime(pulseRate, now, 0.045);
@@ -410,57 +418,57 @@ export class GameAudioEngine {
           : 1.0;
       const bodyBoost =
         exhaust === 'pro_race'
-          ? 4.4
+          ? 1.5
           : exhaust === 'sc_shorty'
-          ? 4.0
+          ? 1.35
           : exhaust === 'carbon_gp'
-          ? 3.6
+          ? 1.2
           : exhaust === 'titanium'
-          ? 3.2
+          ? 1.0
           : exhaust === 'dual'
-          ? 2.8
-          : 2.0;
-      this.exhaustBodyFilter.frequency.setTargetAtTime(Math.max(85, Math.min(720, bodyFreqBase * exhaustBodyShift)), now, 0.05);
+          ? 0.85
+          : 0.5;
+      this.exhaustBodyFilter.frequency.setTargetAtTime(Math.max(85, Math.min(540, bodyFreqBase * exhaustBodyShift)), now, 0.05);
       this.exhaustBodyFilter.gain.setTargetAtTime(bodyBoost, now, 0.05);
 
       const baseCutoff =
         exhaust === 'pro_race'
-          ? 440
-          : exhaust === 'sc_shorty'
-          ? 410
-          : exhaust === 'carbon_gp'
-          ? 380
-          : exhaust === 'titanium'
-          ? 340
-          : exhaust === 'dual'
           ? 240
-          : 270;
+          : exhaust === 'sc_shorty'
+          ? 225
+          : exhaust === 'carbon_gp'
+          ? 210
+          : exhaust === 'titanium'
+          ? 195
+          : exhaust === 'dual'
+          ? 170
+          : 160;
       const rpmCutoffSpan =
-        (soundProfile?.cylinders === 4 ? 1420 : soundProfile?.archetype.startsWith('mx_') ? 1160 : 920) *
-        (exhaust === 'stock' ? 0.78 : exhaust === 'dual' ? 0.85 : 1.05);
-      const cutoff = baseCutoff + clampedRpm * rpmCutoffSpan + (throttle ? 210 : 0);
-      this.engineFilter.frequency.setTargetAtTime(Math.min(2800, cutoff), now, 0.05);
+        (soundProfile?.cylinders === 4 ? 620 : soundProfile?.archetype.startsWith('mx_') ? 520 : 420) *
+        (exhaust === 'stock' ? 0.78 : exhaust === 'dual' ? 0.88 : 1.02);
+      const cutoff = baseCutoff + clampedRpm * rpmCutoffSpan + (throttle ? 95 : 0);
+      this.engineFilter.frequency.setTargetAtTime(Math.min(980, cutoff), now, 0.05);
 
       const exhaustVolBoost =
         exhaust === 'pro_race'
-          ? 1.2
-          : exhaust === 'sc_shorty'
-          ? 1.18
-          : exhaust === 'carbon_gp'
-          ? 1.14
-          : exhaust === 'titanium'
           ? 1.12
-          : exhaust === 'dual'
+          : exhaust === 'sc_shorty'
+          ? 1.1
+          : exhaust === 'carbon_gp'
           ? 1.08
+          : exhaust === 'titanium'
+          ? 1.06
+          : exhaust === 'dual'
+          ? 1.04
           : 1.0;
       const isLimiter = throttle && clampedRpm > 0.91;
-      const limiterGate = isLimiter ? (Math.sin(now * limiterRate) > 0.15 ? 0.52 : 1.16) : 1.0;
+      const limiterGate = isLimiter ? (Math.sin(now * limiterRate) > 0.15 ? 0.72 : 1.05) : 1.0;
       const targetVol =
         this.settings.engineVolume *
         exhaustVolBoost *
         limiterGate *
-        (0.04 + clampedRpm * 0.072 + (throttle ? 0.034 : 0));
-      this.engineGain.gain.setTargetAtTime(Math.min(0.22, targetVol), now, isLimiter ? 0.015 : 0.05);
+        (0.014 + clampedRpm * 0.024 + (throttle ? 0.012 : 0));
+      this.engineGain.gain.setTargetAtTime(Math.min(0.068, targetVol), now, isLimiter ? 0.02 : 0.055);
     }
 
     if (this.skidGain) {
@@ -494,14 +502,14 @@ export class GameAudioEngine {
 
       const lp = this.ctx.createBiquadFilter();
       lp.type = 'lowpass';
-      lp.frequency.setValueAtTime(360, now);
-      lp.frequency.exponentialRampToValueAtTime(1650, now + 0.34);
-      lp.frequency.exponentialRampToValueAtTime(380, now + 0.78);
+      lp.frequency.setValueAtTime(240, now);
+      lp.frequency.exponentialRampToValueAtTime(820, now + 0.34);
+      lp.frequency.exponentialRampToValueAtTime(260, now + 0.78);
 
       const g = this.ctx.createGain();
       g.gain.setValueAtTime(0.001, now);
-      g.gain.linearRampToValueAtTime(0.14 * Math.max(0.4, this.settings.engineVolume), now + 0.05);
-      g.gain.setValueAtTime(0.12 * Math.max(0.4, this.settings.engineVolume), now + 0.38);
+      g.gain.linearRampToValueAtTime(0.055 * Math.max(0.35, this.settings.engineVolume), now + 0.05);
+      g.gain.setValueAtTime(0.048 * Math.max(0.35, this.settings.engineVolume), now + 0.38);
       g.gain.exponentialRampToValueAtTime(0.001, now + 0.82);
 
       osc.connect(lp);
@@ -538,36 +546,36 @@ export class GameAudioEngine {
         const bp = this.ctx.createBiquadFilter();
         bp.type = 'bandpass';
         const crackFreq =
-          customCrackFreq ??
+          Math.min(460, customCrackFreq ??
           (exhaust === 'sc_shorty'
-            ? 840
+            ? 460
             : exhaust === 'carbon_gp'
-            ? 740
+            ? 420
             : exhaust === 'pro_race'
-            ? 680
+            ? 390
             : exhaust === 'titanium'
-            ? 620
-            : 380);
+            ? 350
+            : 260));
         bp.frequency.setValueAtTime(crackFreq, t);
-        bp.frequency.exponentialRampToValueAtTime(98, t + 0.12);
-        bp.Q.value = 1.4;
+        bp.frequency.exponentialRampToValueAtTime(92, t + 0.12);
+        bp.Q.value = 1.1;
 
         const ng = this.ctx.createGain();
         const level =
           exhaust === 'pro_race'
-            ? 0.14
+            ? 0.048
             : exhaust === 'sc_shorty'
-            ? 0.13
+            ? 0.044
             : exhaust === 'carbon_gp'
-            ? 0.12
+            ? 0.04
             : exhaust === 'titanium'
-            ? 0.11
+            ? 0.036
             : exhaust === 'dual'
-            ? 0.09
-            : 0.06;
+            ? 0.03
+            : 0.022;
         ng.gain.setValueAtTime(0.001, t);
-        ng.gain.linearRampToValueAtTime(level, t + 0.007);
-        ng.gain.exponentialRampToValueAtTime(0.001, t + 0.13);
+        ng.gain.linearRampToValueAtTime(level, t + 0.009);
+        ng.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
 
         src.connect(bp);
         bp.connect(ng);
@@ -578,9 +586,9 @@ export class GameAudioEngine {
         const thump = this.ctx.createOscillator();
         const tg = this.ctx.createGain();
         thump.type = 'sine';
-        thump.frequency.setValueAtTime(exhaust === 'pro_race' ? 148 : 122, t);
+        thump.frequency.setValueAtTime(exhaust === 'pro_race' ? 128 : 108, t);
         thump.frequency.exponentialRampToValueAtTime(34, t + 0.1);
-        tg.gain.setValueAtTime(level * 0.9, t);
+        tg.gain.setValueAtTime(level * 0.65, t);
         tg.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
         thump.connect(tg);
         tg.connect(this.sfxGain);
@@ -605,7 +613,7 @@ export class GameAudioEngine {
         osc.frequency.setValueAtTime(155, now + offset);
         osc.frequency.exponentialRampToValueAtTime(220, now + offset + 0.08);
         g.gain.setValueAtTime(0.001, now + offset);
-        g.gain.linearRampToValueAtTime(0.11, now + offset + 0.02);
+        g.gain.linearRampToValueAtTime(0.045, now + offset + 0.02);
         g.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.11);
         osc.connect(g);
         g.connect(this.sfxGain);
@@ -618,12 +626,12 @@ export class GameAudioEngine {
       const rg = this.ctx.createGain();
       rev.type = 'sawtooth';
       rev.frequency.setValueAtTime(62, now + 0.27);
-      rev.frequency.exponentialRampToValueAtTime(125, now + 0.38);
+      rev.frequency.exponentialRampToValueAtTime(118, now + 0.38);
       rev.frequency.exponentialRampToValueAtTime(58, now + 0.62);
       rf.type = 'lowpass';
-      rf.frequency.value = 650;
+      rf.frequency.value = 420;
       rg.gain.setValueAtTime(0.001, now + 0.27);
-      rg.gain.linearRampToValueAtTime(0.2, now + 0.33);
+      rg.gain.linearRampToValueAtTime(0.07, now + 0.33);
       rg.gain.exponentialRampToValueAtTime(0.001, now + 0.64);
       rev.connect(rf);
       rf.connect(rg);

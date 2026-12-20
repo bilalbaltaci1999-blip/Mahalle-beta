@@ -1078,12 +1078,17 @@ export function getSharedHairTexture(): THREE.CanvasTexture {
   canvas.width = S;
   canvas.height = S;
   const ctx = canvas.getContext('2d')!;
-  ctx.fillStyle = '#1b1715';
+  ctx.fillStyle = '#201813';
   ctx.fillRect(0, 0, S, S);
-  for (let i = 0; i < 900; i++) {
+  for (let i = 0; i < 1200; i++) {
     const x = hash2(i, 401) * S;
-    ctx.fillStyle = i % 3 === 0 ? 'rgba(90, 76, 68, 0.28)' : 'rgba(8, 6, 5, 0.45)';
-    ctx.fillRect(x, 0, 1.5, S);
+    ctx.fillStyle =
+      i % 4 === 0
+        ? 'rgba(110, 86, 68, 0.28)'
+        : i % 4 === 1
+          ? 'rgba(64, 48, 38, 0.34)'
+          : 'rgba(14, 10, 8, 0.42)';
+    ctx.fillRect(x, 0, 1.35, S);
   }
   _hairTex = finalizeTexture(canvas, 4, 2, 1, true, true);
   return _hairTex;

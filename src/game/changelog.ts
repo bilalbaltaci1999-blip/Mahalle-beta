@@ -56,9 +56,9 @@ export const CHANGELOG_RELEASES: ChangelogRelease[] = [
   {
     version: '2.7.0',
     dateLabel: 'Önceki Sürüm',
-    title: '5 Motocross/Enduro Motor, Yatış Modu, Turbo, Stoppie, Yeni Modifiye & Kurucu Kasa Paneli',
+    title: '5 Motocross/Enduro Motor, Yatış Modu, Stoppie, Yeni Modifiye & Kurucu Kasa Paneli',
     summary:
-      'Önceki tüm bulut destek, sigara modu, hayatta kalma barları ve online özellikler korunarak 5 detaylı motocross/enduro motor, aero yatış modu (X), turbo (Shift), stoppie, livery/koruma/neon modifiyesi, kokpit kamerası, hızlı kask aç/kapa ve Storex Kurucu Kasa Paneli oyuna tam olarak entegre edildi.',
+      'Önceki tüm bulut destek, sigara modu, hayatta kalma barları ve online özellikler korunarak 5 detaylı motocross/enduro motor, aero yatış modu (X), stoppie, livery/koruma/neon modifiyesi, kokpit kamerası, hızlı kask aç/kapa ve Storex Kurucu Kasa Paneli oyuna tam olarak entegre edildi.',
     highlights: [
       {
         category: '5 Yeni Motocross / Enduro Motosiklet & Gelişmiş Fizik',
@@ -66,14 +66,14 @@ export const CHANGELOG_RELEASES: ChangelogRelease[] = [
         text: 'Stealth 450 MX Karbon, Turuncu 450 SX-F Enduro, Mavi WR450F Ralli, Yeşil KX450 Yarış ve Kırmızı CRF250F Klasik başlangıç meydanında yan yana park edildi ve galeriye eklendi. Dişli lastik, telli jant, altın ters maşa, büyük ön disk, stoppie, zıplama havada kalma süresi ve toprak tozu efektleri aktif.',
       },
       {
-        category: 'Aero Yatış Modu (X) & Turbo Besleme (Shift)',
+        category: 'Aero Yatış Modu (X)',
         tag: 'yeni',
-        text: 'Tüm iki tekerlekli araçlarda X tuşu veya mobilde YAT butonuyla depoya yatıp +%12 maksimum hız ve +%8 hızlanma kazanılır. Shift veya mobilde TURBO butonuyla takılı turbo kiti devreye girer; Q tuşu ve mobilde ÖN KALDIR ile tek teker yapılır.',
+        text: 'Tüm iki tekerlekli araçlarda X tuşu veya mobilde YAT butonuyla depoya yatıp +%15 maksimum hız ve +%12 hızlanma kazanılır; Q tuşu ve mobilde ÖN KALDIR ile tek teker yapılır.',
       },
       {
         category: 'Livery, Koruma Aksesuarı, Alt Neon & Kokpit Kamera',
         tag: 'yeni',
-        text: 'Modifiye ekranına özel kaplama serileri, elcik koruma/koruma demiri, alt neon aydınlatma, turbo kiti (Sv.0–3) ve Kokpit kamera açısı eklendi. Garaj döner platformu aktif neon rengiyle senkronize parlar.',
+        text: 'Modifiye ekranına özel kaplama serileri, elcik koruma/koruma demiri, alt neon aydınlatma ve Kokpit kamera açısı eklendi. Garaj döner platformu aktif neon rengiyle senkronize parlar.',
       },
       {
         category: 'Hızlı Kask Aç/Kapa & Storex Kurucu Kasa Paneli',

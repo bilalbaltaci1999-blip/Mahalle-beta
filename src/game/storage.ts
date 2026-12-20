@@ -234,7 +234,6 @@ export function validateSaveData(raw: unknown): SaveData {
           neonColor: typeof m.neonColor === 'string' ? m.neonColor : 'none',
           underglowEnabled: Boolean(m.underglowEnabled),
           engineLevel: Math.round(clampNumber(m.engineLevel, 0, 3, 0)),
-          turboLevel: Math.round(clampNumber(m.turboLevel, 0, 3, 0)),
           brakeLevel: Math.round(clampNumber(m.brakeLevel, 0, 3, 0)),
           suspensionLevel: Math.round(clampNumber(m.suspensionLevel, 0, 3, 0)),
           tireLevel: Math.round(clampNumber(m.tireLevel, 0, 3, 0)),

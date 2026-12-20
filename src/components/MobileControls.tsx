@@ -231,15 +231,6 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
             >
               YAT
             </button>
-            <button
-              type="button"
-              {...holdButton('turbo')}
-              aria-label="Turbo"
-              title="Turbo (Shift Basılı Tut)"
-              className="touch-none-zone flex h-7 items-center justify-center rounded-full border border-fuchsia-300/80 bg-fuchsia-700/65 px-2.5 text-[10px] font-black tracking-wide text-white active:bg-fuchsia-500 active:scale-95 transition-transform"
-            >
-              TURBO
-            </button>
           </div>
         )}
 

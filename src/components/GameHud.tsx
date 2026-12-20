@@ -500,16 +500,6 @@ export const GameHud: React.FC<GameHudProps> = ({
               </div>
             )}
 
-            {!hud.activeMission && !hud.dynamicEvent && !navTarget && hud.onBike && (
-              <div className="flex items-center gap-2 max-w-[260px] sm:max-w-sm">
-                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-amber-400 text-slate-950 shadow ring-1 ring-white/75">
-                  <Zap className="h-3 w-3 fill-current" />
-                </span>
-                <span className="text-[11px] sm:text-xs font-extrabold leading-tight text-amber-300 hud-outline-sm">
-                  Gaz ver, ara gaz patlat, tek teker kaldır: mahalle izler, para gelir
-                </span>
-              </div>
-            )}
           </div>
         </div>
 
@@ -630,16 +620,11 @@ export const GameHud: React.FC<GameHudProps> = ({
       <div className={`flex flex-col items-center gap-1 pb-2.5 sm:pb-3.5 safe-bottom ${hud.photoMode ? 'hidden' : ''}`}>
         {hud.onBike && (
           <div className="flex flex-col items-center gap-1">
-            {(hud.inTaxi || hud.isBurnout || hud.isRevving || hud.isAeroTuck || hud.highBeamMode === 2 || hud.isTurbo || hud.isStoppie || hud.isAirborne || hud.wheelieAngleDeg > 8 || hud.isDrifting || hud.bikeHealth < 35) && (
+            {(hud.inTaxi || hud.isBurnout || hud.isRevving || hud.isAeroTuck || hud.highBeamMode === 2 || hud.isStoppie || hud.isAirborne || hud.wheelieAngleDeg > 8 || hud.isDrifting || hud.bikeHealth < 35) && (
               <div className="flex flex-wrap items-center justify-center gap-1.5 text-xs font-extrabold hud-outline-sm">
                 {hud.inTaxi && (
                   <span className="rounded bg-amber-400 px-2 py-0.5 text-[10px] font-black tracking-wider text-slate-950">
                     TAKSİ
-                  </span>
-                )}
-                {!hud.inTaxi && hud.isTurbo && (
-                  <span className="rounded bg-fuchsia-500/95 px-2 py-0.5 text-[10px] font-black tracking-wider text-white shadow">
-                    TURBO
                   </span>
                 )}
                 {!hud.inTaxi && hud.isAeroTuck && (
@@ -693,18 +678,6 @@ export const GameHud: React.FC<GameHudProps> = ({
                 <span className="text-[10px] sm:text-[11px] font-extrabold text-white/95">km/sa</span>
               </div>
             </div>
-
-            {(hud.isTurbo || (hud.boostPct ?? 100) < 99) && (
-              <div
-                aria-label="Turbo Gücü"
-                className="h-1 w-28 sm:w-32 overflow-hidden rounded-full border border-fuchsia-300/60 bg-slate-950/65"
-              >
-                <div
-                  className="h-full rounded-full bg-fuchsia-400 transition-all duration-75"
-                  style={{ width: `${Math.max(0, Math.min(100, Math.round(hud.boostPct ?? 100)))}%` }}
-                />
-              </div>
-            )}
 
             {/* Live RPM / Kesici Rev Bar */}
             <div
@@ -768,7 +741,7 @@ export const GameHud: React.FC<GameHudProps> = ({
 
         <p className="hidden lg:[@media(hover:hover)_and_(pointer:fine)]:block text-[10px] font-medium text-white/75 hud-outline-sm">
           {hud.onBike
-            ? 'WASD Sür · Q Ön Kaldır · X Yat · Shift Turbo · G Ara Gaz · Boşluk Kaydır · L Far · P Foto · F Bin/İn · M Harita'
+            ? 'WASD Sür · Q Ön Kaldır · X Yat · G Ara Gaz · Boşluk Kaydır · L Far · P Foto · F Bin/İn · M Harita'
             : 'WASD Yürü · Shift Koş · Boşluk Zıpla · E Etkileşim · F Motora Bin · T Sigara · P Foto · M Harita · C Kamera'}
         </p>
       </div>

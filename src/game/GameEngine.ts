@@ -264,7 +264,6 @@ export class GameEngine {
   private aeroTuckToggled = false;
   private highBeamMode: 0 | 1 | 2 = 1;
   private photoMode = false;
-  private boostPct = 100;
   private dirtLevel = 0;
   private bonusBadge: { text: string; id: number } | null = null;
   private bonusBadgeTimer = 0;
@@ -284,7 +283,6 @@ export class GameEngine {
     drift: false,
     wheelie: false,
     aeroTuck: false,
-    turbo: false,
     jump: false,
     sprint: false,
     hornJustPressed: false,
@@ -402,7 +400,7 @@ export class GameEngine {
     })();
 
     this.renderer = new THREE.WebGLRenderer({
-      antialias: !this.isSoftwareGl && initialSave.settings.graphicsQuality !== 'low',
+      antialias: !this.isSoftwareGl,
       powerPreference: 'high-performance',
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -829,9 +827,9 @@ export class GameEngine {
   }
 
   private getTargetMaxDpr(quality: 'low' | 'medium' | 'high'): number {
-    if (quality === 'low') return 1.0;
-    if (quality === 'medium') return this.isMobile ? 1.25 : 1.35;
-    return this.isMobile ? 1.5 : 1.75;
+    if (quality === 'low') return 1.35;
+    if (quality === 'medium') return this.isMobile ? 1.75 : 1.75;
+    return this.isMobile ? 2.0 : 2.0;
   }
 
   private getActiveBikeSpec() {
@@ -2385,11 +2383,6 @@ export class GameEngine {
     this.input.drift = Boolean(this.touchInput.drift) || this.keys.has('Space');
     this.input.wheelie = Boolean(this.touchInput.wheelie) || (this.playerState.onBike && this.keys.has('KeyQ'));
     this.input.aeroTuck = this.playerState.onBike && !this.inTaxi && this.aeroTuckToggled;
-    const wantsTurbo =
-      this.playerState.onBike &&
-      !this.inTaxi &&
-      (Boolean(this.touchInput.turbo) || this.keys.has('ShiftLeft') || this.keys.has('ShiftRight'));
-    this.input.turbo = wantsTurbo && this.boostPct > 4;
     this.input.burnout = this.playerState.onBike && (Boolean(this.touchInput.burnout) || this.keys.has('KeyB'));
     this.input.rev = Boolean(this.touchInput.rev) || this.keys.has('KeyG');
     this.input.jump = this.keys.has('Space') || Boolean(this.touchInput.jump);
@@ -3462,7 +3455,6 @@ export class GameEngine {
     if (this.inTaxi) {
       this.input.wheelie = false;
       this.input.aeroTuck = false;
-      this.input.turbo = false;
       this.aeroTuckToggled = false;
     }
 
@@ -3477,7 +3469,6 @@ export class GameEngine {
           isBurnout: false,
           isRevving: false,
           isAeroTuck: false,
-          isTurbo: false,
           isStoppie: false,
           airtimeSec: 0,
           rpmRatio: 0.15,
@@ -4207,15 +4198,8 @@ export class GameEngine {
     const isRevving = Boolean(bikeEvents.isRevving);
     const effectiveThrottle = !isBurnout && !isRevving && (this.input.throttle || (this.input.wheelie && !this.input.brake)) && !this.input.brake;
 
-    // Turbo boost bar drain / recharge
+    // Subtle road dirt buildup (more off asphalt)
     if (this.playerState.onBike && !this.inTaxi) {
-      if (bikeEvents.isTurbo) {
-        this.boostPct = Math.max(0, this.boostPct - dt * 28);
-      } else {
-        const regen = Math.abs(this.bikeState.speed) > 10 ? 11 : 6.5;
-        this.boostPct = Math.min(100, this.boostPct + dt * regen);
-      }
-      // Subtle road dirt buildup (more off asphalt)
       const dirtRate = bikeEvents.surfaceType !== 'asphalt' ? 0.015 : 0.0012;
       if (Math.abs(this.bikeState.speed) > 4) {
         this.dirtLevel = Math.min(1, this.dirtLevel + dt * dirtRate);
@@ -4524,7 +4508,6 @@ export class GameEngine {
         isBurnout: Boolean(this.bikeState.isBurnout),
         isRevving: Boolean(this.bikeState.isRevving),
         isAeroTuck: bikeEvents.isAeroTuck,
-        isTurbo: bikeEvents.isTurbo,
         isStoppie: bikeEvents.isStoppie,
         isAirborne: !this.bikeState.grounded && bikeEvents.airtimeSec > 0.12,
         airtimeSec: bikeEvents.airtimeSec,
@@ -4577,7 +4560,6 @@ export class GameEngine {
         highBeamMode: this.highBeamMode,
         photoMode: this.photoMode,
         dirtLevel: this.dirtLevel,
-        boostPct: Math.round(this.boostPct),
         bonusBadge: this.bonusBadge,
         online: (() => {
           const os = this.multiplayer.getSnapshot();
@@ -4974,7 +4956,7 @@ export class GameEngine {
         -Math.sin(this.bikeState.rotY) * Math.sin(-bank)
       );
       this.camera.lookAt(_camTarget);
-      const speedFovBoost = (this.aeroTuckToggled ? 5 : 0) + (this.input.turbo ? 6 : 0);
+      const speedFovBoost = this.aeroTuckToggled ? 5 : 0;
       const targetFov =
         (this.camera.aspect < 1
           ? THREE.MathUtils.clamp(82 + (1 - this.camera.aspect) * 14, 78, 92)
