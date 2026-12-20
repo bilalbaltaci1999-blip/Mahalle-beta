@@ -914,6 +914,16 @@ export const SettingsModal: React.FC<{
         {tab === 'general' && (
           <div className="space-y-3.5">
             {renderSegmented(
+              'Kamera Modu',
+              settings.cameraMode,
+              [
+                { value: 'third', title: 'Üçüncü Şahıs' },
+                { value: 'first', title: 'Birinci Şahıs' },
+              ],
+              (cameraMode) => onChange({ ...settings, cameraMode })
+            )}
+
+            {renderSegmented(
               'Grafik & Performans',
               settings.graphicsQuality,
               [

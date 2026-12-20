@@ -520,6 +520,7 @@ export function validateSaveData(raw: unknown): SaveData {
       cameraShake: rawSettings.cameraShake !== false,
       steeringControlStyle:
         rawSettings.steeringControlStyle === 'joystick' ? 'joystick' : 'buttons',
+      cameraMode: rawSettings.cameraMode === 'first' ? 'first' : 'third',
     },
   };
 }

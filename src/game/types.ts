@@ -202,6 +202,7 @@ export interface GameSettings {
   suspensionMode: SuspensionMode;
   cameraShake: boolean;
   steeringControlStyle: SteeringControlStyle;
+  cameraMode: CameraMode;
 }
 
 export interface MissionObjective {

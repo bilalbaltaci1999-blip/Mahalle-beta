@@ -11,7 +11,7 @@ import {
   Wind,
   Zap,
 } from 'lucide-react';
-import { InputState, SteeringControlStyle, TurnSignalState } from '../game/types';
+import { CameraMode, InputState, SteeringControlStyle, TurnSignalState } from '../game/types';
 
 interface MobileControlsProps {
   onBike: boolean;
@@ -19,6 +19,7 @@ interface MobileControlsProps {
   isSmoking?: boolean;
   headlightOn: boolean;
   turnSignal: TurnSignalState;
+  cameraMode?: CameraMode;
   hasInteraction: boolean;
   interactionLabel: string;
   steeringControlStyle?: SteeringControlStyle;
@@ -119,6 +120,7 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
   isSmoking = false,
   headlightOn,
   turnSignal,
+  cameraMode = 'third',
   hasInteraction,
   interactionLabel,
   steeringControlStyle = 'buttons',
@@ -357,8 +359,12 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
               type="button"
               onClick={() => onAction('camera')}
               aria-label="Kamera Değiştir"
-              title="Kamera"
-              className="absolute top-[12px] left-0 flex h-8 w-8 sm:h-10 sm:w-10 items-center justify-center rounded-full border border-white/40 bg-slate-950/60 text-white/90 shadow-md active:scale-95 transition-transform"
+              title={cameraMode === 'first' ? 'Üçüncü Şahıs' : 'Birinci Şahıs'}
+              className={`absolute top-[12px] left-0 flex h-8 w-8 sm:h-10 sm:w-10 items-center justify-center rounded-full border shadow-md active:scale-95 transition-transform ${
+                cameraMode === 'first'
+                  ? 'border-amber-300/90 bg-amber-500/80 text-slate-950'
+                  : 'border-white/40 bg-slate-950/60 text-white/90'
+              }`}
             >
               <Camera className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             </button>
@@ -473,9 +479,13 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
               <button
                 type="button"
                 onClick={() => onAction('camera')}
-                aria-label="Kamera Sıfırla"
-                title="Kamera"
-                className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full border border-white/55 bg-slate-950/62 text-white shadow-md active:scale-95 transition-transform"
+                aria-label="Kamera Değiştir"
+                title={cameraMode === 'first' ? 'Üçüncü Şahıs' : 'Birinci Şahıs'}
+                className={`flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full border shadow-md active:scale-95 transition-transform ${
+                  cameraMode === 'first'
+                    ? 'border-amber-300/90 bg-amber-500/80 text-slate-950'
+                    : 'border-white/55 bg-slate-950/62 text-white'
+                }`}
               >
                 <Camera className="h-4 w-4" />
               </button>

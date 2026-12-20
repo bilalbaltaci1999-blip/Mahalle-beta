@@ -983,6 +983,7 @@ export default function App() {
             isSmoking={Boolean(hud.isSmoking)}
             headlightOn={hud.headlightOn}
             turnSignal={hud.turnSignal}
+            cameraMode={hud.cameraMode}
             hasInteraction={Boolean(hud.interaction)}
             interactionLabel={hud.interaction?.actionLabel ?? 'Etkileşim'}
             steeringControlStyle={saveData.settings.steeringControlStyle}

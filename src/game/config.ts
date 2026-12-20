@@ -635,6 +635,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
   suspensionMode: 'balanced',
   cameraShake: true,
   steeringControlStyle: 'buttons',
+  cameraMode: 'third',
 };
 
 export const MISSIONS: MissionObjective[] = [
