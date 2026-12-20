@@ -1215,7 +1215,7 @@ export function buildCharacterModel(
     npcRes && !npcAppearance?.skinColor
       ? npcRes.mats.skin
       : new THREE.MeshStandardMaterial({
-          color: npcAppearance?.skinColor ?? 0xdca583,
+          color: npcAppearance?.skinColor ?? 0xcf9270,
           roughness: 0.64,
           metalness: 0.01,
         });
@@ -1355,19 +1355,77 @@ export function buildCharacterModel(
     ? npcRes.geos.chest
     : buildLoftedY(
         [
-          { y: -0.01, zCenter: 0.0, rx: 0.145, rz: 0.102, power: 2.3 },
-          { y: 0.09, zCenter: 0.005, rx: 0.152, rz: 0.105, power: 2.3 },
-          { y: 0.21, zCenter: 0.012, rx: 0.172, rz: 0.118, power: 2.4, frontScale: 0.96 },
-          { y: 0.35, zCenter: 0.018, rx: 0.205, rz: 0.128, power: 2.5, frontScale: 0.92 },
-          { y: 0.45, zCenter: 0.006, rx: 0.195, rz: 0.114, power: 2.3, frontScale: 0.9 },
-          { y: 0.52, zCenter: -0.005, rx: 0.115, rz: 0.088, power: 2.1 },
-          { y: 0.54, zCenter: -0.005, rx: 0.068, rz: 0.068, power: 2.0 },
+          { y: -0.01, zCenter: 0.0, rx: 0.149, rz: 0.106, power: 2.3 },
+          { y: 0.09, zCenter: 0.005, rx: 0.158, rz: 0.11, power: 2.3 },
+          { y: 0.21, zCenter: 0.014, rx: 0.18, rz: 0.124, power: 2.45, frontScale: 0.96 },
+          { y: 0.35, zCenter: 0.02, rx: 0.218, rz: 0.134, power: 2.55, frontScale: 0.92 },
+          { y: 0.45, zCenter: 0.008, rx: 0.208, rz: 0.118, power: 2.35, frontScale: 0.9 },
+          { y: 0.52, zCenter: -0.005, rx: 0.124, rz: 0.092, power: 2.15 },
+          { y: 0.545, zCenter: -0.005, rx: 0.072, rz: 0.072, power: 2.0 },
         ],
-        22
+        24
       );
   const chestMesh = new THREE.Mesh(chestGeo, jacketMat);
   chestMesh.castShadow = !isNpc;
   torso.add(chestMesh);
+
+  // Classic brushed silver chain necklace ("gümüş kolye") draped cleanly outside chest/collar surface
+  if (!isNpc) {
+    const chainMat = new THREE.MeshPhysicalMaterial({
+      color: 0xe8edf3,
+      roughness: 0.16,
+      metalness: 0.96,
+      clearcoat: 0.45,
+    });
+    const chestProfile: Array<{ y: number; zc: number; rx: number; rz: number; p: number; fs: number }> = [
+      { y: 0.35, zc: 0.02, rx: 0.218, rz: 0.134, p: 2.55, fs: 0.92 },
+      { y: 0.45, zc: 0.008, rx: 0.208, rz: 0.118, p: 2.35, fs: 0.9 },
+      { y: 0.52, zc: -0.005, rx: 0.124, rz: 0.092, p: 2.15, fs: 1.0 },
+      { y: 0.545, zc: -0.005, rx: 0.072, rz: 0.072, p: 2.0, fs: 1.0 },
+    ];
+    const sampleChestZ = (y: number, x: number, frontSide: boolean) => {
+      let lo = chestProfile[0];
+      let hi = chestProfile[chestProfile.length - 1];
+      for (let k = 0; k < chestProfile.length - 1; k++) {
+        if (y >= chestProfile[k].y && y <= chestProfile[k + 1].y) {
+          lo = chestProfile[k];
+          hi = chestProfile[k + 1];
+          break;
+        }
+      }
+      const t = THREE.MathUtils.clamp((y - lo.y) / Math.max(0.001, hi.y - lo.y), 0, 1);
+      const zc = THREE.MathUtils.lerp(lo.zc, hi.zc, t);
+      const rx = THREE.MathUtils.lerp(lo.rx, hi.rx, t) * (frontSide ? THREE.MathUtils.lerp(lo.fs, hi.fs, t) : 1);
+      const rz = THREE.MathUtils.lerp(lo.rz, hi.rz, t);
+      const p = THREE.MathUtils.lerp(lo.p, hi.p, t);
+      const xn = THREE.MathUtils.clamp(Math.abs(x) / Math.max(0.01, rx), 0, 0.995);
+      const rem = Math.max(0, 1 - Math.pow(xn, p));
+      const dz = rz * Math.pow(rem, 1 / p);
+      return zc + (frontSide ? dz : -dz);
+    };
+
+    const chainPts: THREE.Vector3[] = [];
+    const chainSegs = 28;
+    for (let i = 0; i <= chainSegs; i++) {
+      const a = (i / chainSegs) * Math.PI * 2;
+      const cz = Math.cos(a);
+      const sx = Math.sin(a);
+      const front = Math.max(0, cz);
+      const y = 0.542 - Math.pow(front, 1.35) * 0.145;
+      const halfWidth = THREE.MathUtils.lerp(0.078, 0.088, Math.sin(Math.min(Math.PI, Math.abs(a))));
+      const x = sx * halfWidth;
+      const isFront = cz >= 0;
+      const baseZ = sampleChestZ(y, x, isFront);
+      const z = baseZ + (isFront ? 0.011 : -0.011);
+      chainPts.push(new THREE.Vector3(x, y, z));
+    }
+    const chainCurve = new THREE.CatmullRomCurve3(chainPts, true);
+    const silverChain = new THREE.Mesh(
+      new THREE.TubeGeometry(chainCurve, 44, 0.0058, 8, true),
+      chainMat
+    );
+    torso.add(silverChain);
+  }
 
   // Leather belt & brushed buckle
   const belt = new THREE.Mesh(
@@ -1641,24 +1699,88 @@ export function buildCharacterModel(
     head.add(adamsApple);
   }
 
-  // Sculpted human head (chin -> jaw -> cheekbones -> brow -> cranium) mapped with faceTex
+  // Sculpted masculine human head (stronger square jaw -> defined cheekbones -> brow -> cranium)
   const headGeo = npcRes
     ? npcRes.geos.head
     : buildLoftedY(
         [
-          { y: 0.062, zCenter: 0.036, rx: 0.034, rz: 0.042, power: 2.0 },
-          { y: 0.088, zCenter: 0.022, rx: 0.068, rz: 0.082, power: 2.1, frontScale: 0.85 },
-          { y: 0.128, zCenter: 0.014, rx: 0.092, rz: 0.104, power: 2.1, frontScale: 0.92 },
-          { y: 0.175, zCenter: 0.008, rx: 0.102, rz: 0.112, power: 2.0, frontScale: 0.95 },
-          { y: 0.222, zCenter: 0.002, rx: 0.102, rz: 0.114, power: 2.0 },
-          { y: 0.268, zCenter: -0.008, rx: 0.084, rz: 0.096, power: 2.0 },
+          { y: 0.062, zCenter: 0.036, rx: 0.044, rz: 0.046, power: 2.3 },
+          { y: 0.088, zCenter: 0.022, rx: 0.078, rz: 0.085, power: 2.3, frontScale: 0.88 },
+          { y: 0.128, zCenter: 0.014, rx: 0.098, rz: 0.106, power: 2.2, frontScale: 0.94 },
+          { y: 0.175, zCenter: 0.008, rx: 0.104, rz: 0.113, power: 2.05, frontScale: 0.96 },
+          { y: 0.222, zCenter: 0.002, rx: 0.104, rz: 0.114, power: 2.0 },
+          { y: 0.268, zCenter: -0.008, rx: 0.085, rz: 0.096, power: 2.0 },
           { y: 0.298, zCenter: -0.014, rx: 0.038, rz: 0.044, power: 2.0 },
         ],
-        24
+        26
       );
   const headMesh = new THREE.Mesh(headGeo, faceMat);
   headMesh.castShadow = !isNpc;
   head.add(headMesh);
+
+  // Subtle 3D sculpted brow ridge + trimmed Turkish boxed beard & connected mustache (player only)
+  if (!isNpc) {
+    // Curved brow bone ridge matching the forehead arc (zero boxy corners)
+    const browCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-0.058, 0.209, 0.091),
+      new THREE.Vector3(-0.026, 0.214, 0.109),
+      new THREE.Vector3(0, 0.212, 0.114),
+      new THREE.Vector3(0.026, 0.214, 0.109),
+      new THREE.Vector3(0.058, 0.209, 0.091),
+    ]);
+    const browRidge = new THREE.Mesh(new THREE.TubeGeometry(browCurve, 14, 0.0075, 6, false), skinMat);
+    head.add(browRidge);
+
+    // Front-and-side boxed Turkish beard shell hugging jaw & chin (leaves nape clean)
+    const jawPts = [
+      { y: 0.062, zc: 0.038, rx: 0.048, rz: 0.050 },
+      { y: 0.088, zc: 0.026, rx: 0.082, rz: 0.089 },
+      { y: 0.116, zc: 0.021, rx: 0.095, rz: 0.099 },
+    ];
+    const arcCols = 14;
+    const bPos: number[] = [];
+    const bIdx: number[] = [];
+    for (let i = 0; i < jawPts.length; i++) {
+      const st = jawPts[i];
+      for (let j = 0; j <= arcCols; j++) {
+        const ang = THREE.MathUtils.lerp(-Math.PI * 0.52, Math.PI * 0.52, j / arcCols);
+        const sx = Math.sin(ang);
+        const cz = Math.cos(ang);
+        const x = st.rx * signedPow(sx, 2 / 2.25);
+        const z = st.zc + st.rz * signedPow(cz, 2 / 2.25);
+        bPos.push(x, st.y, z);
+      }
+    }
+    const stride = arcCols + 1;
+    for (let i = 0; i < jawPts.length - 1; i++) {
+      for (let j = 0; j < arcCols; j++) {
+        const a = i * stride + j;
+        const b = (i + 1) * stride + j;
+        const c = (i + 1) * stride + (j + 1);
+        const d = i * stride + (j + 1);
+        bIdx.push(a, c, b, a, d, c);
+      }
+    }
+    const beardGeo = new THREE.BufferGeometry();
+    beardGeo.setAttribute('position', new THREE.Float32BufferAttribute(bPos, 3));
+    beardGeo.setIndex(bIdx);
+    beardGeo.computeVertexNormals();
+    const beardVolume = new THREE.Mesh(beardGeo, hairMat);
+    head.add(beardVolume);
+
+    // Sculpted 3D Turkish mustache bridging seamlessly across upper lip
+    [-1, 1].forEach((side) => {
+      const stacheSide = new THREE.Mesh(
+        new THREE.CapsuleGeometry(0.0102, 0.025, 4, 8),
+        hairMat
+      );
+      stacheSide.position.set(side * 0.0175, 0.141, 0.109);
+      stacheSide.rotation.z = side * 1.28;
+      stacheSide.rotation.y = side * -0.34;
+      stacheSide.scale.set(0.88, 1.0, 0.72);
+      head.add(stacheSide);
+    });
+  }
 
   // Sculpted 3D nose bridge & ears for ALL humans (player & NPCs alike)
   const noseBridge = new THREE.Mesh(
@@ -2138,13 +2260,13 @@ export function buildCharacterModel(
     }
     playerFingerSets.push(fingerSet);
 
-    // Detailed wristwatch on player's anatomical left wrist (local +X is left)
+    // Brushed stainless steel wristwatch on anatomical left wrist (classic mahalle abisi timepiece)
     if (!isNpc && side === 1) {
-      const watchBand = new THREE.Mesh(new THREE.CylinderGeometry(0.0355, 0.0355, 0.022, 16), trimMat);
+      const watchBand = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.022, 16), metalMat);
       watchBand.position.set(0, 0.02, 0);
       handWrist.add(watchBand);
 
-      const watchClasp = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.016, 0.008), metalMat);
+      const watchClasp = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.017, 0.008), trimMat);
       watchClasp.position.set(0, 0.02, -0.035);
       handWrist.add(watchClasp);
 
@@ -2169,6 +2291,16 @@ export function buildCharacterModel(
       watchHandM.position.set(0.0025, 0.023, 0.04);
       watchHandM.rotation.z = -0.8;
       handWrist.add(watchHandM);
+    }
+
+    // Classic brushed silver signet ring ("gümüş yüzük") on anatomical right ring finger
+    if (!isNpc && side === -1 && fingerSet.ring) {
+      const ringBand = new THREE.Mesh(new THREE.TorusGeometry(0.0086, 0.0022, 8, 12), metalMat);
+      ringBand.rotation.x = Math.PI / 2;
+      ringBand.position.set(0, 0.002, 0);
+      const ringTop = new THREE.Mesh(new THREE.BoxGeometry(0.0085, 0.006, 0.0045), trimMat);
+      ringTop.position.set(0, 0.002, 0.0085);
+      fingerSet.ring.add(ringBand, ringTop);
     }
 
     // Subtle sleeve cuff trim on player jacket wrists + rolled short-sleeve cuff for t-shirt
