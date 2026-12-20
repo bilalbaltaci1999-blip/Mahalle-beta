@@ -7,6 +7,11 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { MahalleAIManager } from './ai';
 import { GameAudioEngine } from './audio';
 import {
+  recordFreezeEvent,
+  recordLiveError,
+  setErrorContextScreen,
+} from './errorReporter';
+import {
   ACHIEVEMENTS,
   DEFAULT_HOUSE_DECOR,
   DISCOVERY_ZONES,
@@ -261,6 +266,7 @@ export class GameEngine {
   private lowFpsAccum = 0;
   private fpsAdjustedDown = false;
   private shadowDisabledByFps = false;
+  private tickErrorCount = 0;
 
   constructor(
     container: HTMLElement,
@@ -411,22 +417,10 @@ export class GameEngine {
     this.headlightPoolMesh.visible = false;
     this.scene.add(this.headlightPoolMesh);
 
-    // Optional desktop GPU-only selective bloom for high graphics mode (never on mobile or software WebGL)
+    // Optional desktop GPU-only selective bloom for high graphics mode (never allocated on low/medium/mobile/software WebGL)
     this.useBloom = !this.isSoftwareGl && !this.isMobile && initialSave.settings.graphicsQuality === 'high';
-    if (!this.isSoftwareGl && !this.isMobile) {
-      try {
-        const w = Math.max(1, container.clientWidth || window.innerWidth);
-        const h = Math.max(1, container.clientHeight || window.innerHeight);
-        this.composer = new EffectComposer(this.renderer);
-        this.composer.addPass(new RenderPass(this.scene, this.camera));
-        this.bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.24, 0.28, 0.94);
-        this.composer.addPass(this.bloomPass);
-        this.composer.addPass(new OutputPass());
-      } catch {
-        this.composer = null;
-        this.bloomPass = null;
-        this.useBloom = false;
-      }
+    if (this.useBloom) {
+      this.ensureBloomComposer();
     }
 
     this.contactTex = createContactShadowTexture();
@@ -579,23 +573,32 @@ export class GameEngine {
     this.world.syncDiscoveries(initialSave.discoveredZoneIds);
     this.syncAllHouseDecors(initialSave);
 
-    if (!this.isSoftwareGl) {
-      try {
-        this.renderer.compile(this.scene, this.camera);
-      } catch {
-        // Shader compilation will happen lazily per-mesh if precompile fails
-      }
-    }
-
     this.bindEvents();
     this.lastTimeMs = performance.now();
     this.tick();
   }
 
+  private ensureBloomComposer(): void {
+    if (this.composer || this.isSoftwareGl || this.isMobile) return;
+    try {
+      const w = Math.max(1, this.container.clientWidth || window.innerWidth);
+      const h = Math.max(1, this.container.clientHeight || window.innerHeight);
+      this.composer = new EffectComposer(this.renderer);
+      this.composer.addPass(new RenderPass(this.scene, this.camera));
+      this.bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.24, 0.28, 0.94);
+      this.composer.addPass(this.bloomPass);
+      this.composer.addPass(new OutputPass());
+    } catch {
+      this.composer = null;
+      this.bloomPass = null;
+      this.useBloom = false;
+    }
+  }
+
   private getTargetMaxDpr(quality: 'low' | 'medium' | 'high'): number {
-    if (quality === 'low') return this.isMobile ? 1.25 : 1.15;
-    if (quality === 'medium') return this.isMobile ? 1.65 : 1.65;
-    return 2.0;
+    if (quality === 'low') return 1.0;
+    if (quality === 'medium') return this.isMobile ? 1.25 : 1.35;
+    return this.isMobile ? 1.5 : 1.75;
   }
 
   private getActiveBikeSpec() {
@@ -791,13 +794,13 @@ export class GameEngine {
     this.touchInput = {};
     this.camDragPointerId = null;
     this.flushSaveState(true);
+    recordLiveError('webgl', 'WebGL', 'WebGL görüntü bağlamı kayboldu, yeniden kuruluyor...');
   };
 
   private handleContextRestored = (): void => {
     this.contextLost = false;
     try {
       this.handleResize();
-      this.renderer.compile(this.scene, this.camera);
     } catch {
       // Ignore transient restore errors
     }
@@ -910,6 +913,7 @@ export class GameEngine {
   public setScreen(screen: GameScreen): void {
     const prevScreen = this.screen;
     this.screen = screen;
+    setErrorContextScreen(screen);
     if (prevScreen === 'playing' && screen !== 'playing') {
       this.keys.clear();
       this.touchInput = {};
@@ -935,6 +939,13 @@ export class GameEngine {
       this.beginClothingPreview();
     } else if (screen !== 'clothes' && this.clothingPreviewActive) {
       this.endClothingPreview();
+    }
+    // Immediately wake loop when switching from idle title/opaque modal to an active 3D screen
+    if (!this.disposed && prevScreen !== screen) {
+      cancelAnimationFrame(this.frameId);
+      clearTimeout(this.frameId);
+      this.lastTimeMs = performance.now();
+      this.scheduleNextTick();
     }
   }
 
@@ -1096,6 +1107,9 @@ export class GameEngine {
       this.shadowDisabledByFps = false;
       this.lowFpsAccum = 0;
       this.useBloom = !this.isSoftwareGl && !this.isMobile && next.settings.graphicsQuality === 'high';
+      if (this.useBloom) {
+        this.ensureBloomComposer();
+      }
       const maxDpr = this.getTargetMaxDpr(next.settings.graphicsQuality);
       if (!this.isSoftwareGl) {
         const nextDpr = Math.min(window.devicePixelRatio || 1, maxDpr);
@@ -2283,69 +2297,65 @@ export class GameEngine {
     this.lastTimeMs = now;
     const dt = Math.min(Math.max(rawDt, 0.001), 0.05);
 
-    // Gentle, reversible adaptive scaler for GPU thermal/frame smoothness while keeping 3D sharp
-    if (!this.isSoftwareGl && this.screen === 'playing') {
-      if (rawDt > 0.045 && rawDt < 0.25) {
-        this.lowFpsAccum += rawDt;
-        if (!this.fpsAdjustedDown && this.lowFpsAccum > 2.5) {
-          this.fpsAdjustedDown = true;
-          this.useBloom = false;
-          const targetMax = this.getTargetMaxDpr(this.saveData.settings.graphicsQuality);
-          const safeDpr = Math.min(window.devicePixelRatio || 1, Math.max(1.25, targetMax * 0.78));
-          this.renderer.setPixelRatio(safeDpr);
-          this.composer?.setPixelRatio(safeDpr);
-          this.handleResize();
-          this.lowFpsAccum = 0;
-        } else if (this.fpsAdjustedDown && !this.shadowDisabledByFps && this.lowFpsAccum > 3.5) {
-          this.shadowDisabledByFps = true;
-          this.renderer.shadowMap.enabled = false;
-          this.sunLight.castShadow = false;
-        }
-      } else {
-        this.lowFpsAccum = Math.max(0, this.lowFpsAccum - rawDt * 0.35);
-        if (this.fpsAdjustedDown && rawDt < 0.022 && this.lowFpsAccum <= 0) {
-          this.fpsAdjustedDown = false;
-          const maxDpr = this.getTargetMaxDpr(this.saveData.settings.graphicsQuality);
-          const restoreDpr = Math.min(window.devicePixelRatio || 1, maxDpr);
-          this.renderer.setPixelRatio(restoreDpr);
-          this.composer?.setPixelRatio(restoreDpr);
-          this.useBloom = !this.isMobile && this.saveData.settings.graphicsQuality === 'high';
-          this.handleResize();
-        }
-      }
+    if (this.screen === 'playing' && document.visibilityState === 'visible' && rawDt > 1.4 && rawDt < 15) {
+      recordFreezeEvent(rawDt * 1000, this.screen);
     }
 
-    const { isNight, timeLabel, weatherLabel, weatherGripMult } = this.updateAtmosphere(dt);
-
-    // Traffic light 16s cycle (0..7 NS green, 7..8 yellow, 8..15 EW green, 15..16 yellow)
-    this.trafficLightTimer = (this.trafficLightTimer + dt) % 16;
-    const nsGreen = this.trafficLightTimer < 7;
-    const tlYellow =
-      (this.trafficLightTimer >= 7 && this.trafficLightTimer < 8) || this.trafficLightTimer >= 15;
-    this.world.updateTrafficLights(nsGreen, tlYellow);
-
-    // Title screen cinematic hero orbit around bike & rider
-    if (this.screen === 'title') {
-      this.titleOrbitAngle += dt * 0.22;
-      const cx = this.bikeState.x + Math.sin(this.titleOrbitAngle) * 5.8;
-      const cz = this.bikeState.z + Math.cos(this.titleOrbitAngle) * 5.8;
-      this.camera.position.set(cx, this.bikeState.y + 2.45, cz);
-      this.camera.lookAt(this.bikeState.x, this.bikeState.y + 0.85, this.bikeState.z);
-      this.playerRig.animate(
-        dt,
-        this.playerState.onBike ? 'ride' : 'idle',
-        0,
-        0,
-        0,
-        this.bikeRig.ridePose
-      );
-      this.syncVisualTransforms(dt);
+    // Pause rendering completely while tab is hidden or behind opaque full-screen TitleMenu
+    if (document.visibilityState === 'hidden' || this.screen === 'title') {
       this.audio.updateEngine(false, 0, false, 60, 'stock', 0);
       this.audio.updateAmbient(false, false, 0);
-      this.renderFrame();
-      this.scheduleNextTick();
+      this.frameId = window.setTimeout(this.tick, this.screen === 'title' ? 220 : 320);
       return;
     }
+
+    try {
+      // One-way, zero-resize thermal protection (never calls setPixelRatio or handleResize mid-gameplay!)
+      if (!this.isSoftwareGl && this.screen === 'playing') {
+        if (rawDt > 0.048 && rawDt < 0.35) {
+          this.lowFpsAccum += rawDt;
+          if (!this.fpsAdjustedDown && this.lowFpsAccum > 2.5) {
+            this.fpsAdjustedDown = true;
+            this.useBloom = false;
+            this.lowFpsAccum = 0;
+          } else if (this.fpsAdjustedDown && !this.shadowDisabledByFps && this.lowFpsAccum > 3.5) {
+            this.shadowDisabledByFps = true;
+            this.renderer.shadowMap.enabled = false;
+            this.sunLight.castShadow = false;
+          }
+        } else if (this.lowFpsAccum > 0) {
+          this.lowFpsAccum = Math.max(0, this.lowFpsAccum - rawDt * 0.25);
+        }
+      }
+
+      const { isNight, timeLabel, weatherLabel, weatherGripMult } = this.updateAtmosphere(dt);
+
+      // Traffic light 16s cycle (0..7 NS green, 7..8 yellow, 8..15 EW green, 15..16 yellow)
+      this.trafficLightTimer = (this.trafficLightTimer + dt) % 16;
+      const nsGreen = this.trafficLightTimer < 7;
+      const tlYellow =
+        (this.trafficLightTimer >= 7 && this.trafficLightTimer < 8) || this.trafficLightTimer >= 15;
+      this.world.updateTrafficLights(nsGreen, tlYellow);
+
+      this.runTickBody(dt, isNight, timeLabel, weatherLabel, weatherGripMult, nsGreen);
+      this.tickErrorCount = 0;
+    } catch (err) {
+      this.tickErrorCount += 1;
+      recordLiveError('error', 'GameEngine.tick', err);
+      if (this.tickErrorCount < 8) {
+        this.frameId = window.setTimeout(this.tick, 250);
+      }
+    }
+  };
+
+  private runTickBody(
+    dt: number,
+    isNight: boolean,
+    timeLabel: string,
+    weatherLabel: string,
+    weatherGripMult: number,
+    nsGreen: boolean
+  ): void {
 
     // Garage Showroom 3D Stage mode
     if (this.previewActive && this.garageShowroom) {
@@ -2472,12 +2482,11 @@ export class GameEngine {
       return;
     }
 
-    // Paused / Modal state
+    // Paused / Opaque Modal state — stop redundant 3D renders so devices stay cool and snappy
     if (this.screen !== 'playing') {
       this.audio.updateEngine(false, 0, false, 60, 'stock', 0);
       this.audio.updateAmbient(false, false, 0);
-      this.renderFrame();
-      this.scheduleNextTick();
+      this.frameId = window.setTimeout(this.tick, 180);
       return;
     }
 
@@ -3359,7 +3368,7 @@ export class GameEngine {
 
     this.renderFrame();
     this.scheduleNextTick();
-  };
+  }
 
   private renderFrame(): void {
     if (this.contextLost) return;
@@ -3741,32 +3750,7 @@ export class GameEngine {
   }
 
   private afterDraw(cb: () => void): void {
-    if (this.contextLost) {
-      this.frameId = window.setTimeout(cb, 120);
-      return;
-    }
-    try {
-      const gl = this.renderer.getContext() as WebGL2RenderingContext;
-      if (!gl || typeof gl.fenceSync !== 'function') {
-        this.frameId = window.setTimeout(cb, 80);
-        return;
-      }
-      const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
-      gl.flush();
-      const poll = () => {
-        if (this.disposed) return;
-        const state = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
-        if (state === gl.UNSIGNALED) {
-          this.frameId = window.setTimeout(poll, 5);
-        } else {
-          if (sync) gl.deleteSync(sync);
-          this.frameId = window.setTimeout(cb, 80);
-        }
-      };
-      this.frameId = window.setTimeout(poll, 5);
-    } catch {
-      this.frameId = window.setTimeout(cb, 80);
-    }
+    this.frameId = window.setTimeout(cb, this.contextLost ? 140 : 80);
   }
 
   public dispose(): void {

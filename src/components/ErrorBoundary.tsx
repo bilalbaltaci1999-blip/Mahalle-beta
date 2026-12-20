@@ -1,9 +1,18 @@
 import React from 'react';
+import {
+  buildSupportMailtoUrl,
+  formatSupportReportText,
+  recordLiveError,
+  submitSupportReport,
+  SupportReport,
+} from '../game/errorReporter';
 import { resetSaveData } from '../game/storage';
 
 interface ErrorBoundaryState {
   hasError: boolean;
   message: string;
+  report: SupportReport | null;
+  copied: boolean;
 }
 
 export class ErrorBoundary extends React.Component<
@@ -13,9 +22,11 @@ export class ErrorBoundary extends React.Component<
   public state: ErrorBoundaryState = {
     hasError: false,
     message: '',
+    report: null,
+    copied: false,
   };
 
-  public static getDerivedStateFromError(error: Error): ErrorBoundaryState {
+  public static getDerivedStateFromError(error: Error): Partial<ErrorBoundaryState> {
     return {
       hasError: true,
       message: error?.message || 'Bilinmeyen uygulama hatası',
@@ -23,7 +34,16 @@ export class ErrorBoundary extends React.Component<
   }
 
   public componentDidCatch(error: Error, info: React.ErrorInfo): void {
-    console.error('[MAHALLE KRALI] Kritik arayüz hatası:', error, info.componentStack);
+    recordLiveError('crash', 'ErrorBoundary', error, info.componentStack ?? undefined);
+    const report = submitSupportReport({
+      category: 'Oyun Çökmesi',
+      message: error?.message || 'Beklenmeyen arayüz hatası',
+      contact: '',
+      includeLogs: true,
+      screen: 'crash',
+      graphicsQuality: 'auto',
+    });
+    this.setState({ report });
   }
 
   private handleReload = (): void => {
@@ -39,6 +59,16 @@ export class ErrorBoundary extends React.Component<
     window.location.reload();
   };
 
+  private handleCopyReport = async (): Promise<void> => {
+    if (!this.state.report) return;
+    try {
+      await navigator.clipboard.writeText(formatSupportReportText(this.state.report));
+      this.setState({ copied: true });
+    } catch {
+      // Ignore clipboard failure
+    }
+  };
+
   public render(): React.ReactNode {
     if (!this.state.hasError) {
       return this.props.children;
@@ -52,9 +82,33 @@ export class ErrorBoundary extends React.Component<
               Beklenmeyen Bir Hata Oluştu
             </h1>
             <p className="text-sm text-slate-300 leading-relaxed">
-              Oyun oturumu geçici bir teknik sorunla karşılaştı. Sayfayı yenileyerek kaldığın yerden devam edebilirsin.
+              Hata kalkanı sorunu yakaladı ve destek raporu olarak kaydetti. Sayfayı yenileyerek kaldığın yerden devam edebilirsin.
             </p>
           </div>
+
+          {this.state.report && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-400/30 bg-amber-950/40 px-3.5 py-2.5 text-xs">
+              <span className="font-semibold text-amber-200">
+                Talep No:{' '}
+                <span className="font-mono-num text-white">{this.state.report.ticketId}</span>
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void this.handleCopyReport()}
+                  className="rounded-lg border border-white/15 bg-slate-800 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-slate-700"
+                >
+                  {this.state.copied ? 'Kopyalandı' : 'Kopyala'}
+                </button>
+                <a
+                  href={buildSupportMailtoUrl(this.state.report)}
+                  className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-emerald-500"
+                >
+                  Desteğe Gönder
+                </a>
+              </div>
+            </div>
+          )}
 
           <details className="rounded-xl border border-white/10 bg-slate-950/70 p-3 text-xs text-slate-400">
             <summary className="cursor-pointer font-medium text-slate-300">

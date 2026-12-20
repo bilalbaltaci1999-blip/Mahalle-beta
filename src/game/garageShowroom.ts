@@ -1,11 +1,8 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
 import { DEFAULT_BIKE_MODS, MOTORCYCLES } from './config';
 import { buildMotorcycleModel, MotorcycleRig } from './models';
 import { BikeMods, GarageCameraPreset, GarageTheme, SaveData } from './types';
-
-let rectAreaInitialized = false;
 
 interface PadTransform {
   x: number;
@@ -149,7 +146,7 @@ export class GarageShowroom {
   private hemiLight!: THREE.HemisphereLight;
   private keyLight!: THREE.DirectionalLight;
   private rimLight!: THREE.DirectionalLight;
-  private rectLights: THREE.RectAreaLight[] = [];
+  private fillLight!: THREE.DirectionalLight;
 
   private floorMat!: THREE.MeshStandardMaterial;
   private wallMat!: THREE.MeshStandardMaterial;
@@ -483,7 +480,7 @@ export class GarageShowroom {
     this.keyLight = new THREE.DirectionalLight(0xffffff, 1.45);
     this.keyLight.position.set(4.5, 6.2, 5.2);
     this.keyLight.castShadow = !this.isSoftwareGl;
-    this.keyLight.shadow.mapSize.set(1024, 1024);
+    this.keyLight.shadow.mapSize.set(512, 512);
     this.keyLight.shadow.camera.near = 1;
     this.keyLight.shadow.camera.far = 22;
     const sd = 8;
@@ -494,40 +491,14 @@ export class GarageShowroom {
     this.keyLight.shadow.bias = -0.0005;
     this.scene.add(this.keyLight);
 
-    this.rimLight = new THREE.DirectionalLight(0xbae6fd, 0.65);
+    this.rimLight = new THREE.DirectionalLight(0xbae6fd, 0.72);
     this.rimLight.position.set(-5.0, 4.2, -5.5);
     this.scene.add(this.rimLight);
 
-    const isTouchMobile =
-      typeof window !== 'undefined' &&
-      (window.matchMedia?.('(pointer: coarse)').matches || /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent));
-    if (!this.isSoftwareGl && !isTouchMobile) {
-      try {
-        if (!rectAreaInitialized) {
-          RectAreaLightUniformsLib.init();
-          rectAreaInitialized = true;
-        }
-        const mainSoftbox = new THREE.RectAreaLight(0xffffff, 2.8, 3.6, 1.4);
-        mainSoftbox.position.set(0, 4.6, -0.4);
-        mainSoftbox.lookAt(0, 0.4, 0);
-        this.scene.add(mainSoftbox);
-        this.rectLights.push(mainSoftbox);
-
-        const leftSoftbox = new THREE.RectAreaLight(0xe0f2fe, 1.8, 2.4, 0.9);
-        leftSoftbox.position.set(-4.6, 4.6, -2.5);
-        leftSoftbox.lookAt(-3.6, 0.4, -2.0);
-        this.scene.add(leftSoftbox);
-        this.rectLights.push(leftSoftbox);
-
-        const rightSoftbox = new THREE.RectAreaLight(0xe0f2fe, 1.8, 2.4, 0.9);
-        rightSoftbox.position.set(4.6, 4.6, -2.5);
-        rightSoftbox.lookAt(3.6, 0.4, -2.0);
-        this.scene.add(rightSoftbox);
-        this.rectLights.push(rightSoftbox);
-      } catch {
-        // Fallback gracefully to directional + hemisphere lighting
-      }
-    }
+    // Fast, crisp front fill light (replaces expensive RectAreaLight LTC shaders)
+    this.fillLight = new THREE.DirectionalLight(0xf8fafc, 0.65);
+    this.fillLight.position.set(2.5, 3.8, 6.2);
+    this.scene.add(this.fillLight);
   }
 
   private buildAllBikes(
@@ -617,9 +588,7 @@ export class GarageShowroom {
       this.turntableRingMat.color.setHex(0xf59e0b);
       this.turntableRingMat.emissive.setHex(0xf59e0b);
       this.ceilingLightMat.emissive.setHex(0xfef3c7);
-      for (const rl of this.rectLights) {
-        rl.color.setHex(0xfff7ed);
-      }
+      this.fillLight.color.setHex(0xfff7ed);
     } else if (theme === 'modern') {
       bg.setHex(0x161d29);
       (this.scene.fog as THREE.Fog).color.setHex(0x161d29);
@@ -633,9 +602,7 @@ export class GarageShowroom {
       this.turntableRingMat.color.setHex(0x38bdf8);
       this.turntableRingMat.emissive.setHex(0x38bdf8);
       this.ceilingLightMat.emissive.setHex(0xe0f2fe);
-      for (const rl of this.rectLights) {
-        rl.color.setHex(0xf0f9ff);
-      }
+      this.fillLight.color.setHex(0xf0f9ff);
     } else {
       // industrial
       bg.setHex(0x141316);
@@ -650,9 +617,7 @@ export class GarageShowroom {
       this.turntableRingMat.color.setHex(0xf97316);
       this.turntableRingMat.emissive.setHex(0xf97316);
       this.ceilingLightMat.emissive.setHex(0xfed7aa);
-      for (const rl of this.rectLights) {
-        rl.color.setHex(0xffedd5);
-      }
+      this.fillLight.color.setHex(0xffedd5);
     }
   }
 

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Check, Home, MapPin, Bird, Crown, ArrowUpRight, Wheat, RefreshCw } from 'lucide-react';
+import { X, Check, Home, MapPin, Bird, Crown, ArrowUpRight, Wheat, RefreshCw, LifeBuoy } from 'lucide-react';
 import { APP_VERSION } from '../game/changelog';
 import {
   BIRD_FEED_PACK_COUNT,
@@ -774,6 +774,7 @@ export const SettingsModal: React.FC<{
   founderMode: boolean;
   pendingUpdateVersion?: string | null;
   onOpenUpdateCenter?: () => void;
+  onOpenSupport?: () => void;
   onToggleFounderMode: () => void;
   onClose: () => void;
   onChange: (next: GameSettings) => void;
@@ -783,6 +784,7 @@ export const SettingsModal: React.FC<{
   founderMode,
   pendingUpdateVersion = null,
   onOpenUpdateCenter,
+  onOpenSupport,
   onToggleFounderMode,
   onClose,
   onChange,
@@ -934,22 +936,34 @@ export const SettingsModal: React.FC<{
             </div>
           </div>
 
-          {onOpenUpdateCenter && (
-            <button
-              type="button"
-              onClick={onOpenUpdateCenter}
-              className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-3.5 py-1.5 text-xs font-bold transition-colors whitespace-nowrap ${
-                pendingUpdateVersion
-                  ? 'border-amber-400/60 bg-amber-500 text-slate-950 hover:bg-amber-400'
-                  : 'border-white/15 bg-slate-800 text-slate-100 hover:bg-slate-700'
-              }`}
-            >
-              <RefreshCw className="h-3.5 w-3.5" />
-              {pendingUpdateVersion
-                ? `Güncelle (v${pendingUpdateVersion})`
-                : 'Güncelleme Merkezi'}
-            </button>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {onOpenSupport && (
+              <button
+                type="button"
+                onClick={onOpenSupport}
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-emerald-500/35 bg-emerald-950/60 px-3.5 py-1.5 text-xs font-bold text-emerald-200 hover:bg-emerald-900/70 transition-colors whitespace-nowrap"
+              >
+                <LifeBuoy className="h-3.5 w-3.5" />
+                Hata Bildir &amp; Destek
+              </button>
+            )}
+            {onOpenUpdateCenter && (
+              <button
+                type="button"
+                onClick={onOpenUpdateCenter}
+                className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-3.5 py-1.5 text-xs font-bold transition-colors whitespace-nowrap ${
+                  pendingUpdateVersion
+                    ? 'border-amber-400/60 bg-amber-500 text-slate-950 hover:bg-amber-400'
+                    : 'border-white/15 bg-slate-800 text-slate-100 hover:bg-slate-700'
+                }`}
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                {pendingUpdateVersion
+                  ? `Güncelle (v${pendingUpdateVersion})`
+                  : 'Güncelleme Merkezi'}
+              </button>
+            )}
+          </div>
         </div>
 
         <div className="grid grid-cols-3 gap-2 rounded-xl border border-white/10 bg-slate-900/70 p-1">

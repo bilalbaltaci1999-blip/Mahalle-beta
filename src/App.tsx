@@ -26,6 +26,7 @@ import {
   SettingsModal,
 } from './components/ShopModals';
 import { SplashScreen } from './components/SplashScreen';
+import { SupportModal } from './components/SupportModal';
 import { TitleMenu } from './components/TitleMenu';
 import { WardrobeModal } from './components/WardrobeModal';
 import {
@@ -120,6 +121,7 @@ export default function App() {
   const [progressionInitialTab, setProgressionInitialTab] = useState<'daily' | 'profile' | 'themes'>('daily');
   const [customWaypoint, setCustomWaypoint] = useState<CityWaypoint | null>(null);
   const [dailyRewardsOpen, setDailyRewardsOpen] = useState<boolean>(false);
+  const [supportOpen, setSupportOpen] = useState<boolean>(false);
   const dailyAutoShownRef = useRef<boolean>(false);
   const {
     changelogOpen,
@@ -189,57 +191,6 @@ export default function App() {
     engineRef.current?.setScreen(pauseForOverlay ? 'paused' : screen);
   }, [screen, changelogOpen, showSplash, isMaintenanceActive]);
 
-  // Automatically play looping warm night soundtrack from splash through menus; fade out gently while driving
-  useEffect(() => {
-    if (!engineReady || !engineRef.current || isMaintenanceActive) return;
-    const audio = engineRef.current.audio;
-
-    if (screen === 'playing' || screen === 'map') {
-      audio.stopMenuIntro(false, 1.8);
-      return;
-    }
-
-    if (saveDataRef.current.settings.muted) {
-      return;
-    }
-
-    const tryStart = (): boolean => {
-      if (saveDataRef.current.settings.muted) return true;
-      return audio.playMenuIntro();
-    };
-
-    if (tryStart()) {
-      return;
-    }
-
-    const cleanup = () => {
-      window.removeEventListener('pointerdown', onGesture);
-      window.removeEventListener('touchend', onGesture);
-      window.removeEventListener('click', onGesture);
-      window.removeEventListener('keydown', onGesture);
-    };
-
-    const onGesture = (ev: Event) => {
-      const target = ev.target as HTMLElement | null;
-      if (target?.closest?.('[data-audio-control="true"]')) {
-        return;
-      }
-      if (tryStart()) {
-        cleanup();
-      }
-    };
-
-    // Retry silently on first user interaction if browser autoplay policy suspended AudioContext
-    window.addEventListener('pointerdown', onGesture, { passive: true });
-    window.addEventListener('touchend', onGesture, { passive: true });
-    window.addEventListener('click', onGesture, { passive: true });
-    window.addEventListener('keydown', onGesture, { passive: true });
-
-    return () => {
-      cleanup();
-    };
-  }, [engineReady, screen, isMaintenanceActive]);
-
   // Auto-open 7-Day Daily Rewards popup on entry after splash & changelog when unclaimed today
   useEffect(() => {
     if (dailyAutoShownRef.current) return;
@@ -295,6 +246,11 @@ export default function App() {
         engineRef.current?.audio.playUiClick();
         setScreen((prev) => (prev === 'map' ? 'playing' : 'map'));
       } else if (e.code === 'Escape') {
+        if (supportOpen) {
+          e.preventDefault();
+          setSupportOpen(false);
+          return;
+        }
         if (playClosable.includes(screen)) {
           e.preventDefault();
           engineRef.current?.audio.playUiClick();
@@ -316,7 +272,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [screen, modalOrigin, showSplash, changelogOpen, isMaintenanceActive]);
+  }, [screen, modalOrigin, showSplash, changelogOpen, isMaintenanceActive, supportOpen]);
 
   // Auto-clear custom map waypoint upon arrival
   useEffect(() => {
@@ -902,11 +858,6 @@ export default function App() {
     engineRef.current?.audio.unlock();
     const nextMuted = !getLatestSave().settings.muted;
     commitSave((s) => ({ ...s, settings: { ...s.settings, muted: nextMuted } }));
-    if (nextMuted) {
-      engineRef.current?.audio.stopMenuIntro(true);
-    } else if (screen !== 'playing' && screen !== 'map' && !isMaintenanceActive) {
-      engineRef.current?.audio.playMenuIntro(true);
-    }
   };
 
   return (
@@ -1129,6 +1080,14 @@ export default function App() {
 
               <button
                 type="button"
+                onClick={() => setSupportOpen(true)}
+                className="w-full min-h-[38px] rounded-xl border border-emerald-500/35 bg-emerald-950/50 font-semibold text-emerald-200 text-xs hover:bg-emerald-900/60"
+              >
+                Hata Bildir &amp; Destek
+              </button>
+
+              <button
+                type="button"
                 onClick={() => setScreen('title')}
                 className="w-full min-h-[38px] rounded-xl border border-white/10 bg-transparent font-semibold text-slate-400 text-xs hover:text-white"
               >
@@ -1327,10 +1286,19 @@ export default function App() {
           founderMode={saveData.founderMode}
           pendingUpdateVersion={pendingUpdate?.version ?? null}
           onOpenUpdateCenter={openChangelog}
+          onOpenSupport={() => setSupportOpen(true)}
           onToggleFounderMode={handleToggleFounderMode}
           onClose={() => setScreen(modalOrigin)}
           onChange={handleSettingsChange}
           onResetSave={handleResetSave}
+        />
+      )}
+
+      {supportOpen && (
+        <SupportModal
+          currentScreen={screen}
+          graphicsQuality={saveData.settings.graphicsQuality}
+          onClose={() => setSupportOpen(false)}
         />
       )}
 
