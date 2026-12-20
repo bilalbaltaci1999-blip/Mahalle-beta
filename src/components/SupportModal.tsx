@@ -21,12 +21,15 @@ import {
 import {
   ALLOWED_REPORT_CATEGORIES,
   CloudSupportReportRecord,
+  consumeGoogleRedirectResult,
   deleteSupportReportAsAdmin,
   fetchAllSupportReportsForAdmin,
   fetchMySupportReports,
+  formatGoogleAuthError,
   isSupportAdmin,
   ReportStatus,
   signInWithGoogleForSupport,
+  signInWithGoogleRedirectForSupport,
   signOutSupportAuth,
   subscribeSupportAuth,
   updateSupportReportStatus,
@@ -99,6 +102,7 @@ export const SupportModal: React.FC<SupportModalProps> = ({
   const [loadingCloud, setLoadingCloud] = useState<boolean>(false);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [draftNotes, setDraftNotes] = useState<Record<string, string>>({});
+  const [canTryRedirect, setCanTryRedirect] = useState<boolean>(false);
 
   const admin = isSupportAdmin(user);
 
@@ -109,9 +113,26 @@ export const SupportModal: React.FC<SupportModalProps> = ({
   }, []);
 
   useEffect(() => {
-    return subscribeSupportAuth((nextUser) => {
+    const unsub = subscribeSupportAuth((nextUser) => {
       setUser(nextUser);
     });
+    void consumeGoogleRedirectResult()
+      .then((redirectUser) => {
+        if (redirectUser) {
+          setUser(redirectUser);
+          setCanTryRedirect(false);
+          setCloudError(null);
+          setCloudNotice(`Bulut bağlantısı açıldı (${redirectUser.email ?? 'Google'}).`);
+        }
+      })
+      .catch((err) => {
+        const details = formatGoogleAuthError(err);
+        if (!details.silent) {
+          setCloudError(details.message);
+          setCanTryRedirect(details.canTryRedirect);
+        }
+      });
+    return unsub;
   }, []);
 
   const loadMyCloud = useCallback(async (uid: string) => {
@@ -152,15 +173,34 @@ export const SupportModal: React.FC<SupportModalProps> = ({
     setAuthBusy(true);
     setCloudError(null);
     setCloudNotice(null);
+    setCanTryRedirect(false);
     try {
       const signedUser = await signInWithGoogleForSupport();
+      setUser(signedUser);
       setCloudNotice(`Bulut bağlantısı açıldı (${signedUser.email ?? 'Google'}).`);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : '';
-      if (!msg.includes('popup-closed-by-user')) {
-        setCloudError('Google girişi tamamlanamadı. Tekrar dene.');
+      const details = formatGoogleAuthError(err);
+      setCanTryRedirect(details.canTryRedirect);
+      if (details.silent) {
+        setCloudNotice(details.message);
+      } else {
+        setCloudError(details.message);
       }
     } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleGoogleRedirectSignIn = async () => {
+    setAuthBusy(true);
+    setCloudError(null);
+    setCloudNotice('Google giriş sayfasına yönlendiriliyorsun...');
+    try {
+      await signInWithGoogleRedirectForSupport();
+    } catch (err) {
+      const details = formatGoogleAuthError(err);
+      setCloudNotice(null);
+      setCloudError(details.message);
       setAuthBusy(false);
     }
   };
@@ -396,9 +436,24 @@ export const SupportModal: React.FC<SupportModalProps> = ({
             </div>
           )}
           {cloudError && (
-            <div className="flex items-center gap-2 rounded-xl border border-rose-400/40 bg-rose-950/60 px-3 py-2 text-[11px] font-semibold text-rose-200">
-              <CloudOff className="h-3.5 w-3.5 shrink-0 text-rose-400" />
-              <span>{cloudError}</span>
+            <div className="flex flex-col gap-2 rounded-xl border border-rose-400/40 bg-rose-950/60 px-3 py-2.5 text-[11px] font-semibold text-rose-200">
+              <div className="flex items-start gap-2">
+                <CloudOff className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-400" />
+                <span className="leading-relaxed">{cloudError}</span>
+              </div>
+              {canTryRedirect && !user && (
+                <div className="flex flex-wrap gap-2 pl-5">
+                  <button
+                    type="button"
+                    disabled={authBusy}
+                    onClick={() => void handleGoogleRedirectSignIn()}
+                    className="inline-flex min-h-[30px] items-center gap-1.5 rounded-lg border border-sky-400/50 bg-sky-500/20 px-2.5 text-[10px] font-bold text-sky-100 hover:bg-sky-500/30 disabled:opacity-50"
+                  >
+                    <LogIn className="h-3 w-3" />
+                    Yönlendirmeyle Giriş Yap
+                  </button>
+                </div>
+              )}
             </div>
           )}
 
@@ -620,15 +675,27 @@ export const SupportModal: React.FC<SupportModalProps> = ({
                   <p className="text-xs text-slate-300">
                     Gönderdiğin raporların durumunu bulutta görmek için Google ile giriş yap.
                   </p>
-                  <button
-                    type="button"
-                    disabled={authBusy}
-                    onClick={() => void handleGoogleSignIn()}
-                    className="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-sky-500 px-4 text-xs font-extrabold text-slate-950 hover:bg-sky-400 disabled:opacity-50"
-                  >
-                    <LogIn className="h-4 w-4" />
-                    Google ile Giriş Yap
-                  </button>
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                    <button
+                      type="button"
+                      disabled={authBusy}
+                      onClick={() => void handleGoogleSignIn()}
+                      className="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-sky-500 px-4 text-xs font-extrabold text-slate-950 hover:bg-sky-400 disabled:opacity-50"
+                    >
+                      {authBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <LogIn className="h-4 w-4" />}
+                      Google ile Giriş Yap
+                    </button>
+                    {canTryRedirect && (
+                      <button
+                        type="button"
+                        disabled={authBusy}
+                        onClick={() => void handleGoogleRedirectSignIn()}
+                        className="inline-flex min-h-[40px] items-center gap-2 rounded-xl border border-sky-400/50 bg-sky-500/15 px-3.5 text-xs font-bold text-sky-100 hover:bg-sky-500/25 disabled:opacity-50"
+                      >
+                        Yönlendirmeyle Dene
+                      </button>
+                    )}
+                  </div>
                 </div>
               ) : (
                 <>

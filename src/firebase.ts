@@ -1,9 +1,15 @@
 import { initializeApp, type FirebaseApp } from 'firebase/app';
 import {
+  browserLocalPersistence,
+  browserSessionPersistence,
   getAuth,
+  getRedirectResult,
   GoogleAuthProvider,
+  inMemoryPersistence,
   onAuthStateChanged,
+  setPersistence,
   signInWithPopup,
+  signInWithRedirect,
   signOut,
   type Auth,
   type User,
@@ -89,16 +95,144 @@ export interface CloudSupportReportRecord {
   updatedAtMs: number;
 }
 
+export interface GoogleAuthErrorDetails {
+  code: string;
+  message: string;
+  canTryRedirect: boolean;
+  silent?: boolean;
+}
+
 const app: FirebaseApp = initializeApp(firebaseConfig);
 
 // Always bind explicitly to the provisioned database ID (never rely on default).
 export const db: Firestore = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth: Auth = getAuth(app);
+auth.languageCode = 'tr';
 
 const googleProvider = new GoogleAuthProvider();
+googleProvider.addScope('email');
+googleProvider.addScope('profile');
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
 let connectionTested = false;
+let persistencePromise: Promise<void> | null = null;
+let signInInFlight = false;
+let redirectChecked = false;
+
+async function ensureAuthPersistence(): Promise<void> {
+  if (!persistencePromise) {
+    persistencePromise = (async () => {
+      try {
+        await setPersistence(auth, browserLocalPersistence);
+      } catch {
+        try {
+          await setPersistence(auth, browserSessionPersistence);
+        } catch {
+          try {
+            await setPersistence(auth, inMemoryPersistence);
+          } catch {
+            // Keep default Firebase Auth persistence behavior
+          }
+        }
+      }
+    })();
+  }
+  await persistencePromise;
+}
+
+export function extractAuthErrorCode(error: unknown): string {
+  if (typeof error === 'object' && error !== null && 'code' in error) {
+    return String((error as { code?: unknown }).code ?? 'unknown');
+  }
+  const msg = error instanceof Error ? error.message : String(error ?? '');
+  const match = msg.match(/auth\/[a-z0-9-]+/i);
+  return match ? match[0].toLowerCase() : 'unknown';
+}
+
+export function formatGoogleAuthError(error: unknown): GoogleAuthErrorDetails {
+  const code = extractAuthErrorCode(error);
+  const host = typeof window !== 'undefined' ? window.location.hostname : '';
+
+  switch (code) {
+    case 'auth/popup-closed-by-user':
+      return {
+        code,
+        message: 'Giriş penceresi kapatıldı. Hazır olduğunda tekrar deneyebilirsin.',
+        canTryRedirect: true,
+        silent: true,
+      };
+    case 'auth/cancelled-popup-request':
+      return {
+        code,
+        message: 'Önceki giriş penceresi iptal edildi. Lütfen tek kez dokun.',
+        canTryRedirect: false,
+        silent: true,
+      };
+    case 'auth/popup-blocked':
+      return {
+        code,
+        message: 'Tarayıcı açılır pencereyi engelledi. Açılır pencerelere izin ver veya "Yönlendirmeyle Giriş Yap" düğmesini kullan.',
+        canTryRedirect: true,
+      };
+    case 'auth/operation-not-supported-in-this-environment':
+    case 'auth/web-storage-unsupported':
+      return {
+        code,
+        message: 'Bu görünümde açılır pencere/çerez desteği kısıtlı. Çerezleri aç veya yönlendirmeyle giriş dene.',
+        canTryRedirect: true,
+      };
+    case 'auth/unauthorized-domain':
+      return {
+        code,
+        message: `Bu alan adı (${host || 'mevcut site'}) Firebase yetkili alan adlarında kayıtlı değil. Firebase Console → Authentication → Settings → Authorized domains bölümüne eklenmeli.`,
+        canTryRedirect: false,
+      };
+    case 'auth/operation-not-allowed':
+      return {
+        code,
+        message: 'Google giriş sağlayıcısı Firebase Console üzerinde henüz etkinleştirilmemiş.',
+        canTryRedirect: false,
+      };
+    case 'auth/network-request-failed':
+      return {
+        code,
+        message: 'Ağ bağlantısı kurulamadı. İnternet bağlantını kontrol edip tekrar dene.',
+        canTryRedirect: false,
+      };
+    case 'auth/internal-error':
+      return {
+        code,
+        message: 'Google giriş servisi geçici bir hata verdi. Birkaç saniye sonra tekrar dene veya yönlendirmeyle giriş yap.',
+        canTryRedirect: true,
+      };
+    case 'auth/account-exists-with-different-credential':
+      return {
+        code,
+        message: 'Bu e-posta başka bir giriş yöntemiyle kayıtlı.',
+        canTryRedirect: false,
+      };
+    case 'auth/user-disabled':
+      return {
+        code,
+        message: 'Bu Google hesabı devre dışı bırakılmış.',
+        canTryRedirect: false,
+      };
+    case 'auth/invalid-api-key':
+      return {
+        code,
+        message: 'Firebase yapılandırma anahtarı geçersiz görünüyor.',
+        canTryRedirect: false,
+      };
+    default: {
+      const suffix = code && code !== 'unknown' ? ` (${code})` : '';
+      return {
+        code,
+        message: `Google girişi tamamlanamadı${suffix}. Tekrar deneyebilir veya yönlendirmeyle giriş yapabilirsin.`,
+        canTryRedirect: true,
+      };
+    }
+  }
+}
 
 export function handleFirestoreError(
   error: unknown,
@@ -162,12 +296,37 @@ export function isSupportAdmin(user: User | null): boolean {
 }
 
 export function subscribeSupportAuth(callback: (user: User | null) => void): () => void {
+  void ensureAuthPersistence();
   return onAuthStateChanged(auth, callback);
 }
 
+export async function consumeGoogleRedirectResult(): Promise<User | null> {
+  if (redirectChecked) return null;
+  redirectChecked = true;
+  await ensureAuthPersistence();
+  const res = await getRedirectResult(auth);
+  return res?.user ?? null;
+}
+
 export async function signInWithGoogleForSupport(): Promise<User> {
-  const result = await signInWithPopup(auth, googleProvider);
-  return result.user;
+  if (signInInFlight) {
+    throw Object.assign(new Error('Giriş işlemi zaten sürüyor.'), {
+      code: 'auth/cancelled-popup-request',
+    });
+  }
+  signInInFlight = true;
+  try {
+    await ensureAuthPersistence();
+    const result = await signInWithPopup(auth, googleProvider);
+    return result.user;
+  } finally {
+    signInInFlight = false;
+  }
+}
+
+export async function signInWithGoogleRedirectForSupport(): Promise<void> {
+  await ensureAuthPersistence();
+  await signInWithRedirect(auth, googleProvider);
 }
 
 export async function signOutSupportAuth(): Promise<void> {

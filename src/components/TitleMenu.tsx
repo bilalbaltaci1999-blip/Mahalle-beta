@@ -17,8 +17,11 @@ import {
   Bird,
   Crown,
   Sparkles,
+  ChevronRight,
+  Bike,
+  CheckCircle2,
 } from 'lucide-react';
-import { APP_VERSION } from '../game/changelog';
+import { APP_VERSION, CHANGELOG_RELEASES } from '../game/changelog';
 import { HOUSES, MOTORCYCLES, xpForNextLevel } from '../game/config';
 import { SaveData } from '../game/types';
 import { usePWAInstall } from './PWAInstallBanner';
@@ -76,10 +79,13 @@ export const TitleMenu: React.FC<TitleMenuProps> = ({
   const activeBike =
     MOTORCYCLES.find((b) => b.id === saveData.activeBikeId) ?? MOTORCYCLES[0];
 
+  const latestRelease = CHANGELOG_RELEASES[0];
+
   // Pick a real next milestone from the player's save state
   const nextHouse = HOUSES.find((h) => !saveData.ownedHouseIds.includes(h.id));
   const nextBike = MOTORCYCLES.find((b) => !saveData.ownedBikeIds.includes(b.id));
   const nextXp = xpForNextLevel(saveData.level);
+  const xpPct = Math.max(4, Math.min(100, Math.round((saveData.xp / Math.max(1, nextXp)) * 100)));
 
   let goalLabel = `Sonraki Sv: ${Math.max(0, nextXp - saveData.xp)} XP`;
   if (nextHouse) {
@@ -101,14 +107,17 @@ export const TitleMenu: React.FC<TitleMenuProps> = ({
   };
 
   const navTileClass =
-    'flex min-h-[46px] sm:min-h-[48px] items-center justify-center gap-2 rounded-xl border border-slate-300/18 bg-gradient-to-b from-[#17243c]/94 to-[#0b1322]/96 px-3 py-2 text-slate-50 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_8px_18px_rgba(2,6,23,0.45)] transition-all duration-150 hover:from-[#1f304f]/96 hover:to-[#101c30]/98 hover:border-amber-300/40 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300 whitespace-nowrap cursor-pointer';
+    'group flex min-h-[46px] sm:min-h-[48px] items-center gap-2.5 rounded-xl border border-slate-300/18 bg-gradient-to-b from-[#182640]/95 to-[#0b1322]/97 px-2.5 sm:px-3 py-2 text-slate-50 shadow-[inset_0_1px_0_rgba(255,255,255,0.13),0_8px_20px_rgba(2,6,23,0.48)] transition-all duration-150 hover:from-[#203252]/97 hover:to-[#101c31]/98 hover:border-amber-300/45 hover:-translate-y-[1px] active:translate-y-0 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300 whitespace-nowrap cursor-pointer';
+
+  const iconSlotBase =
+    'flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border transition-transform duration-150 group-hover:scale-105';
 
   const dockItemClass =
-    'relative flex min-h-[50px] sm:min-w-[66px] flex-col items-center justify-center gap-1 px-2 py-1.5 text-slate-100 transition-colors duration-150 hover:bg-white/10 active:bg-white/15 focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-amber-300 cursor-pointer';
+    'group relative flex min-h-[52px] sm:min-w-[68px] flex-col items-center justify-center gap-1 px-2 py-1.5 text-slate-100 transition-colors duration-150 hover:bg-white/10 active:bg-white/15 focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-amber-300 cursor-pointer';
 
   return (
     <div className="fixed inset-0 z-20 overflow-y-auto overflow-x-hidden bg-gradient-to-b from-[#070d19] via-[#0c1626] to-[#060b14]">
-      {/* Sharp, realistic Turkish neighborhood night scene (no blur) */}
+      {/* Sharp, realistic Turkish neighborhood night scene (zero blur for 60 FPS) */}
       {!bgFailed && (
         <img
           src={MENU_BG_URL}
@@ -119,73 +128,87 @@ export const TitleMenu: React.FC<TitleMenuProps> = ({
         />
       )}
 
-      {/* Measured natural dark scrims for crisp legibility while keeping the street scene open */}
+      {/* Measured cinematic dark scrims preserving street depth & glow */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 bg-gradient-to-r from-[#050912]/84 via-[#050912]/22 to-[#050912]/38"
+        className="pointer-events-none fixed inset-0 bg-gradient-to-r from-[#040812]/88 via-[#050912]/28 to-[#040812]/42"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 bg-gradient-to-t from-[#050912]/78 via-transparent to-[#050912]/34"
+        className="pointer-events-none fixed inset-0 bg-gradient-to-t from-[#040812]/84 via-transparent to-[#040812]/38"
       />
 
       <div className="relative mx-auto flex min-h-full w-full max-w-7xl flex-col justify-between gap-3 px-4 py-3 sm:px-6 sm:py-4 lg:px-8 lg:py-6 safe-top safe-bottom safe-left safe-right">
         {/* MAIN CONTENT: Left Clean Hub + Right Compact Status Card */}
         <div className="flex flex-1 flex-col justify-between gap-4 sm:flex-row sm:items-start">
-          {/* LEFT COLUMN: Signboard + Single Primary CTA + Organized Grid */}
-          <div className="mx-auto flex w-full max-w-[348px] flex-col gap-2 sm:mx-0 sm:w-[316px] md:w-[336px] lg:w-[348px]">
-            {/* Hanging Red-Trimmed Cream Signboard */}
-            <div className="relative pt-2">
+          {/* LEFT COLUMN: Handcrafted Signboard + Single Primary CTA + Organized Grid + Latest Update Strip */}
+          <div className="mx-auto flex w-full max-w-[356px] flex-col gap-2 sm:mx-0 sm:w-[322px] md:w-[340px] lg:w-[356px]">
+            {/* Hanging Red-Trimmed Cream Neighborhood Signboard */}
+            <div className="relative pt-2.5">
               <div
                 aria-hidden="true"
                 className="pointer-events-none absolute top-0 left-9 right-9 flex justify-between"
               >
                 <div className="flex flex-col items-center">
-                  <span className="h-1.5 w-1.5 rounded-full border border-amber-200/75 bg-slate-800 shadow-sm" />
-                  <span className="h-2 w-[2px] bg-gradient-to-b from-slate-300/90 to-slate-500/80" />
+                  <span className="h-2 w-2 rounded-full border border-amber-200/80 bg-slate-800 shadow-sm" />
+                  <span className="h-2.5 w-[2px] bg-gradient-to-b from-amber-100/90 to-slate-500/80" />
                 </div>
                 <div className="flex flex-col items-center">
-                  <span className="h-1.5 w-1.5 rounded-full border border-amber-200/75 bg-slate-800 shadow-sm" />
-                  <span className="h-2 w-[2px] bg-gradient-to-b from-slate-300/90 to-slate-500/80" />
+                  <span className="h-2 w-2 rounded-full border border-amber-200/80 bg-slate-800 shadow-sm" />
+                  <span className="h-2.5 w-[2px] bg-gradient-to-b from-amber-100/90 to-slate-500/80" />
                 </div>
               </div>
 
-              <div className="relative rounded-2xl border border-[#7f1d1d] bg-gradient-to-b from-[#dc2626] via-[#b91c1c] to-[#88131d] p-[5px] shadow-[inset_0_1px_0_rgba(255,220,220,0.4),0_14px_30px_rgba(2,6,23,0.68)]">
-                <span aria-hidden="true" className="absolute top-1.5 left-1.5 h-1.5 w-1.5 rounded-full bg-gradient-to-b from-amber-100 to-amber-500/90" />
-                <span aria-hidden="true" className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-gradient-to-b from-amber-100 to-amber-500/90" />
-                <span aria-hidden="true" className="absolute bottom-1.5 left-1.5 h-1.5 w-1.5 rounded-full bg-gradient-to-b from-amber-100 to-amber-500/90" />
-                <span aria-hidden="true" className="absolute bottom-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-gradient-to-b from-amber-100 to-amber-500/90" />
+              <div className="relative rounded-2xl border border-[#7f1d1d] bg-gradient-to-b from-[#ef4444] via-[#b91c1c] to-[#7f1d1d] p-[5px] shadow-[inset_0_1px_0_rgba(255,225,225,0.48),0_16px_34px_rgba(2,6,23,0.74),0_0_28px_rgba(220,38,38,0.18)]">
+                {/* Brass corner rivets */}
+                <span aria-hidden="true" className="absolute top-1.5 left-1.5 h-1.5 w-1.5 rounded-full bg-gradient-to-b from-amber-100 to-amber-500/95 shadow-sm" />
+                <span aria-hidden="true" className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-gradient-to-b from-amber-100 to-amber-500/95 shadow-sm" />
+                <span aria-hidden="true" className="absolute bottom-1.5 left-1.5 h-1.5 w-1.5 rounded-full bg-gradient-to-b from-amber-100 to-amber-500/95 shadow-sm" />
+                <span aria-hidden="true" className="absolute bottom-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-gradient-to-b from-amber-100 to-amber-500/95 shadow-sm" />
 
-                <div className="rounded-[11px] border border-[#b91c1c]/30 bg-gradient-to-b from-[#fffdf6] via-[#fef9e6] to-[#f8e9b8] px-3 py-2 sm:py-2.5 text-center shadow-[inset_0_1px_4px_rgba(120,53,15,0.16)]">
-                  <h1 className="font-display text-[32px] sm:text-[34px] lg:text-[38px] font-extrabold tracking-wide leading-none">
+                <div className="relative rounded-[11px] border border-[#b45309]/35 bg-gradient-to-b from-[#fffef9] via-[#fef9e6] to-[#f6e3aa] px-3.5 py-2.5 text-center shadow-[inset_0_1px_5px_rgba(120,53,15,0.18)]">
+                  <div className="pointer-events-none absolute inset-[3px] rounded-[8px] border border-[#b91c1c]/18" />
+                  <h1 className="font-display text-[34px] sm:text-[36px] lg:text-[40px] font-extrabold tracking-wide leading-none drop-shadow-[0_1px_0_rgba(255,255,255,0.85)]">
                     <span className="text-slate-900">MAHALLE </span>
-                    <span className="text-[#dc2626]">KRALI</span>
+                    <span className="text-[#c81e1e]">KRALI</span>
                   </h1>
-                  <p className="mt-0.5 text-[11px] sm:text-xs font-semibold italic tracking-wide text-[#78350f]">
-                    bir mahalle hikâyesi
-                  </p>
+                  <div className="mt-1 flex items-center justify-center gap-2">
+                    <span aria-hidden="true" className="h-[1px] w-7 bg-gradient-to-r from-transparent to-[#92400e]/55" />
+                    <p className="text-[11px] sm:text-xs font-semibold italic tracking-wider text-[#78350f]">
+                      bir mahalle hikâyesi
+                    </p>
+                    <span aria-hidden="true" className="h-[1px] w-7 bg-gradient-to-l from-transparent to-[#92400e]/55" />
+                  </div>
                 </div>
               </div>
             </div>
 
-            {/* Compact mobile-only balance strip */}
-            <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-300/18 bg-[#0e1729]/92 px-3 py-2 shadow-lg sm:hidden">
-              <div className="min-w-0">
-                <div className="font-display text-base font-extrabold tracking-wide text-white leading-none">
-                  SEVİYE {saveData.level}
+            {/* Compact mobile-only balance + XP strip */}
+            <div className="rounded-xl border border-slate-300/20 bg-gradient-to-b from-[#132036]/94 to-[#0b1322]/96 px-3 py-2 shadow-lg sm:hidden space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="font-display text-base font-extrabold tracking-wide text-white leading-none">
+                    SEVİYE {saveData.level}
+                  </div>
+                  <div className="mt-0.5 truncate text-[11px] font-medium text-amber-300">
+                    {goalLabel}
+                  </div>
                 </div>
-                <div className="mt-0.5 truncate text-[11px] font-medium text-amber-300">
-                  {goalLabel}
+                <div className="flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-200/80 bg-white px-2.5 py-1 shadow-inner">
+                  <span
+                    aria-hidden="true"
+                    className="inline-block h-2.5 w-3.5 rounded-[2px] border border-emerald-700/45 bg-emerald-500"
+                  />
+                  <span className="font-mono-num text-sm font-extrabold text-slate-900">
+                    {saveData.money.toLocaleString('tr-TR')} ₺
+                  </span>
                 </div>
               </div>
-              <div className="flex shrink-0 items-center gap-1.5 rounded-lg bg-white px-2.5 py-1 shadow-inner">
-                <span
-                  aria-hidden="true"
-                  className="inline-block h-2.5 w-3.5 rounded-[2px] border border-emerald-700/45 bg-emerald-500"
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-amber-500 to-yellow-300"
+                  style={{ width: `${xpPct}%` }}
                 />
-                <span className="font-mono-num text-sm font-extrabold text-slate-900">
-                  {saveData.money.toLocaleString('tr-TR')} ₺
-                </span>
               </div>
             </div>
 
@@ -199,11 +222,17 @@ export const TitleMenu: React.FC<TitleMenuProps> = ({
             <button
               type="button"
               onClick={onStartOrContinue}
-              className="group relative flex min-h-[54px] sm:min-h-[58px] items-center justify-between rounded-xl border border-yellow-100/85 bg-gradient-to-b from-[#fde047] via-[#facc15] to-[#eab308] px-4 py-2 text-slate-950 shadow-[inset_0_1px_0_rgba(255,255,255,0.8),0_12px_26px_rgba(2,6,23,0.52),0_4px_16px_rgba(234,179,8,0.24)] transition-all duration-150 hover:brightness-105 hover:-translate-y-[1px] active:translate-y-0 active:scale-[0.985] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-yellow-200 cursor-pointer"
+              className="group relative flex min-h-[58px] sm:min-h-[62px] items-center justify-between overflow-hidden rounded-xl border border-yellow-100/90 bg-gradient-to-b from-[#fef08a] via-[#facc15] to-[#eab308] px-3.5 sm:px-4 py-2 text-slate-950 shadow-[inset_0_1px_0_rgba(255,255,255,0.88),0_12px_28px_rgba(2,6,23,0.56),0_4px_18px_rgba(234,179,8,0.28)] transition-all duration-150 hover:brightness-105 hover:-translate-y-[1px] active:translate-y-0 active:scale-[0.985] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-yellow-200 cursor-pointer"
             >
+              {/* Subtle top specular band */}
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 top-0 h-[42%] bg-gradient-to-b from-white/35 to-transparent"
+              />
+
               <svg
                 viewBox="0 0 48 48"
-                className="h-10 w-10 shrink-0 drop-shadow-[0_2px_3px_rgba(15,23,42,0.25)] transition-transform duration-150 group-hover:scale-105"
+                className="relative h-10 w-10 sm:h-11 sm:w-11 shrink-0 drop-shadow-[0_2px_3px_rgba(15,23,42,0.28)] transition-transform duration-150 group-hover:scale-105"
                 aria-hidden="true"
               >
                 <path d="M17 13c1-5 12-6 14 0 1 2 0 4-1 5H18c-1-1-2-3-1-5Z" fill="#1e293b" />
@@ -219,30 +248,35 @@ export const TitleMenu: React.FC<TitleMenuProps> = ({
                 <rect x="25" y="40" width="6.5" height="3" rx="1.5" fill="#f8fafc" />
               </svg>
 
-              <span className="flex-1 pr-6 text-center font-display text-[26px] sm:text-[29px] font-extrabold tracking-wide leading-none text-slate-950 whitespace-nowrap">
-                {hasExistingProgress ? 'DEVAM ET' : 'OYUNA BAŞLA'}
+              <div className="relative flex flex-1 flex-col items-center leading-none px-1">
+                <span className="font-display text-[26px] sm:text-[29px] font-extrabold tracking-wide leading-none text-slate-950 whitespace-nowrap">
+                  {hasExistingProgress ? 'DEVAM ET' : 'OYUNA BAŞLA'}
+                </span>
+                <span className="mt-1 text-[10px] font-bold tracking-wide text-slate-800/85">
+                  {hasExistingProgress ? 'Kaldığın sokaktan devam et' : 'Motoruna atla ve sokağa çık'}
+                </span>
+              </div>
+
+              <span className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-950/12 text-slate-950 transition-transform duration-150 group-hover:translate-x-0.5">
+                <ChevronRight className="h-5 w-5" />
               </span>
             </button>
 
-            {/* ORGANIZED 2x3 CLEAN NAVIGATION GRID */}
+            {/* ORGANIZED 2x3 NAVIGATION GRID (same order, elevated icon badges & bevels) */}
             <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={onOpenGarage}
-                className={navTileClass}
-              >
-                <Warehouse className="h-4 w-4 text-amber-300 shrink-0" />
+              <button type="button" onClick={onOpenGarage} className={navTileClass}>
+                <span className={`${iconSlotBase} border-amber-400/25 bg-amber-500/12 text-amber-300`}>
+                  <Warehouse className="h-4 w-4" />
+                </span>
                 <span className="font-display text-lg font-extrabold tracking-wide leading-none">
                   GARAJ
                 </span>
               </button>
 
-              <button
-                type="button"
-                onClick={onOpenModify}
-                className={navTileClass}
-              >
-                <Wrench className="h-4 w-4 text-amber-300 shrink-0" />
+              <button type="button" onClick={onOpenModify} className={navTileClass}>
+                <span className={`${iconSlotBase} border-orange-400/25 bg-orange-500/12 text-orange-300`}>
+                  <Wrench className="h-4 w-4" />
+                </span>
                 <span className="font-display text-lg font-extrabold tracking-wide leading-none">
                   MODİFİYE
                 </span>
@@ -251,20 +285,20 @@ export const TitleMenu: React.FC<TitleMenuProps> = ({
               <button
                 type="button"
                 onClick={onOpenMissions}
-                className="flex min-h-[46px] sm:min-h-[48px] items-center justify-center gap-2 rounded-xl border border-rose-300/35 bg-gradient-to-b from-[#dc2626]/95 to-[#991b1b]/96 px-3 py-2 text-white shadow-[inset_0_1px_0_rgba(255,220,220,0.3),0_8px_18px_rgba(2,6,23,0.45)] transition-all duration-150 hover:brightness-110 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-200 whitespace-nowrap cursor-pointer"
+                className="group flex min-h-[46px] sm:min-h-[48px] items-center gap-2.5 rounded-xl border border-rose-300/40 bg-gradient-to-b from-[#dc2626]/95 to-[#991b1b]/97 px-2.5 sm:px-3 py-2 text-white shadow-[inset_0_1px_0_rgba(255,220,220,0.34),0_8px_20px_rgba(2,6,23,0.48)] transition-all duration-150 hover:brightness-110 hover:-translate-y-[1px] active:translate-y-0 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-200 whitespace-nowrap cursor-pointer"
               >
-                <Flag className="h-4 w-4 shrink-0" />
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-white/25 bg-white/14 text-white transition-transform duration-150 group-hover:scale-105">
+                  <Flag className="h-4 w-4" />
+                </span>
                 <span className="font-display text-lg font-extrabold tracking-wide leading-none">
                   GÖREVLER
                 </span>
               </button>
 
-              <button
-                type="button"
-                onClick={onOpenClothes}
-                className={navTileClass}
-              >
-                <ShoppingBasket className="h-4 w-4 text-amber-300 shrink-0" />
+              <button type="button" onClick={onOpenClothes} className={navTileClass}>
+                <span className={`${iconSlotBase} border-sky-400/25 bg-sky-500/12 text-sky-300`}>
+                  <ShoppingBasket className="h-4 w-4" />
+                </span>
                 <span className="font-display text-lg font-extrabold tracking-wide leading-none">
                   MAĞAZA
                 </span>
@@ -273,50 +307,87 @@ export const TitleMenu: React.FC<TitleMenuProps> = ({
               <button
                 type="button"
                 onClick={() => onOpenProgression('daily')}
-                className="flex min-h-[46px] sm:min-h-[48px] items-center justify-center gap-2 rounded-xl border border-amber-300/40 bg-gradient-to-b from-[#1e2d48]/95 to-[#0e172a]/96 px-3 py-2 text-amber-200 shadow-[inset_0_1px_0_rgba(253,224,71,0.18),0_8px_18px_rgba(2,6,23,0.45)] transition-all duration-150 hover:border-amber-300/65 hover:text-amber-100 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300 whitespace-nowrap cursor-pointer"
+                className="group flex min-h-[46px] sm:min-h-[48px] items-center gap-2.5 rounded-xl border border-amber-300/42 bg-gradient-to-b from-[#20304d]/96 to-[#0f182c]/98 px-2.5 sm:px-3 py-2 text-amber-100 shadow-[inset_0_1px_0_rgba(253,224,71,0.22),0_8px_20px_rgba(2,6,23,0.48)] transition-all duration-150 hover:border-amber-300/70 hover:-translate-y-[1px] active:translate-y-0 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300 whitespace-nowrap cursor-pointer"
               >
-                <Award className="h-4 w-4 text-amber-300 shrink-0" />
+                <span className={`${iconSlotBase} border-amber-300/35 bg-amber-400/15 text-amber-300`}>
+                  <Award className="h-4 w-4" />
+                </span>
                 <span className="font-display text-lg font-extrabold tracking-wide leading-none">
                   ÖDÜLLER
                 </span>
               </button>
 
-              <button
-                type="button"
-                onClick={onOpenSettings}
-                className={navTileClass}
-              >
-                <Settings className="h-4 w-4 text-slate-300 shrink-0" />
+              <button type="button" onClick={onOpenSettings} className={navTileClass}>
+                <span className={`${iconSlotBase} border-slate-300/20 bg-slate-500/14 text-slate-200`}>
+                  <Settings className="h-4 w-4" />
+                </span>
                 <span className="font-display text-lg font-extrabold tracking-wide leading-none">
                   AYARLAR
                 </span>
               </button>
             </div>
 
-            {/* Quiet secondary reset control */}
+            {/* Quiet secondary reset control + active bike label */}
             <div className="flex items-center justify-between px-1 pt-0.5">
               <button
                 type="button"
                 onClick={() => setConfirmNewGame(true)}
-                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold text-slate-200/90 transition-colors hover:bg-slate-950/60 hover:text-white cursor-pointer"
+                className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg px-2 py-1 text-[11px] font-semibold text-slate-200/90 transition-colors hover:bg-slate-950/65 hover:text-white cursor-pointer"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 <span>YENİ OYUN</span>
               </button>
-              <span className="hidden sm:inline max-w-[180px] truncate text-[11px] font-medium text-slate-300/85 drop-shadow-[0_1px_2px_rgba(2,6,23,0.9)]">
-                {activeBike.name}
+              <span className="hidden sm:inline-flex items-center gap-1 max-w-[190px] truncate text-[11px] font-medium text-slate-200/85 drop-shadow-[0_1px_2px_rgba(2,6,23,0.95)]">
+                <Bike className="h-3.5 w-3.5 text-amber-300/90 shrink-0" />
+                <span className="truncate">{activeBike.name}</span>
               </span>
             </div>
+
+            {/* Tappable Latest Release Showcase Card (directly from changelog.ts) */}
+            {latestRelease && (
+              <button
+                type="button"
+                onClick={onOpenChangelog}
+                className="group flex items-center gap-2.5 rounded-xl border border-amber-300/28 bg-gradient-to-r from-[#142038]/92 to-[#0b1322]/94 px-3 py-2 text-left shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_10px_22px_rgba(2,6,23,0.48)] transition-all duration-150 hover:border-amber-300/55 hover:from-[#1a2946]/95 cursor-pointer"
+              >
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-amber-300/30 bg-amber-500/15 text-amber-300">
+                  <Sparkles className="h-4 w-4" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-amber-300">
+                    <span>Yenilikler</span>
+                    <span className="font-mono-num text-amber-200/90">v{latestRelease.version}</span>
+                  </div>
+                  <div className="truncate text-[11px] font-semibold text-slate-100">
+                    {latestRelease.title}
+                  </div>
+                </div>
+                <ChevronRight className="h-4 w-4 shrink-0 text-slate-400 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-amber-300" />
+              </button>
+            )}
           </div>
 
           {/* TOP-RIGHT COMPACT STATUS CARD (Tablet & Desktop) */}
           <div className="hidden sm:flex flex-col items-end gap-2 shrink-0">
-            <div className="min-w-[208px] rounded-2xl border border-slate-300/20 bg-gradient-to-b from-[#152136]/92 to-[#0a1220]/95 px-4 py-3 text-center shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_14px_30px_rgba(2,6,23,0.62)]">
-              <div className="font-display text-2xl font-extrabold tracking-wide text-white leading-none">
-                SEVİYE {saveData.level}
+            <div className="min-w-[222px] rounded-2xl border border-slate-300/22 bg-gradient-to-b from-[#15223a]/94 to-[#0a1220]/96 px-4 py-3 text-center shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_16px_32px_rgba(2,6,23,0.66)]">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-display text-2xl font-extrabold tracking-wide text-white leading-none">
+                  SEVİYE {saveData.level}
+                </span>
+                <span className="font-mono-num text-[10px] font-bold text-amber-300/95">
+                  {saveData.xp}/{nextXp} XP
+                </span>
               </div>
 
-              <div className="mt-2 flex items-center justify-between gap-3 rounded-lg border border-slate-200/80 bg-gradient-to-b from-white to-slate-100 px-3 py-1.5 shadow-inner">
+              {/* Sleek XP Progress Bar */}
+              <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-800/95 ring-1 ring-white/10">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-300 transition-all duration-300"
+                  style={{ width: `${xpPct}%` }}
+                />
+              </div>
+
+              <div className="mt-2.5 flex items-center justify-between gap-3 rounded-lg border border-slate-200/85 bg-gradient-to-b from-white to-slate-100 px-3 py-1.5 shadow-inner">
                 <svg viewBox="0 0 28 18" className="h-4 w-6 shrink-0" aria-hidden="true">
                   <rect x="1" y="2" width="26" height="14" rx="2" fill="#22c55e" stroke="#15803d" strokeWidth="1.2" />
                   <circle cx="14" cy="9" r="3.5" fill="#bbf7d0" />
@@ -328,10 +399,32 @@ export const TitleMenu: React.FC<TitleMenuProps> = ({
                 </span>
               </div>
 
-              <div className="mt-2 max-w-[186px] mx-auto truncate text-xs font-bold text-rose-300">
+              {/* Compact Garage / House / Mission Counters */}
+              <div className="mt-2.5 grid grid-cols-3 divide-x divide-white/10 rounded-lg border border-white/10 bg-slate-950/55 py-1.5 text-[10px]">
+                <div className="flex flex-col items-center gap-0.5 px-1">
+                  <Bike className="h-3.5 w-3.5 text-amber-300" />
+                  <span className="font-mono-num font-extrabold text-white leading-none">
+                    {saveData.ownedBikeIds.length}/{MOTORCYCLES.length}
+                  </span>
+                </div>
+                <div className="flex flex-col items-center gap-0.5 px-1">
+                  <Home className="h-3.5 w-3.5 text-teal-300" />
+                  <span className="font-mono-num font-extrabold text-white leading-none">
+                    {saveData.ownedHouseIds.length}/{HOUSES.length}
+                  </span>
+                </div>
+                <div className="flex flex-col items-center gap-0.5 px-1">
+                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-300" />
+                  <span className="font-mono-num font-extrabold text-white leading-none">
+                    {saveData.totalMissionsCompleted}
+                  </span>
+                </div>
+              </div>
+
+              <div className="mt-2 max-w-[194px] mx-auto truncate text-xs font-bold text-rose-300">
                 {goalLabel}
               </div>
-              <div className="mt-0.5 max-w-[186px] mx-auto truncate text-[11px] font-medium text-slate-300">
+              <div className="mt-0.5 max-w-[194px] mx-auto truncate text-[11px] font-medium text-slate-300">
                 {saveData.playerName} · {activeBike.name}
               </div>
               {saveData.founderMode && (
@@ -345,9 +438,9 @@ export const TitleMenu: React.FC<TitleMenuProps> = ({
               <button
                 type="button"
                 onClick={onOpenChangelog}
-                className="flex items-center gap-2 rounded-xl border border-amber-400/50 bg-[#0d1628]/95 px-3.5 py-2 text-left shadow-xl transition-colors hover:bg-[#16233b] cursor-pointer"
+                className="flex items-center gap-2 rounded-xl border border-amber-400/55 bg-[#0d1628]/96 px-3.5 py-2 text-left shadow-xl transition-colors hover:bg-[#16233b] cursor-pointer"
               >
-                <span className="h-2 w-2 rounded-full bg-amber-400 shrink-0" />
+                <span className="h-2 w-2 rounded-full bg-amber-400 animate-pulse shrink-0" />
                 <div>
                   <div className="text-xs font-extrabold text-amber-300">
                     Güncelleme Hazır · v{pendingUpdateVersion}
@@ -361,10 +454,12 @@ export const TitleMenu: React.FC<TitleMenuProps> = ({
           </div>
         </div>
 
-        {/* BOTTOM BAR: Subtle Version + Single Unified Responsive Dock */}
+        {/* BOTTOM BAR: Refined Version Label + Single Unified Responsive Dock */}
         <div className="flex flex-col-reverse items-stretch gap-2 pt-1 sm:flex-row sm:items-end sm:justify-between">
-          <div className="flex items-center justify-center gap-2.5 text-[11px] font-medium text-slate-200/85 drop-shadow-[0_1px_2px_rgba(2,6,23,0.9)] sm:justify-start">
-            <span>sürüm {APP_VERSION} · StorexDev</span>
+          <div className="flex items-center justify-center gap-2.5 text-[11px] font-medium text-slate-200/90 drop-shadow-[0_1px_2px_rgba(2,6,23,0.95)] sm:justify-start">
+            <span className="font-mono-num font-bold text-amber-300/95">v{APP_VERSION}</span>
+            <span className="text-slate-400">·</span>
+            <span>StorexDev</span>
             {saveData.founderMode && (
               <span className="inline-flex items-center gap-1 font-bold text-amber-300 sm:hidden">
                 <Crown className="h-3 w-3" /> Kurucu
@@ -375,42 +470,30 @@ export const TitleMenu: React.FC<TitleMenuProps> = ({
           <div
             role="group"
             aria-label="Hızlı erişim menüsü"
-            className="grid w-full grid-cols-5 divide-x divide-white/10 overflow-hidden rounded-2xl border border-slate-300/20 bg-gradient-to-b from-[#142036]/94 to-[#0a1220]/96 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_10px_24px_rgba(2,6,23,0.58)] sm:flex sm:w-auto"
+            className="grid w-full grid-cols-5 divide-x divide-white/10 overflow-hidden rounded-2xl border border-slate-300/22 bg-gradient-to-b from-[#152238]/95 to-[#0a1220]/97 shadow-[inset_0_1px_0_rgba(255,255,255,0.13),0_12px_26px_rgba(2,6,23,0.62)] sm:flex sm:w-auto"
           >
-            <button
-              type="button"
-              onClick={onOpenHouses}
-              className={dockItemClass}
-            >
-              <Home className="h-4 w-4 sm:h-5 sm:w-5 text-teal-400" />
+            <button type="button" onClick={onOpenHouses} className={dockItemClass}>
+              <Home className="h-4 w-4 sm:h-5 sm:w-5 text-teal-400 transition-transform duration-150 group-hover:scale-110" />
               <span className="text-[10px] sm:text-[11px] font-semibold text-slate-100 leading-none whitespace-nowrap">
                 Evler
               </span>
             </button>
 
-            <button
-              type="button"
-              onClick={onOpenPetShop}
-              className={dockItemClass}
-            >
-              <Bird className="h-4 w-4 sm:h-5 sm:w-5 text-pink-400" />
+            <button type="button" onClick={onOpenPetShop} className={dockItemClass}>
+              <Bird className="h-4 w-4 sm:h-5 sm:w-5 text-pink-400 transition-transform duration-150 group-hover:scale-110" />
               <span className="text-[10px] sm:text-[11px] font-semibold text-slate-100 leading-none whitespace-nowrap">
                 Kuşçu
               </span>
             </button>
 
-            <button
-              type="button"
-              onClick={onOpenChangelog}
-              className={dockItemClass}
-            >
+            <button type="button" onClick={onOpenChangelog} className={dockItemClass}>
               {pendingUpdateVersion && (
                 <span
                   aria-hidden="true"
-                  className="absolute top-1.5 right-2 h-2 w-2 rounded-full bg-amber-400"
+                  className="absolute top-1.5 right-2 h-2 w-2 rounded-full bg-amber-400 animate-pulse"
                 />
               )}
-              <Sparkles className="h-4 w-4 sm:h-5 sm:w-5 text-amber-300" />
+              <Sparkles className="h-4 w-4 sm:h-5 sm:w-5 text-amber-300 transition-transform duration-150 group-hover:scale-110" />
               <span className="text-[10px] sm:text-[11px] font-semibold text-amber-200 leading-none whitespace-nowrap">
                 {pendingUpdateVersion ? 'Güncelle' : 'Yenilik'}
               </span>
@@ -423,37 +506,33 @@ export const TitleMenu: React.FC<TitleMenuProps> = ({
               className={dockItemClass}
             >
               {saveData.settings.muted ? (
-                <VolumeX className="h-4 w-4 sm:h-5 sm:w-5 text-rose-400" />
+                <VolumeX className="h-4 w-4 sm:h-5 sm:w-5 text-rose-400 transition-transform duration-150 group-hover:scale-110" />
               ) : (
-                <Volume2 className="h-4 w-4 sm:h-5 sm:w-5 text-slate-100" />
+                <Volume2 className="h-4 w-4 sm:h-5 sm:w-5 text-slate-100 transition-transform duration-150 group-hover:scale-110" />
               )}
               <span className="text-[10px] sm:text-[11px] font-semibold text-slate-100 leading-none whitespace-nowrap">
                 {saveData.settings.muted ? 'Sessiz' : 'Ses'}
               </span>
             </button>
 
-            <button
-              type="button"
-              onClick={handleInstallOrControls}
-              className={dockItemClass}
-            >
+            <button type="button" onClick={handleInstallOrControls} className={dockItemClass}>
               {!isInstalled && isInstallable ? (
                 <>
-                  <Download className="h-4 w-4 sm:h-5 sm:w-5 text-emerald-400" />
+                  <Download className="h-4 w-4 sm:h-5 sm:w-5 text-emerald-400 transition-transform duration-150 group-hover:scale-110" />
                   <span className="text-[10px] sm:text-[11px] font-semibold text-slate-100 leading-none whitespace-nowrap">
                     Kur
                   </span>
                 </>
               ) : !isInstalled && isIOS ? (
                 <>
-                  <Share className="h-4 w-4 sm:h-5 sm:w-5 text-sky-400" />
+                  <Share className="h-4 w-4 sm:h-5 sm:w-5 text-sky-400 transition-transform duration-150 group-hover:scale-110" />
                   <span className="text-[10px] sm:text-[11px] font-semibold text-slate-100 leading-none whitespace-nowrap">
                     Ekle
                   </span>
                 </>
               ) : (
                 <>
-                  <Gamepad2 className="h-4 w-4 sm:h-5 sm:w-5 text-amber-400" />
+                  <Gamepad2 className="h-4 w-4 sm:h-5 sm:w-5 text-amber-400 transition-transform duration-150 group-hover:scale-110" />
                   <span className="text-[10px] sm:text-[11px] font-semibold text-slate-100 leading-none whitespace-nowrap">
                     Kontrol
                   </span>
@@ -530,7 +609,7 @@ export const TitleMenu: React.FC<TitleMenuProps> = ({
         </div>
       )}
 
-      {/* CONTROLS GUIDE MODAL */}
+      {/* CONTROLS GUIDE MODAL (updated with all current actions) */}
       {showControlsGuide && (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/86 p-4">
           <div className="w-full max-w-sm rounded-2xl border border-white/15 bg-slate-900 p-5 shadow-2xl">
@@ -548,25 +627,29 @@ export const TitleMenu: React.FC<TitleMenuProps> = ({
               </button>
             </div>
             <div className="mt-3 space-y-2 text-xs text-slate-300">
-              <div className="flex justify-between border-b border-white/10 pb-1.5">
+              <div className="flex justify-between gap-2 border-b border-white/10 pb-1.5">
                 <span className="text-slate-400">Dokunmatik</span>
-                <span className="font-semibold text-white">Sol Yön + Sinyal · Sağ Pedallar</span>
+                <span className="font-semibold text-white text-right">Sol Yön + Sinyal · Sağ Pedallar</span>
               </div>
-              <div className="flex justify-between border-b border-white/10 pb-1.5">
+              <div className="flex justify-between gap-2 border-b border-white/10 pb-1.5">
                 <span className="text-slate-400">Kamera Bakışı</span>
-                <span className="font-semibold text-white">Ekranda Parmağını Kaydır</span>
+                <span className="font-semibold text-white text-right">Ekranda Parmağını Kaydır</span>
               </div>
-              <div className="flex justify-between border-b border-white/10 pb-1.5">
+              <div className="flex justify-between gap-2 border-b border-white/10 pb-1.5">
                 <span className="text-slate-400">Klavye Sürüş</span>
-                <span className="font-semibold text-white">WASD / Ok Tuşları</span>
+                <span className="font-semibold text-white text-right">WASD · G Ara Gaz · B Lastik Yakma</span>
               </div>
-              <div className="flex justify-between border-b border-white/10 pb-1.5">
+              <div className="flex justify-between gap-2 border-b border-white/10 pb-1.5">
                 <span className="text-slate-400">Kaydırma &amp; Tek Teker</span>
-                <span className="font-semibold text-white">Boşluk &amp; Shift</span>
+                <span className="font-semibold text-white text-right">Boşluk &amp; Shift · Z/X Sinyal</span>
               </div>
-              <div className="flex justify-between">
-                <span className="text-slate-400">İn / Bin &amp; Etkileşim</span>
-                <span className="font-semibold text-white">F / E · R (Kurtar)</span>
+              <div className="flex justify-between gap-2 border-b border-white/10 pb-1.5">
+                <span className="text-slate-400">Yaya &amp; Etkileşim</span>
+                <span className="font-semibold text-white text-right">F Bin/İn · E Etkileşim · T Sigara</span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="text-slate-400">Harita &amp; Dövüş</span>
+                <span className="font-semibold text-white text-right">M Harita · J/K · R Kurtar</span>
               </div>
             </div>
             <button
