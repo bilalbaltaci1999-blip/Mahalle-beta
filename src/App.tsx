@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  Activity,
   Bike,
   Bird,
   ClipboardList,
@@ -19,6 +20,7 @@ import {
 } from 'lucide-react';
 import { CityMapModal } from './components/CityMapModal';
 import { DailyRewardsModal } from './components/DailyRewardsModal';
+import { ErrorAnalyzerModal } from './components/ErrorAnalyzerModal';
 import { GameHud } from './components/GameHud';
 import { GarageModal } from './components/GarageModal';
 import { MaintenanceScreen } from './components/MaintenanceScreen';
@@ -63,6 +65,7 @@ import { OnlineUiSnapshot } from './game/multiplayerClient';
 import { MAX_PLAYERS_PER_ROOM } from './game/netProtocol';
 import { CityWaypoint } from './game/navigation';
 import { APP_VERSION } from './game/changelog';
+import { getRecentErrors, subscribeErrors } from './game/errorReporter';
 import {
   applyXpGain,
   getTodayKey,
@@ -158,6 +161,12 @@ export default function App() {
   const [customWaypoint, setCustomWaypoint] = useState<CityWaypoint | null>(null);
   const [dailyRewardsOpen, setDailyRewardsOpen] = useState<boolean>(false);
   const [supportOpen, setSupportOpen] = useState<boolean>(false);
+  const [supportPrefill, setSupportPrefill] = useState<{ message: string; category: string }>({
+    message: '',
+    category: 'Donma / Kasma',
+  });
+  const [analyzerOpen, setAnalyzerOpen] = useState<boolean>(false);
+  const [liveErrorCount, setLiveErrorCount] = useState<number>(() => getRecentErrors().length);
   const [onlineOpen, setOnlineOpen] = useState<boolean>(false);
   const [onlineUi, setOnlineUi] = useState<OnlineUiSnapshot>({
     status: 'offline',
@@ -204,6 +213,12 @@ export default function App() {
 
   // If the app reloaded right after an automatic update while player was in active play,
   // resume straight back into 'playing' at their exact position once the compact update summary closes.
+  useEffect(() => {
+    return subscribeErrors(() => {
+      setLiveErrorCount(getRecentErrors().length);
+    });
+  }, []);
+
   useEffect(() => {
     if (justUpdated) {
       const snap = loadResumeSnapshot();
@@ -348,6 +363,11 @@ export default function App() {
         engineRef.current?.audio.playUiClick();
         setScreen((prev) => (prev === 'map' ? 'playing' : 'map'));
       } else if (e.code === 'Escape') {
+        if (analyzerOpen) {
+          e.preventDefault();
+          setAnalyzerOpen(false);
+          return;
+        }
         if (supportOpen) {
           e.preventDefault();
           setSupportOpen(false);
@@ -374,7 +394,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [screen, modalOrigin, showSplash, changelogOpen, isMaintenanceActive, supportOpen]);
+  }, [screen, modalOrigin, showSplash, changelogOpen, isMaintenanceActive, supportOpen, analyzerOpen]);
 
   // Auto-clear custom map waypoint upon arrival
   useEffect(() => {
@@ -1012,20 +1032,17 @@ export default function App() {
         <TitleMenu
           saveData={saveData}
           recoveryNotice={recoveryNotice}
-          pendingUpdateVersion={pendingUpdate?.version ?? null}
+          errorCount={liveErrorCount}
           onStartOrContinue={handleStartGame}
-          onNewGame={handleNewGame}
           onOpenGarage={() => openModalFrom('title', 'garage')}
           onOpenModify={() => openModalFrom('title', 'modify')}
           onOpenClothes={() => openModalFrom('title', 'clothes')}
-          onOpenHouses={() => openModalFrom('title', 'houses')}
-          onOpenPetShop={() => openModalFrom('title', 'petshop')}
-          onOpenChangelog={openChangelog}
           onOpenMissions={() => openModalFrom('title', 'missions')}
           onOpenProgression={(tab = 'daily') =>
             openModalFrom('title', 'progression', { progressionTab: tab })
           }
           onOpenSettings={() => openModalFrom('title', 'settings')}
+          onOpenErrorAnalyzer={() => setAnalyzerOpen(true)}
         />
       )}
 
@@ -1210,7 +1227,7 @@ export default function App() {
               </div>
 
               {/* Group 3: System & Support */}
-              <div className="border-t border-white/10 pt-2.5 grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+              <div className="border-t border-white/10 pt-2.5 grid grid-cols-2 sm:grid-cols-5 gap-1.5">
                 <button
                   type="button"
                   onClick={() => openModalFrom('playing', 'settings')}
@@ -1235,7 +1252,18 @@ export default function App() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setSupportOpen(true)}
+                  onClick={() => setAnalyzerOpen(true)}
+                  className="flex min-h-[36px] items-center justify-center gap-1.5 rounded-xl border border-cyan-500/35 bg-cyan-950/45 px-2 font-semibold text-cyan-200 text-[11px] hover:bg-cyan-900/55"
+                >
+                  <Activity className="h-3.5 w-3.5 shrink-0" />
+                  <span>Analiz</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSupportPrefill({ message: '', category: 'Donma / Kasma' });
+                    setSupportOpen(true);
+                  }}
                   className="flex min-h-[36px] items-center justify-center gap-1.5 rounded-xl border border-emerald-500/30 bg-emerald-950/45 px-2 font-semibold text-emerald-200 text-[11px] hover:bg-emerald-900/55"
                 >
                   <LifeBuoy className="h-3.5 w-3.5 shrink-0" />
@@ -1469,10 +1497,35 @@ export default function App() {
         />
       )}
 
+      {analyzerOpen && (
+        <ErrorAnalyzerModal
+          open={analyzerOpen}
+          graphicsQuality={saveData.settings.graphicsQuality}
+          onClose={() => setAnalyzerOpen(false)}
+          onApplyLowGraphics={() =>
+            handleSettingsChange({ ...saveDataRef.current.settings, graphicsQuality: 'low' })
+          }
+          onValidateSave={() => {
+            const loaded = loadSaveData();
+            saveDataRef.current = loaded.data;
+            setSaveData(loaded.data);
+            writeSaveData(loaded.data);
+            engineRef.current?.setSaveData(loaded.data);
+          }}
+          onOpenSupportWithAnalysis={(summary, category) => {
+            setAnalyzerOpen(false);
+            setSupportPrefill({ message: summary, category });
+            setSupportOpen(true);
+          }}
+        />
+      )}
+
       {supportOpen && (
         <SupportModal
           currentScreen={screen}
           graphicsQuality={saveData.settings.graphicsQuality}
+          initialMessage={supportPrefill.message}
+          initialCategory={supportPrefill.category}
           onClose={() => setSupportOpen(false)}
         />
       )}

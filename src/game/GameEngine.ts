@@ -354,6 +354,7 @@ export class GameEngine {
   private lowFpsAccum = 0;
   private fpsAdjustedDown = false;
   private shadowDisabledByFps = false;
+  private drawDistanceReducedByFps = false;
   private tickErrorCount = 0;
   private resizeObserver: ResizeObserver | null = null;
   private resizeTimers: number[] = [];
@@ -400,7 +401,7 @@ export class GameEngine {
     })();
 
     this.renderer = new THREE.WebGLRenderer({
-      antialias: !this.isSoftwareGl,
+      antialias: !this.isSoftwareGl && !this.isMobile,
       powerPreference: 'high-performance',
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -827,9 +828,9 @@ export class GameEngine {
   }
 
   private getTargetMaxDpr(quality: 'low' | 'medium' | 'high'): number {
-    if (quality === 'low') return 1.35;
-    if (quality === 'medium') return this.isMobile ? 1.75 : 1.75;
-    return this.isMobile ? 2.0 : 2.0;
+    if (quality === 'low') return 1.0;
+    if (quality === 'medium') return this.isMobile ? 1.25 : 1.5;
+    return this.isMobile ? 1.5 : 1.75;
   }
 
   private getActiveBikeSpec() {
@@ -1767,7 +1768,12 @@ export class GameEngine {
     if (prevQuality !== next.settings.graphicsQuality) {
       this.fpsAdjustedDown = false;
       this.shadowDisabledByFps = false;
+      this.drawDistanceReducedByFps = false;
       this.lowFpsAccum = 0;
+      if (this.camera.far !== 640) {
+        this.camera.far = 640;
+        this.camera.updateProjectionMatrix();
+      }
       this.useBloom = !this.isSoftwareGl && !this.isMobile && next.settings.graphicsQuality === 'high';
       if (this.useBloom) {
         this.ensureBloomComposer();
@@ -3203,18 +3209,24 @@ export class GameEngine {
         this.handleResize();
       }
 
-      // One-way, zero-resize thermal protection (never calls setPixelRatio or handleResize mid-gameplay!)
+      // One-way, zero-resize 3-stage thermal protection (never calls setPixelRatio or handleResize mid-gameplay!)
       if (!this.isSoftwareGl && this.screen === 'playing') {
         if (rawDt > 0.048 && rawDt < 0.35) {
           this.lowFpsAccum += rawDt;
-          if (!this.fpsAdjustedDown && this.lowFpsAccum > 2.5) {
+          if (!this.fpsAdjustedDown && this.lowFpsAccum > 2.2) {
             this.fpsAdjustedDown = true;
             this.useBloom = false;
             this.lowFpsAccum = 0;
-          } else if (this.fpsAdjustedDown && !this.shadowDisabledByFps && this.lowFpsAccum > 3.5) {
+          } else if (this.fpsAdjustedDown && !this.shadowDisabledByFps && this.lowFpsAccum > 3.0) {
             this.shadowDisabledByFps = true;
             this.renderer.shadowMap.enabled = false;
             this.sunLight.castShadow = false;
+            this.lowFpsAccum = 0;
+          } else if (this.shadowDisabledByFps && !this.drawDistanceReducedByFps && this.lowFpsAccum > 3.5) {
+            this.drawDistanceReducedByFps = true;
+            this.camera.far = 340;
+            this.camera.updateProjectionMatrix();
+            this.lowFpsAccum = 0;
           }
         } else if (this.lowFpsAccum > 0) {
           this.lowFpsAccum = Math.max(0, this.lowFpsAccum - rawDt * 0.25);
@@ -4536,9 +4548,10 @@ export class GameEngine {
       this.flushSaveState(true);
     }
 
-    // Throttled HUD snapshot to React (~20Hz)
+    // Throttled HUD snapshot to React (10Hz mobile / 15Hz desktop for smoother FPS)
     this.hudEmitAccum += dt;
-    if (this.hudEmitAccum >= 0.05) {
+    const hudInterval = this.isMobile ? 0.1 : 0.067;
+    if (this.hudEmitAccum >= hudInterval) {
       this.hudEmitAccum = 0;
       this.onHudUpdate({
         speedKmh: Math.round(Math.abs(this.bikeState.speed) * 3.6),
