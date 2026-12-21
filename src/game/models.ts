@@ -564,7 +564,21 @@ function createLiveDashboard(
     const bh = h + padY * 2;
     ctx.fillStyle = lit ? '#052e16' : '#0b1220';
     ctx.beginPath();
-    ctx.roundRect(bx, by, bw, bh, 10);
+    if (typeof ctx.roundRect === 'function') {
+      ctx.roundRect(bx, by, bw, bh, 10);
+    } else {
+      const r = Math.min(10, bw * 0.5, bh * 0.5);
+      ctx.moveTo(bx + r, by);
+      ctx.lineTo(bx + bw - r, by);
+      ctx.quadraticCurveTo(bx + bw, by, bx + bw, by + r);
+      ctx.lineTo(bx + bw, by + bh - r);
+      ctx.quadraticCurveTo(bx + bw, by + bh, bx + bw - r, by + bh);
+      ctx.lineTo(bx + r, by + bh);
+      ctx.quadraticCurveTo(bx, by + bh, bx, by + bh - r);
+      ctx.lineTo(bx, by + r);
+      ctx.quadraticCurveTo(bx, by, bx + r, by);
+      ctx.closePath();
+    }
     ctx.fill();
     ctx.strokeStyle = lit ? '#4ade80' : '#1e293b';
     ctx.lineWidth = lit ? 3.5 : 2;

@@ -76,25 +76,6 @@ export default defineConfig(({command}) => {
           ],
           runtimeCaching: [
             {
-              urlPattern: ({url}) => url.pathname === '/version.json',
-              handler: 'NetworkOnly',
-            },
-            {
-              urlPattern: ({request}) => request.mode === 'navigate',
-              handler: 'NetworkFirst',
-              options: {
-                cacheName: 'mahalle-html-cache',
-                networkTimeoutSeconds: 3,
-                expiration: {
-                  maxEntries: 4,
-                  maxAgeSeconds: 60 * 60 * 24,
-                },
-                cacheableResponse: {
-                  statuses: [200],
-                },
-              },
-            },
-            {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
               handler: 'CacheFirst',
               options: {

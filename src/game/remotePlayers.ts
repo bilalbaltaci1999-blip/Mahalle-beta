@@ -79,7 +79,21 @@ function createNameplateTexture(name: string, isVerified: boolean): THREE.Canvas
     ctx.strokeStyle = isVerified ? 'rgba(56, 189, 248, 0.9)' : 'rgba(255, 255, 255, 0.45)';
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.roundRect(pillX, 12, pillW, 40, 12);
+    if (typeof ctx.roundRect === 'function') {
+      ctx.roundRect(pillX, 12, pillW, 40, 12);
+    } else {
+      const r = Math.min(12, pillW * 0.5, 20);
+      ctx.moveTo(pillX + r, 12);
+      ctx.lineTo(pillX + pillW - r, 12);
+      ctx.quadraticCurveTo(pillX + pillW, 12, pillX + pillW, 12 + r);
+      ctx.lineTo(pillX + pillW, 52 - r);
+      ctx.quadraticCurveTo(pillX + pillW, 52, pillX + pillW - r, 52);
+      ctx.lineTo(pillX + r, 52);
+      ctx.quadraticCurveTo(pillX, 52, pillX, 52 - r);
+      ctx.lineTo(pillX, 12 + r);
+      ctx.quadraticCurveTo(pillX, 12, pillX + r, 12);
+      ctx.closePath();
+    }
     ctx.fill();
     ctx.stroke();
 

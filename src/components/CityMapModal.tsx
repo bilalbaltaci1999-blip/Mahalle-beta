@@ -42,6 +42,31 @@ interface CityMapModalProps {
 
 const SUMMON_PRICE = 100;
 
+function traceRoundedRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  radius: number
+) {
+  if (typeof ctx.roundRect === 'function') {
+    ctx.roundRect(x, y, w, h, radius);
+    return;
+  }
+  const r = Math.min(radius, w * 0.5, h * 0.5);
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
 function poiIcon(cat: CityPoiCategory) {
   switch (cat) {
     case 'house_owned':
@@ -326,7 +351,7 @@ export const CityMapModal: React.FC<CityMapModalProps> = ({
         const ph = 16;
         ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
         ctx.beginPath();
-        ctx.roundRect(lx - pw * 0.5, ly - ph * 0.5, pw, ph, 5);
+        traceRoundedRect(ctx, lx - pw * 0.5, ly - ph * 0.5, pw, ph, 5);
         ctx.fill();
         ctx.fillStyle = '#f8fafc';
         ctx.fillText(b.label, lx, ly + 0.5);
@@ -392,7 +417,7 @@ export const CityMapModal: React.FC<CityMapModalProps> = ({
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.roundRect(bx - 8, by - 8, 16, 16, 4);
+      traceRoundedRect(ctx, bx - 8, by - 8, 16, 16, 4);
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = '#ffffff';

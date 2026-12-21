@@ -50,6 +50,9 @@ if ('serviceWorker' in navigator) {
           .catch(() => {});
       }
     } else {
+      if (typeof caches !== 'undefined' && typeof caches.delete === 'function') {
+        void caches.delete('mahalle-html-cache').catch(() => false);
+      }
       const win = window as unknown as MahalleWindow;
       const hadController = Boolean(navigator.serviceWorker.controller);
       let userInitiatedUpdate = false;
