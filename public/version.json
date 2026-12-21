@@ -11,29 +11,29 @@
   },
   "highlights": [
     {
-      "category": "Dengeli Motor Hızları, Sesleri & Akıcı Müzik",
-      "tag": "iyilestirme",
-      "text": "13 motosikletin hız, ivme, fren ve devir sesleri mahalle sürüşüne göre uyumlu hale getirildi; müzik zamanlayıcısı kasmadan çalışacak şekilde güçlendirildi ve YAT butonu sağ motor kontrollerinin üstüne taşındı."
-    },
-    {
-      "category": "Dev Gerçekçi Türk Mahallesi & Uçma Düzeltmesi",
-      "tag": "yeni",
-      "text": "Haritadaki görünmez rampa/tepe kaynaklı uçma hataları tamamen kaldırıldı. Yan yana renkli Türk apartmanları, esnaf tabelaları, ara sokaklar ve genişletilmiş yaya rotaları eklendi."
-    },
-    {
-      "category": "İçine Girilebilir 6 Gerçek 3D Dükkan",
-      "tag": "yeni",
-      "text": "Market/Bakkal, Makas Berber, Pet Shop, Usta Garaj & Galeri, Tamirhane & Modifiye ve Moda Tekstil mağazalarına artık kapıdan yürüyerek giriliyor; tezgâh/kasa içinden alışveriş veya modifiye açılıyor."
-    },
-    {
-      "category": "NPC Karşılık Verme, Ölüm & Zabıta Uyarısı",
-      "tag": "yeni",
-      "text": "Vurulan yetişkin NPC'ler artık karşılık verip dövüşüyor ve yeterli darbede yere yığılıp ölüyor. Bir NPC öldüğünde ekranda ZABITA GELİYOR! uyarısı çıkıyor ve lacivert üniformalı 2 Zabıta memuru oyuncuyu kovalayıp ceza kesiyor."
-    },
-    {
-      "category": "Garaj & Modifiye İstatistik Düzeltmesi",
+      "category": "Motocross & Tüm Motor Farları + Sinyal Temizliği",
       "tag": "duzeltme",
-      "text": "Garaj ve Modifiye panellerindeki taşan ivme/fren çubukları düzeltildi; takılı motor, egzoz, fren, lastik ve özel modifiye parçaları artık gerçek hız/performans değerleriyle birebir senkron gösteriliyor."
+      "text": "Motocross modellerinin ön çamurluğu, numara plakası ve LED farları yeniden tasarlandı; sport ve maxi-scooter far lensleri hizalandı. Far ışığı doğru far noktasından çıkıyor ve tüm sinyal kalıntıları temizlendi."
+    },
+    {
+      "category": "Görünür Temalı Dükkan İçleri & Kasiyer NPC'ler",
+      "tag": "yeni",
+      "text": "6 dükkan ve apartman lobisi harita sınırlarının içine, düz zemine taşınıp LED tavan aydınlatması ve temalı dekorlarla yenilendi. Her dükkanda kasa arkasında konuşup doğrudan alışveriş veya modifiye açabileceğin kasiyer NPC yer alıyor."
+    },
+    {
+      "category": "Yenilenen Mahalle Yolları, Kaldırımlar & Evler",
+      "tag": "iyilestirme",
+      "text": "Dış bulvar şerit çizgileri ve yaya geçitleri eklendi. Yükseltilmiş kilit taşı kaldırımlar, kırmızı-beyaz bordürler, balkonlu apartmanlar, çatılarda güneş enerjisi panelleri, ağaçlar ve park etmiş mahalle arabaları ile sokaklar çok daha canlı."
+    },
+    {
+      "category": "Katı Motor & Engel Çarpışmaları",
+      "tag": "duzeltme",
+      "text": "Artık yaya iken park halindeki kendi motorunun, sergilenen motocrossların, benzinlik direklerinin, çardak sütunlarının, taksinin ve garaj/tamirhane içi araçların içinden geçilmiyor."
+    },
+    {
+      "category": "Yazısız Özel Simge Motor Kontrolleri",
+      "tag": "iyilestirme",
+      "text": "Motor kontrol butonlarındaki metinler (YAT, KALDIR vb.) kaldırıldı; sürüş, yatma, tek teker ve ara gaz butonları özel ve anlaşılır simgelerle yenilendi."
     }
   ]
 }

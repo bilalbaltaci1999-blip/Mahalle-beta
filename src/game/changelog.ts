@@ -30,8 +30,42 @@ export interface ChangelogRelease {
 
 export const CHANGELOG_RELEASES: ChangelogRelease[] = [
   {
-    version: '2.9.0',
+    version: '2.9.1',
     dateLabel: 'Güncel Sürüm',
+    title: 'Yenilenen Mahalle, Görünür Dükkan İçleri, Kasiyer NPC\'ler, Farlar & Simge Kontroller',
+    summary:
+      'Motocross ve diğer tüm motorların ön farları düzeltildi, sinyal kalıntıları temizlendi. Dükkan içleri harita sınırlarının içine taşınıp temalı hale getirildi ve her dükkana konuşup alışveriş yapılabilen kasiyer NPC eklendi. Mahalle yolları, kaldırımlar, balkonlu evler ve ağaçlar yenilendi; motor/engel çarpışmaları sağlamlaştırıldı ve motor kontrollerindeki yazılar özel simgelerle değiştirildi.',
+    highlights: [
+      {
+        category: 'Motocross & Tüm Motor Farları + Sinyal Temizliği',
+        tag: 'duzeltme',
+        text: 'Motocross modellerinin ön çamurluğu, numara plakası ve LED farları yeniden tasarlandı; sport ve maxi-scooter far lensleri hizalandı. Far ışığı doğru far noktasından çıkıyor ve tüm sinyal kalıntıları temizlendi.',
+      },
+      {
+        category: 'Görünür Temalı Dükkan İçleri & Kasiyer NPC\'ler',
+        tag: 'yeni',
+        text: '6 dükkan ve apartman lobisi harita sınırlarının içine, düz zemine taşınıp LED tavan aydınlatması ve temalı dekorlarla yenilendi. Her dükkanda kasa arkasında konuşup doğrudan alışveriş veya modifiye açabileceğin kasiyer NPC yer alıyor.',
+      },
+      {
+        category: 'Yenilenen Mahalle Yolları, Kaldırımlar & Evler',
+        tag: 'iyilestirme',
+        text: 'Dış bulvar şerit çizgileri ve yaya geçitleri eklendi. Yükseltilmiş kilit taşı kaldırımlar, kırmızı-beyaz bordürler, balkonlu apartmanlar, çatılarda güneş enerjisi panelleri, ağaçlar ve park etmiş mahalle arabaları ile sokaklar çok daha canlı.',
+      },
+      {
+        category: 'Katı Motor & Engel Çarpışmaları',
+        tag: 'duzeltme',
+        text: 'Artık yaya iken park halindeki kendi motorunun, sergilenen motocrossların, benzinlik direklerinin, çardak sütunlarının, taksinin ve garaj/tamirhane içi araçların içinden geçilmiyor.',
+      },
+      {
+        category: 'Yazısız Özel Simge Motor Kontrolleri',
+        tag: 'iyilestirme',
+        text: 'Motor kontrol butonlarındaki metinler (YAT, KALDIR vb.) kaldırıldı; sürüş, yatma, tek teker ve ara gaz butonları özel ve anlaşılır simgelerle yenilendi.',
+      },
+    ],
+  },
+  {
+    version: '2.9.0',
+    dateLabel: 'Önceki Sürüm',
     title: 'Dev Mahalle, İçine Girilebilir Dükkanlar, Zabıta Sistemi & Dengeli Motorlar',
     summary:
       'Harita uçma hataları kaldırıldı, mahalle yan yana apartmanlar ve ara sokaklarla dev gibi büyütüldü. Dükkanların içine yürüyerek girilebiliyor, motor hızları ve sesleri dengelendi, YAT butonu sağ motor kontrollerine taşındı, NPC dövüş/Zabıta uyarı sistemi ve garaj/modifiye istatistikleri yenilendi.',
