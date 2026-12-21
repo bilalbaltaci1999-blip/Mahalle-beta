@@ -5148,8 +5148,8 @@ export class GameEngine {
     const speedAbs = Math.abs(this.bikeState.speed);
     const baseDist = insideHouse
       ? this.isSitting
-        ? 2.05
-        : 2.65
+        ? 2.15
+        : 3.45
       : this.inTaxi
       ? 6.9 + Math.min(1.8, speedAbs * 0.04)
       : this.playerState.onBike

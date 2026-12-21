@@ -3250,10 +3250,15 @@ export function buildNeighborhoodWorld(
     group.add(secondLampLight);
     lampLights.push(secondLampLight);
   }
-  const interiorRoomLight = graphicsQuality !== 'low' ? new THREE.PointLight(0xffedd5, 0, 17, 1.25) : null;
+  const interiorRoomLight = graphicsQuality !== 'low' ? new THREE.PointLight(0xfff7ed, 0, 34, 1.0) : null;
   if (interiorRoomLight) {
-    interiorRoomLight.position.set(0, 4.5, 0);
+    interiorRoomLight.position.set(0, 4.8, 0);
     group.add(interiorRoomLight);
+  }
+  const interiorFillLight = graphicsQuality !== 'low' ? new THREE.PointLight(0xe0f2fe, 0, 28, 1.1) : null;
+  if (interiorFillLight) {
+    interiorFillLight.position.set(0, 4.2, 0);
+    group.add(interiorFillLight);
   }
 
   // Coastal harbor pier, lighthouse & boats stay strictly over the sea (zero road/land obstacles)
@@ -3669,38 +3674,229 @@ export function buildNeighborhoodWorld(
     ownerLabel: 'Çınar Apartmanı',
   });
 
-  // Secluded Furnished Apartment Interior Lobby at (-108, -308) — strictly inside WORLD_HALF_SIZE & flat groundHeightAt===0
-  const lobX = -108;
+  // --- Procedural floor texture generator for realistic, varied shop interiors ---
+  const makeShopFloorTex = (
+    bg: string,
+    tileA: string,
+    tileB: string,
+    grout: string,
+    gridN: number,
+    repeatX: number,
+    repeatZ: number,
+    checker = false,
+    speckle = false
+  ) => {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d')!;
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, 256, 256);
+    const cell = 256 / gridN;
+    for (let r = 0; r < gridN; r++) {
+      for (let col = 0; col < gridN; col++) {
+        ctx.fillStyle = checker
+          ? (r + col) % 2 === 0
+            ? tileA
+            : tileB
+          : (r * 3 + col * 5) % 2 === 0
+            ? tileA
+            : tileB;
+        ctx.fillRect(col * cell + 2, r * cell + 2, cell - 4, cell - 4);
+      }
+    }
+    ctx.strokeStyle = grout;
+    ctx.lineWidth = 3;
+    for (let i = 0; i <= gridN; i++) {
+      const p = i * cell;
+      ctx.beginPath();
+      ctx.moveTo(p, 0);
+      ctx.lineTo(p, 256);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, p);
+      ctx.lineTo(256, p);
+      ctx.stroke();
+    }
+    if (speckle) {
+      for (let i = 0; i < 420; i++) {
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.09)' : 'rgba(0,0,0,0.14)';
+        ctx.fillRect(((i * 73) % 256), ((i * 139) % 256), 2, 2);
+      }
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(repeatX, repeatZ);
+    tex.anisotropy = maxAnisotropy;
+    return track(tex);
+  };
+
+  const makeShopPosterTex = (title: string, subtitle: string, bg: string, fg: string, accent: string) => {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 160;
+    const ctx = c.getContext('2d')!;
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, 256, 160);
+    ctx.fillStyle = accent;
+    ctx.fillRect(0, 0, 256, 14);
+    ctx.fillRect(0, 146, 256, 14);
+    ctx.strokeStyle = fg;
+    ctx.lineWidth = 3;
+    ctx.strokeRect(10, 22, 236, 116);
+    ctx.fillStyle = fg;
+    ctx.font = 'bold 26px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(title, 128, 66);
+    ctx.fillStyle = accent;
+    ctx.font = '600 15px sans-serif';
+    ctx.fillText(subtitle, 128, 104);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = maxAnisotropy;
+    return track(tex);
+  };
+
+  const shopPlantPotMat = track(new THREE.MeshStandardMaterial({ color: 0x9a3412, roughness: 0.8 }));
+  const shopLeafMat = track(new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.82 }));
+  const chromeMat = track(new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85, roughness: 0.16 }));
+  const warmWoodMat = track(new THREE.MeshStandardMaterial({ map: woodPlankTex, color: 0x9a6b41, roughness: 0.72 }));
+  const darkWoodMat = track(new THREE.MeshStandardMaterial({ map: woodPlankTex, color: 0x4b301c, roughness: 0.7 }));
+  const glassTintMat = track(
+    new THREE.MeshStandardMaterial({
+      color: 0xe0f2fe,
+      transparent: true,
+      opacity: 0.3,
+      roughness: 0.08,
+      metalness: 0.25,
+      depthWrite: false,
+    })
+  );
+  const exitGlowMat = track(new THREE.MeshBasicMaterial({ color: 0x22c55e }));
+  const ledStripMat = track(new THREE.MeshBasicMaterial({ color: 0xfffdf7 }));
+  const lowCeilMat = track(
+    new THREE.MeshStandardMaterial({ color: 0xf1f5f9, emissive: 0xe2e8f0, emissiveIntensity: 0.22, roughness: 0.88 })
+  );
+
+  const addPottedPlant = (
+    parent: THREE.Group,
+    cx: number,
+    cz: number,
+    lx: number,
+    lz: number,
+    scale = 1
+  ) => {
+    const pot = new THREE.Mesh(track(new THREE.CylinderGeometry(0.28 * scale, 0.21 * scale, 0.52 * scale, 10)), shopPlantPotMat);
+    pot.position.set(lx, 0.26 * scale, lz);
+    const stem = new THREE.Mesh(track(new THREE.CylinderGeometry(0.05 * scale, 0.07 * scale, 0.72 * scale, 8)), interiorDoorMat);
+    stem.position.set(lx, 0.76 * scale, lz);
+    const crownA = new THREE.Mesh(track(new THREE.DodecahedronGeometry(0.38 * scale, 0)), shopLeafMat);
+    crownA.position.set(lx, 1.25 * scale, lz);
+    const crownB = new THREE.Mesh(track(new THREE.DodecahedronGeometry(0.26 * scale, 0)), shopLeafMat);
+    crownB.position.set(lx + 0.14 * scale, 1.48 * scale, lz - 0.1 * scale);
+    parent.add(pot, stem, crownA, crownB);
+    colliders.push({
+      minX: cx + lx - 0.32 * scale,
+      maxX: cx + lx + 0.32 * scale,
+      minZ: cz + lz - 0.32 * scale,
+      maxZ: cz + lz + 0.32 * scale,
+      maxY: 1.6 * scale,
+    });
+  };
+
+  // --- ENLARGED, REALISTIC ÇINAR APARTMANI LOBBY at (-126, -308) ---
+  const lobX = -126;
   const lobZ = -308;
-  const lobW = 10;
-  const lobD = 9;
-  const lobH = 3.9;
+  const lobW = 14;
+  const lobD = 12;
+  const lobH = 4.6;
   const lobGroup = new THREE.Group();
   lobGroup.position.set(lobX, 0, lobZ);
-  const lobFloor = new THREE.Mesh(track(new THREE.PlaneGeometry(lobW, lobD)), interiorParquetMat);
+  const lobFloorTex = makeShopFloorTex('#cbd5e1', '#e2e8f0', '#d6dde6', '#94a3b8', 4, 4, 4, true, false);
+  const lobFloorMat = track(new THREE.MeshStandardMaterial({ map: lobFloorTex, roughness: 0.35, metalness: 0.08 }));
+  const lobWallMat = track(
+    new THREE.MeshStandardMaterial({ color: 0xf5efe6, emissive: 0xf5efe6, emissiveIntensity: 0.14, roughness: 0.88 })
+  );
+  const lobFloor = new THREE.Mesh(track(new THREE.PlaneGeometry(lobW, lobD)), lobFloorMat);
   lobFloor.rotation.x = -Math.PI / 2;
   lobFloor.position.y = 0.02;
-  const lobCeil = new THREE.Mesh(track(new THREE.BoxGeometry(lobW + 0.4, 0.18, lobD + 0.4)), interiorCeilingMat);
+  lobFloor.receiveShadow = true;
+  const lobCeil = new THREE.Mesh(track(new THREE.BoxGeometry(lobW + 0.4, 0.2, lobD + 0.4)), lowCeilMat);
   lobCeil.position.y = lobH;
-  const lobWallL = new THREE.Mesh(track(new THREE.BoxGeometry(0.24, lobH, lobD)), interiorWallMat);
+  const lobWallL = new THREE.Mesh(track(new THREE.BoxGeometry(0.28, lobH, lobD)), lobWallMat);
   lobWallL.position.set(-lobW * 0.5, lobH * 0.5, 0);
-  const lobWallR = new THREE.Mesh(track(new THREE.BoxGeometry(0.24, lobH, lobD)), interiorWallMat);
+  const lobWallR = new THREE.Mesh(track(new THREE.BoxGeometry(0.28, lobH, lobD)), lobWallMat);
   lobWallR.position.set(lobW * 0.5, lobH * 0.5, 0);
-  const lobWallB = new THREE.Mesh(track(new THREE.BoxGeometry(lobW, lobH, 0.24)), interiorWallMat);
+  const lobWallB = new THREE.Mesh(track(new THREE.BoxGeometry(lobW, lobH, 0.28)), lobWallMat);
   lobWallB.position.set(0, lobH * 0.5, -lobD * 0.5);
-  const lobWallF = new THREE.Mesh(track(new THREE.BoxGeometry(lobW, lobH, 0.24)), interiorWallMat);
+  const lobWallF = new THREE.Mesh(track(new THREE.BoxGeometry(lobW, lobH, 0.28)), lobWallMat);
   lobWallF.position.set(0, lobH * 0.5, lobD * 0.5);
-  const lobRug = new THREE.Mesh(track(new THREE.BoxGeometry(3.2, 0.025, 4.4)), doorMatRug);
-  lobRug.position.set(0, 0.032, 0.4);
-  const mailboxBank = new THREE.Mesh(track(new THREE.BoxGeometry(2.6, 1.35, 0.26)), darkMetalMat);
-  mailboxBank.position.set(-3.1, 1.5, -lobD * 0.5 + 0.25);
-  const stairBlock = new THREE.Mesh(track(new THREE.BoxGeometry(2.8, 1.6, 2.2)), concreteMat);
-  stairBlock.position.set(2.4, 0.8, -2.8);
-  const lobExitDoor = new THREE.Mesh(track(new THREE.BoxGeometry(1.8, 2.5, 0.14)), interiorDoorMat);
-  lobExitDoor.position.set(0, 1.25, lobD * 0.5 - 0.16);
-  const lobPendant = new THREE.Mesh(track(new THREE.SphereGeometry(0.18, 10, 8)), interiorBulbMat);
-  lobPendant.position.set(0, lobH - 0.45, 0);
-  lobGroup.add(lobFloor, lobCeil, lobWallL, lobWallR, lobWallB, lobWallF, lobRug, mailboxBank, stairBlock, lobExitDoor, lobPendant);
+  const lobWainscot = track(new THREE.MeshStandardMaterial({ color: 0x5c3c24, roughness: 0.72 }));
+  const lobBaseL = new THREE.Mesh(track(new THREE.BoxGeometry(0.32, 1.1, lobD - 0.1)), lobWainscot);
+  lobBaseL.position.set(-lobW * 0.5 + 0.12, 0.55, 0);
+  const lobBaseR = new THREE.Mesh(track(new THREE.BoxGeometry(0.32, 1.1, lobD - 0.1)), lobWainscot);
+  lobBaseR.position.set(lobW * 0.5 - 0.12, 0.55, 0);
+  const lobBaseB = new THREE.Mesh(track(new THREE.BoxGeometry(lobW - 0.1, 1.1, 0.32)), lobWainscot);
+  lobBaseB.position.set(0, 0.55, -lobD * 0.5 + 0.12);
+  const lobRug = new THREE.Mesh(track(new THREE.BoxGeometry(3.8, 0.03, 6.2)), doorMatRug);
+  lobRug.position.set(0, 0.035, 1.0);
+  // Wall-mounted steel mailbox bank + wooden notice board
+  const mailboxBank = new THREE.Mesh(track(new THREE.BoxGeometry(3.4, 1.65, 0.36)), darkMetalMat);
+  mailboxBank.position.set(-4.1, 1.62, -lobD * 0.5 + 0.34);
+  const noticeBoard = new THREE.Mesh(
+    track(new THREE.BoxGeometry(2.0, 1.25, 0.1)),
+    track(new THREE.MeshStandardMaterial({ map: makeShopPosterTex('ÇINAR APT.', 'AİDAT · DUYURULAR', '#1e293b', '#f8fafc', '#f59e0b'), roughness: 0.45 }))
+  );
+  noticeBoard.position.set(-lobW * 0.5 + 0.24, 1.9, -0.4);
+  noticeBoard.rotation.y = Math.PI / 2;
+  // Multi-step marble staircase with steel handrail
+  const stairGroup = new THREE.Group();
+  for (let si = 0; si < 7; si++) {
+    const step = new THREE.Mesh(track(new THREE.BoxGeometry(3.4, 0.3, 0.48)), concreteMat);
+    step.position.set(4.3, 0.15 + si * 0.28, -2.0 - si * 0.46);
+    stairGroup.add(step);
+  }
+  const railPostA = new THREE.Mesh(track(new THREE.CylinderGeometry(0.04, 0.04, 1.0, 8)), chromeMat);
+  railPostA.position.set(2.75, 0.65, -2.1);
+  const railPostB = new THREE.Mesh(track(new THREE.CylinderGeometry(0.04, 0.04, 1.0, 8)), chromeMat);
+  railPostB.position.set(2.75, 2.35, -4.8);
+  const stairRail = new THREE.Mesh(track(new THREE.BoxGeometry(0.07, 0.07, 3.35)), chromeMat);
+  stairRail.position.set(2.75, 1.92, -3.45);
+  stairRail.rotation.x = 0.56;
+  stairGroup.add(railPostA, railPostB, stairRail);
+  // Elevator doors on back wall
+  const elevFrame = new THREE.Mesh(track(new THREE.BoxGeometry(2.6, 2.95, 0.26)), darkMetalMat);
+  elevFrame.position.set(0, 1.475, -lobD * 0.5 + 0.24);
+  const elevDoorL = new THREE.Mesh(track(new THREE.BoxGeometry(1.06, 2.68, 0.12)), chromeMat);
+  elevDoorL.position.set(-0.56, 1.34, -lobD * 0.5 + 0.34);
+  const elevDoorR = elevDoorL.clone();
+  elevDoorR.position.x = 0.56;
+  // Waiting wooden bench
+  const lobBench = new THREE.Mesh(track(new THREE.BoxGeometry(2.6, 0.52, 0.72)), warmWoodMat);
+  lobBench.position.set(-4.6, 0.26, 2.6);
+  const lobBenchBack = new THREE.Mesh(track(new THREE.BoxGeometry(2.6, 0.56, 0.14)), darkWoodMat);
+  lobBenchBack.position.set(-4.9, 0.78, 2.6);
+  lobBenchBack.rotation.y = Math.PI / 2;
+  lobBench.rotation.y = Math.PI / 2;
+  const lobExitDoor = new THREE.Mesh(track(new THREE.BoxGeometry(2.2, 2.8, 0.18)), interiorDoorMat);
+  lobExitDoor.position.set(0, 1.4, lobD * 0.5 - 0.18);
+  const lobExitSign = new THREE.Mesh(track(new THREE.BoxGeometry(0.95, 0.26, 0.08)), exitGlowMat);
+  lobExitSign.position.set(0, 3.05, lobD * 0.5 - 0.22);
+  const lobLedA = new THREE.Mesh(track(new THREE.BoxGeometry(5.5, 0.08, 0.55)), ledStripMat);
+  lobLedA.position.set(0, lobH - 0.14, -2.5);
+  const lobLedB = lobLedA.clone();
+  lobLedB.position.z = 2.5;
+  lobGroup.add(
+    lobFloor, lobCeil, lobWallL, lobWallR, lobWallB, lobWallF,
+    lobBaseL, lobBaseR, lobBaseB, lobRug, mailboxBank, noticeBoard,
+    stairGroup, elevFrame, elevDoorL, elevDoorR, lobBench, lobBenchBack,
+    lobExitDoor, lobExitSign, lobLedA, lobLedB
+  );
+  addPottedPlant(lobGroup, lobX, lobZ, -5.8, -4.6, 1.15);
+  addPottedPlant(lobGroup, lobX, lobZ, 5.8, 4.6, 1.1);
   group.add(lobGroup);
 
   houseZones.push({
@@ -3710,16 +3906,19 @@ export function buildNeighborhoodWorld(
     minZ: lobZ - lobD * 0.48,
     maxZ: lobZ + lobD * 0.48,
     ceilingY: lobH,
-    lightY: lobH - 0.55,
+    lightY: lobH - 0.6,
     centerX: lobX,
     centerZ: lobZ,
   });
   colliders.push(
-    { minX: lobX - lobW * 0.5 - 0.3, maxX: lobX - lobW * 0.5 + 0.25, minZ: lobZ - lobD * 0.5, maxZ: lobZ + lobD * 0.5, maxY: lobH },
-    { minX: lobX + lobW * 0.5 - 0.25, maxX: lobX + lobW * 0.5 + 0.3, minZ: lobZ - lobD * 0.5, maxZ: lobZ + lobD * 0.5, maxY: lobH },
-    { minX: lobX - lobW * 0.5, maxX: lobX + lobW * 0.5, minZ: lobZ - lobD * 0.5 - 0.3, maxZ: lobZ - lobD * 0.5 + 0.25, maxY: lobH },
-    { minX: lobX - lobW * 0.5, maxX: lobX + lobW * 0.5, minZ: lobZ + lobD * 0.5 - 0.25, maxZ: lobZ + lobD * 0.5 + 0.3, maxY: lobH },
-    { minX: lobX + 1.0, maxX: lobX + 3.9, minZ: lobZ - 4.0, maxZ: lobZ - 1.6, maxY: 1.8 }
+    { minX: lobX - lobW * 0.5 - 0.35, maxX: lobX - lobW * 0.5 + 0.32, minZ: lobZ - lobD * 0.5, maxZ: lobZ + lobD * 0.5, maxY: lobH },
+    { minX: lobX + lobW * 0.5 - 0.32, maxX: lobX + lobW * 0.5 + 0.35, minZ: lobZ - lobD * 0.5, maxZ: lobZ + lobD * 0.5, maxY: lobH },
+    { minX: lobX - lobW * 0.5, maxX: lobX + lobW * 0.5, minZ: lobZ - lobD * 0.5 - 0.35, maxZ: lobZ - lobD * 0.5 + 0.32, maxY: lobH },
+    { minX: lobX - lobW * 0.5, maxX: lobX + lobW * 0.5, minZ: lobZ + lobD * 0.5 - 0.32, maxZ: lobZ + lobD * 0.5 + 0.35, maxY: lobH },
+    // Solid staircase, mailbox bank & waiting bench colliders
+    { minX: lobX + 2.55, maxX: lobX + 6.2, minZ: lobZ - 5.6, maxZ: lobZ - 1.7, maxY: 2.3 },
+    { minX: lobX - 5.9, maxX: lobX - 2.3, minZ: lobZ - 6.0, maxZ: lobZ - 5.2, maxY: 2.4 },
+    { minX: lobX - 5.1, maxX: lobX - 4.1, minZ: lobZ + 1.25, maxZ: lobZ + 3.95, maxY: 1.0 }
   );
 
   apartments.push({
@@ -3727,7 +3926,7 @@ export function buildNeighborhoodWorld(
     name: 'Çınar Apartmanı',
     enterX: lobX,
     enterY: 0.08,
-    enterZ: lobZ + 2.4,
+    enterZ: lobZ + lobD * 0.5 - 2.3,
     enterRotY: Math.PI,
     exitX: aptX,
     exitY: 0.08,
@@ -3752,7 +3951,7 @@ export function buildNeighborhoodWorld(
     apartmentId: 'bell_cinar_apt',
     footOnly: true,
   });
-  addHotspot('hotspot_apt_exit_cinar', lobX, lobZ + lobD * 0.5 - 1.0, 1.85, 0x14b8a6, {
+  addHotspot('hotspot_apt_exit_cinar', lobX, lobZ + lobD * 0.5 - 1.15, 1.85, 0x14b8a6, {
     id: 'hotspot_apt_exit_cinar',
     type: 'apt_exit',
     title: 'Çınar Apartmanı Çıkışı',
@@ -3762,7 +3961,35 @@ export function buildNeighborhoodWorld(
     footOnly: true,
   });
 
-  // --- 6 WALKABLE 3D SHOP INTERIORS (Market, Berber, Pet Shop, Garaj/Galeri, Tamirhane/Modifiye, Giyim) ---
+  // --- 6 ENLARGED, REALISTIC WALK-IN 3D SHOP INTERIORS WITH 100% SOLID FURNITURE COLLIDERS ---
+  interface ShopBuildHelpers {
+    addSolidBox: (
+      lx: number,
+      ly: number,
+      lz: number,
+      w: number,
+      h: number,
+      d: number,
+      mat: THREE.Material,
+      opts?: { castShadow?: boolean; pad?: number }
+    ) => THREE.Mesh;
+    addLocalCollider: (lx: number, lz: number, halfW: number, halfD: number, maxY: number, tag?: string) => void;
+    addPoster: (
+      lx: number,
+      ly: number,
+      lz: number,
+      rotY: number,
+      pw: number,
+      ph: number,
+      title: string,
+      sub: string,
+      bg: string,
+      fg: string,
+      accent: string
+    ) => void;
+    addPlant: (lx: number, lz: number, scale?: number) => void;
+  }
+
   const buildWalkInShop = (opts: {
     id: string;
     name: string;
@@ -3774,82 +4001,189 @@ export function buildNeighborhoodWorld(
     exitX: number;
     exitZ: number;
     exitRotY: number;
-    floorHex: number;
+    floorTex: THREE.Texture;
+    floorRough?: number;
+    floorMetal?: number;
     wallHex: number;
+    wainscotHex: number;
     accentHex: number;
     signTitle: string;
     signSub: string;
     signBg: string;
     signFg: string;
     counterPrompt: InteractionPrompt;
-    clerkJacket: string;
-    clerkPants: string;
-    decorate?: (g: THREE.Group) => void;
+    decorate?: (g: THREE.Group, h: ShopBuildHelpers) => void;
   }) => {
     const sg = new THREE.Group();
     sg.position.set(opts.cx, 0, opts.cz);
 
-    const floorMat = track(new THREE.MeshStandardMaterial({ color: opts.floorHex, roughness: 0.62 }));
-    const wallMat = track(new THREE.MeshStandardMaterial({ color: opts.wallHex, roughness: 0.88 }));
-    const accentMat = track(new THREE.MeshStandardMaterial({ color: opts.accentHex, roughness: 0.45 }));
+    const floorMat = track(
+      new THREE.MeshStandardMaterial({
+        map: opts.floorTex,
+        roughness: opts.floorRough ?? 0.52,
+        metalness: opts.floorMetal ?? 0.06,
+      })
+    );
+    const wallMat = track(
+      new THREE.MeshStandardMaterial({
+        color: opts.wallHex,
+        emissive: opts.wallHex,
+        emissiveIntensity: 0.14,
+        roughness: 0.86,
+      })
+    );
+    const wainscotMat = track(new THREE.MeshStandardMaterial({ color: opts.wainscotHex, roughness: 0.68 }));
+    const accentMat = track(new THREE.MeshStandardMaterial({ color: opts.accentHex, roughness: 0.38, metalness: 0.12 }));
 
     const fl = new THREE.Mesh(track(new THREE.PlaneGeometry(opts.w, opts.d)), floorMat);
     fl.rotation.x = -Math.PI / 2;
     fl.position.y = 0.02;
     fl.receiveShadow = true;
-    const ceil = new THREE.Mesh(track(new THREE.BoxGeometry(opts.w + 0.4, 0.2, opts.d + 0.4)), interiorCeilingMat);
+    const ceil = new THREE.Mesh(track(new THREE.BoxGeometry(opts.w + 0.5, 0.22, opts.d + 0.5)), lowCeilMat);
     ceil.position.y = opts.h;
-    const wL = new THREE.Mesh(track(new THREE.BoxGeometry(0.24, opts.h, opts.d)), wallMat);
+
+    const wL = new THREE.Mesh(track(new THREE.BoxGeometry(0.3, opts.h, opts.d)), wallMat);
     wL.position.set(-opts.w * 0.5, opts.h * 0.5, 0);
-    const wR = new THREE.Mesh(track(new THREE.BoxGeometry(0.24, opts.h, opts.d)), wallMat);
+    const wR = new THREE.Mesh(track(new THREE.BoxGeometry(0.3, opts.h, opts.d)), wallMat);
     wR.position.set(opts.w * 0.5, opts.h * 0.5, 0);
-    const wB = new THREE.Mesh(track(new THREE.BoxGeometry(opts.w, opts.h, 0.24)), wallMat);
+    const wB = new THREE.Mesh(track(new THREE.BoxGeometry(opts.w, opts.h, 0.3)), wallMat);
     wB.position.set(0, opts.h * 0.5, -opts.d * 0.5);
-    const wF = new THREE.Mesh(track(new THREE.BoxGeometry(opts.w, opts.h, 0.24)), wallMat);
+    const wF = new THREE.Mesh(track(new THREE.BoxGeometry(opts.w, opts.h, 0.3)), wallMat);
     wF.position.set(0, opts.h * 0.5, opts.d * 0.5);
 
+    // Lower wainscoting wall trim + upper accent cornice band
+    const wsH = 1.08;
+    const wsL = new THREE.Mesh(track(new THREE.BoxGeometry(0.34, wsH, opts.d - 0.1)), wainscotMat);
+    wsL.position.set(-opts.w * 0.5 + 0.14, wsH * 0.5, 0);
+    const wsR = new THREE.Mesh(track(new THREE.BoxGeometry(0.34, wsH, opts.d - 0.1)), wainscotMat);
+    wsR.position.set(opts.w * 0.5 - 0.14, wsH * 0.5, 0);
+    const wsB = new THREE.Mesh(track(new THREE.BoxGeometry(opts.w - 0.1, wsH, 0.34)), wainscotMat);
+    wsB.position.set(0, wsH * 0.5, -opts.d * 0.5 + 0.14);
+    const corniceB = new THREE.Mesh(track(new THREE.BoxGeometry(opts.w - 0.1, 0.14, 0.36)), accentMat);
+    corniceB.position.set(0, opts.h - 0.28, -opts.d * 0.5 + 0.16);
+    const corniceL = new THREE.Mesh(track(new THREE.BoxGeometry(0.36, 0.14, opts.d - 0.1)), accentMat);
+    corniceL.position.set(-opts.w * 0.5 + 0.16, opts.h - 0.28, 0);
+    const corniceR = corniceL.clone();
+    corniceR.position.x = opts.w * 0.5 - 0.16;
+
+    // Wide crisp back-wall shop sign
     const signTex = track(createShopSignTexture(opts.signTitle, opts.signSub, opts.signBg, opts.signFg, maxAnisotropy));
     const signBoard = new THREE.Mesh(
-      track(new THREE.BoxGeometry(Math.min(opts.w - 1.6, 5.2), 1.0, 0.14)),
-      track(new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.35 }))
+      track(new THREE.BoxGeometry(Math.min(opts.w - 4.2, 6.8), 1.18, 0.16)),
+      track(new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.32 }))
     );
-    signBoard.position.set(0, opts.h - 0.9, -opts.d * 0.5 + 0.2);
+    signBoard.position.set(0, opts.h - 1.05, -opts.d * 0.5 + 0.26);
 
-    const counter = new THREE.Mesh(track(new THREE.BoxGeometry(4.0, 1.05, 1.0)), accentMat);
-    counter.position.set(0, 0.525, -opts.d * 0.5 + 2.3);
+    // Full L-shaped reception / checkout counter positioned safely behind cashier lane
+    const counterZ = -opts.d * 0.5 + 3.2;
+    const counterW = 5.2;
+    const counter = new THREE.Mesh(track(new THREE.BoxGeometry(counterW, 1.04, 1.06)), accentMat);
+    counter.position.set(0, 0.52, counterZ);
     counter.castShadow = true;
-    const counterTop = new THREE.Mesh(track(new THREE.BoxGeometry(4.15, 0.1, 1.15)), concreteMat);
-    counterTop.position.set(0, 1.08, -opts.d * 0.5 + 2.3);
-
-    const exitDoor = new THREE.Mesh(track(new THREE.BoxGeometry(1.9, 2.55, 0.16)), interiorDoorMat);
-    exitDoor.position.set(0, 1.275, opts.d * 0.5 - 0.16);
-    const ledPanelMat = track(new THREE.MeshBasicMaterial({ color: 0xfffdf5 }));
-    const ledPanelGeo = track(new THREE.BoxGeometry(Math.min(opts.w * 0.55, 5.2), 0.08, 0.55));
-    const ledA = new THREE.Mesh(ledPanelGeo, ledPanelMat);
-    ledA.position.set(0, opts.h - 0.14, -opts.d * 0.22);
-    const ledB = new THREE.Mesh(ledPanelGeo, ledPanelMat);
-    ledB.position.set(0, opts.h - 0.14, opts.d * 0.18);
-    // Warm baseboard trim & glowing welcome mat near exit door
-    const trimMat = track(new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.65 }));
-    const trimB = new THREE.Mesh(track(new THREE.BoxGeometry(opts.w - 0.2, 0.18, 0.28)), trimMat);
-    trimB.position.set(0, 0.09, -opts.d * 0.5 + 0.16);
-    const matWelcome = new THREE.Mesh(track(new THREE.BoxGeometry(2.1, 0.03, 1.15)), accentMat);
-    matWelcome.position.set(0, 0.03, opts.d * 0.5 - 0.9);
-    // Cash register monitor + card terminal resting on counter top
-    const regBase = new THREE.Mesh(track(new THREE.BoxGeometry(0.55, 0.26, 0.42)), darkMetalMat);
-    regBase.position.set(-0.85, 1.24, -opts.d * 0.5 + 2.3);
+    const counterTop = new THREE.Mesh(track(new THREE.BoxGeometry(counterW + 0.2, 0.11, 1.24)), concreteMat);
+    counterTop.position.set(0, 1.09, counterZ);
+    const counterKick = new THREE.Mesh(track(new THREE.BoxGeometry(counterW - 0.1, 0.14, 1.12)), darkMetalMat);
+    counterKick.position.set(0, 0.07, counterZ);
+    // Cash register dual-screen POS + card terminal + impulse stand
+    const regBase = new THREE.Mesh(track(new THREE.BoxGeometry(0.62, 0.24, 0.44)), darkMetalMat);
+    regBase.position.set(-1.15, 1.26, counterZ);
     const regScreen = new THREE.Mesh(
-      track(new THREE.BoxGeometry(0.46, 0.32, 0.06)),
+      track(new THREE.BoxGeometry(0.54, 0.36, 0.05)),
       track(new THREE.MeshBasicMaterial({ color: 0x38bdf8 }))
     );
-    regScreen.position.set(-0.85, 1.5, -opts.d * 0.5 + 2.18);
-    regScreen.rotation.x = -0.2;
+    regScreen.position.set(-1.15, 1.54, counterZ - 0.12);
+    regScreen.rotation.x = -0.22;
+    const cardTerm = new THREE.Mesh(track(new THREE.BoxGeometry(0.22, 0.12, 0.3)), darkMetalMat);
+    cardTerm.position.set(0.75, 1.2, counterZ + 0.2);
+    const cardScreen = new THREE.Mesh(
+      track(new THREE.BoxGeometry(0.16, 0.02, 0.12)),
+      track(new THREE.MeshBasicMaterial({ color: 0x4ade80 }))
+    );
+    cardScreen.position.set(0.75, 1.27, counterZ + 0.2);
+    const sideWing = new THREE.Mesh(track(new THREE.BoxGeometry(0.95, 1.04, 1.45)), accentMat);
+    sideWing.position.set(counterW * 0.5 - 0.475, 0.52, counterZ - 0.72);
+    const sideWingTop = new THREE.Mesh(track(new THREE.BoxGeometry(1.08, 0.11, 1.52)), concreteMat);
+    sideWingTop.position.set(counterW * 0.5 - 0.475, 1.09, counterZ - 0.72);
 
-    sg.add(fl, ceil, wL, wR, wB, wF, signBoard, counter, counterTop, exitDoor, ledA, ledB, trimB, matWelcome, regBase, regScreen);
-    opts.decorate?.(sg);
+    // Double glass-trimmed exit door + illuminated green ÇIKIŞ sign + welcome runner
+    const exitDoorFrame = new THREE.Mesh(track(new THREE.BoxGeometry(2.75, 2.9, 0.26)), darkMetalMat);
+    exitDoorFrame.position.set(0, 1.45, opts.d * 0.5 - 0.18);
+    const exitDoor = new THREE.Mesh(track(new THREE.BoxGeometry(2.35, 2.65, 0.16)), interiorDoorMat);
+    exitDoor.position.set(0, 1.325, opts.d * 0.5 - 0.16);
+    const exitDoorGlassL = new THREE.Mesh(track(new THREE.BoxGeometry(0.78, 1.65, 0.2)), glassTintMat);
+    exitDoorGlassL.position.set(-0.56, 1.55, opts.d * 0.5 - 0.16);
+    const exitDoorGlassR = exitDoorGlassL.clone();
+    exitDoorGlassR.position.x = 0.56;
+    const exitHandleL = new THREE.Mesh(track(new THREE.BoxGeometry(0.06, 0.42, 0.1)), chromeMat);
+    exitHandleL.position.set(-0.14, 1.15, opts.d * 0.5 - 0.28);
+    const exitHandleR = exitHandleL.clone();
+    exitHandleR.position.x = 0.14;
+    const exitSignBox = new THREE.Mesh(track(new THREE.BoxGeometry(1.05, 0.28, 0.1)), exitGlowMat);
+    exitSignBox.position.set(0, 3.12, opts.d * 0.5 - 0.24);
+    const matWelcome = new THREE.Mesh(track(new THREE.BoxGeometry(2.8, 0.032, 1.4)), accentMat);
+    matWelcome.position.set(0, 0.03, opts.d * 0.5 - 1.15);
+
+    // Full ceiling grid of bright linear LED light fixtures (4 bars across large shop)
+    const ledGeo = track(new THREE.BoxGeometry(Math.min(opts.w * 0.36, 5.8), 0.09, 0.46));
+    [-opts.w * 0.24, opts.w * 0.24].forEach((lx) => {
+      [-opts.d * 0.22, opts.d * 0.18].forEach((lz) => {
+        const panel = new THREE.Mesh(ledGeo, ledStripMat);
+        panel.position.set(lx, opts.h - 0.16, lz);
+        sg.add(panel);
+      });
+    });
+
+    sg.add(
+      fl, ceil, wL, wR, wB, wF, wsL, wsR, wsB, corniceB, corniceL, corniceR,
+      signBoard, counter, counterTop, counterKick, sideWing, sideWingTop,
+      regBase, regScreen, cardTerm, cardScreen,
+      exitDoorFrame, exitDoor, exitDoorGlassL, exitDoorGlassR, exitHandleL, exitHandleR, exitSignBox, matWelcome
+    );
+
+    const helpers: ShopBuildHelpers = {
+      addLocalCollider: (lx, lz, halfW, halfD, maxY, tag) => {
+        colliders.push({
+          minX: opts.cx + lx - halfW,
+          maxX: opts.cx + lx + halfW,
+          minZ: opts.cz + lz - halfD,
+          maxZ: opts.cz + lz + halfD,
+          maxY,
+          tag,
+        });
+      },
+      addSolidBox: (lx, ly, lz, w, h, d, mat, bOpts) => {
+        const m = new THREE.Mesh(track(new THREE.BoxGeometry(w, h, d)), mat);
+        m.position.set(lx, ly, lz);
+        if (bOpts?.castShadow) m.castShadow = true;
+        sg.add(m);
+        const pad = bOpts?.pad ?? 0.04;
+        colliders.push({
+          minX: opts.cx + lx - w * 0.5 - pad,
+          maxX: opts.cx + lx + w * 0.5 + pad,
+          minZ: opts.cz + lz - d * 0.5 - pad,
+          maxZ: opts.cz + lz + d * 0.5 + pad,
+          maxY: ly + h * 0.5,
+        });
+        return m;
+      },
+      addPoster: (lx, ly, lz, rotY, pw, ph, title, sub, bg, fg, accent) => {
+        const pTex = makeShopPosterTex(title, sub, bg, fg, accent);
+        const frame = new THREE.Mesh(track(new THREE.BoxGeometry(pw + 0.14, ph + 0.14, 0.06)), darkMetalMat);
+        const face = new THREE.Mesh(
+          track(new THREE.BoxGeometry(pw, ph, 0.08)),
+          track(new THREE.MeshStandardMaterial({ map: pTex, roughness: 0.42 }))
+        );
+        const pg = new THREE.Group();
+        pg.position.set(lx, ly, lz);
+        pg.rotation.y = rotY;
+        pg.add(frame, face);
+        sg.add(pg);
+      },
+      addPlant: (lx, lz, scale = 1) => addPottedPlant(sg, opts.cx, opts.cz, lx, lz, scale),
+    };
+
+    opts.decorate?.(sg, helpers);
     group.add(sg);
-
-    // Interactive cashier NPC is rendered directly by INTERACTIVE_NPCS behind this counter (zero duplicate mesh!)
 
     houseZones.push({
       id: `${opts.id}_zone`,
@@ -3858,18 +4192,19 @@ export function buildNeighborhoodWorld(
       minZ: opts.cz - opts.d * 0.48,
       maxZ: opts.cz + opts.d * 0.48,
       ceilingY: opts.h,
-      lightY: opts.h - 0.55,
+      lightY: opts.h - 0.65,
       centerX: opts.cx,
       centerZ: opts.cz,
     });
 
-    // Interior wall + counter colliders
+    // Solid interior walls + full L-shaped counter colliders
     colliders.push(
-      { minX: opts.cx - opts.w * 0.5 - 0.3, maxX: opts.cx - opts.w * 0.5 + 0.25, minZ: opts.cz - opts.d * 0.5, maxZ: opts.cz + opts.d * 0.5, maxY: opts.h },
-      { minX: opts.cx + opts.w * 0.5 - 0.25, maxX: opts.cx + opts.w * 0.5 + 0.3, minZ: opts.cz - opts.d * 0.5, maxZ: opts.cz + opts.d * 0.5, maxY: opts.h },
-      { minX: opts.cx - opts.w * 0.5, maxX: opts.cx + opts.w * 0.5, minZ: opts.cz - opts.d * 0.5 - 0.3, maxZ: opts.cz - opts.d * 0.5 + 0.25, maxY: opts.h },
-      { minX: opts.cx - opts.w * 0.5, maxX: opts.cx + opts.w * 0.5, minZ: opts.cz + opts.d * 0.5 - 0.25, maxZ: opts.cz + opts.d * 0.5 + 0.3, maxY: opts.h },
-      { minX: opts.cx - 2.1, maxX: opts.cx + 2.1, minZ: opts.cz - opts.d * 0.5 + 1.7, maxZ: opts.cz - opts.d * 0.5 + 2.9, maxY: 1.25 }
+      { minX: opts.cx - opts.w * 0.5 - 0.35, maxX: opts.cx - opts.w * 0.5 + 0.32, minZ: opts.cz - opts.d * 0.5, maxZ: opts.cz + opts.d * 0.5, maxY: opts.h },
+      { minX: opts.cx + opts.w * 0.5 - 0.32, maxX: opts.cx + opts.w * 0.5 + 0.35, minZ: opts.cz - opts.d * 0.5, maxZ: opts.cz + opts.d * 0.5, maxY: opts.h },
+      { minX: opts.cx - opts.w * 0.5, maxX: opts.cx + opts.w * 0.5, minZ: opts.cz - opts.d * 0.5 - 0.35, maxZ: opts.cz - opts.d * 0.5 + 0.32, maxY: opts.h },
+      { minX: opts.cx - opts.w * 0.5, maxX: opts.cx + opts.w * 0.5, minZ: opts.cz + opts.d * 0.5 - 0.32, maxZ: opts.cz + opts.d * 0.5 + 0.35, maxY: opts.h },
+      { minX: opts.cx - counterW * 0.5 - 0.12, maxX: opts.cx + counterW * 0.5 + 0.12, minZ: opts.cz + counterZ - 0.65, maxZ: opts.cz + counterZ + 0.65, maxY: 1.35 },
+      { minX: opts.cx + counterW * 0.5 - 1.05, maxX: opts.cx + counterW * 0.5 + 0.12, minZ: opts.cz + counterZ - 1.55, maxZ: opts.cz + counterZ + 0.65, maxY: 1.35 }
     );
 
     apartments.push({
@@ -3877,7 +4212,7 @@ export function buildNeighborhoodWorld(
       name: opts.name,
       enterX: opts.cx,
       enterY: 0.08,
-      enterZ: opts.cz + opts.d * 0.5 - 2.0,
+      enterZ: opts.cz + opts.d * 0.5 - 2.35,
       enterRotY: Math.PI,
       exitX: opts.exitX,
       exitY: 0.08,
@@ -3885,13 +4220,13 @@ export function buildNeighborhoodWorld(
       exitRotY: opts.exitRotY,
     });
 
-    // Direct counter action hotspot positioned cleanly on right side (cashier talk sits on left side!)
-    addHotspot(`hotspot_in_${opts.id}`, opts.cx + 1.55, opts.cz - opts.d * 0.5 + 3.9, 1.55, opts.accentHex, {
+    // Direct counter action hotspot on right side (cashier talk sits on left side!)
+    addHotspot(`hotspot_in_${opts.id}`, opts.cx + 1.75, opts.cz + counterZ + 1.7, 1.65, opts.accentHex, {
       ...opts.counterPrompt,
       footOnly: true,
     });
     // Exit door hotspot
-    addHotspot(`hotspot_exit_${opts.id}`, opts.cx, opts.cz + opts.d * 0.5 - 1.0, 1.75, 0x14b8a6, {
+    addHotspot(`hotspot_exit_${opts.id}`, opts.cx, opts.cz + opts.d * 0.5 - 1.15, 1.85, 0x14b8a6, {
       id: `hotspot_exit_${opts.id}`,
       type: 'apt_exit',
       title: `${opts.name} Çıkışı`,
@@ -3902,27 +4237,27 @@ export function buildNeighborhoodWorld(
     });
   };
 
-  // 1) Market & Bakkal
+  // 1) Mahalle Market (18 × 15m, h = 4.9m) — spacious Turkish neighborhood supermarket
   buildWalkInShop({
     id: 'shop_market',
     name: 'Mahalle Market',
-    cx: -74,
+    cx: -82,
     cz: -308,
-    w: 12,
-    d: 10,
-    h: 4.1,
+    w: 18,
+    d: 15,
+    h: 4.9,
     exitX: 24,
     exitZ: 10.6,
     exitRotY: Math.PI,
-    floorHex: 0xe2e8f0,
+    floorTex: makeShopFloorTex('#cbd5e1', '#f1f5f9', '#e2e8f0', '#94a3b8', 6, 6, 5, false, false),
+    floorRough: 0.34,
     wallHex: 0xf8fafc,
+    wainscotHex: 0x065f46,
     accentHex: 0x10b981,
     signTitle: 'MAHALLE MARKET',
-    signSub: 'SU · SİMİT · AYRAN · ATİŞTIRMALIK',
+    signSub: 'SU · SİMİT · AYRAN · MANAV · ATİŞTIRMALIK',
     signBg: '#065f46',
     signFg: '#ecfdf5',
-    clerkJacket: '#059669',
-    clerkPants: '#1e293b',
     counterPrompt: {
       id: 'hotspot_in_shop_market',
       type: 'market',
@@ -3930,61 +4265,110 @@ export function buildNeighborhoodWorld(
       subtitle: 'Ürünleri seç ve satın al',
       actionLabel: 'Alışveriş Yap',
     },
-    decorate: (g) => {
-      const shelfMat = track(new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.6 }));
-      const fridgeMat = track(new THREE.MeshStandardMaterial({ color: 0xbae6fd, emissive: 0x38bdf8, emissiveIntensity: 0.35, roughness: 0.18 }));
-      const boxCols = [0xef4444, 0xf59e0b, 0x3b82f6, 0x22c55e, 0xeab308];
-      [-4.6, 4.6].forEach((sx, si) => {
-        const shelf = new THREE.Mesh(track(new THREE.BoxGeometry(0.95, 2.2, 5.6)), shelfMat);
-        shelf.position.set(sx, 1.1, 0.25);
-        g.add(shelf);
-        for (let bi = 0; bi < 5; bi++) {
-          const item = new THREE.Mesh(
-            track(new THREE.BoxGeometry(0.55, 0.4, 0.72)),
-            track(new THREE.MeshStandardMaterial({ color: boxCols[(bi + si) % boxCols.length], roughness: 0.45 }))
-          );
-          item.position.set(sx > 0 ? sx - 0.36 : sx + 0.36, 1.55, -1.7 + bi * 0.95);
-          const itemLow = item.clone();
-          itemLow.position.y = 0.92;
-          g.add(item, itemLow);
+    decorate: (g, h) => {
+      const shelfMetal = track(new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.48, metalness: 0.3 }));
+      const boardMat = track(new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.5 }));
+      const fridgeGlow = track(new THREE.MeshStandardMaterial({ color: 0xbae6fd, emissive: 0x38bdf8, emissiveIntensity: 0.48, roughness: 0.14 }));
+      const prodCols = [0xef4444, 0xf59e0b, 0x3b82f6, 0x22c55e, 0xeab308, 0xa855f7, 0xf97316];
+      // Two tall wall shelving banks (solid) + packed colorful products on 3 levels
+      [-8.25, 8.25].forEach((sx, si) => {
+        h.addSolidBox(sx, 1.35, 0.3, 0.9, 2.7, 9.6, shelfMetal, { castShadow: true });
+        for (let lv = 0; lv < 3; lv++) {
+          const plank = new THREE.Mesh(track(new THREE.BoxGeometry(0.96, 0.06, 9.6)), boardMat);
+          plank.position.set(sx + (sx > 0 ? -0.25 : 0.25), 0.72 + lv * 0.76, 0.3);
+          g.add(plank);
+          for (let bi = 0; bi < 8; bi++) {
+            const box = new THREE.Mesh(
+              track(new THREE.BoxGeometry(0.46, 0.44, 0.76)),
+              track(new THREE.MeshStandardMaterial({ color: prodCols[(bi + lv * 2 + si * 3) % prodCols.length], roughness: 0.48 }))
+            );
+            box.position.set(sx + (sx > 0 ? -0.35 : 0.35), 0.98 + lv * 0.76, -3.5 + bi * 1.05);
+            g.add(box);
+          }
         }
       });
-      // Illuminated cold drink fridge on back-right wall
-      const fridgeFrame = new THREE.Mesh(track(new THREE.BoxGeometry(2.3, 2.6, 0.75)), darkMetalMat);
-      fridgeFrame.position.set(4.1, 1.3, -4.45);
-      const fridgeGlass = new THREE.Mesh(track(new THREE.BoxGeometry(1.95, 2.1, 0.12)), fridgeMat);
-      fridgeGlass.position.set(4.1, 1.32, -4.05);
-      g.add(fridgeFrame, fridgeGlass);
-      // Center Turkish manav produce basket display
-      const basket = new THREE.Mesh(track(new THREE.BoxGeometry(1.8, 0.68, 1.2)), crateWoodMat);
-      basket.position.set(-3.1, 0.34, 2.5);
-      const oranges = new THREE.Mesh(track(new THREE.BoxGeometry(1.55, 0.18, 0.98)), fruitOrangeMat);
-      oranges.position.set(-3.1, 0.74, 2.5);
-      g.add(basket, oranges);
+      // Two central double-sided gondola aisles (leaving wide 3.2m center walkway!)
+      [-3.95, 3.95].forEach((gx, gi) => {
+        h.addSolidBox(gx, 0.98, 0.9, 1.28, 1.96, 5.8, shelfMetal, { castShadow: true });
+        for (let lv = 0; lv < 2; lv++) {
+          for (let bi = 0; bi < 5; bi++) {
+            const c = prodCols[(bi + gi * 2 + lv) % prodCols.length];
+            const itemMat = track(new THREE.MeshStandardMaterial({ color: c, roughness: 0.44 }));
+            const pL = new THREE.Mesh(track(new THREE.BoxGeometry(0.44, 0.42, 0.78)), itemMat);
+            pL.position.set(gx - 0.56, 0.78 + lv * 0.68, -1.3 + bi * 1.1);
+            const pR = pL.clone();
+            pR.position.x = gx + 0.56;
+            g.add(pL, pR);
+          }
+        }
+      });
+      // Triple illuminated cold-beverage glass fridge along back-right wall
+      h.addSolidBox(6.1, 1.5, -6.75, 4.6, 3.0, 1.05, darkMetalMat, { castShadow: true });
+      [-1.4, 0, 1.4].forEach((dx) => {
+        const doorGlass = new THREE.Mesh(track(new THREE.BoxGeometry(1.22, 2.35, 0.08)), fridgeGlow);
+        doorGlass.position.set(6.1 + dx, 1.52, -6.2);
+        const handle = new THREE.Mesh(track(new THREE.BoxGeometry(0.06, 0.72, 0.08)), chromeMat);
+        handle.position.set(6.1 + dx + 0.48, 1.55, -6.12);
+        g.add(doorGlass, handle);
+      });
+      // Turkish bakery / simit glass showcase counter on back-left wall
+      h.addSolidBox(-6.2, 0.62, -6.45, 3.4, 1.24, 1.15, warmWoodMat, { castShadow: true });
+      const bakGlass = new THREE.Mesh(track(new THREE.BoxGeometry(3.25, 0.68, 0.92)), glassTintMat);
+      bakGlass.position.set(-6.2, 1.58, -6.45);
+      g.add(bakGlass);
+      for (let s = 0; s < 4; s++) {
+        const simit = new THREE.Mesh(
+          track(new THREE.TorusGeometry(0.18, 0.06, 8, 16)),
+          track(new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.78 }))
+        );
+        simit.rotation.x = Math.PI / 2;
+        simit.position.set(-7.15 + s * 0.62, 1.32, -6.42);
+        g.add(simit);
+      }
+      // Manav (produce crate stand) near front-left entrance
+      const crates: Array<{ lx: number; color: number }> = [
+        { lx: -5.4, color: 0xf97316 },
+        { lx: -3.7, color: 0xdc2626 },
+      ];
+      crates.forEach(({ lx, color }) => {
+        h.addSolidBox(lx, 0.42, 5.2, 1.45, 0.84, 1.25, crateWoodMat, { castShadow: true });
+        const produce = new THREE.Mesh(
+          track(new THREE.BoxGeometry(1.22, 0.2, 1.02)),
+          track(new THREE.MeshStandardMaterial({ color, roughness: 0.62 }))
+        );
+        produce.position.set(lx, 0.92, 5.2);
+        g.add(produce);
+      });
+      // Shopping basket stack near front-right entrance
+      h.addSolidBox(5.2, 0.48, 5.3, 0.95, 0.96, 0.95, track(new THREE.MeshStandardMaterial({ color: 0x059669, roughness: 0.45 })));
+      h.addPoster(-8.76, 3.3, -1.2, Math.PI / 2, 2.2, 1.25, 'TAZE MANAV', 'GÜNLÜK MEYVE & SEBZE', '#064e3b', '#ecfdf5', '#facc15');
+      h.addPoster(8.76, 3.3, -1.2, -Math.PI / 2, 2.2, 1.25, 'SOĞUK İÇECEK', 'AYRAN · SU · GAZOZ', '#0c4a6e', '#e0f2fe', '#38bdf8');
+      h.addPlant(7.8, 6.2, 1.05);
     },
   });
 
-  // 2) Makas Berber
+  // 2) Makas Berber (17 × 14m, h = 4.8m) — classic upscale Turkish barbershop
   buildWalkInShop({
     id: 'shop_barber',
     name: 'Makas Berber',
-    cx: -40,
+    cx: -38,
     cz: -308,
-    w: 11,
-    d: 9.5,
-    h: 4.0,
+    w: 17,
+    d: 14,
+    h: 4.8,
     exitX: 28.5,
     exitZ: -14.8,
     exitRotY: 0,
-    floorHex: 0xd6d3d1,
+    floorTex: makeShopFloorTex('#94a3b8', '#f8fafc', '#1e293b', '#64748b', 6, 5, 4, true, false),
+    floorRough: 0.28,
+    floorMetal: 0.08,
     wallHex: 0xf1f5f9,
+    wainscotHex: 0x3b2416,
     accentHex: 0x0284c7,
     signTitle: 'MAKAS BERBER',
-    signSub: 'SAÇ KESİM · SAKAL · BAKIM',
+    signSub: 'SAÇ KESİM · SAKAL · BUHARLI BAKIM',
     signBg: '#0c4a6e',
     signFg: '#e0f2fe',
-    clerkJacket: '#0f172a',
-    clerkPants: '#334155',
     counterPrompt: {
       id: 'hotspot_in_shop_barber',
       type: 'barber',
@@ -3992,56 +4376,79 @@ export function buildNeighborhoodWorld(
       subtitle: 'Saç modelini ve rengini değiştir',
       actionLabel: 'Saç Kesimi',
     },
-    decorate: (g) => {
-      const chairMat = track(new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.38 }));
-      const chromePedMat = track(new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85, roughness: 0.18 }));
-      const mirrorMat = track(new THREE.MeshStandardMaterial({ color: 0xbae6fd, metalness: 0.88, roughness: 0.08 }));
-      [-3.6, 3.6].forEach((cx) => {
-        const base = new THREE.Mesh(track(new THREE.CylinderGeometry(0.45, 0.48, 0.25, 14)), chromePedMat);
-        base.position.set(cx, 0.125, 0.4);
-        const seat = new THREE.Mesh(track(new THREE.BoxGeometry(0.9, 0.42, 0.9)), chairMat);
-        seat.position.set(cx, 0.56, 0.4);
-        const back = new THREE.Mesh(track(new THREE.BoxGeometry(0.85, 0.88, 0.2)), chairMat);
-        back.position.set(cx, 1.05, 0.82);
-        const mirror = new THREE.Mesh(track(new THREE.BoxGeometry(0.08, 1.75, 1.45)), mirrorMat);
-        mirror.position.set(cx > 0 ? 5.32 : -5.32, 1.62, 0.4);
-        const vanity = new THREE.Mesh(track(new THREE.BoxGeometry(0.48, 0.12, 1.6)), darkMetalMat);
-        vanity.position.set(cx > 0 ? 5.08 : -5.08, 0.82, 0.4);
-        g.add(base, seat, back, mirror, vanity);
+    decorate: (g, h) => {
+      const chairLeather = track(new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.36 }));
+      const mirrorMat = track(new THREE.MeshStandardMaterial({ color: 0xcbe9ff, metalness: 0.9, roughness: 0.06 }));
+      const sofaLeather = track(new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.42 }));
+      // 4 hydraulic barber stations (2 left, 2 right) with solid colliders
+      [-5.6, 5.6].forEach((sideX) => {
+        const wallX = sideX > 0 ? 8.12 : -8.12;
+        const faceSign = sideX > 0 ? -1 : 1;
+        [-1.3, 2.2].forEach((cz) => {
+          // Vanity cabinet & mirror against side wall
+          h.addSolidBox(wallX - faceSign * 0.22, 0.46, cz, 0.65, 0.92, 2.2, darkWoodMat, { castShadow: true });
+          const mirrorFrame = new THREE.Mesh(track(new THREE.BoxGeometry(0.1, 1.95, 1.75)), darkMetalMat);
+          mirrorFrame.position.set(wallX - faceSign * 0.02, 1.92, cz);
+          const mirror = new THREE.Mesh(track(new THREE.BoxGeometry(0.12, 1.72, 1.52)), mirrorMat);
+          mirror.position.set(wallX - faceSign * 0.04, 1.92, cz);
+          // Hydraulic barber chair
+          const ped = new THREE.Mesh(track(new THREE.CylinderGeometry(0.5, 0.54, 0.28, 16)), chromeMat);
+          ped.position.set(sideX, 0.14, cz);
+          const seat = new THREE.Mesh(track(new THREE.BoxGeometry(0.95, 0.44, 0.95)), chairLeather);
+          seat.position.set(sideX, 0.58, cz);
+          const back = new THREE.Mesh(track(new THREE.BoxGeometry(0.22, 0.92, 0.9)), chairLeather);
+          back.position.set(sideX - faceSign * 0.4, 1.12, cz);
+          const armL = new THREE.Mesh(track(new THREE.BoxGeometry(0.76, 0.1, 0.14)), chromeMat);
+          armL.position.set(sideX, 0.86, cz - 0.46);
+          const armR = armL.clone();
+          armR.position.z = cz + 0.46;
+          g.add(mirrorFrame, mirror, ped, seat, back, armL, armR);
+          h.addLocalCollider(sideX, cz, 0.62, 0.62, 1.65);
+        });
       });
-      // Indoor glowing barber pole beside counter
-      const pole = new THREE.Mesh(track(new THREE.CylinderGeometry(0.11, 0.11, 1.05, 14)), barberPoleMat);
-      pole.position.set(-4.3, 1.9, -4.15);
-      barberPoleMeshes.push(pole);
-      g.add(pole);
-      // Waiting bench
-      const waitBench = new THREE.Mesh(track(new THREE.BoxGeometry(2.6, 0.48, 0.72)), darkMetalMat);
-      waitBench.position.set(3.4, 0.24, 3.6);
-      g.add(waitBench);
+      // Towel warmer & product display shelf on back-left wall
+      h.addSolidBox(-6.3, 1.15, -6.3, 2.2, 2.3, 0.72, darkWoodMat, { castShadow: true });
+      h.addSolidBox(6.3, 1.0, -6.3, 1.9, 2.0, 0.72, darkWoodMat, { castShadow: true });
+      // Spinning red-white-blue barber poles flanking back counter
+      [-3.5, 3.5].forEach((px) => {
+        const pole = new THREE.Mesh(track(new THREE.CylinderGeometry(0.14, 0.14, 1.35, 14)), barberPoleMat);
+        pole.position.set(px, 2.15, -6.2);
+        barberPoleMeshes.push(pole);
+        g.add(pole);
+      });
+      // Waiting lounge sofa + marble coffee table near front-right
+      h.addSolidBox(4.3, 0.32, 5.15, 3.2, 0.64, 1.05, sofaLeather, { castShadow: true });
+      const sofaBack = new THREE.Mesh(track(new THREE.BoxGeometry(3.2, 0.62, 0.24)), sofaLeather);
+      sofaBack.position.set(4.3, 0.85, 5.58);
+      g.add(sofaBack);
+      h.addSolidBox(-4.4, 0.28, 5.1, 2.1, 0.56, 1.05, warmWoodMat, { castShadow: true });
+      h.addPoster(0, 3.3, 6.82, Math.PI, 2.6, 1.25, 'MAKAS SALON', 'SAÇ · SAKAL · CİLT BAKIMI', '#0f172a', '#f8fafc', '#38bdf8');
+      h.addPlant(-7.2, 5.8, 1.15);
+      h.addPlant(7.2, 5.8, 1.1);
     },
   });
 
-  // 3) Mahalle Pet Shop (Kuşçu)
+  // 3) Mahalle Pet Shop / Kuşçu (17 × 14.5m, h = 4.8m)
   buildWalkInShop({
     id: 'shop_petshop',
     name: 'Mahalle Pet Shop',
-    cx: -6,
+    cx: 6,
     cz: -308,
-    w: 11.5,
-    d: 9.5,
-    h: 4.0,
+    w: 17,
+    d: 14.5,
+    h: 4.8,
     exitX: 39.8,
     exitZ: -34.2,
     exitRotY: 0,
-    floorHex: 0xdeccb5,
-    wallHex: 0xfef3c7,
+    floorTex: makeShopFloorTex('#b48a5a', '#d7b88c', '#c9a878', '#8d663c', 4, 5, 5, false, false),
+    floorRough: 0.6,
+    wallHex: 0xfef9e7,
+    wainscotHex: 0x7c2d12,
     accentHex: 0xec4899,
     signTitle: 'MAHALLE PET SHOP',
-    signSub: 'GÜVERCİN · KAFES · KUŞ YEMİ',
+    signSub: 'GÜVERCİN · KAFES · AKVARYUM · KUŞ YEMİ',
     signBg: '#831843',
     signFg: '#fdf2f8',
-    clerkJacket: '#db2777',
-    clerkPants: '#1f2937',
     counterPrompt: {
       id: 'hotspot_in_shop_petshop',
       type: 'petshop',
@@ -4049,63 +4456,81 @@ export function buildNeighborhoodWorld(
       subtitle: 'Kuş ve yem satın al',
       actionLabel: 'Pet Shop Aç',
     },
-    decorate: (g) => {
-      const cageMat = track(new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.65, roughness: 0.28, wireframe: true }));
-      const rackStandMat = track(new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.75 }));
-      const birdCols = [0x38bdf8, 0xfacc15, 0xf87171, 0x4ade80, 0xf8fafc, 0xc084fc];
-      [-4.2, 4.2].forEach((sx, si) => {
-        const stand = new THREE.Mesh(track(new THREE.BoxGeometry(1.3, 0.62, 4.4)), rackStandMat);
-        stand.position.set(sx, 0.31, 0.1);
-        g.add(stand);
-        for (let ci = 0; ci < 3; ci++) {
-          const cage = new THREE.Mesh(track(new THREE.BoxGeometry(1.05, 1.18, 1.05)), cageMat);
-          cage.position.set(sx, 1.24, -1.35 + ci * 1.45);
+    decorate: (g, h) => {
+      const cageMat = track(new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.68, roughness: 0.28, wireframe: true }));
+      const waterMat = track(new THREE.MeshStandardMaterial({ color: 0x0ea5e9, emissive: 0x0284c7, emissiveIntensity: 0.55, roughness: 0.12 }));
+      const birdCols = [0x38bdf8, 0xfacc15, 0xf87171, 0x4ade80, 0xf8fafc, 0xc084fc, 0xfb923c, 0x2dd4bf];
+      // Two large solid wooden birdcage towers along left and right walls (8 cages!)
+      [-6.8, 6.8].forEach((sx, si) => {
+        h.addSolidBox(sx, 0.42, 0.6, 1.55, 0.84, 7.6, darkWoodMat, { castShadow: true });
+        for (let ci = 0; ci < 4; ci++) {
+          const cz = -2.35 + ci * 1.95;
+          const cage = new THREE.Mesh(track(new THREE.BoxGeometry(1.25, 1.48, 1.38)), cageMat);
+          cage.position.set(sx, 1.58, cz);
           const bird = new THREE.Mesh(
-            track(new THREE.SphereGeometry(0.17, 8, 8)),
-            track(new THREE.MeshStandardMaterial({ color: birdCols[(si * 3 + ci) % birdCols.length], roughness: 0.5 }))
+            track(new THREE.SphereGeometry(0.19, 10, 10)),
+            track(new THREE.MeshStandardMaterial({ color: birdCols[(si * 4 + ci) % birdCols.length], roughness: 0.45 }))
           );
-          bird.position.set(sx, 1.18, -1.35 + ci * 1.45);
-          g.add(cage, bird);
+          bird.position.set(sx, 1.45, cz);
+          const perch = new THREE.Mesh(track(new THREE.CylinderGeometry(0.03, 0.03, 1.15, 6)), warmWoodMat);
+          perch.rotation.z = Math.PI / 2;
+          perch.position.set(sx, 1.32, cz);
+          g.add(cage, bird, perch);
         }
+        h.addLocalCollider(sx, 0.6, 0.9, 3.9, 2.35);
       });
-      // Glowing blue aquarium tank on back-left wall + feed sacks
-      const aqFrame = new THREE.Mesh(track(new THREE.BoxGeometry(2.1, 1.35, 0.65)), darkMetalMat);
-      aqFrame.position.set(-4.1, 1.25, -4.2);
-      const aqWater = new THREE.Mesh(
-        track(new THREE.BoxGeometry(1.88, 1.05, 0.48)),
-        track(new THREE.MeshBasicMaterial({ color: 0x0ea5e9 }))
-      );
-      aqWater.position.set(-4.1, 1.26, -4.15);
+      // Giant glowing turquoise wall aquarium on back-left wall
+      h.addSolidBox(-5.6, 0.58, -6.45, 4.2, 1.16, 1.05, darkMetalMat, { castShadow: true });
+      const aqTank = new THREE.Mesh(track(new THREE.BoxGeometry(3.92, 1.42, 0.84)), waterMat);
+      aqTank.position.set(-5.6, 1.88, -6.45);
+      const aqHood = new THREE.Mesh(track(new THREE.BoxGeometry(4.2, 0.22, 1.0)), darkMetalMat);
+      aqHood.position.set(-5.6, 2.68, -6.45);
+      g.add(aqTank, aqHood);
+      h.addLocalCollider(-5.6, -6.45, 2.2, 0.6, 2.8);
+      // Kibble & burlap birdseed sacks stack on back-right wall
       const sackMat = track(new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.92 }));
-      const sack1 = new THREE.Mesh(track(new THREE.BoxGeometry(0.75, 0.85, 0.58)), sackMat);
-      sack1.position.set(4.1, 0.425, -3.95);
-      const sack2 = sack1.clone();
-      sack2.position.set(3.2, 0.425, -3.95);
-      g.add(aqFrame, aqWater, sack1, sack2);
+      const sackMat2 = track(new THREE.MeshStandardMaterial({ color: 0x059669, roughness: 0.85 }));
+      h.addSolidBox(5.6, 0.56, -6.15, 1.15, 1.12, 0.95, sackMat, { castShadow: true });
+      h.addSolidBox(4.3, 0.48, -6.15, 1.15, 0.96, 0.95, sackMat2, { castShadow: true });
+      h.addSolidBox(6.8, 0.62, -6.15, 1.15, 1.24, 0.95, sackMat, { castShadow: true });
+      // Central cat-tree tower & pet bed display island
+      h.addSolidBox(-2.8, 0.36, 1.5, 1.65, 0.72, 1.65, track(new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.86 })));
+      const post = new THREE.Mesh(track(new THREE.CylinderGeometry(0.14, 0.14, 1.45, 10)), sackMat);
+      post.position.set(-2.8, 1.42, 1.5);
+      const topPad = new THREE.Mesh(track(new THREE.CylinderGeometry(0.56, 0.56, 0.16, 14)), track(new THREE.MeshStandardMaterial({ color: 0xec4899, roughness: 0.8 })));
+      topPad.position.set(-2.8, 2.18, 1.5);
+      g.add(post, topPad);
+      h.addLocalCollider(-2.8, 1.5, 0.95, 0.95, 2.3);
+      h.addSolidBox(3.1, 0.52, 2.2, 2.1, 1.04, 1.2, warmWoodMat, { castShadow: true });
+      h.addPoster(-8.26, 3.25, -1.0, Math.PI / 2, 2.2, 1.25, 'TAKLACI KUŞLAR', 'KÜMES & ÖZEL YEMLER', '#831843', '#fdf2f8', '#facc15');
+      h.addPoster(8.26, 3.25, -1.0, -Math.PI / 2, 2.2, 1.25, 'AKVARYUM', 'BALIK · FİLTRE · DEKOR', '#0c4a6e', '#e0f2fe', '#38bdf8');
+      h.addPlant(-6.6, 5.6, 1.15);
+      h.addPlant(6.6, 5.6, 1.15);
     },
   });
 
-  // 4) Usta Garaj & Galeri
+  // 4) Usta Garaj & Galeri (21 × 17m, h = 5.4m) — flagship motorcycle showroom
   buildWalkInShop({
     id: 'shop_garage',
     name: 'Usta Garaj & Galeri',
-    cx: 30,
+    cx: 52,
     cz: -308,
-    w: 14,
-    d: 11,
-    h: 4.5,
+    w: 21,
+    d: 17,
+    h: 5.4,
     exitX: -28,
     exitZ: 11.4,
     exitRotY: Math.PI,
-    floorHex: 0x334155,
+    floorTex: makeShopFloorTex('#0f172a', '#334155', '#273449', '#475569', 6, 7, 6, false, true),
+    floorRough: 0.24,
+    floorMetal: 0.28,
     wallHex: 0x1e293b,
+    wainscotHex: 0x0f172a,
     accentHex: 0xf97316,
     signTitle: 'USTA GARAJ & GALERİ',
-    signSub: 'MOTOSİKLET SATIŞ & FİLO',
+    signSub: 'MOTOSİKLET SATIŞ · TEST · FİLO SHOWROOM',
     signBg: '#7c2d12',
     signFg: '#ffedd5',
-    clerkJacket: '#ea580c',
-    clerkPants: '#0f172a',
     counterPrompt: {
       id: 'hotspot_in_shop_garage',
       type: 'garage',
@@ -4113,19 +4538,26 @@ export function buildNeighborhoodWorld(
       subtitle: 'Motosiklet satın al veya seç',
       actionLabel: 'Garajı Aç',
     },
-    decorate: (g) => {
-      const padMat = track(new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.3, metalness: 0.4 }));
+    decorate: (g, h) => {
+      const padMat = track(new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.25, metalness: 0.55 }));
       const rimGlow = track(new THREE.MeshBasicMaterial({ color: 0xf97316 }));
-      const showcaseBikes: Array<{ id: 'turuncu_450_sxf' | 'yamaha_r25'; px: number }> = [
-        { id: 'turuncu_450_sxf', px: -4.1 },
-        { id: 'yamaha_r25', px: 4.1 },
+      // 3 illuminated circular showroom podiums with real 3D motorcycles + solid colliders
+      const showcaseBikes: Array<{
+        id: 'turuncu_450_sxf' | 'bmw_s1000rr' | 'yamaha_r25';
+        px: number;
+        pz: number;
+        ry: number;
+      }> = [
+        { id: 'turuncu_450_sxf', px: -6.2, pz: 0.2, ry: 0.65 },
+        { id: 'bmw_s1000rr', px: 0, pz: 1.4, ry: 0.15 },
+        { id: 'yamaha_r25', px: 6.2, pz: 0.2, ry: -0.65 },
       ];
-      showcaseBikes.forEach(({ id, px }) => {
-        const pad = new THREE.Mesh(track(new THREE.CylinderGeometry(1.75, 1.9, 0.16, 20)), padMat);
-        pad.position.set(px, 0.08, 0.5);
-        const ring = new THREE.Mesh(track(new THREE.TorusGeometry(1.8, 0.055, 8, 28)), rimGlow);
+      showcaseBikes.forEach(({ id, px, pz, ry }) => {
+        const pad = new THREE.Mesh(track(new THREE.CylinderGeometry(2.05, 2.22, 0.2, 24)), padMat);
+        pad.position.set(px, 0.1, pz);
+        const ring = new THREE.Mesh(track(new THREE.TorusGeometry(2.12, 0.06, 8, 32)), rimGlow);
         ring.rotation.x = Math.PI / 2;
-        ring.position.set(px, 0.17, 0.5);
+        ring.position.set(px, 0.21, pz);
         g.add(pad, ring);
         const spec = MOTORCYCLES.find((m) => m.id === id);
         if (spec) {
@@ -4136,49 +4568,57 @@ export function buildNeighborhoodWorld(
             false,
             spec.id
           );
-          dispRig.root.position.set(px, 0.16, 0.5);
-          dispRig.root.rotation.y = px < 0 ? 0.55 : -0.55;
+          dispRig.root.position.set(px, 0.2, pz);
+          dispRig.root.rotation.y = ry;
           dispRig.setLights(true, false, true);
           g.add(dispRig.root);
           disposables.push(dispRig);
         }
+        h.addLocalCollider(px, pz, 1.9, 1.9, 1.65, `garage_podium_${id}`);
       });
-      // Red showroom tool chest on back-right wall
-      const chest = new THREE.Mesh(
-        track(new THREE.BoxGeometry(1.8, 1.25, 0.65)),
-        track(new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.32, metalness: 0.45 }))
-      );
-      chest.position.set(5.2, 0.625, -4.6);
-      g.add(chest);
-      // Solid podium + display bike colliders inside showroom
-      colliders.push(
-        { minX: 30 - 4.1 - 1.35, maxX: 30 - 4.1 + 1.35, minZ: -307.5 - 1.35, maxZ: -307.5 + 1.35, maxY: 1.45, tag: 'garage_display_l' },
-        { minX: 30 + 4.1 - 1.35, maxX: 30 + 4.1 + 1.35, minZ: -307.5 - 1.35, maxZ: -307.5 + 1.35, maxY: 1.45, tag: 'garage_display_r' }
-      );
+      // Red rolling tool chest + glass helmet showcase on back walls
+      h.addSolidBox(7.8, 0.72, -7.4, 2.6, 1.44, 0.9, track(new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.3, metalness: 0.5 })), { castShadow: true });
+      h.addSolidBox(-7.8, 1.05, -7.4, 2.6, 2.1, 0.85, darkMetalMat, { castShadow: true });
+      const helmCols = [0xf97316, 0x38bdf8, 0xeab308, 0xef4444];
+      helmCols.forEach((hc, idx) => {
+        const helm = new THREE.Mesh(
+          track(new THREE.SphereGeometry(0.22, 12, 10)),
+          track(new THREE.MeshStandardMaterial({ color: hc, metalness: 0.55, roughness: 0.2 }))
+        );
+        helm.position.set(-8.65 + idx * 0.56, 2.34, -7.4);
+        g.add(helm);
+      });
+      // Client lounge leather sofa + coffee table near front-left corner
+      h.addSolidBox(-6.9, 0.35, 6.2, 3.3, 0.7, 1.08, track(new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.4 })), { castShadow: true });
+      h.addSolidBox(-6.9, 0.25, 4.45, 1.8, 0.5, 0.88, darkWoodMat);
+      h.addPoster(-10.26, 3.55, -1.6, Math.PI / 2, 2.8, 1.5, 'SUPERBIKE', '0% PEŞİN · TAKAS İMKANI', '#7c2d12', '#ffedd5', '#f97316');
+      h.addPoster(10.26, 3.55, -1.6, -Math.PI / 2, 2.8, 1.5, 'ENDURO FİLO', 'YENİ MODEL MOTOCROSS', '#0f172a', '#f8fafc', '#f97316');
+      h.addPlant(8.8, 6.8, 1.25);
     },
   });
 
-  // 5) Tamirhane & Modifiye
+  // 5) Tamirhane & Modifiye (20 × 16m, h = 5.2m) — heavy-duty performance workshop
   buildWalkInShop({
     id: 'shop_modify',
     name: 'Tamirhane & Modifiye',
-    cx: 68,
+    cx: 98,
     cz: -308,
-    w: 13.5,
-    d: 10.5,
-    h: 4.4,
+    w: 20,
+    d: 16,
+    h: 5.2,
     exitX: -22,
     exitZ: 11.4,
     exitRotY: Math.PI,
-    floorHex: 0x27272a,
-    wallHex: 0x3f3f46,
+    floorTex: makeShopFloorTex('#18181b', '#3f3f46', '#33333a', '#52525b', 5, 6, 5, false, true),
+    floorRough: 0.48,
+    floorMetal: 0.16,
+    wallHex: 0x27272a,
+    wainscotHex: 0x18181b,
     accentHex: 0x38bdf8,
     signTitle: 'TAMİRHANE & MODİFİYE',
-    signSub: 'EGZOZ · BOYAMA · PERFORMANS',
+    signSub: 'EGZOZ · TURBO · BOYAMA · DYNO AYAR',
     signBg: '#0c4a6e',
     signFg: '#bae6fd',
-    clerkJacket: '#0284c7',
-    clerkPants: '#18181b',
     counterPrompt: {
       id: 'hotspot_in_shop_modify',
       type: 'modify',
@@ -4186,75 +4626,108 @@ export function buildNeighborhoodWorld(
       subtitle: 'Motoru güçlendir, boya ve egzoz değiştir',
       actionLabel: 'Modifiye Et',
     },
-    decorate: (g) => {
-      const liftMat = track(new THREE.MeshStandardMaterial({ color: 0x0ea5e9, metalness: 0.5, roughness: 0.32 }));
-      const lift = new THREE.Mesh(track(new THREE.BoxGeometry(2.6, 0.24, 3.8)), liftMat);
-      lift.position.set(0, 0.12, 0.9);
-      const liftRamp = new THREE.Mesh(track(new THREE.BoxGeometry(1.4, 0.14, 1.0)), darkMetalMat);
-      liftRamp.position.set(0, 0.07, 3.2);
-      liftRamp.rotation.x = 0.22;
-      const modSpec = MOTORCYCLES.find((m) => m.id === 'mavi_wr450f');
-      if (modSpec) {
-        const liftBike = buildMotorcycleModel(
-          modSpec.bikeClass,
-          DEFAULT_BIKE_MODS(modSpec.defaultColor),
-          contactTex,
-          false,
-          modSpec.id
-        );
-        liftBike.root.position.set(0, 0.24, 0.9);
-        liftBike.root.rotation.y = Math.PI * 0.12;
-        liftBike.setLights(true, false, true);
-        g.add(liftBike.root);
-        disposables.push(liftBike);
-      }
-      const tireMat = track(new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.9 }));
-      [-5.1, 5.1].forEach((tx) => {
-        for (let i = 0; i < 3; i++) {
-          const tire = new THREE.Mesh(track(new THREE.TorusGeometry(0.42, 0.16, 8, 16)), tireMat);
-          tire.rotation.x = Math.PI / 2;
-          tire.position.set(tx, 0.18 + i * 0.34, 1.2);
-          g.add(tire);
+    decorate: (g, h) => {
+      const liftMat = track(new THREE.MeshStandardMaterial({ color: 0x0ea5e9, metalness: 0.55, roughness: 0.3 }));
+      const hazardMat = track(new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.45 }));
+      const redToolMat = track(new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.32, metalness: 0.45 }));
+      // 2 full hydraulic motorcycle lifts with real 3D bikes + solid colliders
+      const lifts: Array<{ id: 'mavi_wr450f' | 'ktm_duke_390'; lx: number; lz: number; ry: number }> = [
+        { id: 'mavi_wr450f', lx: -4.2, lz: 0.9, ry: 0.18 },
+        { id: 'ktm_duke_390', lx: 4.2, lz: 0.9, ry: -0.18 },
+      ];
+      lifts.forEach(({ id, lx, lz, ry }) => {
+        const border = new THREE.Mesh(track(new THREE.BoxGeometry(3.2, 0.04, 4.4)), hazardMat);
+        border.position.set(lx, 0.03, lz);
+        const deck = new THREE.Mesh(track(new THREE.BoxGeometry(2.75, 0.28, 3.9)), liftMat);
+        deck.position.set(lx, 0.16, lz);
+        const ramp = new THREE.Mesh(track(new THREE.BoxGeometry(1.5, 0.14, 1.0)), darkMetalMat);
+        ramp.position.set(lx, 0.08, lz + 2.4);
+        ramp.rotation.x = 0.24;
+        g.add(border, deck, ramp);
+        const spec = MOTORCYCLES.find((m) => m.id === id);
+        if (spec) {
+          const liftBike = buildMotorcycleModel(
+            spec.bikeClass,
+            DEFAULT_BIKE_MODS(spec.defaultColor),
+            contactTex,
+            false,
+            spec.id
+          );
+          liftBike.root.position.set(lx, 0.3, lz);
+          liftBike.root.rotation.y = ry;
+          liftBike.setLights(true, false, true);
+          g.add(liftBike.root);
+          disposables.push(liftBike);
+        }
+        h.addLocalCollider(lx, lz, 1.55, 2.05, 1.75, `modify_lift_${id}`);
+      });
+      // Stacked sport tire racks on both side walls (solid)
+      const tireMat = track(new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.92 }));
+      [-8.75, 8.75].forEach((tx) => {
+        for (let st = 0; st < 2; st++) {
+          const stackZ = -1.6 + st * 3.4;
+          for (let i = 0; i < 4; i++) {
+            const tire = new THREE.Mesh(track(new THREE.TorusGeometry(0.46, 0.18, 8, 18)), tireMat);
+            tire.rotation.x = Math.PI / 2;
+            tire.position.set(tx, 0.2 + i * 0.36, stackZ);
+            g.add(tire);
+          }
+          h.addLocalCollider(tx, stackZ, 0.72, 0.72, 1.65);
         }
       });
-      const drumMat = track(new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.42, metalness: 0.5 }));
-      const drum = new THREE.Mesh(track(new THREE.CylinderGeometry(0.38, 0.38, 1.05, 12)), drumMat);
-      drum.position.set(-4.8, 0.525, -3.6);
-      const bench = new THREE.Mesh(track(new THREE.BoxGeometry(2.8, 0.95, 0.72)), darkMetalMat);
-      bench.position.set(4.5, 0.475, -4.4);
-      g.add(lift, liftRamp, drum, bench);
-      colliders.push({
-        minX: 68 - 1.35,
-        maxX: 68 + 1.35,
-        minZ: -307.1 - 1.95,
-        maxZ: -307.1 + 1.95,
-        maxY: 1.65,
-        tag: 'modify_lift_bike',
+      // Oil drums (back-left) & steel mechanic workbenches + red tool cabinets (back-right)
+      const drumColors = [0xf59e0b, 0x0284c7, 0x16a34a];
+      drumColors.forEach((dc, idx) => {
+        const dx = -7.9 + idx * 1.15;
+        const drum = new THREE.Mesh(
+          track(new THREE.CylinderGeometry(0.42, 0.42, 1.18, 14)),
+          track(new THREE.MeshStandardMaterial({ color: dc, roughness: 0.38, metalness: 0.5 }))
+        );
+        drum.position.set(dx, 0.59, -6.5);
+        g.add(drum);
+        h.addLocalCollider(dx, -6.5, 0.48, 0.48, 1.25);
       });
+      h.addSolidBox(6.8, 0.55, -6.9, 4.2, 1.1, 1.0, darkMetalMat, { castShadow: true });
+      h.addSolidBox(6.8, 0.76, -5.2, 1.8, 1.52, 0.72, redToolMat, { castShadow: true });
+      // Diagnostic monitor on workbench
+      const mon = new THREE.Mesh(
+        track(new THREE.BoxGeometry(0.95, 0.58, 0.06)),
+        track(new THREE.MeshBasicMaterial({ color: 0x38bdf8 }))
+      );
+      mon.position.set(6.8, 1.56, -7.1);
+      g.add(mon);
+      // Exposed ceiling steel I-beams
+      [-3.5, 0, 3.5].forEach((bz) => {
+        const beam = new THREE.Mesh(track(new THREE.BoxGeometry(19.6, 0.24, 0.26)), darkMetalMat);
+        beam.position.set(0, 4.92, bz);
+        g.add(beam);
+      });
+      h.addPoster(-9.76, 3.35, -1.8, Math.PI / 2, 2.5, 1.4, 'PERFORMANS', 'EGZOZ & YAZILIM AYARI', '#0c4a6e', '#e0f2fe', '#38bdf8');
+      h.addPoster(9.76, 3.35, -1.8, -Math.PI / 2, 2.5, 1.4, 'DİNO TEST', 'HP & TORK ÖLÇÜMÜ', '#18181b', '#f8fafc', '#facc15');
     },
   });
 
-  // 6) Moda Tekstil (Giyim Mağazası)
+  // 6) Moda Tekstil (18 × 15m, h = 4.9m) — bright modern fashion & riding gear boutique
   buildWalkInShop({
     id: 'shop_clothes',
     name: 'Moda Tekstil',
-    cx: 104,
+    cx: 142,
     cz: -308,
-    w: 12,
-    d: 10,
-    h: 4.1,
+    w: 18,
+    d: 15,
+    h: 4.9,
     exitX: -9.5,
     exitZ: -31.8,
     exitRotY: 0,
-    floorHex: 0xe7dfd5,
+    floorTex: makeShopFloorTex('#d6cfc4', '#f4efe8', '#ebe4d8', '#c8beb0', 6, 5, 5, false, false),
+    floorRough: 0.32,
     wallHex: 0xfafaf9,
+    wainscotHex: 0x1e3a8a,
     accentHex: 0x60a5fa,
     signTitle: 'MODA TEKSTİL',
-    signSub: 'CEKET · PANTOLON · KASK',
+    signSub: 'CEKET · PANTOLON · KASK · ELDİVEN',
     signBg: '#1e3a8a',
     signFg: '#eff6ff',
-    clerkJacket: '#2563eb',
-    clerkPants: '#1e293b',
     counterPrompt: {
       id: 'hotspot_in_shop_clothes',
       type: 'clothes',
@@ -4262,41 +4735,77 @@ export function buildNeighborhoodWorld(
       subtitle: 'Kıyafet ve kask seçeneklerini aç',
       actionLabel: 'Giyim Aç',
     },
-    decorate: (g) => {
-      const rackMat = track(new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.72, roughness: 0.24 }));
-      const clothCols = [0x1e293b, 0xdc2626, 0x2563eb, 0x16a34a, 0xf59e0b];
-      [-4.2, 4.2].forEach((rx, ri) => {
-        const bar = new THREE.Mesh(track(new THREE.CylinderGeometry(0.05, 0.05, 4.4, 8)), rackMat);
-        bar.rotation.x = Math.PI / 2;
-        bar.position.set(rx, 1.55, 0.3);
-        const legA = new THREE.Mesh(track(new THREE.BoxGeometry(0.08, 1.55, 0.55)), rackMat);
-        legA.position.set(rx, 0.775, -1.8);
-        const legB = legA.clone();
-        legB.position.z = 2.4;
-        g.add(bar, legA, legB);
-        for (let ci = 0; ci < 4; ci++) {
-          const jkt = new THREE.Mesh(
-            track(new THREE.BoxGeometry(0.45, 0.92, 0.56)),
-            track(new THREE.MeshStandardMaterial({ color: clothCols[(ci + ri * 2) % clothCols.length], roughness: 0.7 }))
+    decorate: (g, h) => {
+      const clothCols = [0x1e293b, 0xdc2626, 0x2563eb, 0x16a34a, 0xf59e0b, 0x9333ea];
+      // 4 brushed-steel garment racks (2 left, 2 right) with solid colliders
+      [-6.8, 6.8].forEach((rx, ri) => {
+        [-1.8, 2.5].forEach((rz, zi) => {
+          const bar = new THREE.Mesh(track(new THREE.CylinderGeometry(0.055, 0.055, 3.6, 8)), chromeMat);
+          bar.rotation.x = Math.PI / 2;
+          bar.position.set(rx, 1.65, rz);
+          const legA = new THREE.Mesh(track(new THREE.BoxGeometry(0.09, 1.65, 0.65)), chromeMat);
+          legA.position.set(rx, 0.825, rz - 1.75);
+          const legB = legA.clone();
+          legB.position.z = rz + 1.75;
+          g.add(bar, legA, legB);
+          for (let ci = 0; ci < 5; ci++) {
+            const jkt = new THREE.Mesh(
+              track(new THREE.BoxGeometry(0.5, 0.98, 0.48)),
+              track(new THREE.MeshStandardMaterial({ color: clothCols[(ci + ri * 2 + zi) % clothCols.length], roughness: 0.7 }))
+            );
+            jkt.position.set(rx, 1.14, rz - 1.2 + ci * 0.6);
+            g.add(jkt);
+          }
+          h.addLocalCollider(rx, rz, 0.52, 1.9, 1.7);
+        });
+      });
+      // Central folded-clothing display tables + plush velvet ottoman bench
+      [-3.1, 3.1].forEach((tx, ti) => {
+        h.addSolidBox(tx, 0.44, 0.5, 2.0, 0.88, 1.45, warmWoodMat, { castShadow: true });
+        for (let st = 0; st < 3; st++) {
+          const stack = new THREE.Mesh(
+            track(new THREE.BoxGeometry(0.65, 0.16, 0.5)),
+            track(new THREE.MeshStandardMaterial({ color: clothCols[(st + ti * 2) % clothCols.length], roughness: 0.78 }))
           );
-          jkt.position.set(rx, 1.08, -1.2 + ci * 0.95);
-          g.add(jkt);
+          stack.position.set(tx - 0.48 + st * 0.48, 0.96, 0.5);
+          g.add(stack);
         }
       });
-      // Fitting room curtain + full-length dressing mirror
-      const curtainMat = track(new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.85 }));
-      const curtain = new THREE.Mesh(track(new THREE.BoxGeometry(2.1, 2.35, 0.14)), curtainMat);
-      curtain.position.set(-4.1, 1.175, -4.45);
-      const mirror = new THREE.Mesh(
-        track(new THREE.BoxGeometry(1.15, 2.1, 0.08)),
-        track(new THREE.MeshStandardMaterial({ color: 0xbae6fd, metalness: 0.88, roughness: 0.08 }))
-      );
-      mirror.position.set(4.5, 1.25, -4.75);
-      g.add(curtain, mirror);
+      // Plush navy central ottoman seating
+      h.addSolidBox(0, 0.28, 3.3, 2.4, 0.56, 1.05, track(new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.82 })));
+      // Two real framed fitting room booths on back-left wall with hanging curtains
+      const curtainMat = track(new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.88 }));
+      [-6.8, -4.4].forEach((fx) => {
+        h.addSolidBox(fx - 1.08, 1.35, -6.2, 0.14, 2.7, 2.1, warmWoodMat);
+        const curtain = new THREE.Mesh(track(new THREE.BoxGeometry(1.9, 2.45, 0.12)), curtainMat);
+        curtain.position.set(fx, 1.225, -5.18);
+        g.add(curtain);
+        h.addLocalCollider(fx, -6.2, 1.05, 1.05, 2.7);
+      });
+      // Full-length framed dressing mirrors + helmet tower on back-right wall
+      h.addSolidBox(6.6, 1.05, -6.6, 2.6, 2.1, 0.85, darkWoodMat, { castShadow: true });
+      [0xef4444, 0x2563eb, 0xf8fafc, 0x0f172a].forEach((hc, hi) => {
+        const helm = new THREE.Mesh(
+          track(new THREE.SphereGeometry(0.22, 12, 10)),
+          track(new THREE.MeshStandardMaterial({ color: hc, metalness: 0.45, roughness: 0.22 }))
+        );
+        helm.position.set(5.75 + hi * 0.56, 2.34, -6.6);
+        g.add(helm);
+      });
+      const mirrorMat = track(new THREE.MeshStandardMaterial({ color: 0xcbe9ff, metalness: 0.9, roughness: 0.06 }));
+      const mirrorFrame = new THREE.Mesh(track(new THREE.BoxGeometry(1.38, 2.4, 0.1)), track(new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.65, roughness: 0.3 })));
+      mirrorFrame.position.set(4.5, 1.35, -7.28);
+      const mirrorGlass = new THREE.Mesh(track(new THREE.BoxGeometry(1.18, 2.2, 0.12)), mirrorMat);
+      mirrorGlass.position.set(4.5, 1.35, -7.28);
+      g.add(mirrorFrame, mirrorGlass);
+      h.addPoster(-8.76, 3.35, -1.2, Math.PI / 2, 2.3, 1.25, 'YENİ SEZON', 'DERİ CEKET & HOODIE', '#1e3a8a', '#eff6ff', '#facc15');
+      h.addPoster(8.76, 3.35, -1.2, -Math.PI / 2, 2.3, 1.25, 'KASK KOLEKSİYON', 'GÜVENLİ SÜRÜŞ STİLİ', '#0f172a', '#f8fafc', '#60a5fa');
+      h.addPlant(-7.8, 6.2, 1.15);
+      h.addPlant(7.8, 6.2, 1.15);
     },
   });
 
-  // --- NEW: 5 INTERACTIVE NEIGHBORHOOD NPCs (Distinct outfits, idle + head-turn, zero overlap) ---
+  // --- INTERACTIVE NEIGHBORHOOD NPCs (Distinct outfits, idle + head-turn, zero overlap) ---
   INTERACTIVE_NPCS.forEach((npcSpec) => {
     const npcRig = buildCharacterModel(
       {
@@ -4334,19 +4843,19 @@ export function buildNeighborhoodWorld(
       rig: npcRig,
     });
     colliders.push({
-      minX: npcSpec.x - 0.34,
-      maxX: npcSpec.x + 0.34,
-      minZ: npcSpec.z - 0.34,
-      maxZ: npcSpec.z + 0.34,
-      maxY: 1.8,
+      minX: npcSpec.x - 0.36,
+      maxX: npcSpec.x + 0.36,
+      minZ: npcSpec.z - 0.36,
+      maxZ: npcSpec.z + 0.36,
+      maxY: 1.85,
       tag: npcSpec.id,
     });
     const isCashier = npcSpec.id.startsWith('cashier_');
     addHotspot(
       `hotspot_${npcSpec.id}`,
-      isCashier ? npcSpec.x - 1.4 : npcSpec.x,
-      isCashier ? npcSpec.z + 2.65 : npcSpec.z,
-      isCashier ? 1.8 : 2.25,
+      isCashier ? npcSpec.x - 1.55 : npcSpec.x,
+      isCashier ? npcSpec.z + 3.15 : npcSpec.z,
+      isCashier ? 1.85 : 2.25,
       0xa855f7,
       {
         id: `hotspot_${npcSpec.id}`,
@@ -5270,10 +5779,15 @@ export function buildNeighborhoodWorld(
         }
       }
       if (activeHouse) {
-        interiorRoomLight.position.set(activeHouse.centerX, activeHouse.lightY, activeHouse.centerZ);
-        interiorRoomLight.intensity = 22;
+        interiorRoomLight.position.set(activeHouse.centerX, activeHouse.lightY, activeHouse.centerZ - 1.5);
+        interiorRoomLight.intensity = 38;
+        if (interiorFillLight) {
+          interiorFillLight.position.set(activeHouse.centerX, activeHouse.lightY - 0.4, activeHouse.centerZ + 3.2);
+          interiorFillLight.intensity = 22;
+        }
       } else {
         interiorRoomLight.intensity = 0;
+        if (interiorFillLight) interiorFillLight.intensity = 0;
       }
     }
   };

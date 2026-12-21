@@ -60,16 +60,29 @@ export default defineConfig(({command}) => {
           clientsClaim: true,
           cleanupOutdatedCaches: true,
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
-          navigateFallbackDenylist: [
-            /^\/__\/auth/,
-            /^\/__\/firebase/,
-            /^\/api\//,
-            /^\/ws/,
-            /^\/version\.json/,
-          ],
-          globPatterns: ['**/*.{js,css,html,ico,png,jpg,jpeg,webp,svg,woff,woff2}'],
-          globIgnores: ['assets/aistudio/**', 'src/assets/**', 'version.json'],
+          navigateFallback: null,
+          globPatterns: ['**/*.{js,css,ico,png,jpg,jpeg,webp,svg,woff,woff2}'],
+          globIgnores: ['assets/aistudio/**', 'src/assets/**', 'version.json', 'index.html'],
           runtimeCaching: [
+            {
+              urlPattern: ({url}) => url.pathname === '/version.json',
+              handler: 'NetworkOnly',
+            },
+            {
+              urlPattern: ({request}) => request.mode === 'navigate',
+              handler: 'NetworkFirst',
+              options: {
+                cacheName: 'mahalle-html-cache',
+                networkTimeoutSeconds: 3,
+                expiration: {
+                  maxEntries: 4,
+                  maxAgeSeconds: 60 * 60 * 24,
+                },
+                cacheableResponse: {
+                  statuses: [200],
+                },
+              },
+            },
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
               handler: 'CacheFirst',
@@ -105,6 +118,16 @@ export default defineConfig(({command}) => {
           type: 'module',
         },
       }),
+      // Inject embedded buildId + pre-bundle boot check so stale cached PWAs immediately reload to the latest GitHub deploy
+      {
+        name: 'inject-build-boot-guard',
+        apply: 'build',
+        transformIndexHtml(html: string): string {
+          const guard = `<meta name="app-build-id" content="${buildId}" />
+    <script>(function(){try{var id=${JSON.stringify(buildId)};if(!navigator.onLine||!window.fetch)return;fetch('/version.json?b='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(d){if(!d||!d.buildId||d.buildId===id)return;try{if(sessionStorage.getItem('mahalle_boot_sync')===d.buildId)return;sessionStorage.setItem('mahalle_boot_sync',d.buildId);}catch(e){}var cleanup=[];if('serviceWorker'in navigator&&navigator.serviceWorker.getRegistrations){cleanup.push(navigator.serviceWorker.getRegistrations().then(function(rs){return Promise.all(rs.map(function(rg){return rg.unregister().catch(function(){});}));}).catch(function(){}));}if(window.caches&&caches.keys){cleanup.push(caches.keys().then(function(ks){return Promise.all(ks.map(function(k){return caches.delete(k).catch(function(){});}));}).catch(function(){}));}Promise.all(cleanup).finally(function(){try{localStorage.setItem('mahalle_krali_just_updated','1');}catch(e){}try{var u=new URL(location.href);u.searchParams.set('_u',d.buildId);location.replace(u.toString());}catch(e){location.reload();}});}).catch(function(){});}catch(e){}})();</script>`;
+          return html.replace('</head>', `    ${guard}\n  </head>`);
+        },
+      },
       // Auto-stamp dist/version.json with a fresh buildId on every production build
       // so deployed updates trigger automatic save-and-route update detection even without manual version edits.
       {

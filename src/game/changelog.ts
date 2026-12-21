@@ -1,4 +1,4 @@
-export const APP_VERSION = '2.9.1';
+export const APP_VERSION = '2.9.2';
 export const MAINTENANCE_LOCK = false;
 export const CHANGELOG_STORAGE_KEY = 'mahalle_krali_seen_version';
 export const PREVIOUS_VERSION_STORAGE_KEY = 'mahalle_krali_prev_version';
@@ -30,8 +30,37 @@ export interface ChangelogRelease {
 
 export const CHANGELOG_RELEASES: ChangelogRelease[] = [
   {
-    version: '2.9.1',
+    version: '2.9.2',
     dateLabel: 'Güncel Sürüm',
+    title: 'Anında Otomatik Güncelleme, Büyük Gerçekçi Dükkan İçleri & Katı Çarpışmalar',
+    summary:
+      'Önbellekte takılı kalan sürüm sorunu kökten çözüldü; GitHub’a gönderilen her güncelleme artık oyun açılır açılmaz otomatik devreye giriyor. Tüm 6 dükkan ve apartman lobisi büyütülüp dokulu zeminler, aydınlatma, gerçekçi raflar/tezgahlar/liftlerle baştan tasarlandı ve içerideki tüm öğelere katı çarpışma eklendi.',
+    highlights: [
+      {
+        category: 'Anında GitHub Güncelleme Sistemi',
+        tag: 'duzeltme',
+        text: 'index.html artık her açılışta ağdan taze kontrol ediliyor; eski Service Worker/önbellek otomatik temizlenip buildId ve sürüm farkında yeni yayın doğrudan açılıyor.',
+      },
+      {
+        category: 'Büyütülmüş & Gerçekçi 6 Dükkan İçi',
+        tag: 'yeni',
+        text: 'Market, Berber, Pet Shop, Usta Garaj & Galeri, Tamirhane & Modifiye, Moda Tekstil ve Çınar Apartmanı lobisi ~%50 büyütüldü; desenli seramik/parke/epoksi zeminler, ürünlü reyonlar, dolaplar, hidrolik liftler, koltuklar, deneme kabinleri ve güçlü LED aydınlatma eklendi.',
+      },
+      {
+        category: 'Dükkan İçi Katı Eşya Çarpışmaları',
+        tag: 'duzeltme',
+        text: 'Artık reyonların, dolapların, masaların, berber koltuklarının, kuş kafeslerinin, akvaryumun, kıyafet askılarının ve liftteki motorların içinden geçilmiyor.',
+      },
+      {
+        category: 'Sade Ana Menü, Hata Analizi & Performans',
+        tag: 'iyilestirme',
+        text: 'Ana menü sadeleştirildi, sağ tarafa otomatik Hata Analizi butonu eklendi, oyun içi HUD ve simgeli motor kontrolleri düzenlendi ve mobilde kasma/donma önlemleri güçlendirildi.',
+      },
+    ],
+  },
+  {
+    version: '2.9.1',
+    dateLabel: 'Önceki Sürüm',
     title: 'Yenilenen Mahalle, Görünür Dükkan İçleri, Kasiyer NPC\'ler, Farlar & Simge Kontroller',
     summary:
       'Motocross ve diğer tüm motorların ön farları düzeltildi, sinyal kalıntıları temizlendi. Dükkan içleri harita sınırlarının içine taşınıp temalı hale getirildi ve her dükkana konuşup alışveriş yapılabilen kasiyer NPC eklendi. Mahalle yolları, kaldırımlar, balkonlu evler ve ağaçlar yenilendi; motor/engel çarpışmaları sağlamlaştırıldı ve motor kontrollerindeki yazılar özel simgelerle değiştirildi.',

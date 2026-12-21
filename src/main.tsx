@@ -33,7 +33,6 @@ if ('serviceWorker' in navigator) {
   try {
     const win = window as unknown as MahalleWindow;
     const hadController = Boolean(navigator.serviceWorker.controller);
-    let refreshing = false;
     let userInitiatedUpdate = false;
 
     const notifyPendingUpdate = () => {
@@ -42,19 +41,8 @@ if ('serviceWorker' in navigator) {
     };
 
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (!hadController || refreshing) return;
-      if (!userInitiatedUpdate) {
-        // Route through React auto-update gate so player progress & position are saved BEFORE reload
-        notifyPendingUpdate();
-        return;
-      }
-      refreshing = true;
-      try {
-        localStorage.setItem('mahalle_krali_just_updated', '1');
-      } catch {
-        // Ignore storage error
-      }
-      window.location.reload();
+      if (!hadController || userInitiatedUpdate) return;
+      notifyPendingUpdate();
     });
 
     const updateSW = registerSW({
@@ -85,7 +73,7 @@ if ('serviceWorker' in navigator) {
           if (document.visibilityState === 'visible') {
             void checkUpdate();
           }
-        }, 30 * 1000);
+        }, 20 * 1000);
         window.addEventListener('focus', () => {
           void checkUpdate();
         });

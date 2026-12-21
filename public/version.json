@@ -1,8 +1,8 @@
 {
-  "version": "2.9.1",
+  "version": "2.9.2",
   "dateLabel": "Güncel Sürüm",
-  "title": "Yenilenen Mahalle, Görünür Dükkan İçleri, Kasiyer NPC'ler, Farlar & Simge Kontroller",
-  "summary": "Motocross ve diğer tüm motorların ön farları düzeltildi, sinyal kalıntıları temizlendi. Dükkan içleri harita sınırlarının içine taşınıp temalı hale getirildi ve her dükkana konuşup alışveriş yapılabilen kasiyer NPC eklendi. Mahalle yolları, kaldırımlar, balkonlu evler ve ağaçlar yenilendi; motor/engel çarpışmaları sağlamlaştırıldı ve motor kontrollerindeki yazılar özel simgelerle değiştirildi.",
+  "title": "Anında Otomatik Güncelleme, Büyük Gerçekçi Dükkan İçleri & Katı Çarpışmalar",
+  "summary": "Önbellekte takılı kalan sürüm sorunu kökten çözüldü; GitHub’a gönderilen her güncelleme artık oyun açılır açılmaz otomatik devreye giriyor. Tüm 6 dükkan ve apartman lobisi büyütülüp dokulu zeminler, aydınlatma, gerçekçi raflar/tezgahlar/liftlerle baştan tasarlandı ve içerideki tüm öğelere katı çarpışma eklendi.",
   "maintenance": {
     "enabled": false,
     "title": "Büyük Bakım & Güncelleme",
@@ -11,29 +11,24 @@
   },
   "highlights": [
     {
-      "category": "Motocross & Tüm Motor Farları + Sinyal Temizliği",
+      "category": "Anında GitHub Güncelleme Sistemi",
       "tag": "duzeltme",
-      "text": "Motocross modellerinin ön çamurluğu, numara plakası ve LED farları yeniden tasarlandı; sport ve maxi-scooter far lensleri hizalandı. Far ışığı doğru far noktasından çıkıyor ve tüm sinyal kalıntıları temizlendi."
+      "text": "index.html artık her açılışta ağdan taze kontrol ediliyor; eski Service Worker/önbellek otomatik temizlenip buildId ve sürüm farkında yeni yayın doğrudan açılıyor."
     },
     {
-      "category": "Görünür Temalı Dükkan İçleri & Kasiyer NPC'ler",
+      "category": "Büyütülmüş & Gerçekçi 6 Dükkan İçi",
       "tag": "yeni",
-      "text": "6 dükkan ve apartman lobisi harita sınırlarının içine, düz zemine taşınıp LED tavan aydınlatması ve temalı dekorlarla yenilendi. Her dükkanda kasa arkasında konuşup doğrudan alışveriş veya modifiye açabileceğin kasiyer NPC yer alıyor."
+      "text": "Market, Berber, Pet Shop, Usta Garaj & Galeri, Tamirhane & Modifiye, Moda Tekstil ve Çınar Apartmanı lobisi ~%50 büyütüldü; desenli seramik/parke/epoksi zeminler, ürünlü reyonlar, dolaplar, hidrolik liftler, koltuklar, deneme kabinleri ve güçlü LED aydınlatma eklendi."
     },
     {
-      "category": "Yenilenen Mahalle Yolları, Kaldırımlar & Evler",
-      "tag": "iyilestirme",
-      "text": "Dış bulvar şerit çizgileri ve yaya geçitleri eklendi. Yükseltilmiş kilit taşı kaldırımlar, kırmızı-beyaz bordürler, balkonlu apartmanlar, çatılarda güneş enerjisi panelleri, ağaçlar ve park etmiş mahalle arabaları ile sokaklar çok daha canlı."
-    },
-    {
-      "category": "Katı Motor & Engel Çarpışmaları",
+      "category": "Dükkan İçi Katı Eşya Çarpışmaları",
       "tag": "duzeltme",
-      "text": "Artık yaya iken park halindeki kendi motorunun, sergilenen motocrossların, benzinlik direklerinin, çardak sütunlarının, taksinin ve garaj/tamirhane içi araçların içinden geçilmiyor."
+      "text": "Artık reyonların, dolapların, masaların, berber koltuklarının, kuş kafeslerinin, akvaryumun, kıyafet askılarının ve liftteki motorların içinden geçilmiyor."
     },
     {
-      "category": "Yazısız Özel Simge Motor Kontrolleri",
+      "category": "Sade Ana Menü, Hata Analizi & Performans",
       "tag": "iyilestirme",
-      "text": "Motor kontrol butonlarındaki metinler (YAT, KALDIR vb.) kaldırıldı; sürüş, yatma, tek teker ve ara gaz butonları özel ve anlaşılır simgelerle yenilendi."
+      "text": "Ana menü sadeleştirildi, sağ tarafa otomatik Hata Analizi butonu eklendi, oyun içi HUD ve simgeli motor kontrolleri düzenlendi ve mobilde kasma/donma önlemleri güçlendirildi."
     }
   ]
 }

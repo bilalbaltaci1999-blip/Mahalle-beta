@@ -369,25 +369,11 @@ export function useChangelogModal(options?: { onBeforeAutoRouteUpdate?: () => vo
       // Ignore storage error
     }
 
-    const win = window as unknown as MahalleWindow;
-    if (typeof win.__applyMahalleUpdate === 'function') {
-      try {
-        await win.__applyMahalleUpdate();
-      } catch {
-        // Fallback below
-      }
-    }
-
     if ('serviceWorker' in navigator) {
       try {
         const registrations = await navigator.serviceWorker.getRegistrations();
         await Promise.all(
           registrations.map(async (reg) => {
-            try {
-              await reg.update();
-            } catch {
-              // Ignore update errors before unregister
-            }
             try {
               await reg.unregister();
             } catch {
@@ -409,15 +395,13 @@ export function useChangelogModal(options?: { onBeforeAutoRouteUpdate?: () => vo
       }
     }
 
-    window.setTimeout(() => {
-      try {
-        const nextUrl = new URL(window.location.href);
-        nextUrl.searchParams.set('_u', Date.now().toString(36));
-        window.location.replace(nextUrl.toString());
-      } catch {
-        window.location.reload();
-      }
-    }, 350);
+    try {
+      const nextUrl = new URL(window.location.href);
+      nextUrl.searchParams.set('_u', Date.now().toString(36));
+      window.location.replace(nextUrl.toString());
+    } catch {
+      window.location.reload();
+    }
   };
 
   return {
@@ -493,7 +477,7 @@ export const ChangelogModal: React.FC<{
   const [activeTab, setActiveTab] = useState<'current' | 'history'>('current');
   const [expandedVersion, setExpandedVersion] = useState<string | null>(CHANGELOG_RELEASES[0]?.version ?? null);
   const [installingStage, setInstallingStage] = useState<number>(0); // 0 idle, 1 saving, 2 applying
-  const [countdownSec, setCountdownSec] = useState<number>(5);
+  const [countdownSec, setCountdownSec] = useState<number>(3);
   const autoInstallTriggeredRef = useRef(false);
 
   const isLiveUpdate = Boolean(pendingUpdate);
@@ -512,12 +496,12 @@ export const ChangelogModal: React.FC<{
       setActiveTab('current');
       setExpandedVersion(CHANGELOG_RELEASES[0]?.version ?? null);
       setInstallingStage(0);
-      setCountdownSec(5);
+      setCountdownSec(3);
       autoInstallTriggeredRef.current = false;
     }
   }, [open, pendingUpdate]);
 
-  // Automatic 5-second update installation when a live update arrives (saves progress first)
+  // Automatic 3-second update installation when a live update arrives (saves progress first)
   useEffect(() => {
     if (!open || !isLiveUpdate || !onApplyUpdate || isInstalling) return;
     const timer = window.setInterval(() => {
@@ -764,7 +748,7 @@ export const ChangelogModal: React.FC<{
               <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
                 <div
                   className="h-full rounded-full bg-amber-400 transition-all duration-700"
-                  style={{ width: `${((5 - countdownSec) / 5) * 100}%` }}
+                  style={{ width: `${((3 - countdownSec) / 3) * 100}%` }}
                 />
               </div>
               <button
