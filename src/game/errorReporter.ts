@@ -210,7 +210,7 @@ export function markReportCloudSynced(ticketId: string, cloudId: string): void {
 
 export function formatSupportReportText(report: SupportReport): string {
   const lines = [
-    `MAHALLE KRALI - DESTEK RAPORU`,
+    `MAHALLE SİMÜLATÖR - DESTEK RAPORU`,
     `Talep No: ${report.ticketId}`,
     `Tarih: ${new Date(report.createdAt).toLocaleString('tr-TR')}`,
     `Sürüm: v${report.appVersion}`,
@@ -235,7 +235,7 @@ export function formatSupportReportText(report: SupportReport): string {
 }
 
 export function buildSupportMailtoUrl(report: SupportReport): string {
-  const subject = `[MAHALLE KRALI ${report.ticketId}] ${report.category}`;
+  const subject = `[MAHALLE SİMÜLATÖR ${report.ticketId}] ${report.category}`;
   const body = formatSupportReportText(report);
   return `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }

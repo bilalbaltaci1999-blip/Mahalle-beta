@@ -260,6 +260,7 @@ export interface GameSettings {
   masterVolume: number;
   sfxVolume: number;
   engineVolume: number;
+  musicVolume?: number;
   muted: boolean;
   trafficDensity: 'low' | 'medium' | 'high';
   timeMode: TimeOfDayMode;
@@ -398,6 +399,7 @@ export interface InteractionPrompt {
   id: string;
   type:
     | 'garage'
+    | 'modify'
     | 'fuel'
     | 'repair'
     | 'clothes'
@@ -464,6 +466,8 @@ export interface HudSnapshot {
   isStoppie?: boolean;
   wantedStars: number;
   wantedCooldownPct: number;
+  zabitaAlert?: boolean;
+  zabitaCount?: number;
   money: number;
   level: number;
   xp: number;

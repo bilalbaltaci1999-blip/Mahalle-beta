@@ -5,12 +5,14 @@ import { BikePhysicsState, resolveCircleAABB } from './physics';
 import { AABB, ClothingConfig } from './types';
 import { groundHeightAt } from './world';
 
-type NpcState = 'walk' | 'flee' | 'stagger' | 'fall' | 'getup' | 'fight';
+type NpcState = 'walk' | 'flee' | 'stagger' | 'fall' | 'getup' | 'fight' | 'dead';
 
 interface PedestrianNPC {
   rig: CharacterRig;
   x: number;
   z: number;
+  spawnX: number;
+  spawnZ: number;
   rotY: number;
   speed: number;
   loopIndex: number;
@@ -27,12 +29,23 @@ interface PedestrianNPC {
   maxHp: number;
   isFemale: boolean;
   isTough: boolean;
+  willFight: boolean;
   thudPlayed: boolean;
   fightAttackTimer: number;
   fightAttackDuration: number;
   fightAttackImpactDone: boolean;
   fightCooldown: number;
   staggerVariant: number;
+}
+
+interface ZabitaOfficer {
+  rig: CharacterRig;
+  x: number;
+  z: number;
+  rotY: number;
+  attackCooldown: number;
+  catchCooldown: number;
+  swingTimer: number;
 }
 
 interface NpcArchetype {
@@ -195,9 +208,11 @@ export interface MeleeStrikeResult {
 export class MahalleAIManager {
   public root = new THREE.Group();
   private peds: PedestrianNPC[] = [];
+  private zabitas: ZabitaOfficer[] = [];
 
   public wantedStars = 0;
   public wantedCooldown = 0;
+  public zabitaAlertTimer = 0;
   private pedLoops: Array<Array<{ x: number; z: number }>>;
   private colliders: AABB[];
   private contactTex: THREE.Texture;
@@ -215,12 +230,79 @@ export class MahalleAIManager {
     this.rebuild(density);
   }
 
+  public isZabitaAlertActive(): boolean {
+    return this.zabitaAlertTimer > 0;
+  }
+
+  public getZabitaCount(): number {
+    return this.zabitas.length;
+  }
+
+  private clearZabitas(): void {
+    for (const z of this.zabitas) {
+      this.root.remove(z.rig.root);
+      z.rig.dispose();
+    }
+    this.zabitas = [];
+  }
+
+  private spawnZabitaSquad(nearX: number, nearZ: number): void {
+    this.zabitaAlertTimer = 18;
+    this.wantedStars = Math.max(this.wantedStars, 2);
+    this.wantedCooldown = Math.max(this.wantedCooldown, 20);
+    if (this.zabitas.length >= 2) return;
+
+    const needed = 2 - this.zabitas.length;
+    for (let i = 0; i < needed; i++) {
+      const angle = (i === 0 ? 0.8 : -1.2) + Math.random() * 0.4;
+      const dist = 18 + i * 6;
+      const rawX = nearX + Math.sin(angle) * dist;
+      const rawZ = nearZ + Math.cos(angle) * dist;
+      const col = resolveCircleAABB(rawX, rawZ, 0.45, this.colliders);
+      const rig = buildCharacterModel(
+        {
+          ...DEFAULT_CLOTHING,
+          helmetType: 'none',
+          sunglasses: false,
+          jacketStyle: 'vest',
+          jacketColor: '#1e3a8a', // Zabıta navy blue uniform
+          innerShirtColor: '#facc15', // Reflective yellow trim
+          pantsColor: '#0f172a',
+          shoeColor: '#111827',
+        },
+        this.contactTex,
+        true,
+        {
+          faceVariant: 1 + i,
+          hairStyle: 'cap',
+          hairColor: '#111827',
+          capColor: '#0f172a',
+          heightScale: 1.03,
+          buildScale: 1.06,
+        }
+      );
+      rig.root.position.set(col.x, groundHeightAt(col.x, col.z) + 0.08, col.z);
+      this.root.add(rig.root);
+      this.zabitas.push({
+        rig,
+        x: col.x,
+        z: col.z,
+        rotY: Math.atan2(nearX - col.x, nearZ - col.z),
+        attackCooldown: 0.9,
+        catchCooldown: 2.2,
+        swingTimer: 0,
+      });
+    }
+  }
+
   private disposeEntities(): void {
     for (const p of this.peds) p.rig.dispose();
+    for (const z of this.zabitas) z.rig.dispose();
     while (this.root.children.length > 0) {
       this.root.remove(this.root.children[0]);
     }
     this.peds = [];
+    this.zabitas = [];
   }
 
   public rebuild(density: 'low' | 'medium' | 'high'): void {
@@ -275,6 +357,8 @@ export class MahalleAIManager {
         rig,
         x: wp.x,
         z: wp.z,
+        spawnX: wp.x,
+        spawnZ: wp.z,
         rotY: 0,
         speed: arch.speedMin + (arch.speedMax - arch.speedMin) * frac,
         loopIndex,
@@ -291,6 +375,7 @@ export class MahalleAIManager {
         maxHp: arch.maxHp,
         isFemale: arch.isFemale,
         isTough: arch.isTough,
+        willFight: true, // Struck NPCs fight back!
         thudPlayed: false,
         fightAttackTimer: 0,
         fightAttackDuration: 0.52,
@@ -313,11 +398,13 @@ export class MahalleAIManager {
   public clearWanted(): void {
     this.wantedStars = 0;
     this.wantedCooldown = 0;
+    this.zabitaAlertTimer = 0;
+    this.clearZabitas();
   }
 
   public reactToHorn(playerX: number, playerZ: number): void {
     for (const p of this.peds) {
-      if (p.state === 'fall' || p.state === 'getup' || p.state === 'stagger') continue;
+      if (p.state === 'fall' || p.state === 'getup' || p.state === 'stagger' || p.state === 'dead') continue;
       const d = Math.hypot(p.x - playerX, p.z - playerZ);
       if (d < 12) {
         p.scaredTimer = 2.6;
@@ -337,7 +424,7 @@ export class MahalleAIManager {
     let best: { x: number; z: number; yaw: number; dist: number; score: number } | null = null;
 
     for (const p of this.peds) {
-      if (p.state === 'fall' || p.state === 'getup') continue;
+      if (p.state === 'fall' || p.state === 'getup' || p.state === 'dead') continue;
       const dx = p.x - attackerX;
       const dz = p.z - attackerZ;
       const dist = Math.hypot(dx, dz);
@@ -381,7 +468,7 @@ export class MahalleAIManager {
     let maxHits = 0;
 
     for (const p of this.peds) {
-      if (p.hitCooldown > 0 || p.state === 'fall') continue;
+      if (p.hitCooldown > 0 || p.state === 'fall' || p.state === 'dead') continue;
       const dx = p.x - attackerX;
       const dz = p.z - attackerZ;
       const dist = Math.hypot(dx, dz);
@@ -400,6 +487,7 @@ export class MahalleAIManager {
       p.staggerVariant = variant;
       p.fightAttackTimer = 0;
       p.fightAttackImpactDone = false;
+      p.willFight = true;
 
       const damage = isRoundhouse ? 56 : isKick ? 46 : isHookFinisher ? 42 : 28;
       p.hp = Math.max(0, p.hp - damage);
@@ -422,20 +510,16 @@ export class MahalleAIManager {
       if (shouldKnockdown) {
         p.state = 'fall';
         p.stateTimer = 0;
-        p.stateDuration = defeated ? 3.2 : isRoundhouse ? 2.5 : isKick ? 2.2 : 1.95;
+        p.stateDuration = defeated ? 1.5 : isRoundhouse ? 2.1 : isKick ? 1.9 : 1.65;
         p.thudPlayed = false;
         knockedAny = true;
       } else {
         p.state = 'stagger';
         p.stateTimer = 0;
-        p.stateDuration = 0.48;
+        p.stateDuration = 0.45;
       }
 
-      if (p.isTough && !defeated && p.state !== 'fall') {
-        p.scaredTimer = 0;
-      } else {
-        p.scaredTimer = 7.5;
-      }
+      p.scaredTimer = 0;
 
       bestHitX = p.x;
       bestHitZ = p.z;
@@ -446,8 +530,13 @@ export class MahalleAIManager {
     }
 
     if (hitAny) {
-      this.addWantedHeat(knockedAny ? 2 : 1, attackerX, attackerZ);
-      // Nearby pedestrians panic (tough guys hold ground)
+      if (bestDefeated) {
+        // NPC died! Trigger Zabıta alert & spawn chasing Zabıta officers!
+        this.spawnZabitaSquad(attackerX, attackerZ);
+      } else {
+        this.addWantedHeat(knockedAny ? 2 : 1, attackerX, attackerZ);
+      }
+      // Nearby uninvolved pedestrians scatter
       for (const p of this.peds) {
         if (Math.hypot(p.x - bestHitX, p.z - bestHitZ) < 12) {
           if (p.state === 'walk' && !p.isTough) {
@@ -482,7 +571,8 @@ export class MahalleAIManager {
     _onTrafficHit: (impactSpeed: number) => void,
     _onPoliceBust: () => void,
     onNpcGroundThud?: () => void,
-    onPlayerHit?: (fromX: number, fromZ: number) => void
+    onPlayerHit?: (fromX: number, fromZ: number) => void,
+    onZabitaCatch?: () => void
   ): void {
     const focusX = playerOnBike ? bike.x : playerX;
     const focusZ = playerOnBike ? bike.z : playerZ;
@@ -495,7 +585,25 @@ export class MahalleAIManager {
       if (p.scaredTimer > 0) p.scaredTimer = Math.max(0, p.scaredTimer - dt);
       if (p.fightCooldown > 0) p.fightCooldown = Math.max(0, p.fightCooldown - dt);
 
-      // --- 1. STAGGER (light punch flinch) ---
+      // --- 0. DEAD (stays down on ground, respawns after 45s) ---
+      if (p.state === 'dead') {
+        p.stateTimer += dt;
+        p.rig.animate(dt, 'fall', 0, 0, 0, undefined, 1, p.staggerVariant);
+        p.rig.root.position.set(p.x, groundHeightAt(p.x, p.z) + 0.08, p.z);
+        p.rig.root.rotation.y = p.rotY;
+        if (p.stateTimer >= p.stateDuration) {
+          p.hp = p.maxHp;
+          p.hitCount = 0;
+          p.willFight = true;
+          p.state = 'walk';
+          p.stateTimer = 0;
+          p.x = p.spawnX;
+          p.z = p.spawnZ;
+        }
+        continue;
+      }
+
+      // --- 1. STAGGER (light punch flinch -> fight back!) ---
       if (p.state === 'stagger') {
         p.stateTimer += dt;
         p.x += p.knockVx * dt;
@@ -514,7 +622,7 @@ export class MahalleAIManager {
         p.rig.root.rotation.y = p.rotY;
 
         if (p.stateTimer >= p.stateDuration) {
-          if (p.isTough && !playerOnBike && Math.hypot(focusX - p.x, focusZ - p.z) < 12) {
+          if (p.willFight && !playerOnBike && Math.hypot(focusX - p.x, focusZ - p.z) < 16) {
             p.state = 'fight';
             p.fightCooldown = 0.45;
           } else {
@@ -552,10 +660,16 @@ export class MahalleAIManager {
         p.rig.root.rotation.y = p.rotY;
 
         if (p.stateTimer >= p.stateDuration) {
-          p.state = 'getup';
-          p.stateTimer = 0;
-          p.stateDuration = 0.72;
-          p.hp = p.hp <= 0 ? Math.round(p.maxHp * 0.65) : p.hp;
+          if (p.hp <= 0) {
+            // NPC is defeated (dead) — stays down until respawn timer expires
+            p.state = 'dead';
+            p.stateTimer = 0;
+            p.stateDuration = 45;
+          } else {
+            p.state = 'getup';
+            p.stateTimer = 0;
+            p.stateDuration = 0.72;
+          }
         }
         continue;
       }
@@ -569,9 +683,9 @@ export class MahalleAIManager {
         p.rig.root.rotation.y = p.rotY;
 
         if (p.stateTimer >= p.stateDuration) {
-          if (p.isTough && !playerOnBike && p.hitCount < 7 && Math.hypot(focusX - p.x, focusZ - p.z) < 12) {
+          if (p.willFight && !playerOnBike && p.hp > 0 && Math.hypot(focusX - p.x, focusZ - p.z) < 16) {
             p.state = 'fight';
-            p.fightCooldown = 0.65;
+            p.fightCooldown = 0.6;
           } else {
             p.state = 'flee';
             p.scaredTimer = 8.0;
@@ -723,6 +837,52 @@ export class MahalleAIManager {
           this.addWantedHeat(1, bike.x, bike.z);
         }
       }
+    }
+
+    // --- UPDATE ZABITA OFFICERS ---
+    if (this.zabitaAlertTimer > 0) {
+      this.zabitaAlertTimer = Math.max(0, this.zabitaAlertTimer - dt);
+      for (const z of this.zabitas) {
+        if (z.attackCooldown > 0) z.attackCooldown = Math.max(0, z.attackCooldown - dt);
+        if (z.catchCooldown > 0) z.catchCooldown = Math.max(0, z.catchCooldown - dt);
+        const dxP = focusX - z.x;
+        const dzP = focusZ - z.z;
+        const distP = Math.hypot(dxP, dzP);
+        if (distP > 0.05) {
+          const desiredYaw = Math.atan2(dxP, dzP);
+          let diff = desiredYaw - z.rotY;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          z.rotY += diff * Math.min(1, dt * 8.5);
+        }
+        if (distP > 1.75) {
+          const chaseSpd = playerOnBike ? 6.8 : 4.4;
+          z.x += Math.sin(z.rotY) * chaseSpd * dt;
+          z.z += Math.cos(z.rotY) * chaseSpd * dt;
+          const zCol = resolveCircleAABB(z.x, z.z, 0.44, this.colliders);
+          z.x = zCol.x;
+          z.z = zCol.z;
+          z.rig.animate(dt, 'run', 1.0, 0, 0);
+        } else {
+          z.rig.animate(dt, 'punch', 0, 0, 0, undefined, 0.45, 0);
+          if (z.catchCooldown <= 0) {
+            z.catchCooldown = 3.5;
+            onZabitaCatch?.();
+            this.clearWanted();
+            break;
+          } else if (z.attackCooldown <= 0 && !playerOnBike) {
+            z.attackCooldown = 1.25;
+            onPlayerHit?.(z.x, z.z);
+          }
+        }
+        z.rig.root.position.set(z.x, groundHeightAt(z.x, z.z) + 0.08, z.z);
+        z.rig.root.rotation.y = z.rotY;
+      }
+      if (this.zabitaAlertTimer <= 0) {
+        this.clearZabitas();
+      }
+    } else if (this.zabitas.length > 0) {
+      this.clearZabitas();
     }
 
     if (this.wantedStars > 0) {

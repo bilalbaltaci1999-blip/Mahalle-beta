@@ -11,7 +11,7 @@ import {
   Wind,
   Zap,
 } from 'lucide-react';
-import { CameraMode, InputState, SteeringControlStyle, TurnSignalState } from '../game/types';
+import { CameraMode, InputState, SteeringControlStyle } from '../game/types';
 
 interface MobileControlsProps {
   onBike: boolean;
@@ -19,14 +19,13 @@ interface MobileControlsProps {
   isSmoking?: boolean;
   isAeroTuck?: boolean;
   headlightOn: boolean;
-  turnSignal?: TurnSignalState;
   cameraMode?: CameraMode;
   hasInteraction: boolean;
   interactionLabel: string;
   steeringControlStyle?: SteeringControlStyle;
   onTouchInput: (partial: Partial<InputState>) => void;
   onAction: (
-    action: 'horn' | 'interact' | 'mount' | 'headlight' | 'camera' | 'signal_left' | 'signal_right' | 'punch' | 'kick' | 'smoke' | 'puff' | 'smoke_ring' | 'ash_flick' | 'aero_tuck'
+    action: 'horn' | 'interact' | 'mount' | 'headlight' | 'camera' | 'punch' | 'kick' | 'smoke' | 'puff' | 'smoke_ring' | 'ash_flick' | 'aero_tuck'
   ) => void;
 }
 
@@ -214,26 +213,8 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
 
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 flex items-end justify-between px-3.5 pb-3.5 sm:px-5 sm:pb-4 safe-bottom safe-left safe-right">
-      {/* BOTTOM-LEFT: Clean Translucent Steering Pill + Compact Riding Pills (No Signals) */}
+      {/* BOTTOM-LEFT: Clean Translucent Steering Pill */}
       <div className="pointer-events-auto flex flex-col items-start gap-2">
-        {onBike && (
-          <div className="flex items-center gap-1.5 pl-1">
-            <button
-              type="button"
-              onClick={() => onAction('aero_tuck')}
-              aria-label="Yatış Modu"
-              title="Yatış Modu (X)"
-              className={`flex h-7 items-center justify-center rounded-full border px-2.5 text-[10px] font-black tracking-wide active:scale-95 transition-transform ${
-                isAeroTuck
-                  ? 'border-cyan-300 bg-cyan-500/90 text-slate-950 shadow-[0_0_10px_rgba(34,211,238,0.55)]'
-                  : 'border-white/30 bg-slate-950/60 text-white/90'
-              }`}
-            >
-              YAT
-            </button>
-          </div>
-        )}
-
         {onBike && steeringControlStyle === 'buttons' ? (
           <div
             ref={steerBarRef}
@@ -337,14 +318,14 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
         )}
 
         {onBike ? (
-          <div className="relative h-[152px] w-[172px] sm:h-[192px] sm:w-[224px]">
-            {/* Upper-Left Utility: Camera */}
+          <div className="relative h-[156px] w-[202px] sm:h-[196px] sm:w-[258px]">
+            {/* Far-Left Utility: Camera */}
             <button
               type="button"
               onClick={() => onAction('camera')}
               aria-label="Kamera Değiştir"
               title={cameraMode === 'first' ? 'Üçüncü Şahıs' : 'Birinci Şahıs'}
-              className={`absolute top-[12px] left-0 flex h-8 w-8 sm:h-10 sm:w-10 items-center justify-center rounded-full border shadow-md active:scale-95 transition-transform ${
+              className={`absolute top-[16px] left-0 flex h-8 w-8 sm:h-10 sm:w-10 items-center justify-center rounded-full border shadow-md active:scale-95 transition-transform ${
                 cameraMode === 'first'
                   ? 'border-amber-300/90 bg-amber-500/80 text-slate-950'
                   : 'border-white/40 bg-slate-950/60 text-white/90'
@@ -353,24 +334,24 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
               <Camera className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             </button>
 
-            {/* Upper-Center: Dismount */}
+            {/* Upper-Center-Left: Dismount */}
             <button
               type="button"
               onClick={() => onAction('mount')}
               aria-label="Motordan İn"
               title="Motordan İn"
-              className="absolute top-0 left-[42px] sm:left-[60px] flex h-9 w-9 sm:h-[50px] sm:w-[50px] items-center justify-center rounded-full border-2 border-white/85 bg-slate-950/60 text-white shadow-lg active:scale-95 transition-transform"
+              className="absolute top-[2px] left-[42px] sm:left-[56px] flex h-9 w-9 sm:h-11 sm:w-11 items-center justify-center rounded-full border-2 border-white/85 bg-slate-950/60 text-white shadow-lg active:scale-95 transition-transform"
             >
               <DismountRiderIcon />
             </button>
 
-            {/* Upper-Right: Headlight */}
+            {/* Upper-Center-Right: Headlight */}
             <button
               type="button"
               onClick={() => onAction('headlight')}
               aria-label="Far"
               title="Far"
-              className={`absolute top-0 right-[18px] sm:right-[28px] flex h-9 w-9 sm:h-11 sm:w-11 items-center justify-center rounded-full border-2 shadow-lg active:scale-95 transition-transform ${
+              className={`absolute top-0 right-[58px] sm:right-[74px] flex h-9 w-9 sm:h-11 sm:w-11 items-center justify-center rounded-full border-2 shadow-lg active:scale-95 transition-transform ${
                 headlightOn
                   ? 'border-sky-300/95 bg-sky-600/50 text-sky-100'
                   : 'border-white/55 bg-slate-950/60 text-white/80'
@@ -379,13 +360,29 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
               <HeadlightBeamIcon />
             </button>
 
+            {/* Upper-Right: Aero-Tuck (YAT) integrated cleanly with motorcycle controls */}
+            <button
+              type="button"
+              onClick={() => onAction('aero_tuck')}
+              aria-label="Yatış Modu"
+              title="Yatış Modu (X)"
+              className={`absolute top-0 right-0 flex h-[38px] w-[48px] sm:h-[46px] sm:w-[58px] flex-col items-center justify-center rounded-full border-2 text-[9px] sm:text-[10px] font-black tracking-wide shadow-lg active:scale-95 transition-all ${
+                isAeroTuck
+                  ? 'border-cyan-200 bg-cyan-500/95 text-slate-950 shadow-[0_0_14px_rgba(34,211,238,0.65)]'
+                  : 'border-cyan-300/75 bg-slate-950/65 text-cyan-200'
+              }`}
+            >
+              <Wind className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+              <span className="leading-none">YAT</span>
+            </button>
+
             {/* Mid-Left Utility: Horn */}
             <button
               type="button"
               onClick={() => onAction('horn')}
               aria-label="Korna"
               title="Korna"
-              className="absolute top-[56px] sm:top-[76px] left-[2px] sm:left-[6px] flex h-8 w-8 sm:h-10 sm:w-10 items-center justify-center rounded-full border border-white/45 bg-slate-950/60 text-white/90 shadow-md active:scale-95 transition-transform"
+              className="absolute top-[60px] sm:top-[78px] left-0 flex h-8 w-8 sm:h-10 sm:w-10 items-center justify-center rounded-full border border-white/45 bg-slate-950/60 text-white/90 shadow-md active:scale-95 transition-transform"
             >
               <Volume2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             </button>
@@ -396,7 +393,7 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
               {...holdButton('drift')}
               aria-label="Kaydırma / El Freni"
               title="Kaydırma"
-              className="touch-none-zone absolute top-[48px] sm:top-[68px] left-[44px] sm:left-[66px] flex h-10 w-10 sm:h-[50px] sm:w-[50px] items-center justify-center rounded-full border-2 border-amber-300/90 bg-slate-950/62 text-amber-200 shadow-lg active:bg-amber-400/35 active:scale-95 transition-transform"
+              className="touch-none-zone absolute top-[52px] sm:top-[70px] left-[44px] sm:left-[62px] flex h-10 w-10 sm:h-[50px] sm:w-[50px] items-center justify-center rounded-full border-2 border-amber-300/90 bg-slate-950/62 text-amber-200 shadow-lg active:bg-amber-400/35 active:scale-95 transition-transform"
             >
               <HandbrakeLeverIcon />
             </button>
@@ -407,7 +404,7 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
               {...holdButton('wheelie')}
               aria-label="Ön Kaldır"
               title="Ön Kaldır (Q · Basılı Tut)"
-              className="touch-none-zone absolute top-[38px] sm:top-[50px] right-0 flex h-[44px] w-[44px] sm:h-[56px] sm:w-[56px] flex-col items-center justify-center rounded-full border-2 border-emerald-300/90 bg-emerald-600/48 text-emerald-100 shadow-lg active:bg-emerald-400/55 active:scale-95 transition-transform"
+              className="touch-none-zone absolute top-[46px] sm:top-[58px] right-0 flex h-[44px] w-[44px] sm:h-[56px] sm:w-[56px] flex-col items-center justify-center rounded-full border-2 border-emerald-300/90 bg-emerald-600/48 text-emerald-100 shadow-lg active:bg-emerald-400/55 active:scale-95 transition-transform"
             >
               <WheelieBikeIcon />
               <span className="text-[7px] font-black leading-none tracking-tight -mt-0.5">KALDIR</span>
@@ -419,18 +416,18 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
               {...holdButton('rev')}
               aria-label="Ara Gaz"
               title="Ara Gaz (Basılı Tut)"
-              className="touch-none-zone absolute bottom-[4px] left-0 flex h-8 w-8 sm:h-10 sm:w-10 items-center justify-center rounded-full border-2 border-orange-400/90 bg-orange-950/62 text-orange-200 shadow-lg active:bg-orange-500/55 active:scale-95 transition-transform"
+              className="touch-none-zone absolute bottom-[6px] left-0 flex h-8 w-8 sm:h-10 sm:w-10 items-center justify-center rounded-full border-2 border-orange-400/90 bg-orange-950/62 text-orange-200 shadow-lg active:bg-orange-500/55 active:scale-95 transition-transform"
             >
               <Flame className="h-3.5 w-3.5 sm:h-4.5 sm:w-4.5" />
             </button>
 
-            {/* Bottom-Left Primary: Brake Pedal */}
+            {/* Bottom-Center: Brake Pedal */}
             <button
               type="button"
               {...holdButton('brake')}
               aria-label="Fren"
               title="Fren"
-              className="touch-none-zone absolute bottom-0 left-[40px] sm:left-[58px] flex h-[50px] w-[50px] sm:h-[64px] sm:w-[64px] items-center justify-center rounded-full border-2 border-rose-400/95 bg-rose-950/58 text-white shadow-lg active:bg-rose-500/50 active:scale-95 transition-transform"
+              className="touch-none-zone absolute bottom-0 left-[44px] sm:left-[62px] flex h-[50px] w-[50px] sm:h-[64px] sm:w-[64px] items-center justify-center rounded-full border-2 border-rose-400/95 bg-rose-950/58 text-white shadow-lg active:bg-rose-500/50 active:scale-95 transition-transform"
             >
               <BrakePedalIcon />
             </button>
@@ -441,7 +438,7 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
               {...holdButton('throttle')}
               aria-label="Gaz"
               title="Gaz"
-              className="touch-none-zone absolute bottom-0 right-0 flex h-[60px] w-[60px] sm:h-[76px] sm:w-[76px] items-center justify-center rounded-full border-2 border-emerald-400/95 bg-emerald-950/60 text-white shadow-xl active:bg-emerald-500/50 active:scale-95 transition-transform"
+              className="touch-none-zone absolute bottom-0 right-0 flex h-[58px] w-[58px] sm:h-[74px] sm:w-[74px] items-center justify-center rounded-full border-2 border-emerald-400/95 bg-emerald-950/60 text-white shadow-xl active:bg-emerald-500/50 active:scale-95 transition-transform"
             >
               <GasPedalIcon />
             </button>

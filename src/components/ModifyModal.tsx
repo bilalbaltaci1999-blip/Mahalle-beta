@@ -258,15 +258,16 @@ export const ModifyModal: React.FC<ModifyModalProps> = ({
     const calc = (m: BikeMods) => {
       const exBoost = exhaustBonus(m.exhaustType);
       const specLv = m.specialModLevel ?? 0;
+      const effMult = (1 + m.engineLevel * 0.08) * (1 + Math.min(0.12, exBoost / 160));
       const spSpeed = sp?.speedBonusKmh ? specLv * sp.speedBonusKmh : 0;
       const spAccel = sp?.accelBonus ? specLv * sp.accelBonus : 0;
       const spBrake = sp?.brakeBonus ? specLv * sp.brakeBonus : 0;
       const spGrip = sp?.gripBonus ? specLv * sp.gripBonus : 0;
       return {
-        speed: Math.round(activeSpec.maxSpeedKmh * (1 + m.engineLevel * 0.055 + exBoost * 0.004) + spSpeed),
-        accel: Math.min(100, Math.round(activeSpec.acceleration * 100 + m.engineLevel * 8 + exBoost * 0.7 + spAccel * 100)),
-        brake: Math.min(100, Math.round(activeSpec.braking * 100 + m.brakeLevel * 9 + spBrake * 100)),
-        grip: Math.min(100, Math.round(activeSpec.grip * 100 + m.tireLevel * 8 + m.suspensionLevel * 5 + spGrip * 100)),
+        speed: Math.round(activeSpec.maxSpeedKmh * effMult + spSpeed),
+        accel: Math.round((activeSpec.acceleration * effMult + spAccel) * 10) / 10,
+        brake: Math.round((activeSpec.braking + spBrake) * (1 + m.brakeLevel * 0.14)),
+        grip: Math.round((activeSpec.grip + spGrip) * (1 + m.tireLevel * 0.1 + m.suspensionLevel * 0.03) * 100),
       };
     };
     return { before: calc(savedMods), after: calc(draft) };
@@ -572,10 +573,10 @@ export const ModifyModal: React.FC<ModifyModalProps> = ({
 
           {/* Compact Live Stat Preview */}
           <div className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-xl border border-white/10 bg-slate-900/65 p-3">
-            {renderStatBar('Son Hız', statCompare.before.speed, statCompare.after.speed, 320, ' km/s')}
-            {renderStatBar('İvme', statCompare.before.accel, statCompare.after.accel, 100)}
-            {renderStatBar('Frenleme', statCompare.before.brake, statCompare.after.brake, 100)}
-            {renderStatBar('Yol Tutuşu', statCompare.before.grip, statCompare.after.grip, 100)}
+            {renderStatBar('Son Hız', statCompare.before.speed, statCompare.after.speed, 195, ' km/s')}
+            {renderStatBar('İvme', statCompare.before.accel, statCompare.after.accel, 32)}
+            {renderStatBar('Frenleme', statCompare.before.brake, statCompare.after.brake, 62)}
+            {renderStatBar('Yol Tutuşu', statCompare.before.grip, statCompare.after.grip, 185)}
           </div>
 
           {/* TAB: BOYA & GÖRÜNÜM */}

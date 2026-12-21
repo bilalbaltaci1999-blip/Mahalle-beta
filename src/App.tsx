@@ -101,6 +101,8 @@ const INITIAL_HUD: HudSnapshot = {
   isRevving: false,
   wantedStars: 0,
   wantedCooldownPct: 0,
+  zabitaAlert: false,
+  zabitaCount: 0,
   money: 1500,
   level: 1,
   xp: 0,
@@ -273,13 +275,16 @@ export default function App() {
     if (!introMusicRef.current) {
       introMusicRef.current = new IntroMusicPlayer();
     }
+    introMusicRef.current.setVolume(
+      saveData.settings.muted ? 0 : (saveData.settings.musicVolume ?? 0.55)
+    );
     const shouldPlay = !isMaintenanceActive && (showSplash || screen === 'title');
     if (shouldPlay) {
       introMusicRef.current.start();
     } else {
       introMusicRef.current.stop();
     }
-  }, [showSplash, screen, isMaintenanceActive]);
+  }, [showSplash, screen, isMaintenanceActive, saveData.settings.muted, saveData.settings.musicVolume]);
 
   useEffect(() => {
     return () => {
@@ -1049,7 +1054,6 @@ export default function App() {
               isSmoking={Boolean(hud.isSmoking)}
               isAeroTuck={Boolean(hud.isAeroTuck)}
               headlightOn={hud.headlightOn}
-              turnSignal={hud.turnSignal}
               cameraMode={hud.cameraMode}
               hasInteraction={Boolean(hud.interaction)}
               interactionLabel={hud.interaction?.actionLabel ?? 'Etkileşim'}

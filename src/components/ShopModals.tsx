@@ -1263,6 +1263,16 @@ export const SettingsModal: React.FC<{
               0.05,
               (sfxVolume) => onChange({ ...settings, sfxVolume })
             )}
+
+            {renderSlider(
+              'Arka Plan Müziği',
+              `${Math.round((settings.musicVolume ?? 0.55) * 100)}%`,
+              settings.musicVolume ?? 0.55,
+              0,
+              1,
+              0.05,
+              (musicVolume) => onChange({ ...settings, musicVolume })
+            )}
           </div>
         )}
       </div>

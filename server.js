@@ -23,9 +23,9 @@ var STATE_MAX_RECEIVE_HZ = 18;
 var SERVER_SNAPSHOT_HZ = 10;
 var MAX_FOOT_SPEED_MPS = 16;
 var MAX_BIKE_SPEED_MPS = 78;
-var WORLD_BOUND_X = 201;
-var WORLD_BOUND_Z_MIN = -201;
-var WORLD_BOUND_Z_MAX = 147;
+var WORLD_BOUND_X = 336;
+var WORLD_BOUND_Z_MIN = -336;
+var WORLD_BOUND_Z_MAX = 186;
 var WORLD_BOUND_Y_MIN = -2;
 var WORLD_BOUND_Y_MAX = 25;
 var ALLOWED_BIKE_IDS = /* @__PURE__ */ new Set([
@@ -36,7 +36,12 @@ var ALLOWED_BIKE_IDS = /* @__PURE__ */ new Set([
   "yamaha_nmax_155",
   "yamaha_r25",
   "ktm_duke_390",
-  "bmw_s1000rr"
+  "bmw_s1000rr",
+  "stealth_450_mx",
+  "turuncu_450_sxf",
+  "mavi_wr450f",
+  "yesil_kx450",
+  "kirmizi_crf250f"
 ]);
 var ALLOWED_ANIM_STATES = /* @__PURE__ */ new Set([
   "idle",

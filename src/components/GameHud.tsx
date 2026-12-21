@@ -518,19 +518,27 @@ export const GameHud: React.FC<GameHudProps> = ({
             ₺{hud.money.toLocaleString('tr-TR')}
           </div>
 
-          {(founderMode || hud.wantedStars > 0) && (
-            <div className="flex items-center gap-2 text-[11px] font-extrabold hud-outline-sm">
-              {founderMode && (
-                <span className="inline-flex items-center gap-1 text-amber-300">
-                  <Crown className="h-3 w-3" />
-                  KURUCU
-                </span>
-              )}
-              {hud.wantedStars > 0 && (
-                <span className="inline-flex items-center gap-0.5 text-rose-400">
-                  <ShieldAlert className="h-3.5 w-3.5" />
-                  {'★'.repeat(hud.wantedStars)}
-                </span>
+          {(founderMode || hud.wantedStars > 0 || hud.zabitaAlert) && (
+            <div className="flex flex-col items-end gap-1 text-[11px] font-extrabold hud-outline-sm">
+              <div className="flex items-center gap-2">
+                {founderMode && (
+                  <span className="inline-flex items-center gap-1 text-amber-300">
+                    <Crown className="h-3 w-3" />
+                    KURUCU
+                  </span>
+                )}
+                {hud.wantedStars > 0 && (
+                  <span className="inline-flex items-center gap-0.5 text-rose-400">
+                    <ShieldAlert className="h-3.5 w-3.5" />
+                    {'★'.repeat(hud.wantedStars)}
+                  </span>
+                )}
+              </div>
+              {hud.zabitaAlert && (
+                <div className="animate-pulse inline-flex items-center gap-1.5 rounded-full border border-rose-300/90 bg-rose-600/95 px-2.5 py-0.5 text-[10px] sm:text-xs font-black tracking-wide text-white shadow-lg shadow-rose-950/60">
+                  <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-amber-200" />
+                  <span>ZABITA GELİYOR!</span>
+                </div>
               )}
             </div>
           )}

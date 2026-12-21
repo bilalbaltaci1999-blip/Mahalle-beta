@@ -303,10 +303,40 @@ export const GarageModal: React.FC<GarageModalProps> = ({
           </div>
 
           <div className="grid grid-cols-2 gap-x-3 gap-y-1">
-            {renderSpecBar('Son Hız', selectedSpec.maxSpeedKmh, 300, `${selectedSpec.maxSpeedKmh} km/s`)}
-            {renderSpecBar('İvme', selectedSpec.acceleration * 100, 100, `${Math.round(selectedSpec.acceleration * 100)}`)}
-            {renderSpecBar('Frenleme', selectedSpec.braking * 100, 100, `${Math.round(selectedSpec.braking * 100)}`)}
-            {renderSpecBar('Yol Tutuşu', selectedSpec.grip * 100, 100, `${Math.round(selectedSpec.grip * 100)}`)}
+            {(() => {
+              const mods = selectedOwned ? saveData.bikeModsById[selectedSpec.id] : undefined;
+              const engLv = mods?.engineLevel ?? 0;
+              const brkLv = mods?.brakeLevel ?? 0;
+              const tireLv = mods?.tireLevel ?? 0;
+              const suspLv = mods?.suspensionLevel ?? 0;
+              const spLv = mods?.specialModLevel ?? 0;
+              const sp = selectedSpec.specialMod;
+              const exPct =
+                mods?.exhaustType === 'pro_race'
+                  ? 12
+                  : mods?.exhaustType === 'sc_shorty'
+                  ? 9
+                  : mods?.exhaustType === 'carbon_gp'
+                  ? 8
+                  : mods?.exhaustType === 'titanium'
+                  ? 6
+                  : mods?.exhaustType === 'dual'
+                  ? 4
+                  : 0;
+              const effMult = (1 + engLv * 0.08) * (1 + Math.min(0.12, exPct / 160));
+              const effSpeed = Math.round(selectedSpec.maxSpeedKmh * effMult + (sp?.speedBonusKmh ?? 0) * spLv);
+              const effAccel = Number((selectedSpec.acceleration * effMult + (sp?.accelBonus ?? 0) * spLv).toFixed(1));
+              const effBrake = Math.round((selectedSpec.braking + (sp?.brakeBonus ?? 0) * spLv) * (1 + brkLv * 0.14));
+              const effGrip = Number(((selectedSpec.grip + (sp?.gripBonus ?? 0) * spLv) * (1 + tireLv * 0.1 + suspLv * 0.03)).toFixed(2));
+              return (
+                <>
+                  {renderSpecBar('Son Hız', effSpeed, 195, `${effSpeed} km/s`)}
+                  {renderSpecBar('İvme', effAccel, 32, `${effAccel}`)}
+                  {renderSpecBar('Frenleme', effBrake, 62, `${effBrake}`)}
+                  {renderSpecBar('Yol Tutuşu', effGrip * 100, 185, `${Math.round(effGrip * 100)}`)}
+                </>
+              );
+            })()}
           </div>
         </div>
 

@@ -156,36 +156,36 @@ export interface NeighborhoodWorld {
 const BUMPS: Array<{ x: number; z: number; axis: 'x' | 'z' }> = [];
 
 export function groundHeightAt(x: number, z: number): number {
-  let h = 0;
-
-  // Keep roads flat and obstacle-free (no hidden ramp lifts or bumps)
-  if (BUMPS.length > 0) {
-    h += 0;
-  }
-
-  // Gentle outer hills beyond playable perimeter (keep southern coast flat)
+  // Keep entire playable neighborhood & outer districts completely flat so bikes never hit invisible ramps or fly
   if (z < 146) {
-    const edgeDist = Math.max(Math.abs(x), Math.max(0, -z)) - 196;
+    const edgeDist = Math.max(Math.abs(x), Math.max(0, -z)) - 380;
     if (edgeDist > 0) {
-      h += Math.min(22, Math.pow(edgeDist * 0.075, 1.45) * 2.2);
+      return Math.min(18, Math.pow(edgeDist * 0.055, 1.35) * 1.6);
     }
   }
-
-  return h;
+  return 0;
 }
 
 export function getSurfaceType(x: number, z: number): 'asphalt' | 'dirt' | 'offroad' {
   // Central main avenues
-  const onMainX = Math.abs(x) < ROAD_WIDTH * 0.52 && z >= -120 && z <= 134;
-  const onMainZ = Math.abs(z) < ROAD_WIDTH * 0.52 && x >= -160 && x <= 122;
+  const onMainX = Math.abs(x) < ROAD_WIDTH * 0.52 && z >= -260 && z <= 140;
+  const onMainZ = Math.abs(z) < ROAD_WIDTH * 0.52 && x >= -260 && x <= 260;
   // Inner ring
   const onInnerRingX = Math.abs(Math.abs(x) - 48) < 5.2 && Math.abs(z) <= 53;
   const onInnerRingZ = Math.abs(Math.abs(z) - 48) < 5.2 && Math.abs(x) <= 53;
   // Outer boulevard ring
-  const onNorthBlvd = Math.abs(z + 112) < 6.2 && Math.abs(x) <= 130;
-  const onSouthCoast = Math.abs(z - 126) < 7.2 && Math.abs(x) <= 138;
-  const onWestIndAve = Math.abs(x + 112) < 6.2 && z >= -118 && z <= 133;
-  const onEastRingAve = Math.abs(x - 112) < 6.2 && z >= -118 && z <= 133;
+  const onNorthBlvd = Math.abs(z + 112) < 6.2 && Math.abs(x) <= 245;
+  const onSouthCoast = Math.abs(z - 126) < 7.2 && Math.abs(x) <= 245;
+  const onWestIndAve = Math.abs(x + 112) < 6.2 && z >= -245 && z <= 133;
+  const onEastRingAve = Math.abs(x - 112) < 6.2 && z >= -245 && z <= 133;
+  // Expanded Turkish neighborhood side avenues (ara mahalleler / sokaklar)
+  const onFarNorthBlvd = Math.abs(z + 168) < 5.5 && Math.abs(x) <= 255;
+  const onFarNorth2 = Math.abs(z + 224) < 5.5 && Math.abs(x) <= 255;
+  const onSouthStreet = Math.abs(z - 84) < 5.5 && Math.abs(x) <= 245;
+  const onEastSideAve = Math.abs(x - 178) < 5.5 && z >= -235 && z <= 133;
+  const onEastFarAve = Math.abs(x - 236) < 5.5 && z >= -235 && z <= 133;
+  const onWestSideAve = Math.abs(x + 178) < 5.5 && z >= -235 && z <= 133;
+  const onWestFarAve = Math.abs(x + 236) < 5.5 && z >= -235 && z <= 133;
   // Western Training Pad & Industrial Yard connectors
   const onTrainingPad = x >= -172 && x <= -118 && z >= -96 && z <= -48;
   const onIndustrialSpur = Math.abs(z - 22) < 6 && x >= -155 && x <= -112;
@@ -199,13 +199,20 @@ export function getSurfaceType(x: number, z: number): 'asphalt' | 'dirt' | 'offr
     onSouthCoast ||
     onWestIndAve ||
     onEastRingAve ||
+    onFarNorthBlvd ||
+    onFarNorth2 ||
+    onSouthStreet ||
+    onEastSideAve ||
+    onEastFarAve ||
+    onWestSideAve ||
+    onWestFarAve ||
     onTrainingPad ||
     onIndustrialSpur
   ) {
     return 'asphalt';
   }
 
-  // Eastern countryside dirt road loop (trimmed cleanly to x >= 118 so it never overlaps East Ring asphalt at x=112)
+  // Eastern countryside dirt road loop
   const onEastDirtSpur = Math.abs(z) < 4.8 && x >= 118 && x <= 172;
   const onEastDirtNS = Math.abs(x - 166) < 4.8 && z >= -72 && z <= 48;
   const onEastDirtNorth = Math.abs(z + 68) < 4.8 && x >= 118 && x <= 172;
@@ -2553,20 +2560,148 @@ export function buildNeighborhoodWorld(
     };
   });
 
-  // Outer perimeter residential apartments for dense neighborhood atmosphere
+  // --- GIANT DENSE TURKISH NEIGHBORHOOD: Side streets (ara sokaklar) + side-by-side colorful apartment rows ---
+  const addNeighborhoodRoad = (x: number, z: number, len: number, width: number, axis: 'ew' | 'ns') => {
+    const geo =
+      axis === 'ew'
+        ? track(scalePlaneUVs(new THREE.PlaneGeometry(len, width), len, width, 12))
+        : track(scalePlaneUVs(new THREE.PlaneGeometry(width, len), width, len, 12));
+    const mesh = new THREE.Mesh(geo, axis === 'ew' ? roadMat : roadMatNS);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.set(x, 0.03, z);
+    mesh.receiveShadow = true;
+    group.add(mesh);
+
+    // Subtle sidewalk border pads along expanded streets
+    const swGeo =
+      axis === 'ew'
+        ? track(scalePlaneUVs(new THREE.PlaneGeometry(len, width + 3.2), len, width + 3.2, 6))
+        : track(scalePlaneUVs(new THREE.PlaneGeometry(width + 3.2, len), width + 3.2, len, 6));
+    const swMesh = new THREE.Mesh(swGeo, sidewalkMat);
+    swMesh.rotation.x = -Math.PI / 2;
+    swMesh.position.set(x, 0.018, z);
+    swMesh.receiveShadow = true;
+    group.add(swMesh);
+  };
+
+  // Expanded cross-streets & outer avenues
+  addNeighborhoodRoad(0, -168, 490, 9.5, 'ew');
+  addNeighborhoodRoad(0, -224, 490, 9.5, 'ew');
+  addNeighborhoodRoad(0, 84, 480, 9.5, 'ew');
+  addNeighborhoodRoad(178, -50, 360, 9.5, 'ns');
+  addNeighborhoodRoad(236, -50, 360, 9.5, 'ns');
+  addNeighborhoodRoad(-178, -50, 360, 9.5, 'ns');
+  addNeighborhoodRoad(-236, -50, 360, 9.5, 'ns');
+  addNeighborhoodRoad(0, -190, 140, 10, 'ns');
+  addNeighborhoodRoad(112, -176, 130, 9.5, 'ns');
+  addNeighborhoodRoad(-112, -176, 130, 9.5, 'ns');
+  addNeighborhoodRoad(184, -112, 130, 9.5, 'ew');
+  addNeighborhoodRoad(-184, -112, 130, 9.5, 'ew');
+  addNeighborhoodRoad(184, 126, 130, 9.5, 'ew');
+  addNeighborhoodRoad(-184, 126, 130, 9.5, 'ew');
+  addNeighborhoodRoad(184, 0, 120, 9.5, 'ew');
+  addNeighborhoodRoad(-184, 0, 120, 9.5, 'ew');
+
+  // Authentic warm Turkish apartment palette
+  const trPalette = [
+    '#e7d3b4', // warm beige
+    '#d6ccc2', // stone gray
+    '#cbd5e1', // cool slate plaster
+    '#f1dfd1', // peach cream
+    '#e2e8f0', // crisp white-gray
+    '#d4c3a3', // sandstone
+    '#f3e5ab', // soft ochre
+    '#e5cfc0', // terracotta tint
+  ];
+
+  // Inner perimeter residential apartments (side-by-side around main square)
   const outerApartments: Array<[number, number, number, number, number, string]> = [
     [-64, -18, 12, 12, 14, '#cbd5e1'],
     [-64, 18, 12, 12, 11, '#e7d3b4'],
+    [-64, -36, 12, 11, 15, '#f1dfd1'],
+    [-64, 36, 12, 11, 13, '#d6ccc2'],
     [64, -18, 12, 12, 13, '#d6ccc2'],
     [64, 18, 12, 12, 15, '#e2e8f0'],
+    [64, -36, 12, 11, 12, '#f3e5ab'],
+    [64, 36, 12, 11, 14, '#e5cfc0'],
     [-20, -64, 14, 10, 12, '#d4c3a3'],
     [20, -64, 14, 10, 14, '#cbd5e1'],
+    [-38, -64, 14, 10, 15, '#f1dfd1'],
+    [38, -64, 14, 10, 11, '#e7d3b4'],
     [-20, 64, 14, 10, 13, '#e7d3b4'],
     [20, 64, 14, 10, 12, '#d6ccc2'],
+    [-38, 64, 14, 10, 14, '#cbd5e1'],
+    [38, 64, 14, 10, 15, '#e5cfc0'],
+    // Mid-ring apartment blocks filling open grass fields
+    [-86, -64, 16, 12, 16, '#e2e8f0'],
+    [-86, -34, 15, 13, 13, '#f3e5ab'],
+    [-86, 18, 15, 13, 15, '#e5cfc0'],
+    [-86, 64, 16, 12, 14, '#d4c3a3'],
+    [86, -64, 16, 12, 15, '#f1dfd1'],
+    [86, -34, 15, 13, 14, '#cbd5e1'],
+    [86, 18, 15, 13, 16, '#e7d3b4'],
+    [86, 64, 16, 12, 12, '#d6ccc2'],
   ];
-  for (const [ax, az, aw, ad, ah, acol] of outerApartments) {
-    addBuilding({ x: ax, z: az, w: aw, d: ad, h: ah, colorHex: acol, balconySide: az < 0 ? 'south' : 'north' });
-  }
+
+  // Dense side-by-side Turkish apartment rows along outer side streets (leaving roads unobstructed)
+  let bSeed = 0;
+  const pushRow = (xs: number[], zs: number[], w = 13, d = 11, minH = 12, maxH = 20) => {
+    for (const bx of xs) {
+      for (const bz of zs) {
+        // Keep central shops, taxi stand, western industrial yard, eastern dirt farm & roads open
+        if (Math.abs(bx) < 62 && bz > -60 && bz < 60) continue;
+        if (bx < -118 && bx > -176 && bz > -104 && bz < 48) continue;
+        if (bx > 118 && bx < 168 && bz > -40 && bz < 40) continue;
+        const h = minH + ((bSeed * 3) % Math.max(1, maxH - minH + 1));
+        const col = trPalette[bSeed % trPalette.length];
+        outerApartments.push([bx, bz, w, d, h, col]);
+        bSeed++;
+      }
+    }
+  };
+
+  // North neighborhood blocks (between z=-112, z=-168, z=-224, z=-265)
+  const northXs = [-206, -148, -84, -56, -28, 28, 56, 84, 148, 206];
+  pushRow(northXs, [-140, -196, -250], 16, 13, 13, 21);
+
+  // Far-North inner row flanking Central Plaza
+  pushRow([-206, -146, 146, 206], [-86, -60, -34, 34, 60], 15, 13, 11, 18);
+
+  // Outer East & West Mahalle blocks
+  pushRow([264, -264], [-200, -148, -96, -48, 28, 66, 108], 15, 13, 11, 19);
+
+  // South neighborhood blocks (between z=64..84 and z=84..126)
+  pushRow([-208, -150, -86, -54, -26, 26, 54, 86, 150, 208], [104], 15, 11, 10, 15);
+
+  // Ground-floor esnaf signs on selected outer avenue apartments
+  const blockSigns: Array<{ title: string; subtitle: string; bg: string; fg: string }> = [
+    { title: 'FIRIN & EKMEK', subtitle: 'SICAK PİDE · SİMİT', bg: '#7c2d12', fg: '#fef08a' },
+    { title: 'ECZANE HAYAT', subtitle: 'SAĞLIK & NÖBETÇİ', bg: '#b91c1c', fg: '#ffffff' },
+    { title: 'KASAP AHMET', subtitle: 'GÜNLÜK TAZE ET', bg: '#991b1b', fg: '#fde68a' },
+    { title: 'MANAV YEŞİL', subtitle: 'TAZE SEBZE & MEYVE', bg: '#15803d', fg: '#fef9c3' },
+    { title: 'TERZİ SEDAT', subtitle: 'ONARIM & DİKİŞ', bg: '#1e3a8a', fg: '#e0f2fe' },
+    { title: 'PASTANE LALE', subtitle: 'BAKLAVA & TATLI', bg: '#9d174d', fg: '#fce7f3' },
+    { title: 'NALBUR USTAM', subtitle: 'BOYA & YAPI MARKET', bg: '#ea580c', fg: '#ffffff' },
+    { title: 'KIRTASİYE BİLGİ', subtitle: 'KİTAP & DEFTER', bg: '#0369a1', fg: '#f8fafc' },
+  ];
+
+  outerApartments.forEach(([ax, az, aw, ad, ah, acol], idx) => {
+    const faceDir: 'south' | 'north' = az < 0 ? 'south' : 'north';
+    addBuilding({
+      x: ax,
+      z: az,
+      w: aw,
+      d: ad,
+      h: ah,
+      colorHex: acol,
+      roofType: idx % 3 === 0 ? 'pitched' : 'flat',
+      balconySide: faceDir,
+      sign:
+        idx >= 16 && idx % 6 === 0
+          ? { ...blockSigns[(idx / 6) % blockSigns.length | 0], face: faceDir }
+          : undefined,
+    });
+  });
 
   // --- OUTER DISTRICTS: Kuzey Şehir Merkezi & Çarşı, Büyük Sanayi, Doğu Kırsal ---
   addBuilding({
@@ -2895,17 +3030,21 @@ export function buildNeighborhoodWorld(
 
   addHotspot('hotspot_garage', -28, 12.5, 2.4, 0xf97316, {
     id: 'hotspot_garage',
-    type: 'garage',
+    type: 'apt_enter',
     title: 'Usta Garaj & Bayi',
-    subtitle: 'Motosiklet al, değiştir veya modifiye et',
-    actionLabel: 'Garajı Aç',
+    subtitle: 'Galeri showroomunun içine gir',
+    actionLabel: 'İçeri Gir',
+    apartmentId: 'shop_garage',
+    footOnly: true,
   });
   addHotspot('hotspot_repair', -22, 12.5, 2.1, 0x38bdf8, {
     id: 'hotspot_repair',
-    type: 'repair',
-    title: 'Usta Tamir Servisi',
-    subtitle: 'Hasarlı motosikleti tamir ettir (150 ₺)',
-    actionLabel: 'Tamir Et',
+    type: 'apt_enter',
+    title: 'Tamirhane & Modifiye',
+    subtitle: 'Modifiye atölyesinin içine gir',
+    actionLabel: 'İçeri Gir',
+    apartmentId: 'shop_modify',
+    footOnly: true,
   });
   addHotspot('hotspot_fuel', -22, 30.5, 2.5, 0xfacc15, {
     id: 'hotspot_fuel',
@@ -2916,17 +3055,21 @@ export function buildNeighborhoodWorld(
   });
   addHotspot('hotspot_clothes', -9.5, -33, 2.2, 0x60a5fa, {
     id: 'hotspot_clothes',
-    type: 'clothes',
+    type: 'apt_enter',
     title: 'Moda Tekstil',
-    subtitle: 'Kıyafet, kask ve görünümünü değiştir',
-    actionLabel: 'Mağazaya Gir',
+    subtitle: 'Giyim mağazasının içine gir',
+    actionLabel: 'İçeri Gir',
+    apartmentId: 'shop_clothes',
+    footOnly: true,
   });
   addHotspot('hotspot_petshop', 39.8, -36, 2.3, 0xec4899, {
     id: 'hotspot_petshop',
-    type: 'petshop',
+    type: 'apt_enter',
     title: 'Mahalle Pet Shop',
-    subtitle: 'Çatı kümesi, güvercin ve kuş yemi al',
-    actionLabel: 'Pet Shop Aç',
+    subtitle: 'Kuşçu dükkanının içine gir',
+    actionLabel: 'İçeri Gir',
+    apartmentId: 'shop_petshop',
+    footOnly: true,
   });
   addHotspot('hotspot_bakkal_job', -24, -17.5, 2.1, 0x22c55e, {
     id: 'hotspot_bakkal_job',
@@ -2973,27 +3116,33 @@ export function buildNeighborhoodWorld(
     actionLabel: 'Çay & Simit Al',
   });
 
-  // --- NEW: MARKET & BARBER INTERACTION HOTSPOTS ---
+  // --- WALKABLE 3D STOREFRONTS: Pressing enter takes you INSIDE the furnished 3D shop ---
   addHotspot('hotspot_market_main', 24, 11.4, 2.35, 0x10b981, {
     id: 'hotspot_market_main',
-    type: 'market',
+    type: 'apt_enter',
     title: 'Mahalle Market',
-    subtitle: 'Su, simit, ayran ve günlük ihtiyaçlar',
-    actionLabel: 'Markete Gir',
+    subtitle: 'Marketin içine gir',
+    actionLabel: 'İçeri Gir',
+    apartmentId: 'shop_market',
+    footOnly: true,
   });
   addHotspot('hotspot_market_bakkal', -19.8, -17.5, 2.0, 0x10b981, {
     id: 'hotspot_market_bakkal',
-    type: 'market',
+    type: 'apt_enter',
     title: 'Yıldız Bakkal',
-    subtitle: 'Hızlı market alışverişi ve enerji ürünleri',
-    actionLabel: 'Alışveriş Yap',
+    subtitle: 'Bakkalın içine gir',
+    actionLabel: 'İçeri Gir',
+    apartmentId: 'shop_market',
+    footOnly: true,
   });
   addHotspot('hotspot_barber_main', 28.5, -16, 2.3, 0x38bdf8, {
     id: 'hotspot_barber_main',
-    type: 'barber',
+    type: 'apt_enter',
     title: 'Makas Berber',
-    subtitle: 'Saç modelini ve rengini canlı önizleyerek değiştir',
-    actionLabel: 'Berbere Gir',
+    subtitle: 'Berber dükkanının içine gir',
+    actionLabel: 'İçeri Gir',
+    apartmentId: 'shop_barber',
+    footOnly: true,
   });
 
   // --- NEW: MAHALLE BANK ATM KIOSK (Sidewalk beside Market) ---
@@ -3281,6 +3430,418 @@ export function buildNeighborhoodWorld(
     actionLabel: 'Dışarı Çık',
     apartmentId: 'apt_cinar',
     footOnly: true,
+  });
+
+  // --- 6 WALKABLE 3D SHOP INTERIORS (Market, Berber, Pet Shop, Garaj/Galeri, Tamirhane/Modifiye, Giyim) ---
+  const buildWalkInShop = (opts: {
+    id: string;
+    name: string;
+    cx: number;
+    cz: number;
+    w: number;
+    d: number;
+    h: number;
+    exitX: number;
+    exitZ: number;
+    exitRotY: number;
+    floorHex: number;
+    wallHex: number;
+    accentHex: number;
+    signTitle: string;
+    signSub: string;
+    signBg: string;
+    signFg: string;
+    counterPrompt: InteractionPrompt;
+    clerkJacket: string;
+    clerkPants: string;
+    decorate?: (g: THREE.Group) => void;
+  }) => {
+    const sg = new THREE.Group();
+    sg.position.set(opts.cx, 0, opts.cz);
+
+    const floorMat = track(new THREE.MeshStandardMaterial({ color: opts.floorHex, roughness: 0.62 }));
+    const wallMat = track(new THREE.MeshStandardMaterial({ color: opts.wallHex, roughness: 0.88 }));
+    const accentMat = track(new THREE.MeshStandardMaterial({ color: opts.accentHex, roughness: 0.45 }));
+
+    const fl = new THREE.Mesh(track(new THREE.PlaneGeometry(opts.w, opts.d)), floorMat);
+    fl.rotation.x = -Math.PI / 2;
+    fl.position.y = 0.02;
+    fl.receiveShadow = true;
+    const ceil = new THREE.Mesh(track(new THREE.BoxGeometry(opts.w + 0.4, 0.2, opts.d + 0.4)), interiorCeilingMat);
+    ceil.position.y = opts.h;
+    const wL = new THREE.Mesh(track(new THREE.BoxGeometry(0.24, opts.h, opts.d)), wallMat);
+    wL.position.set(-opts.w * 0.5, opts.h * 0.5, 0);
+    const wR = new THREE.Mesh(track(new THREE.BoxGeometry(0.24, opts.h, opts.d)), wallMat);
+    wR.position.set(opts.w * 0.5, opts.h * 0.5, 0);
+    const wB = new THREE.Mesh(track(new THREE.BoxGeometry(opts.w, opts.h, 0.24)), wallMat);
+    wB.position.set(0, opts.h * 0.5, -opts.d * 0.5);
+    const wF = new THREE.Mesh(track(new THREE.BoxGeometry(opts.w, opts.h, 0.24)), wallMat);
+    wF.position.set(0, opts.h * 0.5, opts.d * 0.5);
+
+    const signTex = track(createShopSignTexture(opts.signTitle, opts.signSub, opts.signBg, opts.signFg, maxAnisotropy));
+    const signBoard = new THREE.Mesh(
+      track(new THREE.BoxGeometry(Math.min(opts.w - 1.6, 5.2), 1.0, 0.14)),
+      track(new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.35 }))
+    );
+    signBoard.position.set(0, opts.h - 0.9, -opts.d * 0.5 + 0.2);
+
+    const counter = new THREE.Mesh(track(new THREE.BoxGeometry(4.0, 1.05, 1.0)), accentMat);
+    counter.position.set(0, 0.525, -opts.d * 0.5 + 2.3);
+    counter.castShadow = true;
+    const counterTop = new THREE.Mesh(track(new THREE.BoxGeometry(4.15, 0.1, 1.15)), concreteMat);
+    counterTop.position.set(0, 1.08, -opts.d * 0.5 + 2.3);
+
+    const exitDoor = new THREE.Mesh(track(new THREE.BoxGeometry(1.9, 2.55, 0.16)), interiorDoorMat);
+    exitDoor.position.set(0, 1.275, opts.d * 0.5 - 0.16);
+    const bulb = new THREE.Mesh(track(new THREE.SphereGeometry(0.22, 10, 8)), interiorBulbMat);
+    bulb.position.set(0, opts.h - 0.35, 0);
+
+    sg.add(fl, ceil, wL, wR, wB, wF, signBoard, counter, counterTop, exitDoor, bulb);
+    opts.decorate?.(sg);
+    group.add(sg);
+
+    // Shopkeeper NPC standing behind the counter
+    const clerk = buildCharacterModel(
+      {
+        jacketStyle: 'vest',
+        jacketColor: opts.clerkJacket,
+        pantsColor: opts.clerkPants,
+        shoeColor: '#1e293b',
+        helmetType: 'none',
+        helmetColor: '#111827',
+        sunglasses: false,
+        hairStyle: 'fade',
+        hairColor: '#1f1612',
+      },
+      contactTex,
+      true,
+      { faceVariant: 1, hairStyle: 'fade', hairColor: '#1f1612', skinColor: '#e0b896' }
+    );
+    clerk.root.position.set(opts.cx, 0.04, opts.cz - opts.d * 0.5 + 1.25);
+    clerk.root.rotation.y = 0;
+    group.add(clerk.root);
+    disposables.push({ dispose: () => clerk.dispose() });
+
+    houseZones.push({
+      id: `${opts.id}_zone`,
+      minX: opts.cx - opts.w * 0.48,
+      maxX: opts.cx + opts.w * 0.48,
+      minZ: opts.cz - opts.d * 0.48,
+      maxZ: opts.cz + opts.d * 0.48,
+      ceilingY: opts.h,
+      lightY: opts.h - 0.55,
+      centerX: opts.cx,
+      centerZ: opts.cz,
+    });
+
+    // Interior wall + counter colliders
+    colliders.push(
+      { minX: opts.cx - opts.w * 0.5 - 0.3, maxX: opts.cx - opts.w * 0.5 + 0.25, minZ: opts.cz - opts.d * 0.5, maxZ: opts.cz + opts.d * 0.5, maxY: opts.h },
+      { minX: opts.cx + opts.w * 0.5 - 0.25, maxX: opts.cx + opts.w * 0.5 + 0.3, minZ: opts.cz - opts.d * 0.5, maxZ: opts.cz + opts.d * 0.5, maxY: opts.h },
+      { minX: opts.cx - opts.w * 0.5, maxX: opts.cx + opts.w * 0.5, minZ: opts.cz - opts.d * 0.5 - 0.3, maxZ: opts.cz - opts.d * 0.5 + 0.25, maxY: opts.h },
+      { minX: opts.cx - opts.w * 0.5, maxX: opts.cx + opts.w * 0.5, minZ: opts.cz + opts.d * 0.5 - 0.25, maxZ: opts.cz + opts.d * 0.5 + 0.3, maxY: opts.h },
+      { minX: opts.cx - 2.1, maxX: opts.cx + 2.1, minZ: opts.cz - opts.d * 0.5 + 1.7, maxZ: opts.cz - opts.d * 0.5 + 2.9, maxY: 1.25 }
+    );
+
+    apartments.push({
+      id: opts.id,
+      name: opts.name,
+      enterX: opts.cx,
+      enterY: 0.08,
+      enterZ: opts.cz + opts.d * 0.5 - 2.1,
+      enterRotY: Math.PI,
+      exitX: opts.exitX,
+      exitY: 0.08,
+      exitZ: opts.exitZ,
+      exitRotY: opts.exitRotY,
+    });
+
+    // Counter action hotspot (opens actual shop/garage/modify modal inside!)
+    addHotspot(`hotspot_in_${opts.id}`, opts.cx, opts.cz - opts.d * 0.5 + 3.9, 1.9, opts.accentHex, {
+      ...opts.counterPrompt,
+      footOnly: true,
+    });
+    // Exit door hotspot
+    addHotspot(`hotspot_exit_${opts.id}`, opts.cx, opts.cz + opts.d * 0.5 - 1.0, 1.75, 0x14b8a6, {
+      id: `hotspot_exit_${opts.id}`,
+      type: 'apt_exit',
+      title: `${opts.name} Çıkışı`,
+      subtitle: 'Dışarı sokağa çık',
+      actionLabel: 'Dışarı Çık',
+      apartmentId: opts.id,
+      footOnly: true,
+    });
+  };
+
+  // 1) Market & Bakkal
+  buildWalkInShop({
+    id: 'shop_market',
+    name: 'Mahalle Market',
+    cx: 274,
+    cz: 256,
+    w: 12,
+    d: 10,
+    h: 4.1,
+    exitX: 24,
+    exitZ: 10.6,
+    exitRotY: Math.PI,
+    floorHex: 0xe2e8f0,
+    wallHex: 0xf8fafc,
+    accentHex: 0x10b981,
+    signTitle: 'MAHALLE MARKET',
+    signSub: 'SU · SİMİT · AYRAN · ATİŞTIRMALIK',
+    signBg: '#065f46',
+    signFg: '#ecfdf5',
+    clerkJacket: '#059669',
+    clerkPants: '#1e293b',
+    counterPrompt: {
+      id: 'hotspot_in_shop_market',
+      type: 'market',
+      title: 'Market Kasası',
+      subtitle: 'Ürünleri seç ve satın al',
+      actionLabel: 'Alışveriş Yap',
+    },
+    decorate: (g) => {
+      const shelfMat = track(new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.6 }));
+      const boxCols = [0xef4444, 0xf59e0b, 0x3b82f6, 0x22c55e];
+      [-4.6, 4.6].forEach((sx, si) => {
+        const shelf = new THREE.Mesh(track(new THREE.BoxGeometry(0.9, 2.1, 5.2)), shelfMat);
+        shelf.position.set(sx, 1.05, 0.2);
+        g.add(shelf);
+        for (let bi = 0; bi < 4; bi++) {
+          const item = new THREE.Mesh(
+            track(new THREE.BoxGeometry(0.55, 0.42, 0.85)),
+            track(new THREE.MeshStandardMaterial({ color: boxCols[(bi + si) % 4], roughness: 0.5 }))
+          );
+          item.position.set(sx > 0 ? sx - 0.35 : sx + 0.35, 1.45, -1.6 + bi * 1.15);
+          g.add(item);
+        }
+      });
+    },
+  });
+
+  // 2) Makas Berber
+  buildWalkInShop({
+    id: 'shop_barber',
+    name: 'Makas Berber',
+    cx: 302,
+    cz: 256,
+    w: 11,
+    d: 9.5,
+    h: 4.0,
+    exitX: 28.5,
+    exitZ: -14.8,
+    exitRotY: 0,
+    floorHex: 0xd6d3d1,
+    wallHex: 0xf1f5f9,
+    accentHex: 0x0284c7,
+    signTitle: 'MAKAS BERBER',
+    signSub: 'SAÇ KESİM · SAKAL · BAKIM',
+    signBg: '#0c4a6e',
+    signFg: '#e0f2fe',
+    clerkJacket: '#0f172a',
+    clerkPants: '#334155',
+    counterPrompt: {
+      id: 'hotspot_in_shop_barber',
+      type: 'barber',
+      title: 'Berber Koltuğu',
+      subtitle: 'Saç modelini ve rengini değiştir',
+      actionLabel: 'Saç Kesimi',
+    },
+    decorate: (g) => {
+      const chairMat = track(new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.4 }));
+      const mirrorMat = track(new THREE.MeshStandardMaterial({ color: 0xbae6fd, metalness: 0.85, roughness: 0.1 }));
+      [-3.8, 3.8].forEach((cx) => {
+        const seat = new THREE.Mesh(track(new THREE.BoxGeometry(0.9, 0.55, 0.9)), chairMat);
+        seat.position.set(cx, 0.55, 0.4);
+        const back = new THREE.Mesh(track(new THREE.BoxGeometry(0.85, 0.8, 0.2)), chairMat);
+        back.position.set(cx, 1.05, 0.82);
+        const mirror = new THREE.Mesh(track(new THREE.BoxGeometry(0.08, 1.6, 1.3)), mirrorMat);
+        mirror.position.set(cx > 0 ? 5.35 : -5.35, 1.55, 0.4);
+        g.add(seat, back, mirror);
+      });
+    },
+  });
+
+  // 3) Mahalle Pet Shop (Kuşçu)
+  buildWalkInShop({
+    id: 'shop_petshop',
+    name: 'Mahalle Pet Shop',
+    cx: 330,
+    cz: 256,
+    w: 11.5,
+    d: 9.5,
+    h: 4.0,
+    exitX: 39.8,
+    exitZ: -34.2,
+    exitRotY: 0,
+    floorHex: 0xdeccb5,
+    wallHex: 0xfef3c7,
+    accentHex: 0xec4899,
+    signTitle: 'MAHALLE PET SHOP',
+    signSub: 'GÜVERCİN · KAFES · KUŞ YEMİ',
+    signBg: '#831843',
+    signFg: '#fdf2f8',
+    clerkJacket: '#db2777',
+    clerkPants: '#1f2937',
+    counterPrompt: {
+      id: 'hotspot_in_shop_petshop',
+      type: 'petshop',
+      title: 'Kuşçu Tezgahı',
+      subtitle: 'Kuş ve yem satın al',
+      actionLabel: 'Pet Shop Aç',
+    },
+    decorate: (g) => {
+      const cageMat = track(new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.6, roughness: 0.3, wireframe: true }));
+      const birdCols = [0x38bdf8, 0xfacc15, 0xf87171, 0x4ade80];
+      [-4.2, 4.2].forEach((sx, si) => {
+        for (let ci = 0; ci < 2; ci++) {
+          const cage = new THREE.Mesh(track(new THREE.BoxGeometry(1.1, 1.3, 1.1)), cageMat);
+          cage.position.set(sx, 1.45, -1.0 + ci * 2.2);
+          const bird = new THREE.Mesh(
+            track(new THREE.SphereGeometry(0.16, 8, 8)),
+            track(new THREE.MeshStandardMaterial({ color: birdCols[(si * 2 + ci) % 4], roughness: 0.5 }))
+          );
+          bird.position.set(sx, 1.35, -1.0 + ci * 2.2);
+          g.add(cage, bird);
+        }
+      });
+    },
+  });
+
+  // 4) Usta Garaj & Galeri
+  buildWalkInShop({
+    id: 'shop_garage',
+    name: 'Usta Garaj & Galeri',
+    cx: 358,
+    cz: 256,
+    w: 14,
+    d: 11,
+    h: 4.5,
+    exitX: -28,
+    exitZ: 11.4,
+    exitRotY: Math.PI,
+    floorHex: 0x334155,
+    wallHex: 0x1e293b,
+    accentHex: 0xf97316,
+    signTitle: 'USTA GARAJ & GALERİ',
+    signSub: 'MOTOSİKLET SATIŞ & FİLO',
+    signBg: '#7c2d12',
+    signFg: '#ffedd5',
+    clerkJacket: '#ea580c',
+    clerkPants: '#0f172a',
+    counterPrompt: {
+      id: 'hotspot_in_shop_garage',
+      type: 'garage',
+      title: 'Galeri Masası',
+      subtitle: 'Motosiklet satın al veya seç',
+      actionLabel: 'Garajı Aç',
+    },
+    decorate: (g) => {
+      const padMat = track(new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.3, metalness: 0.4 }));
+      const rimGlow = track(new THREE.MeshBasicMaterial({ color: 0xf97316 }));
+      [-4.2, 4.2].forEach((px) => {
+        const pad = new THREE.Mesh(track(new THREE.CylinderGeometry(1.7, 1.85, 0.16, 20)), padMat);
+        pad.position.set(px, 0.08, 0.5);
+        const ring = new THREE.Mesh(track(new THREE.TorusGeometry(1.75, 0.05, 8, 28)), rimGlow);
+        ring.rotation.x = Math.PI / 2;
+        ring.position.set(px, 0.17, 0.5);
+        g.add(pad, ring);
+      });
+    },
+  });
+
+  // 5) Tamirhane & Modifiye
+  buildWalkInShop({
+    id: 'shop_modify',
+    name: 'Tamirhane & Modifiye',
+    cx: 388,
+    cz: 256,
+    w: 13.5,
+    d: 10.5,
+    h: 4.4,
+    exitX: -22,
+    exitZ: 11.4,
+    exitRotY: Math.PI,
+    floorHex: 0x27272a,
+    wallHex: 0x3f3f46,
+    accentHex: 0x38bdf8,
+    signTitle: 'TAMİRHANE & MODİFİYE',
+    signSub: 'EGZOZ · BOYAMA · PERFORMANS',
+    signBg: '#0c4a6e',
+    signFg: '#bae6fd',
+    clerkJacket: '#0284c7',
+    clerkPants: '#18181b',
+    counterPrompt: {
+      id: 'hotspot_in_shop_modify',
+      type: 'modify',
+      title: 'Modifiye Tezgahı',
+      subtitle: 'Motoru güçlendir, boya ve egzoz değiştir',
+      actionLabel: 'Modifiye Et',
+    },
+    decorate: (g) => {
+      const liftMat = track(new THREE.MeshStandardMaterial({ color: 0x0ea5e9, metalness: 0.45, roughness: 0.35 }));
+      const lift = new THREE.Mesh(track(new THREE.BoxGeometry(2.6, 0.22, 3.8)), liftMat);
+      lift.position.set(0, 0.11, 0.8);
+      const tireMat = track(new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.9 }));
+      [-5.2, 5.2].forEach((tx) => {
+        for (let i = 0; i < 3; i++) {
+          const tire = new THREE.Mesh(track(new THREE.TorusGeometry(0.42, 0.16, 8, 16)), tireMat);
+          tire.rotation.x = Math.PI / 2;
+          tire.position.set(tx, 0.18 + i * 0.34, 1.2);
+          g.add(tire);
+        }
+      });
+      g.add(lift);
+    },
+  });
+
+  // 6) Moda Tekstil (Giyim Mağazası)
+  buildWalkInShop({
+    id: 'shop_clothes',
+    name: 'Moda Tekstil',
+    cx: 418,
+    cz: 256,
+    w: 12,
+    d: 10,
+    h: 4.1,
+    exitX: -9.5,
+    exitZ: -31.8,
+    exitRotY: 0,
+    floorHex: 0xe7dfd5,
+    wallHex: 0xfafaf9,
+    accentHex: 0x60a5fa,
+    signTitle: 'MODA TEKSTİL',
+    signSub: 'CEKET · PANTOLON · KASK',
+    signBg: '#1e3a8a',
+    signFg: '#eff6ff',
+    clerkJacket: '#2563eb',
+    clerkPants: '#1e293b',
+    counterPrompt: {
+      id: 'hotspot_in_shop_clothes',
+      type: 'clothes',
+      title: 'Giyim Reyonu',
+      subtitle: 'Kıyafet ve kask seçeneklerini aç',
+      actionLabel: 'Giyim Aç',
+    },
+    decorate: (g) => {
+      const rackMat = track(new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.7, roughness: 0.25 }));
+      const clothCols = [0x1e293b, 0xdc2626, 0x2563eb, 0x16a34a, 0xf59e0b];
+      [-4.2, 4.2].forEach((rx, ri) => {
+        const bar = new THREE.Mesh(track(new THREE.CylinderGeometry(0.05, 0.05, 4.2, 8)), rackMat);
+        bar.rotation.x = Math.PI / 2;
+        bar.position.set(rx, 1.55, 0.3);
+        g.add(bar);
+        for (let ci = 0; ci < 4; ci++) {
+          const jkt = new THREE.Mesh(
+            track(new THREE.BoxGeometry(0.45, 0.9, 0.55)),
+            track(new THREE.MeshStandardMaterial({ color: clothCols[(ci + ri * 2) % clothCols.length], roughness: 0.7 }))
+          );
+          jkt.position.set(rx, 1.08, -1.2 + ci * 0.95);
+          g.add(jkt);
+        }
+      });
+    },
   });
 
   // --- NEW: 5 INTERACTIVE NEIGHBORHOOD NPCs (Distinct outfits, idle + head-turn, zero overlap) ---
@@ -4115,6 +4676,25 @@ export function buildNeighborhoodWorld(
       { x: 80, z: 138 },
       { x: 80, z: 144 },
       { x: -80, z: 144 },
+    ],
+    // Expanded side street & outer neighborhood walkers
+    [
+      { x: -168, z: -158 },
+      { x: -168, z: -214 },
+      { x: 168, z: -214 },
+      { x: 168, z: -158 },
+    ],
+    [
+      { x: -226, z: -102 },
+      { x: -188, z: -102 },
+      { x: -188, z: 74 },
+      { x: -226, z: 74 },
+    ],
+    [
+      { x: 188, z: -102 },
+      { x: 226, z: -102 },
+      { x: 226, z: 74 },
+      { x: 188, z: 74 },
     ],
   ];
 

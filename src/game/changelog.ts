@@ -1,4 +1,4 @@
-export const APP_VERSION = '2.7.1';
+export const APP_VERSION = '2.9.0';
 export const MAINTENANCE_LOCK = false;
 export const CHANGELOG_STORAGE_KEY = 'mahalle_krali_seen_version';
 export const PREVIOUS_VERSION_STORAGE_KEY = 'mahalle_krali_prev_version';
@@ -30,8 +30,90 @@ export interface ChangelogRelease {
 
 export const CHANGELOG_RELEASES: ChangelogRelease[] = [
   {
-    version: '2.7.1',
+    version: '2.9.0',
     dateLabel: 'Güncel Sürüm',
+    title: 'Dev Mahalle, İçine Girilebilir Dükkanlar, Zabıta Sistemi & Dengeli Motorlar',
+    summary:
+      'Harita uçma hataları kaldırıldı, mahalle yan yana apartmanlar ve ara sokaklarla dev gibi büyütüldü. Dükkanların içine yürüyerek girilebiliyor, motor hızları ve sesleri dengelendi, YAT butonu sağ motor kontrollerine taşındı, NPC dövüş/Zabıta uyarı sistemi ve garaj/modifiye istatistikleri yenilendi.',
+    highlights: [
+      {
+        category: 'Dengeli Motor Hızları, Sesleri & Akıcı Müzik',
+        tag: 'iyilestirme',
+        text: '13 motosikletin hız, ivme, fren ve devir sesleri mahalle sürüşüne göre uyumlu hale getirildi; müzik zamanlayıcısı kasmadan çalışacak şekilde güçlendirildi ve YAT butonu sağ motor kontrollerinin üstüne taşındı.',
+      },
+      {
+        category: 'Dev Gerçekçi Türk Mahallesi & Uçma Düzeltmesi',
+        tag: 'yeni',
+        text: 'Haritadaki görünmez rampa/tepe kaynaklı uçma hataları tamamen kaldırıldı. Yan yana renkli Türk apartmanları, esnaf tabelaları, ara sokaklar ve genişletilmiş yaya rotaları eklendi.',
+      },
+      {
+        category: 'İçine Girilebilir 6 Gerçek 3D Dükkan',
+        tag: 'yeni',
+        text: 'Market/Bakkal, Makas Berber, Pet Shop, Usta Garaj & Galeri, Tamirhane & Modifiye ve Moda Tekstil mağazalarına artık kapıdan yürüyerek giriliyor; tezgâh/kasa içinden alışveriş veya modifiye açılıyor.',
+      },
+      {
+        category: 'NPC Karşılık Verme, Ölüm & Zabıta Uyarısı',
+        tag: 'yeni',
+        text: 'Vurulan yetişkin NPC\'ler artık karşılık verip dövüşüyor ve yeterli darbede yere yığılıp ölüyor. Bir NPC öldüğünde ekranda ZABITA GELİYOR! uyarısı çıkıyor ve lacivert üniformalı 2 Zabıta memuru oyuncuyu kovalayıp ceza kesiyor.',
+      },
+      {
+        category: 'Garaj & Modifiye İstatistik Düzeltmesi',
+        tag: 'duzeltme',
+        text: 'Garaj ve Modifiye panellerindeki taşan ivme/fren çubukları düzeltildi; takılı motor, egzoz, fren, lastik ve özel modifiye parçaları artık gerçek hız/performans değerleriyle birebir senkron gösteriliyor.',
+      },
+    ],
+  },
+  {
+    version: '2.8.0',
+    dateLabel: 'Önceki Sürüm',
+    title: 'Mahalle Simülatör Yeni Logo, StorexDev İntro & Akıcı Müzik',
+    summary:
+      'Oyun adı ve logosu Mahalle Simülatör olarak yenilendi. Açılış introsuna Developed by StorexDev imzası ve kasmayan, motor sesiyle uyumlu arka plan müziği eklendi.',
+    highlights: [
+      {
+        category: 'Yeni İsim, Logo & StorexDev İntro',
+        tag: 'yeni',
+        text: 'Yeni taçlı ve gün batımlı Mahalle Simülatör logosu giriş ekranına ve ana menüye eklendi. Açılış introsu Mahalle Simülatör başlığı ve Developed by StorexDev imzasıyla yenilendi.',
+      },
+      {
+        category: 'Akıcı & Uyumlu Arka Plan Müziği',
+        tag: 'yeni',
+        text: 'FPS düşüşlerinden etkilenmeyen, kasmayan ve kesintisiz çalan gün batımı mahalle müziği eklendi. Müzik menü ve sürüş arasında yumuşak geçiş yapar, yüksek devirde motor sesine yer açar ve Ayarlar > Ses bölümünden yönetilebilir.',
+      },
+      {
+        category: 'Motor Sesleri, Akıcı Fizik & Sade Ekran',
+        tag: 'iyilestirme',
+        text: '13 motosikletin her birine özel motor/marş/korna/patlatma sesi ve pürüzsüz vites/süspansiyon mekaniği korundu; sağ/sol sinyaller ekranlardan ve motorlardan tamamen kaldırıldı.',
+      },
+    ],
+  },
+  {
+    version: '2.7.2',
+    dateLabel: 'Önceki Sürüm',
+    title: 'Her Motora Özel Ses & Akıcı Sürüş + Sinyaller Kaldırıldı',
+    summary:
+      'Motorlardaki kesik kesik çalışma ve ses sorunları giderildi. Tüm 13 motosiklet artık kendine özgü ses, devir karakteri ve sürüş hissiyatına sahip. Sağ/sol sinyaller ekranlardan ve motor modellerinden tamamen kaldırıldı.',
+    highlights: [
+      {
+        category: 'Her Motora Ayrı Ses & Karakter',
+        tag: 'yeni',
+        text: '50cc scooter, 125/155cc CVT scooter, YBR 125, R25 çift silindir, Duke 390, BMW S1000RR sıralı 4 silindir ve 5 motocross/enduro motorun her biri artık farklı ses profili, marş, korna ve egzoz patlamasına sahip.',
+      },
+      {
+        category: 'Akıcı Mekanik, Vites & Süspansiyon',
+        tag: 'duzeltme',
+        text: 'Sert kesici ses kopmaları, anlık vites/devir düşüşleri ve süspansiyon yayındaki titreşim giderildi. Scooterlar akıcı CVT eğrisine, vitesli motorlar 5/6 vites geçiş histerezisine kavuştu; motocross modellerindeki çift çamurluk ve havada duran far sorunu düzeltildi.',
+      },
+      {
+        category: 'Sağ/Sol Sinyaller Kaldırıldı',
+        tag: 'iyilestirme',
+        text: 'Ekranı daraltan sağ/sol sinyal düğmeleri, hız göstergesi yanındaki oklar, klavye kısayolları ve motor üzerindeki fiziksel/gösterge sinyal lambaları tamamen kaldırıldı.',
+      },
+    ],
+  },
+  {
+    version: '2.7.1',
+    dateLabel: 'Önceki Sürüm',
     title: 'Kamera & Ekran Kayması Kökten Çözüldü + Kararlılık Taraması',
     summary:
       'Oyuna girerken motosikletin ekranın altında kaybolmasına ve karakterin sadece başının görünmesine neden olan iPhone/mobil ekran boyutu hatası kökten giderildi. Kamera, önizleme ve döngü koruma iyileştirmeleri eklendi.',

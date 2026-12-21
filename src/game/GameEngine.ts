@@ -2803,6 +2803,8 @@ export class GameEngine {
     this.audio.playUiClick();
     if (prompt.type === 'garage') {
       this.onScreenRequest('garage');
+    } else if (prompt.type === 'modify') {
+      this.onScreenRequest('modify');
     } else if (prompt.type === 'clothes') {
       this.onScreenRequest('clothes');
     } else if (prompt.type === 'petshop') {
@@ -3702,7 +3704,12 @@ export class GameEngine {
 
               this.comboCount += 1;
               this.comboHudTimer = 1.9;
-              if (isKick && this.attackVariant % 2 === 1) {
+              if (strikeRes.defeated) {
+                this.comboLabel = 'ZABITA GELİYOR!';
+                this.comboHudTimer = 3.2;
+                this.audio.playZabitaAlert();
+                this.notify('🚨 ZABITA GELİYOR! Bir vatandaşı yere serdin, hemen uzaklaş!', 'error');
+              } else if (isKick && this.attackVariant % 2 === 1) {
                 this.comboLabel = 'DÖNER TEKME!';
               } else if (isKick) {
                 this.comboLabel = 'TEKME!';
@@ -4026,6 +4033,23 @@ export class GameEngine {
           this.playerState.y + 1.25,
           this.playerState.z,
           false
+        );
+      },
+      () => {
+        // Zabıta caught the player — issue a municipal fine and clear alert
+        const fine = Math.min(this.saveData.money, 150);
+        this.saveData = {
+          ...this.saveData,
+          money: Math.max(0, this.saveData.money - fine),
+        };
+        this.saveDirty = true;
+        this.onSaveChange(this.saveData);
+        this.audio.playZabitaAlert();
+        this.notify(
+          fine > 0
+            ? `Zabıta seni yakaladı! -${fine} ₺ ceza kesildi.`
+            : 'Zabıta uyardı! Mahallede kavga etme.',
+          'warn'
         );
       }
     );
@@ -4502,7 +4526,7 @@ export class GameEngine {
         fuel: Math.round(this.saveData.bikeFuelById[bikeId] ?? 100),
         bikeHealth: Math.round(this.saveData.bikeHealthById[bikeId] ?? 100),
         headlightOn: this.headlightOn,
-        turnSignal: this.turnSignal,
+        turnSignal: 'off',
         wheelieAngleDeg: Math.round(THREE.MathUtils.radToDeg(this.bikeState.wheelieAngle)),
         isDrifting: this.bikeState.isDrifting,
         isBurnout: Boolean(this.bikeState.isBurnout),
@@ -4513,6 +4537,8 @@ export class GameEngine {
         airtimeSec: bikeEvents.airtimeSec,
         wantedStars: this.ai.wantedStars,
         wantedCooldownPct: Math.max(0, Math.min(100, Math.round((this.ai.wantedCooldown / 24) * 100))),
+        zabitaAlert: this.ai.isZabitaAlertActive(),
+        zabitaCount: this.ai.getZabitaCount(),
         money: this.saveData.money,
         level: this.saveData.level,
         xp: this.saveData.xp,
@@ -4734,10 +4760,7 @@ export class GameEngine {
       this.input.brake && this.playerState.onBike,
       mods.headlightType === 'xenon'
     );
-    const signalLit = this.playerState.onBike && this.turnSignal !== 'off' && this.signalBlinkTimer < 0.36;
-    const leftSignalLit = this.turnSignal === 'left' && signalLit;
-    const rightSignalLit = this.turnSignal === 'right' && signalLit;
-    this.bikeRig.setSignals(leftSignalLit, rightSignalLit);
+    this.bikeRig.setSignals(false, false);
     const isHighBeam = this.highBeamMode === 2;
     this.headlightBeamMesh.visible =
       beamActive && (this.lastIsNight || isHighBeam) && !(this.cameraMode === 'first' && this.playerState.onBike && !this.inTaxi);
@@ -4779,8 +4802,8 @@ export class GameEngine {
       this.playerState.onBike ? this.prevGear : 0,
       liveFuelPct,
       beamActive,
-      leftSignalLit,
-      rightSignalLit
+      false,
+      false
     );
 
     if (this.mountBlendTimer > 0) {

@@ -263,11 +263,11 @@ export function stepCharacterPhysics(
   }
 
   if (input.jump && player.grounded) {
-    player.vy = 6.2;
+    player.vy = 5.4;
     player.grounded = false;
   }
 
-  player.vy -= 18 * dt;
+  player.vy -= 20 * dt;
   player.x += player.vx * dt;
   player.z += player.vz * dt;
   player.y += player.vy * dt;
@@ -307,6 +307,8 @@ export function stepCharacterPhysics(
   }
   return { animState: 'idle', speedFactor: 0 };
 }
+
+let physicsSimTime = 0;
 
 export function stepMotorcyclePhysics(
   bike: BikePhysicsState,
@@ -366,12 +368,14 @@ export function stepMotorcyclePhysics(
     return events;
   }
 
+  physicsSimTime += Math.min(0.1, Math.max(0, dt));
+
   // Upgrade multipliers from Modifiye + Exhaust + Aero-Tuck
   const exhaustBonusPct = EXHAUST_OPTIONS.find((e) => e.value === mods.exhaustType)?.powerBonusPct ?? 0;
-  const exhaustPowerMult = 1 + exhaustBonusPct / 100;
+  const exhaustPowerMult = 1 + Math.min(0.12, exhaustBonusPct / 160);
   const isAeroTuck = playerOnBike && Boolean(input.aeroTuck);
-  const aeroSpeedMult = isAeroTuck ? 1.15 : 1.0;
-  const aeroAccelMult = isAeroTuck ? 1.12 : 1.0;
+  const aeroSpeedMult = isAeroTuck ? 1.12 : 1.0;
+  const aeroAccelMult = isAeroTuck ? 1.08 : 1.0;
 
   events.isAeroTuck = isAeroTuck;
 
@@ -382,8 +386,8 @@ export function stepMotorcyclePhysics(
   const spBrakeAdd = (sp?.brakeBonus ?? 0) * specialLv;
   const spGripAdd = (sp?.gripBonus ?? 0) * specialLv;
 
-  const engineMult = (1 + mods.engineLevel * 0.12) * exhaustPowerMult;
-  const brakeMult = 1 + mods.brakeLevel * 0.15;
+  const engineMult = (1 + mods.engineLevel * 0.08) * exhaustPowerMult;
+  const brakeMult = 1 + mods.brakeLevel * 0.14;
   const suspMult = 1 + mods.suspensionLevel * 0.14;
   const tireMult = 1 + mods.tireLevel * 0.1;
 
@@ -538,9 +542,9 @@ export function stepMotorcyclePhysics(
 
     // Lean angle into turns (+ gentle engine torque rock during burnout / ara gaz)
     const targetLean = wantsBurnout
-      ? Math.sin(performance.now() * 0.032) * 0.014 - bike.steerAngle * 0.22
+      ? Math.sin(physicsSimTime * 32) * 0.014 - bike.steerAngle * 0.22
       : wantsRev
-      ? Math.sin(performance.now() * 0.048) * 0.012
+      ? Math.sin(physicsSimTime * 48) * 0.012
       : Math.abs(fwdVel) > 1.2
       ? -bike.steerAngle * Math.min(1, Math.abs(fwdVel) / 18) * (wantsDrift ? 1.15 : 0.88)
       : 0;
@@ -640,25 +644,31 @@ export function stepMotorcyclePhysics(
     suspensionMode === 'soft' ? 0.76 : suspensionMode === 'sport' ? 1.28 : 1.0;
 
   if (bike.grounded && slopeUp > 0.035 && Math.abs(fwdVel) > 4.5) {
-    // Launch off ramp or pop over speed bump / curb (capped so small curbs never fling unrealistically)
-    const launchVy = Math.min(9.2, (slopeUp / Math.max(0.008, dt)) * 0.52);
-    bike.vy = Math.max(bike.vy, launchVy);
-    const bumpKick = Math.min(0.065, slopeUp * 0.45);
-    bike.frontCompVel += bumpKick * 12;
-    bike.rearCompVel += bumpKick * 9;
-    bike.suspensionOffset -= Math.min(0.11, slopeUp * 0.55);
+    // Strictly cap tiny curb/bump hops so bikes never catapult or fly over the map
+    const launchVy = Math.min(1.6, (slopeUp / Math.max(0.012, dt)) * 0.28);
+    bike.vy = Math.min(1.5, Math.max(bike.vy, launchVy));
+    const bumpKick = Math.min(0.055, slopeUp * 0.4);
+    bike.frontCompVel += bumpKick * 10;
+    bike.rearCompVel += bumpKick * 8;
+    bike.suspensionOffset -= Math.min(0.08, slopeUp * 0.42);
   }
 
-  bike.vy -= 19.5 * dt;
+  bike.vy = Math.min(1.5, bike.vy - 22.0 * dt);
   bike.y += bike.vy * dt;
+  // Hard anti-fly clamp: keep tires planted to ground height across all surfaces
+  const maxAllowedY = gh + 0.4;
+  if (bike.y > maxAllowedY) {
+    bike.y = maxAllowedY;
+    if (bike.vy > 0) bike.vy = 0;
+  }
 
   if (bike.y <= gh) {
     const landingImpact = -bike.vy;
     if (!bike.grounded && landingImpact > 2.2) {
       const impactScale = 0.85 + weightRatio * 0.18;
-      bike.suspensionVel -= landingImpact * 0.42 * impactScale;
-      bike.frontCompVel += landingImpact * 0.34 * impactScale;
-      bike.rearCompVel += landingImpact * 0.38 * impactScale;
+      bike.suspensionVel -= landingImpact * 0.36 * impactScale;
+      bike.frontCompVel += landingImpact * 0.28 * impactScale;
+      bike.rearCompVel += landingImpact * 0.32 * impactScale;
     }
     bike.y = gh;
     bike.vy = 0;
@@ -699,7 +709,7 @@ export function stepMotorcyclePhysics(
   const rearRipple = Math.sin(ripplePhase - 1.35) * rippleAmp;
 
   const frontTarget = (wantsBurnout ? 0.032 : brakeDiveTarget) + wheelieFrontExtend - accelSquatTarget * 0.42 + frontRipple;
-  const rearTarget = (wantsBurnout ? 0.012 + Math.sin(performance.now() * 0.05) * 0.008 : wantsRev ? 0.006 + Math.sin(performance.now() * 0.065) * 0.005 : accelSquatTarget) + wheelieRearSquat - brakeDiveTarget * 0.34 + rearRipple;
+  const rearTarget = (wantsBurnout ? 0.012 + Math.sin(physicsSimTime * 50) * 0.008 : wantsRev ? 0.006 + Math.sin(physicsSimTime * 65) * 0.005 : accelSquatTarget) + wheelieRearSquat - brakeDiveTarget * 0.34 + rearRipple;
 
   const kFront = 110 * spec.suspensionStiffness * suspMult * suspModeStiffness;
   const cFront = 15.5 * suspModeDamping * (0.9 + weightRatio * 0.1);
@@ -724,20 +734,21 @@ export function stepMotorcyclePhysics(
   const targetPitch = (bike.frontComp - bike.rearComp) * 0.85 + stoppiePitch;
   bike.pitchAngle += (targetPitch - bike.pitchAngle) * Math.min(1, dt * 18);
 
-  // Spring-damper main chassis bounce (landing / vertical shock)
+  // Spring-damper main chassis bounce centered cleanly at rest equilibrium
   const k = 95 * spec.suspensionStiffness * suspMult * suspModeStiffness;
   const c = 14 * suspModeDamping;
-  const suspForce = -k * bike.suspensionOffset - c * bike.suspensionVel;
+  const restOffset = -avgShockDrop * 0.32;
+  const suspForce = -k * (bike.suspensionOffset - restOffset) - c * bike.suspensionVel;
   bike.suspensionVel += suspForce * dt;
   bike.suspensionOffset += bike.suspensionVel * dt;
-  bike.suspensionOffset = Math.max(-0.12, Math.min(0.1, bike.suspensionOffset - avgShockDrop * 0.04));
+  bike.suspensionOffset = Math.max(-0.12, Math.min(0.1, bike.suspensionOffset));
 
   // Wheel rotation scaled accurately by tire radius; rear wheel spins furiously during standing burnout
   const spinDelta = (fwdVel / Math.max(0.22, wheelRadius)) * dt;
   bike.wheelSpin += spinDelta;
-  bike.rearWheelSpin = (bike.rearWheelSpin ?? bike.wheelSpin) + (wantsBurnout ? (42 + Math.sin(performance.now() * 0.04) * 8) * dt : spinDelta);
+  bike.rearWheelSpin = (bike.rearWheelSpin ?? bike.wheelSpin) + (wantsBurnout ? (42 + Math.sin(physicsSimTime * 40) * 8) * dt : spinDelta);
 
-  // Distance & RPM telemetry
+  // Distance & smooth gear/RPM telemetry (CVT for scooters, 5-speed for city/MX, 6-speed for sport/naked)
   const moved = Math.hypot(bike.x - prevX, bike.z - prevZ);
   events.distanceDeltaM = moved;
   if (playerOnBike && !events.crashed) {
@@ -746,25 +757,32 @@ export function stepMotorcyclePhysics(
 
   const absSpeed = Math.abs(fwdVel);
   const speedNorm = Math.min(1, absSpeed / Math.max(1, maxFwdSpeed));
-  const gear = wantsBurnout ? 1 : wantsRev ? 0 : Math.min(5, Math.max(1, Math.ceil(speedNorm * 5) || 1));
-  const gearMin = (Math.max(1, gear) - 1) / 5;
-  const gearMax = Math.max(1, gear) / 5;
-  const inGear = (speedNorm - gearMin) / Math.max(0.01, gearMax - gearMin);
-  events.gear = gear;
+  const isCvt = spec.bikeClass === 'starter' || spec.bikeClass === 'scooter';
+  const maxGear = isCvt ? 1 : spec.bikeClass === 'sport' || spec.bikeClass === 'naked' ? 6 : 5;
+  let gear = 1;
+  let rawRpm = 0.2;
   if (wantsBurnout) {
-    // High-rev ara gaz + rev-limiter bounce during standing burnout
-    const limiterBounce = 0.86 + Math.sin(performance.now() * 0.036) * 0.09;
-    events.rpmRatio = Math.max(0.76, Math.min(1.0, limiterBounce));
+    gear = 1;
+    rawRpm = Math.max(0.76, Math.min(0.99, 0.86 + Math.sin(physicsSimTime * 36) * 0.08));
   } else if (wantsRev) {
-    // Punchy neutral kesici / ara gaz rev-limiter bounce
-    const t = performance.now() * 0.001;
-    const kesici = 0.9 + Math.sin(t * 42) * 0.075 + Math.cos(t * 19) * 0.035;
-    events.rpmRatio = Math.max(0.79, Math.min(1.0, kesici));
+    gear = 0;
+    rawRpm = Math.max(0.78, Math.min(0.99, 0.88 + Math.sin(physicsSimTime * 42) * 0.07));
+  } else if (!playerOnBike) {
+    gear = 1;
+    rawRpm = 0;
+  } else if (isCvt) {
+    gear = 1;
+    rawRpm = Math.max(0.18, Math.min(0.96, 0.2 + Math.pow(speedNorm, 0.82) * 0.72 + (effectiveThrottle ? 0.06 : 0)));
   } else {
-    events.rpmRatio = playerOnBike
-      ? Math.max(0.16, Math.min(0.98, 0.22 + inGear * 0.72 + (effectiveThrottle ? 0.08 : 0)))
-      : 0;
+    const scaled = speedNorm * maxGear;
+    gear = Math.min(maxGear, Math.max(1, Math.floor(scaled) + 1));
+    const bandMin = (gear - 1) / maxGear;
+    const bandMax = gear / maxGear;
+    const inGear = (speedNorm - bandMin) / Math.max(0.01, bandMax - bandMin);
+    rawRpm = Math.max(0.2, Math.min(0.97, 0.26 + inGear * 0.66 + (effectiveThrottle ? 0.06 : 0)));
   }
+  events.gear = gear;
+  events.rpmRatio = rawRpm;
 
   return events;
 }

@@ -29,8 +29,8 @@ export default defineConfig(({command}) => {
         manifest: {
           id: '/',
           lang: 'tr',
-          name: 'MAHALLE KRALI',
-          short_name: 'MahalleKralı',
+          name: 'Mahalle Simülatör',
+          short_name: 'Mahalle Simülatör',
           description: '3D Türk mahalle yaşamı, motosiklet fiziği, modifiye, görevler ve açık dünya simülasyonu.',
           categories: ['games'],
           prefer_related_applications: false,

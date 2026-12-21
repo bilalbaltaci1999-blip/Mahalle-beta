@@ -1,24 +1,31 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import GAME_LOGO_URL from '../assets/images/mahalle_simulator_logo_1797845283136.jpg';
 
 interface SplashScreenProps {
   ready?: boolean;
+  onUserGesture?: () => void;
   onComplete: () => void;
 }
 
-export const SplashScreen: React.FC<SplashScreenProps> = ({ ready = true, onComplete }) => {
+export const SplashScreen: React.FC<SplashScreenProps> = ({
+  ready = true,
+  onUserGesture,
+  onComplete,
+}) => {
   const [exiting, setExiting] = useState(false);
   const finishedRef = useRef(false);
   const exitTimerRef = useRef<number>(0);
 
   const triggerExit = useCallback(() => {
+    onUserGesture?.();
     if (finishedRef.current) return;
     finishedRef.current = true;
     setExiting(true);
     exitTimerRef.current = window.setTimeout(() => {
       exitTimerRef.current = 0;
       onComplete();
-    }, 380);
-  }, [onComplete]);
+    }, 420);
+  }, [onComplete, onUserGesture]);
 
   useEffect(() => {
     return () => {
@@ -35,7 +42,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ ready = true, onComp
     const reduced =
       typeof window !== 'undefined' &&
       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    const holdMs = reduced ? 1100 : 1850;
+    const holdMs = reduced ? 1200 : 2500;
 
     let timer = 0;
     const raf = window.requestAnimationFrame(() => {
@@ -64,64 +71,75 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ ready = true, onComp
   return (
     <div
       role="dialog"
-      aria-label="StorexDev Açılış Ekranı"
+      aria-label="Mahalle Simülatör Açılış Ekranı"
       onClick={triggerExit}
-      className={`fixed inset-0 z-50 flex flex-col items-center justify-center bg-slate-950 px-6 select-none cursor-pointer transition-[opacity,transform] duration-350 ease-out ${
-        exiting ? 'opacity-0 scale-[1.02] pointer-events-none' : 'opacity-100 scale-100'
+      className={`fixed inset-0 z-50 flex flex-col items-center justify-center overflow-hidden bg-[#060914] px-4 py-5 select-none cursor-pointer transition-[opacity,transform] duration-400 ease-out ${
+        exiting ? 'opacity-0 scale-[1.03] pointer-events-none' : 'opacity-100 scale-100'
       }`}
     >
-      {/* Subtle warm radial spotlight behind emblem */}
+      {/* Subtle twilight atmospheric backdrop echoing the sunset logo */}
       <div
         aria-hidden="true"
-        className="splash-glow pointer-events-none absolute h-72 w-72 rounded-full bg-amber-500/15 blur-3xl"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_40%,rgba(245,158,11,0.16),rgba(139,92,246,0.08)_42%,rgba(6,9,20,0.98)_76%)]"
+      />
+      <div
+        aria-hidden="true"
+        className="splash-glow pointer-events-none absolute h-80 w-80 sm:h-[420px] sm:w-[420px] rounded-full bg-amber-500/18 blur-3xl"
       />
 
-      <div className="relative flex flex-col items-center text-center">
-        {/* Precision SVG Geometric Studio Crest */}
-        <div className="splash-mark mb-3.5">
-          <svg
-            viewBox="0 0 64 64"
-            className="h-14 w-14 sm:h-16 sm:w-16"
-            fill="none"
-            aria-hidden="true"
-          >
-            <polygon
-              points="32,4 58,19 58,45 32,60 6,45 6,19"
-              stroke="rgba(245, 158, 11, 0.45)"
-              strokeWidth="2"
-              className="splash-hex"
-            />
-            <path
-              d="M41 21H26.5C23.4 21 21 23.2 21 26c0 2.9 2.3 4.8 5.8 5.4l9.6 1.5c3.7.6 6.1 2.6 6.1 5.8 0 3.4-2.8 5.8-6.8 5.8H22"
-              stroke="#fbbf24"
-              strokeWidth="3.8"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className="splash-stroke"
-            />
-          </svg>
-        </div>
-
-        {/* "Developed By" Subtitle */}
-        <span className="splash-sub block text-xs sm:text-sm font-semibold tracking-[0.26em] text-slate-200">
-          Developed By
-        </span>
-
-        {/* "StorexDev" Wordmark with subtle metallic sweep */}
-        <h1 className="splash-title relative mt-1.5 overflow-hidden px-2 font-display text-5xl sm:text-6xl font-extrabold tracking-wide leading-none drop-shadow-[0_2px_12px_rgba(245,158,11,0.18)]">
-          <span className="text-white">Storex</span>
-          <span className="text-amber-400">Dev</span>
+      <div className="relative flex w-full max-w-[600px] flex-col items-center text-center">
+        {/* Framed Mahalle Simülatör Game Logo */}
+        <div className="splash-mark relative w-[min(86vw,520px)] max-h-[54dvh] aspect-[16/9] overflow-hidden rounded-2xl border border-amber-300/45 bg-slate-950 shadow-[0_0_0_1px_rgba(255,255,255,0.1),0_24px_60px_rgba(0,0,0,0.82),0_0_42px_rgba(245,158,11,0.22)]">
+          <img
+            src={GAME_LOGO_URL}
+            alt="Mahalle Simülatör"
+            draggable={false}
+            className="h-full w-full object-cover object-center scale-[1.01] select-none"
+          />
           <span
             aria-hidden="true"
-            className="splash-sheen pointer-events-none absolute inset-y-0 -left-1/2 w-1/3 bg-gradient-to-r from-transparent via-white/35 to-transparent skew-x-[-22deg]"
+            className="pointer-events-none absolute inset-0 rounded-2xl ring-1 ring-inset ring-amber-200/30"
           />
+          <span
+            aria-hidden="true"
+            className="splash-sheen pointer-events-none absolute inset-y-0 -left-1/2 w-1/3 bg-gradient-to-r from-transparent via-white/30 to-transparent skew-x-[-22deg]"
+          />
+        </div>
+
+        {/* Game Title */}
+        <h1 className="splash-title mt-4 font-display text-3xl sm:text-5xl font-extrabold tracking-[0.06em] leading-none drop-shadow-[0_3px_14px_rgba(245,158,11,0.25)]">
+          <span className="bg-gradient-to-b from-white via-slate-100 to-slate-300 bg-clip-text text-transparent">
+            Mahalle{' '}
+          </span>
+          <span className="bg-gradient-to-b from-amber-200 via-amber-400 to-orange-500 bg-clip-text text-transparent">
+            Simülatör
+          </span>
         </h1>
 
-        {/* Expanding precision hairline rule */}
+        {/* Hairline Divider + "Developed by StorexDev" */}
+        <div className="splash-sub mt-2.5 flex items-center justify-center gap-3">
+          <span
+            aria-hidden="true"
+            className="h-px w-8 sm:w-14 bg-gradient-to-r from-transparent to-amber-400/70"
+          />
+          <p className="text-[11px] sm:text-xs font-semibold tracking-[0.22em] text-slate-200/95 uppercase">
+            <span>Developed by </span>
+            <span className="font-extrabold text-white tracking-[0.14em]">Storex</span>
+            <span className="font-extrabold text-amber-400 tracking-[0.14em]">Dev</span>
+          </p>
+          <span
+            aria-hidden="true"
+            className="h-px w-8 sm:w-14 bg-gradient-to-l from-transparent to-amber-400/70"
+          />
+        </div>
+
+        {/* Expanding precision golden bar */}
         <div
           aria-hidden="true"
-          className="splash-line mt-4 h-px w-36 sm:w-44 bg-gradient-to-r from-transparent via-amber-400/80 to-transparent origin-center"
-        />
+          className="splash-line mt-3 h-[2px] w-44 sm:w-56 overflow-hidden rounded-full bg-white/10"
+        >
+          <div className="h-full w-full rounded-full bg-gradient-to-r from-amber-500 via-yellow-300 to-orange-500 origin-left" />
+        </div>
       </div>
     </div>
   );

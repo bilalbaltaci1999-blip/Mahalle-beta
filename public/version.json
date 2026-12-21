@@ -1,8 +1,8 @@
 {
-  "version": "2.7.1",
+  "version": "2.9.0",
   "dateLabel": "Güncel Sürüm",
-  "title": "Kamera & Ekran Kayması Kökten Çözüldü + Kararlılık Taraması",
-  "summary": "Oyuna girerken motosikletin ekranın altında kaybolmasına ve karakterin sadece başının görünmesine neden olan iPhone/mobil ekran boyutu hatası kökten giderildi. Kamera, önizleme ve döngü koruma iyileştirmeleri eklendi.",
+  "title": "Dev Mahalle, İçine Girilebilir Dükkanlar, Zabıta Sistemi & Dengeli Motorlar",
+  "summary": "Harita uçma hataları kaldırıldı, mahalle yan yana apartmanlar ve ara sokaklarla dev gibi büyütüldü. Dükkanların içine yürüyerek girilebiliyor, motor hızları ve sesleri dengelendi, YAT butonu sağ motor kontrollerine taşındı, NPC dövüş/Zabıta uyarı sistemi ve garaj/modifiye istatistikleri yenilendi.",
   "maintenance": {
     "enabled": false,
     "title": "Büyük Bakım & Güncelleme",
@@ -11,19 +11,29 @@
   },
   "highlights": [
     {
-      "category": "3D Ekran & Kamera Kayması Düzeltmesi",
-      "tag": "duzeltme",
-      "text": "Dikey/yatay geçişlerde ve Safari/PWA tam ekran değişimlerinde 3D tuvalin eski yükseklikte takılı kalması engellendi. Ekran kökü ve tuval boyutu her karede canlı viewport ölçüsüne kilitlendi."
-    },
-    {
-      "category": "Kamera Hizalama & NaN Koruması",
+      "category": "Dengeli Motor Hızları, Sesleri & Akıcı Müzik",
       "tag": "iyilestirme",
-      "text": "Oyuna giriş, ışınlanma, çatı, kurtarma ve önizleme çıkışlarında kamera doğrudan oyuncunun ve motorun arkasına sabitleniyor; olası kayık görünüm ofsetleri otomatik temizleniyor."
+      "text": "13 motosikletin hız, ivme, fren ve devir sesleri mahalle sürüşüne göre uyumlu hale getirildi; müzik zamanlayıcısı kasmadan çalışacak şekilde güçlendirildi ve YAT butonu sağ motor kontrollerinin üstüne taşındı."
     },
     {
-      "category": "Oyun Döngüsü & Hata Raporlama Güçlendirmesi",
+      "category": "Dev Gerçekçi Türk Mahallesi & Uçma Düzeltmesi",
+      "tag": "yeni",
+      "text": "Haritadaki görünmez rampa/tepe kaynaklı uçma hataları tamamen kaldırıldı. Yan yana renkli Türk apartmanları, esnaf tabelaları, ara sokaklar ve genişletilmiş yaya rotaları eklendi."
+    },
+    {
+      "category": "İçine Girilebilir 6 Gerçek 3D Dükkan",
+      "tag": "yeni",
+      "text": "Market/Bakkal, Makas Berber, Pet Shop, Usta Garaj & Galeri, Tamirhane & Modifiye ve Moda Tekstil mağazalarına artık kapıdan yürüyerek giriliyor; tezgâh/kasa içinden alışveriş veya modifiye açılıyor."
+    },
+    {
+      "category": "NPC Karşılık Verme, Ölüm & Zabıta Uyarısı",
+      "tag": "yeni",
+      "text": "Vurulan yetişkin NPC'ler artık karşılık verip dövüşüyor ve yeterli darbede yere yığılıp ölüyor. Bir NPC öldüğünde ekranda ZABITA GELİYOR! uyarısı çıkıyor ve lacivert üniformalı 2 Zabıta memuru oyuncuyu kovalayıp ceza kesiyor."
+    },
+    {
+      "category": "Garaj & Modifiye İstatistik Düzeltmesi",
       "tag": "duzeltme",
-      "text": "Geçici çizim hatalarının oyun döngüsünü tamamen durdurması engellendi ve çizim hataları sınırlı hızda canlı hata raporlayıcıya bağlandı."
+      "text": "Garaj ve Modifiye panellerindeki taşan ivme/fren çubukları düzeltildi; takılı motor, egzoz, fren, lastik ve özel modifiye parçaları artık gerçek hız/performans değerleriyle birebir senkron gösteriliyor."
     }
   ]
 }
