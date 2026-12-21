@@ -107,7 +107,11 @@ const app: FirebaseApp = initializeApp(firebaseConfig);
 // Always bind explicitly to the provisioned database ID (never rely on default).
 export const db: Firestore = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth: Auth = getAuth(app);
-auth.languageCode = 'tr';
+try {
+  auth.languageCode = 'tr';
+} catch {
+  // Ignore in restricted WebView environments
+}
 
 const googleProvider = new GoogleAuthProvider();
 googleProvider.addScope('email');
@@ -296,8 +300,15 @@ export function isSupportAdmin(user: User | null): boolean {
 }
 
 export function subscribeSupportAuth(callback: (user: User | null) => void): () => void {
-  void ensureAuthPersistence();
-  return onAuthStateChanged(auth, callback);
+  try {
+    void ensureAuthPersistence();
+    return onAuthStateChanged(auth, callback, () => {
+      callback(null);
+    });
+  } catch {
+    callback(null);
+    return () => {};
+  }
 }
 
 export async function consumeGoogleRedirectResult(): Promise<User | null> {

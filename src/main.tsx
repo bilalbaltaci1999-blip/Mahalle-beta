@@ -7,8 +7,11 @@ import {consumeGoogleRedirectResult, testConnection} from './firebase.ts';
 import './index.css';
 
 installGlobalErrorShield();
-void testConnection();
-void consumeGoogleRedirectResult().catch(() => {});
+
+window.setTimeout(() => {
+  void testConnection().catch(() => {});
+  void consumeGoogleRedirectResult().catch(() => {});
+}, 0);
 
 if (typeof window !== 'undefined' && window.location.search.includes('_u=')) {
   try {

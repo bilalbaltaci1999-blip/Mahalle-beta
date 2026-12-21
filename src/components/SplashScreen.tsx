@@ -37,6 +37,14 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
   }, []);
 
   useEffect(() => {
+    // Hard safety fallback so the splash screen never traps users if WebGL init stalls
+    const fallbackTimer = window.setTimeout(triggerExit, 6000);
+    return () => {
+      window.clearTimeout(fallbackTimer);
+    };
+  }, [triggerExit]);
+
+  useEffect(() => {
     if (!ready) return;
 
     const reduced =
