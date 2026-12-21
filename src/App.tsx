@@ -1399,6 +1399,7 @@ export default function App() {
           saveData={saveData}
           onAcceptQuest={handleAcceptNpcQuest}
           onCompleteQuest={handleCompleteNpcQuest}
+          onOpenShopAction={(targetScreen) => openModalFrom('playing', targetScreen)}
           onClose={() => setScreen('playing')}
         />
       )}

@@ -202,6 +202,10 @@ export interface InteractiveNpcSpec {
   capColor?: string;
   greeting: string;
   dialogLines: string[];
+  shopAction?: {
+    label: string;
+    screen: 'market' | 'barber' | 'petshop' | 'garage' | 'modify' | 'clothes';
+  };
   quest?: {
     id: string;
     title: string;

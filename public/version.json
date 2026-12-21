@@ -1,8 +1,8 @@
 {
-  "version": "2.9.0",
+  "version": "2.9.1",
   "dateLabel": "Güncel Sürüm",
-  "title": "Dev Mahalle, İçine Girilebilir Dükkanlar, Zabıta Sistemi & Dengeli Motorlar",
-  "summary": "Harita uçma hataları kaldırıldı, mahalle yan yana apartmanlar ve ara sokaklarla dev gibi büyütüldü. Dükkanların içine yürüyerek girilebiliyor, motor hızları ve sesleri dengelendi, YAT butonu sağ motor kontrollerine taşındı, NPC dövüş/Zabıta uyarı sistemi ve garaj/modifiye istatistikleri yenilendi.",
+  "title": "Yenilenen Mahalle, Görünür Dükkan İçleri, Kasiyer NPC'ler, Farlar & Simge Kontroller",
+  "summary": "Motocross ve diğer tüm motorların ön farları düzeltildi, sinyal kalıntıları temizlendi. Dükkan içleri harita sınırlarının içine taşınıp temalı hale getirildi ve her dükkana konuşup alışveriş yapılabilen kasiyer NPC eklendi. Mahalle yolları, kaldırımlar, balkonlu evler ve ağaçlar yenilendi; motor/engel çarpışmaları sağlamlaştırıldı ve motor kontrollerindeki yazılar özel simgelerle değiştirildi.",
   "maintenance": {
     "enabled": false,
     "title": "Büyük Bakım & Güncelleme",

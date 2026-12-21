@@ -646,9 +646,18 @@ export function buildNeighborhoodWorld(
   addRoad(-180, 0, 140, 14, 'ew');
   addRoad(180, 0, 140, 14, 'ew');
 
-  // InstancedMesh Outer Turkish Neighborhood Skyline & Cypress Backdrop (1 draw call each = ultra fast!)
+  // InstancedMesh Outer Turkish Neighborhood Skyline & Cypress Backdrop (textured facades = real windows, 1 draw call!)
   const outerAptGeo = track(new THREE.BoxGeometry(1, 1, 1));
-  const outerAptMat = track(new THREE.MeshStandardMaterial({ color: 0xe6dac6, roughness: 0.88, metalness: 0.04 }));
+  const outerSkyTex = track(createFacadeTexture('#ebe1cf', true, maxAnisotropy));
+  outerSkyTex.repeat.set(2, 3);
+  const outerAptMat = track(
+    new THREE.MeshStandardMaterial({
+      map: outerSkyTex,
+      color: 0xffffff,
+      roughness: 0.84,
+      metalness: 0.04,
+    })
+  );
   const aptSpots: Array<{ x: number; z: number; w: number; h: number; d: number; c: number }> = [];
   const aptPalette = [0xf2e8d5, 0xe7d2ba, 0xd8d3c9, 0xead5c8, 0xdbe3e8, 0xf0dfc0];
   for (let i = -3; i <= 3; i++) {
@@ -828,6 +837,97 @@ export function buildNeighborhoodWorld(
   whiteTransforms.push({ x: -10.4, y: 0.032, z: 2.85, w: 0.3, d: 5.1 });
   whiteTransforms.push({ x: 10.4, y: 0.032, z: -2.85, w: 0.3, d: 5.1 });
 
+  // Outer Boulevard & Side-Street dashed yellow centerlines + clean white shoulder edges (skip junctions!)
+  const ewRoadCenters: Array<{ z: number; xMin: number; xMax: number; halfW: number }> = [
+    { z: -248, xMin: -246, xMax: 246, halfW: 7.0 },
+    { z: -224, xMin: -240, xMax: 240, halfW: 4.75 },
+    { z: -168, xMin: -240, xMax: 240, halfW: 4.75 },
+    { z: -112, xMin: -124, xMax: 124, halfW: 6.0 },
+    { z: -48, xMin: -48, xMax: 48, halfW: 5.0 },
+    { z: 48, xMin: -48, xMax: 48, halfW: 5.0 },
+    { z: 84, xMin: -234, xMax: 234, halfW: 4.75 },
+    { z: 168, xMin: -320, xMax: 320, halfW: 8.0 },
+  ];
+  const nsRoadCenters: Array<{ x: number; zMin: number; zMax: number; halfW: number }> = [
+    { x: -248, zMin: -248, zMax: 168, halfW: 7.0 },
+    { x: -236, zMin: -224, zMax: 126, halfW: 4.75 },
+    { x: -178, zMin: -224, zMax: 126, halfW: 4.75 },
+    { x: -112, zMin: -240, zMax: 126, halfW: 6.0 },
+    { x: 112, zMin: -240, zMax: 126, halfW: 6.0 },
+    { x: 178, zMin: -224, zMax: 126, halfW: 4.75 },
+    { x: 236, zMin: -224, zMax: 126, halfW: 4.75 },
+    { x: 248, zMin: -248, zMax: 168, halfW: 7.0 },
+    { x: 0, zMin: -246, zMax: -118, halfW: 7.0 },
+  ];
+  const isNearNsJunction = (x: number) =>
+    nsRoadCenters.some((r) => Math.abs(x - r.x) < r.halfW + 3.2) || Math.abs(x) < 9.5 || Math.abs(Math.abs(x) - 48) < 8.5;
+  const isNearEwJunction = (z: number) =>
+    ewRoadCenters.some((r) => Math.abs(z - r.z) < r.halfW + 3.2) || Math.abs(z) < 9.5 || Math.abs(z - 126) < 9.5;
+
+  ewRoadCenters.forEach((r) => {
+    for (let x = r.xMin; x <= r.xMax; x += 9) {
+      if (isNearNsJunction(x)) continue;
+      yellowTransforms.push({ x, y: 0.032, z: r.z, w: 3.2, d: 0.2 });
+    }
+    const edgeOff = r.halfW - 0.38;
+    for (const dir of [-1, 1] as const) {
+      let segStart: number | null = null;
+      for (let x = r.xMin; x <= r.xMax; x += 4) {
+        const blocked = isNearNsJunction(x);
+        if (!blocked && segStart === null) segStart = x;
+        if ((blocked || x + 4 > r.xMax) && segStart !== null) {
+          const segEnd = blocked ? x - 2 : x;
+          if (segEnd - segStart > 4) {
+            whiteTransforms.push({
+              x: (segStart + segEnd) * 0.5,
+              y: 0.031,
+              z: r.z + dir * edgeOff,
+              w: segEnd - segStart,
+              d: 0.14,
+            });
+          }
+          segStart = null;
+        }
+      }
+    }
+  });
+  nsRoadCenters.forEach((r) => {
+    for (let z = r.zMin; z <= r.zMax; z += 9) {
+      if (isNearEwJunction(z)) continue;
+      yellowTransforms.push({ x: r.x, y: 0.032, z, w: 0.2, d: 3.2 });
+    }
+    const edgeOff = r.halfW - 0.38;
+    for (const dir of [-1, 1] as const) {
+      let segStart: number | null = null;
+      for (let z = r.zMin; z <= r.zMax; z += 4) {
+        const blocked = isNearEwJunction(z);
+        if (!blocked && segStart === null) segStart = z;
+        if ((blocked || z + 4 > r.zMax) && segStart !== null) {
+          const segEnd = blocked ? z - 2 : z;
+          if (segEnd - segStart > 4) {
+            whiteTransforms.push({
+              x: r.x + dir * edgeOff,
+              y: 0.031,
+              z: (segStart + segEnd) * 0.5,
+              w: 0.14,
+              d: segEnd - segStart,
+            });
+          }
+          segStart = null;
+        }
+      }
+    }
+  });
+
+  // Crosswalks at key outer boulevard intersections
+  pushCrosswalk(0, -112 - 9.2, true);
+  pushCrosswalk(0, -112 + 9.2, true);
+  pushCrosswalk(0, -248 + 9.8, true);
+  pushCrosswalk(-112, -112 - 9.0, true);
+  pushCrosswalk(112, -112 - 9.0, true);
+  pushCrosswalk(-112, 84 - 8.2, true);
+  pushCrosswalk(112, 84 - 8.2, true);
+
   const yellowDashInst = new THREE.InstancedMesh(unitPlaneGeo, yellowLineMat, yellowTransforms.length);
   yellowTransforms.forEach((tr, idx) => {
     markDummy.position.set(tr.x, tr.y, tr.z);
@@ -977,63 +1077,67 @@ export function buildNeighborhoodWorld(
     body.receiveShadow = true;
     bGroup.add(body);
 
-    // Ground plinth
-    const plinth = new THREE.Mesh(track(new THREE.BoxGeometry(opts.w + 0.28, 0.45, opts.d + 0.28)), concreteMat);
-    plinth.position.y = 0.225;
+    // Stone plinth dado band around ground floor (authentic Turkish apartment base)
+    const plinth = new THREE.Mesh(track(new THREE.BoxGeometry(opts.w + 0.32, 0.92, opts.d + 0.32)), copingMat);
+    plinth.position.y = 0.46;
+    plinth.receiveShadow = true;
     bGroup.add(plinth);
+    const plinthBase = new THREE.Mesh(track(new THREE.BoxGeometry(opts.w + 0.42, 0.24, opts.d + 0.42)), concreteMat);
+    plinthBase.position.y = 0.12;
+    bGroup.add(plinthBase);
 
     // Roof (Zero Z-fighting: pitched hipped roof with overhang+chimney, or crisp flat cornice+terrace+parapet)
     if (opts.roofType === 'pitched') {
-      const cornice = new THREE.Mesh(track(new THREE.BoxGeometry(opts.w + 0.44, 0.18, opts.d + 0.44)), concreteMat);
-      cornice.position.y = opts.h + 0.09;
+      const cornice = new THREE.Mesh(track(new THREE.BoxGeometry(opts.w + 0.48, 0.2, opts.d + 0.48)), concreteMat);
+      cornice.position.y = opts.h + 0.1;
       bGroup.add(cornice);
 
       const roofH = Math.min(2.8, Math.max(1.9, Math.min(opts.w, opts.d) * 0.26));
       const roof = new THREE.Mesh(
-        track(createHippedRoofGeometry(opts.w, opts.d, 0.45, roofH)),
+        track(createHippedRoofGeometry(opts.w, opts.d, 0.48, roofH)),
         roofMat
       );
-      roof.position.y = opts.h + 0.18;
+      roof.position.y = opts.h + 0.2;
       roof.castShadow = true;
       roof.receiveShadow = true;
       bGroup.add(roof);
 
       const ridgeLen = Math.max(0.5, Math.abs(opts.w - opts.d));
       const ridgeCap = new THREE.Mesh(
-        track(new THREE.BoxGeometry(opts.w >= opts.d ? ridgeLen + 0.25 : 0.24, 0.12, opts.w >= opts.d ? 0.24 : ridgeLen + 0.25)),
+        track(new THREE.BoxGeometry(opts.w >= opts.d ? ridgeLen + 0.25 : 0.24, 0.14, opts.w >= opts.d ? 0.24 : ridgeLen + 0.25)),
         terracottaMat
       );
-      ridgeCap.position.y = opts.h + 0.18 + roofH + 0.02;
+      ridgeCap.position.y = opts.h + 0.2 + roofH + 0.02;
       bGroup.add(ridgeCap);
 
-      const chimney = new THREE.Mesh(track(new THREE.BoxGeometry(0.52, 1.15, 0.52)), brickMat);
+      const chimney = new THREE.Mesh(track(new THREE.BoxGeometry(0.56, 1.25, 0.56)), brickMat);
       chimney.position.set(opts.w * 0.22, opts.h + roofH * 0.65 + 0.55, -opts.d * 0.18);
       bGroup.add(chimney);
     } else {
-      const roofSlab = new THREE.Mesh(track(new THREE.BoxGeometry(opts.w + 0.32, 0.22, opts.d + 0.32)), concreteMat);
-      roofSlab.position.y = opts.h + 0.11;
+      const roofSlab = new THREE.Mesh(track(new THREE.BoxGeometry(opts.w + 0.36, 0.24, opts.d + 0.36)), concreteMat);
+      roofSlab.position.y = opts.h + 0.12;
       bGroup.add(roofSlab);
 
       const deckPad = new THREE.Mesh(track(new THREE.BoxGeometry(opts.w - 0.5, 0.05, opts.d - 0.5)), terraceTileMat);
-      deckPad.position.y = opts.h + 0.245;
+      deckPad.position.y = opts.h + 0.26;
       deckPad.receiveShadow = true;
       bGroup.add(deckPad);
 
-      const pw = opts.w + 0.16;
-      const pd = opts.d + 0.16;
-      const pLR = track(new THREE.BoxGeometry(0.24, 0.52, pd));
-      const pFB = track(new THREE.BoxGeometry(pw, 0.52, 0.24));
+      const pw = opts.w + 0.2;
+      const pd = opts.d + 0.2;
+      const pLR = track(new THREE.BoxGeometry(0.24, 0.62, pd));
+      const pFB = track(new THREE.BoxGeometry(pw, 0.62, 0.24));
       const pL = new THREE.Mesh(pLR, concreteMat);
-      pL.position.set(-pw * 0.5 + 0.12, opts.h + 0.48, 0);
+      pL.position.set(-pw * 0.5 + 0.12, opts.h + 0.53, 0);
       const pR = new THREE.Mesh(pLR, concreteMat);
-      pR.position.set(pw * 0.5 - 0.12, opts.h + 0.48, 0);
+      pR.position.set(pw * 0.5 - 0.12, opts.h + 0.53, 0);
       const pF = new THREE.Mesh(pFB, concreteMat);
-      pF.position.set(0, opts.h + 0.48, pd * 0.5 - 0.12);
+      pF.position.set(0, opts.h + 0.53, pd * 0.5 - 0.12);
       const pB = new THREE.Mesh(pFB, concreteMat);
-      pB.position.set(0, opts.h + 0.48, -pd * 0.5 + 0.12);
+      pB.position.set(0, opts.h + 0.53, -pd * 0.5 + 0.12);
       bGroup.add(pL, pR, pF, pB);
 
-      // Rooftop staircase bulkhead, satellite dish & HVAC
+      // Rooftop staircase bulkhead, satellite dish & Turkish solar water heater (güneş enerjisi)
       const bulkhead = new THREE.Mesh(track(new THREE.BoxGeometry(2.1, 1.35, 2.2)), concreteMat);
       bulkhead.position.set(-opts.w * 0.26, opts.h + 0.9, -opts.d * 0.22);
       bGroup.add(bulkhead);
@@ -1044,29 +1148,92 @@ export function buildNeighborhoodWorld(
       bGroup.add(dish);
 
       if (opts.h >= 9) {
-        const hvac = new THREE.Mesh(track(new THREE.BoxGeometry(1.4, 0.85, 1.1)), copingMat);
-        hvac.position.set(opts.w * 0.22, opts.h + 0.68, -opts.d * 0.18);
-        bGroup.add(hvac);
+        const solarGroup = new THREE.Group();
+        solarGroup.position.set(opts.w * 0.18, opts.h + 0.3, -opts.d * 0.14);
+        const sTank = new THREE.Mesh(
+          track(new THREE.CylinderGeometry(0.24, 0.24, 1.65, 10)),
+          darkMetalMat
+        );
+        sTank.rotation.z = Math.PI / 2;
+        sTank.position.set(0, 1.15, -0.35);
+        const sPanelMat = track(new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.25, metalness: 0.72 }));
+        const sPanel = new THREE.Mesh(track(new THREE.BoxGeometry(1.75, 0.08, 1.25)), sPanelMat);
+        sPanel.position.set(0, 0.62, 0.18);
+        sPanel.rotation.x = 0.68;
+        const sLeg = new THREE.Mesh(track(new THREE.BoxGeometry(1.5, 0.78, 0.1)), darkMetalMat);
+        sLeg.position.set(0, 0.4, -0.25);
+        solarGroup.add(sTank, sPanel, sLeg);
+        bGroup.add(solarGroup);
       }
     }
 
-    // Balcony accents for apartments
+    // Real cantilevered Turkish balconies (thin concrete slab + wrought-iron railing & posts!)
     if (opts.balconySide && opts.h >= 7) {
       const floors = Math.floor(opts.h / 3.4);
+      const balcW = Math.min(opts.w * 0.46, 5.4);
+      const balcD = 1.15;
+      const slabGeo = track(new THREE.BoxGeometry(balcW, 0.14, balcD));
+      const railFrontGeo = track(new THREE.BoxGeometry(balcW, 0.07, 0.07));
+      const railSideGeo = track(new THREE.BoxGeometry(0.07, 0.07, balcD));
+      const postGeo = track(new THREE.BoxGeometry(0.06, 0.88, 0.06));
       for (let f = 1; f < floors; f++) {
-        const balc = new THREE.Mesh(track(new THREE.BoxGeometry(opts.w * 0.42, 0.85, 1.1)), concreteMat);
-        const y = f * 3.2;
-        if (opts.balconySide === 'south') balc.position.set(0, y, opts.d * 0.5 + 0.5);
-        else if (opts.balconySide === 'north') balc.position.set(0, y, -opts.d * 0.5 - 0.5);
-        else if (opts.balconySide === 'east') {
-          balc.rotation.y = Math.PI / 2;
-          balc.position.set(opts.w * 0.5 + 0.5, y, 0);
-        } else {
-          balc.rotation.y = Math.PI / 2;
-          balc.position.set(-opts.w * 0.5 - 0.5, y, 0);
+        const y = f * 3.2 - 0.3;
+        const bWrap = new THREE.Group();
+        const slab = new THREE.Mesh(slabGeo, concreteMat);
+        const topF = new THREE.Mesh(railFrontGeo, darkMetalMat);
+        topF.position.set(0, 0.9, balcD * 0.5 - 0.05);
+        const midF = new THREE.Mesh(railFrontGeo, darkMetalMat);
+        midF.position.set(0, 0.48, balcD * 0.5 - 0.05);
+        const sideL = new THREE.Mesh(railSideGeo, darkMetalMat);
+        sideL.position.set(-balcW * 0.5 + 0.05, 0.9, 0);
+        const sideR = new THREE.Mesh(railSideGeo, darkMetalMat);
+        sideR.position.set(balcW * 0.5 - 0.05, 0.9, 0);
+        bWrap.add(slab, topF, midF, sideL, sideR);
+        const numPosts = 5;
+        for (let pi = 0; pi < numPosts; pi++) {
+          const px = -balcW * 0.5 + 0.08 + (pi / (numPosts - 1)) * (balcW - 0.16);
+          const post = new THREE.Mesh(postGeo, darkMetalMat);
+          post.position.set(px, 0.48, balcD * 0.5 - 0.05);
+          bWrap.add(post);
         }
-        bGroup.add(balc);
+        if (opts.balconySide === 'south') bWrap.position.set(0, y, opts.d * 0.5 + balcD * 0.5 - 0.04);
+        else if (opts.balconySide === 'north') {
+          bWrap.rotation.y = Math.PI;
+          bWrap.position.set(0, y, -opts.d * 0.5 - balcD * 0.5 + 0.04);
+        } else if (opts.balconySide === 'east') {
+          bWrap.rotation.y = Math.PI / 2;
+          bWrap.position.set(opts.w * 0.5 + balcD * 0.5 - 0.04, y, 0);
+        } else {
+          bWrap.rotation.y = -Math.PI / 2;
+          bWrap.position.set(-opts.w * 0.5 - balcD * 0.5 + 0.04, y, 0);
+        }
+        bGroup.add(bWrap);
       }
+    }
+
+    // Ground-floor apartment entrance door + canopy on non-shop residential buildings
+    if (!opts.sign && !opts.tag?.startsWith('ev_') && opts.balconySide) {
+      const entGroup = new THREE.Group();
+      const doorFrame = new THREE.Mesh(track(new THREE.BoxGeometry(2.1, 2.45, 0.18)), darkMetalMat);
+      doorFrame.position.set(0, 1.225, 0.06);
+      const doorGlass = new THREE.Mesh(track(new THREE.BoxGeometry(1.65, 2.05, 0.22)), barberWinMat);
+      doorGlass.position.set(0, 1.22, 0.08);
+      const canopy = new THREE.Mesh(track(new THREE.BoxGeometry(2.6, 0.12, 1.15)), concreteMat);
+      canopy.position.set(0, 2.62, 0.55);
+      entGroup.add(doorFrame, doorGlass, canopy);
+      if (opts.balconySide === 'south') {
+        entGroup.position.set(0, 0, opts.d * 0.5);
+      } else if (opts.balconySide === 'north') {
+        entGroup.position.set(0, 0, -opts.d * 0.5);
+        entGroup.rotation.y = Math.PI;
+      } else if (opts.balconySide === 'east') {
+        entGroup.position.set(opts.w * 0.5, 0, 0);
+        entGroup.rotation.y = Math.PI / 2;
+      } else {
+        entGroup.position.set(-opts.w * 0.5, 0, 0);
+        entGroup.rotation.y = -Math.PI / 2;
+      }
+      bGroup.add(entGroup);
     }
 
     // Wall-mounted exterior AC condenser units on multi-story apartments
@@ -1309,6 +1476,7 @@ export function buildNeighborhoodWorld(
     pillar.position.set(px, 2.1, 0);
     pillar.castShadow = true;
     canopyGroup.add(pillar);
+    colliders.push({ minX: -22 + px - 0.34, maxX: -22 + px + 0.34, minZ: 34 - 0.34, maxZ: 34 + 0.34, maxY: 4.2, tag: 'petrol_pillar' });
   });
 
   [-1.5, 1.5].forEach((px) => {
@@ -2560,28 +2728,49 @@ export function buildNeighborhoodWorld(
     };
   });
 
-  // --- GIANT DENSE TURKISH NEIGHBORHOOD: Side streets (ara sokaklar) + side-by-side colorful apartment rows ---
+  // --- GIANT DENSE TURKISH NEIGHBORHOOD: Layered roads, raised 3D curbs, sidewalks, courtyards, trees & parked cars ---
   const addNeighborhoodRoad = (x: number, z: number, len: number, width: number, axis: 'ew' | 'ns') => {
+    // Keep Y-layer strictly below lane markings (0.031..0.032) & matched with main avenues
     const geo =
       axis === 'ew'
-        ? track(scalePlaneUVs(new THREE.PlaneGeometry(len, width), len, width, 12))
-        : track(scalePlaneUVs(new THREE.PlaneGeometry(width, len), width, len, 12));
+        ? track(scalePlaneUVs(new THREE.PlaneGeometry(len, width), len, width, 7.5))
+        : track(scalePlaneUVs(new THREE.PlaneGeometry(width, len), width, len, 7.5));
     const mesh = new THREE.Mesh(geo, axis === 'ew' ? roadMat : roadMatNS);
     mesh.rotation.x = -Math.PI / 2;
-    mesh.position.set(x, 0.03, z);
+    mesh.position.set(x, axis === 'ew' ? 0.01 : 0.015, z);
     mesh.receiveShadow = true;
     group.add(mesh);
 
-    // Subtle sidewalk border pads along expanded streets
-    const swGeo =
-      axis === 'ew'
-        ? track(scalePlaneUVs(new THREE.PlaneGeometry(len, width + 3.2), len, width + 3.2, 6))
-        : track(scalePlaneUVs(new THREE.PlaneGeometry(width + 3.2, len), width + 3.2, len, 6));
-    const swMesh = new THREE.Mesh(swGeo, sidewalkMat);
-    swMesh.rotation.x = -Math.PI / 2;
-    swMesh.position.set(x, 0.018, z);
-    swMesh.receiveShadow = true;
-    group.add(swMesh);
+    // Raised Turkish kilit taşı sidewalk strips flanking each road with red-white painted curbstone lips
+    const swW = 2.4;
+    const halfOff = width * 0.5 + swW * 0.5;
+    ([-1, 1] as const).forEach((side) => {
+      const swGeo =
+        axis === 'ew'
+          ? track(scaleBoxUVsWorld(new THREE.BoxGeometry(len, 0.11, swW), len, 0.11, swW, 4.8))
+          : track(scaleBoxUVsWorld(new THREE.BoxGeometry(swW, 0.11, len), swW, 0.11, len, 4.8));
+      const sw = new THREE.Mesh(swGeo, sidewalkMat);
+      sw.position.set(
+        axis === 'ew' ? x : x + side * halfOff,
+        0.02,
+        axis === 'ew' ? z + side * halfOff : z
+      );
+      sw.receiveShadow = true;
+      group.add(sw);
+
+      const curbGeo =
+        axis === 'ew'
+          ? track(scaleBoxUVsWorld(new THREE.BoxGeometry(len, 0.125, 0.24), len, 0.125, 0.24, 3.0))
+          : track(scaleBoxUVsWorld(new THREE.BoxGeometry(0.24, 0.125, len), 0.24, 0.125, len, 3.0));
+      const curb = new THREE.Mesh(curbGeo, curbMat);
+      curb.position.set(
+        axis === 'ew' ? x : x + side * (width * 0.5 + 0.12),
+        0.024,
+        axis === 'ew' ? z + side * (width * 0.5 + 0.12) : z
+      );
+      curb.receiveShadow = true;
+      group.add(curb);
+    });
   };
 
   // Expanded cross-streets & outer avenues
@@ -2660,9 +2849,25 @@ export function buildNeighborhoodWorld(
     }
   };
 
-  // North neighborhood blocks (between z=-112, z=-168, z=-224, z=-265)
+  // Safety guard so NO building ever overlaps any road asphalt strip
+  const isOnAnyRoad = (bx: number, bz: number, bw: number, bd: number): boolean => {
+    const hx = bw * 0.5 + 1.8;
+    const hz = bd * 0.5 + 1.8;
+    const ewHit = ewRoadCenters.some(
+      (r) => bz - hz < r.z + r.halfW && bz + hz > r.z - r.halfW && bx + hx > r.xMin && bx - hx < r.xMax
+    );
+    const nsHit = nsRoadCenters.some(
+      (r) => bx - hx < r.x + r.halfW && bx + hx > r.x - r.halfW && bz + hz > r.zMin && bz - hz < r.zMax
+    );
+    const centralHit =
+      (Math.abs(bx) < hx + 7.2 && bz > -124 && bz < 138) ||
+      (Math.abs(bz) < hz + 7.2 && bx > -164 && bx < 126);
+    return ewHit || nsHit || centralHit;
+  };
+
+  // North neighborhood blocks (moved -250 -> -266 so north boulevard -248 stays 100% clear!)
   const northXs = [-206, -148, -84, -56, -28, 28, 56, 84, 148, 206];
-  pushRow(northXs, [-140, -196, -250], 16, 13, 13, 21);
+  pushRow(northXs, [-140, -196, -266], 16, 13, 13, 21);
 
   // Far-North inner row flanking Central Plaza
   pushRow([-206, -146, 146, 206], [-86, -60, -34, 34, 60], 15, 13, 11, 18);
@@ -2685,7 +2890,16 @@ export function buildNeighborhoodWorld(
     { title: 'KIRTASİYE BİLGİ', subtitle: 'KİTAP & DEFTER', bg: '#0369a1', fg: '#f8fafc' },
   ];
 
+  // Shared neighborhood tree & courtyard wall materials (ultra-fast draw calls!)
+  const nWallMat = track(new THREE.MeshStandardMaterial({ color: 0xd6d3d1, roughness: 0.88 }));
+  const nTreeTrunkGeo = track(new THREE.CylinderGeometry(0.18, 0.28, 2.8, 7));
+  const nTreeTrunkMat = track(new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.94 }));
+  const nTreeLeafGeo = track(new THREE.IcosahedronGeometry(1.65, 1));
+  const nTreeLeafMat = track(new THREE.MeshStandardMaterial({ color: 0x2f6d2e, roughness: 0.82 }));
+  const nTreeSpots: Array<{ x: number; z: number; s: number }> = [];
+
   outerApartments.forEach(([ax, az, aw, ad, ah, acol], idx) => {
+    if (isOnAnyRoad(ax, az, aw, ad)) return;
     const faceDir: 'south' | 'north' = az < 0 ? 'south' : 'north';
     addBuilding({
       x: ax,
@@ -2700,6 +2914,120 @@ export function buildNeighborhoodWorld(
         idx >= 16 && idx % 6 === 0
           ? { ...blockSigns[(idx / 6) % blockSigns.length | 0], face: faceDir }
           : undefined,
+    });
+
+    // Concrete kilit taşı courtyard apron under outer apartments (eliminates bare grass box look!)
+    const padW = aw + 4.4;
+    const padD = ad + 4.2;
+    const padMesh = new THREE.Mesh(
+      track(scaleBoxUVsWorld(new THREE.BoxGeometry(padW, 0.12, padD), padW, 0.12, padD, 5.0)),
+      sidewalkMat
+    );
+    padMesh.position.set(ax, 0.025, az);
+    padMesh.receiveShadow = true;
+    group.add(padMesh);
+
+    // Low Turkish garden courtyard wall on alternating residential buildings (with solid colliders!)
+    if (idx % 2 === 1) {
+      const wz = faceDir === 'south' ? az + padD * 0.5 - 0.18 : az - padD * 0.5 + 0.18;
+      const leftSegW = padW * 0.32;
+      const wL = new THREE.Mesh(track(new THREE.BoxGeometry(leftSegW, 0.92, 0.28)), nWallMat);
+      wL.position.set(ax - padW * 0.5 + leftSegW * 0.5, 0.46, wz);
+      const wR = new THREE.Mesh(track(new THREE.BoxGeometry(leftSegW, 0.92, 0.28)), nWallMat);
+      wR.position.set(ax + padW * 0.5 - leftSegW * 0.5, 0.46, wz);
+      group.add(wL, wR);
+      colliders.push(
+        { minX: ax - padW * 0.5, maxX: ax - padW * 0.5 + leftSegW, minZ: wz - 0.2, maxZ: wz + 0.2, maxY: 1.0, tag: 'garden_wall' },
+        { minX: ax + padW * 0.5 - leftSegW, maxX: ax + padW * 0.5, minZ: wz - 0.2, maxZ: wz + 0.2, maxY: 1.0, tag: 'garden_wall' }
+      );
+    }
+
+    // Courtyard Mediterranean street trees tucked safely beside outer apartments (zero overlap with roads/plaza)
+    const tx = ax + (idx % 2 === 0 ? aw * 0.5 + 1.6 : -aw * 0.5 - 1.6);
+    const tz = az + (faceDir === 'south' ? ad * 0.5 + 1.2 : -ad * 0.5 - 1.2);
+    if (!isOnAnyRoad(tx, tz, 1.4, 1.4) && (Math.abs(tx) > 52 || Math.abs(tz) > 52)) {
+      nTreeSpots.push({ x: tx, z: tz, s: 0.85 + (idx % 4) * 0.12 });
+    }
+  });
+
+  if (nTreeSpots.length > 0) {
+    const trunkInst = new THREE.InstancedMesh(nTreeTrunkGeo, nTreeTrunkMat, nTreeSpots.length);
+    const leafInst = new THREE.InstancedMesh(nTreeLeafGeo, nTreeLeafMat, nTreeSpots.length);
+    nTreeSpots.forEach((t, ti) => {
+      markDummy.position.set(t.x, 1.4 * t.s, t.z);
+      markDummy.rotation.set(0, ti * 0.7, 0);
+      markDummy.scale.set(t.s, t.s, t.s);
+      markDummy.updateMatrix();
+      trunkInst.setMatrixAt(ti, markDummy.matrix);
+
+      markDummy.position.set(t.x, 3.25 * t.s, t.z);
+      markDummy.scale.set(t.s * 1.08, t.s * 0.92, t.s * 1.08);
+      markDummy.updateMatrix();
+      leafInst.setMatrixAt(ti, markDummy.matrix);
+
+      colliders.push({
+        minX: t.x - 0.34,
+        maxX: t.x + 0.34,
+        minZ: t.z - 0.34,
+        maxZ: t.z + 0.34,
+        maxY: 3.2,
+        tag: 'tree_trunk',
+      });
+    });
+    trunkInst.instanceMatrix.needsUpdate = true;
+    leafInst.instanceMatrix.needsUpdate = true;
+    trunkInst.computeBoundingSphere();
+    leafInst.computeBoundingSphere();
+    group.add(trunkInst, leafInst);
+  }
+
+  // Parked Turkish neighborhood cars along outer residential side streets (with solid colliders!)
+  const pCarCols = [0xf8fafc, 0x1e293b, 0x94a3b8, 0xb91c1c, 0x1d4ed8, 0xd97706];
+  const pCarGlassMat = track(new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.15, metalness: 0.85 }));
+  const pCarTireMat = track(new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.9 }));
+  const pCarWheelGeo = track(new THREE.CylinderGeometry(0.32, 0.32, 0.24, 10));
+  pCarWheelGeo.rotateZ(Math.PI / 2);
+  const parkedCarSpots: Array<{ x: number; z: number; rotY: number; col: number }> = [
+    { x: -64, z: -164.8, rotY: Math.PI / 2, col: 0 },
+    { x: 64, z: -164.8, rotY: Math.PI / 2, col: 2 },
+    { x: -140, z: -220.8, rotY: Math.PI / 2, col: 3 },
+    { x: 140, z: -220.8, rotY: Math.PI / 2, col: 4 },
+    { x: -80, z: 80.8, rotY: Math.PI / 2, col: 1 },
+    { x: 80, z: 80.8, rotY: Math.PI / 2, col: 5 },
+    { x: -181.2, z: -140, rotY: 0, col: 0 },
+    { x: 181.2, z: -140, rotY: 0, col: 2 },
+  ];
+  parkedCarSpots.forEach((pc) => {
+    const cg = new THREE.Group();
+    cg.position.set(pc.x, 0.04, pc.z);
+    cg.rotation.y = pc.rotY;
+    const cMat = track(new THREE.MeshStandardMaterial({ color: pCarCols[pc.col], roughness: 0.35, metalness: 0.55 }));
+    const lower = new THREE.Mesh(track(new THREE.BoxGeometry(1.72, 0.54, 4.05)), cMat);
+    lower.position.y = 0.58;
+    lower.castShadow = true;
+    const cabin = new THREE.Mesh(track(new THREE.BoxGeometry(1.5, 0.5, 1.95)), cMat);
+    cabin.position.set(0, 1.08, -0.15);
+    const glass = new THREE.Mesh(track(new THREE.BoxGeometry(1.54, 0.36, 1.72)), pCarGlassMat);
+    glass.position.set(0, 1.08, -0.15);
+    cg.add(lower, cabin, glass);
+    ([-0.82, 0.82] as const).forEach((wx) => {
+      ([-1.25, 1.25] as const).forEach((wz) => {
+        const w = new THREE.Mesh(pCarWheelGeo, pCarTireMat);
+        w.position.set(wx, 0.32, wz);
+        cg.add(w);
+      });
+    });
+    group.add(cg);
+    const isEW = Math.abs(Math.sin(pc.rotY)) > 0.5;
+    const hw = isEW ? 2.08 : 0.92;
+    const hd = isEW ? 0.92 : 2.08;
+    colliders.push({
+      minX: pc.x - hw,
+      maxX: pc.x + hw,
+      minZ: pc.z - hd,
+      maxZ: pc.z + hd,
+      maxY: 1.45,
+      tag: 'parked_car',
     });
   });
 
@@ -2805,6 +3133,7 @@ export function buildNeighborhoodWorld(
     const p = new THREE.Mesh(track(new THREE.BoxGeometry(0.42, 4.1, 0.42)), darkMetalMat);
     p.position.set(px, 2.05, 0);
     eastCanopy.add(p);
+    colliders.push({ minX: 130 + px - 0.34, maxX: 130 + px + 0.34, minZ: 16 - 0.34, maxZ: 16 + 0.34, maxY: 4.1, tag: 'east_petrol_pillar' });
   });
   [-1.2, 1.2].forEach((px) => {
     const pm = new THREE.Mesh(
@@ -2846,6 +3175,7 @@ export function buildNeighborhoodWorld(
       const post = new THREE.Mesh(track(new THREE.CylinderGeometry(0.1, 0.12, 3.1, 8)), woodMat);
       post.position.set(px, 1.6, pz);
       teaGazebo.add(post);
+      colliders.push({ minX: 58 + px - 0.24, maxX: 58 + px + 0.24, minZ: 139 + pz - 0.24, maxZ: 139 + pz + 0.24, maxY: 3.1, tag: 'gazebo_post' });
     });
   });
   group.add(teaGazebo);
@@ -3339,9 +3669,9 @@ export function buildNeighborhoodWorld(
     ownerLabel: 'Çınar Apartmanı',
   });
 
-  // Secluded Furnished Apartment Interior Lobby at (235, 235)
-  const lobX = 235;
-  const lobZ = 235;
+  // Secluded Furnished Apartment Interior Lobby at (-108, -308) — strictly inside WORLD_HALF_SIZE & flat groundHeightAt===0
+  const lobX = -108;
+  const lobZ = -308;
   const lobW = 10;
   const lobD = 9;
   const lobH = 3.9;
@@ -3493,34 +3823,33 @@ export function buildNeighborhoodWorld(
 
     const exitDoor = new THREE.Mesh(track(new THREE.BoxGeometry(1.9, 2.55, 0.16)), interiorDoorMat);
     exitDoor.position.set(0, 1.275, opts.d * 0.5 - 0.16);
-    const bulb = new THREE.Mesh(track(new THREE.SphereGeometry(0.22, 10, 8)), interiorBulbMat);
-    bulb.position.set(0, opts.h - 0.35, 0);
+    const ledPanelMat = track(new THREE.MeshBasicMaterial({ color: 0xfffdf5 }));
+    const ledPanelGeo = track(new THREE.BoxGeometry(Math.min(opts.w * 0.55, 5.2), 0.08, 0.55));
+    const ledA = new THREE.Mesh(ledPanelGeo, ledPanelMat);
+    ledA.position.set(0, opts.h - 0.14, -opts.d * 0.22);
+    const ledB = new THREE.Mesh(ledPanelGeo, ledPanelMat);
+    ledB.position.set(0, opts.h - 0.14, opts.d * 0.18);
+    // Warm baseboard trim & glowing welcome mat near exit door
+    const trimMat = track(new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.65 }));
+    const trimB = new THREE.Mesh(track(new THREE.BoxGeometry(opts.w - 0.2, 0.18, 0.28)), trimMat);
+    trimB.position.set(0, 0.09, -opts.d * 0.5 + 0.16);
+    const matWelcome = new THREE.Mesh(track(new THREE.BoxGeometry(2.1, 0.03, 1.15)), accentMat);
+    matWelcome.position.set(0, 0.03, opts.d * 0.5 - 0.9);
+    // Cash register monitor + card terminal resting on counter top
+    const regBase = new THREE.Mesh(track(new THREE.BoxGeometry(0.55, 0.26, 0.42)), darkMetalMat);
+    regBase.position.set(-0.85, 1.24, -opts.d * 0.5 + 2.3);
+    const regScreen = new THREE.Mesh(
+      track(new THREE.BoxGeometry(0.46, 0.32, 0.06)),
+      track(new THREE.MeshBasicMaterial({ color: 0x38bdf8 }))
+    );
+    regScreen.position.set(-0.85, 1.5, -opts.d * 0.5 + 2.18);
+    regScreen.rotation.x = -0.2;
 
-    sg.add(fl, ceil, wL, wR, wB, wF, signBoard, counter, counterTop, exitDoor, bulb);
+    sg.add(fl, ceil, wL, wR, wB, wF, signBoard, counter, counterTop, exitDoor, ledA, ledB, trimB, matWelcome, regBase, regScreen);
     opts.decorate?.(sg);
     group.add(sg);
 
-    // Shopkeeper NPC standing behind the counter
-    const clerk = buildCharacterModel(
-      {
-        jacketStyle: 'vest',
-        jacketColor: opts.clerkJacket,
-        pantsColor: opts.clerkPants,
-        shoeColor: '#1e293b',
-        helmetType: 'none',
-        helmetColor: '#111827',
-        sunglasses: false,
-        hairStyle: 'fade',
-        hairColor: '#1f1612',
-      },
-      contactTex,
-      true,
-      { faceVariant: 1, hairStyle: 'fade', hairColor: '#1f1612', skinColor: '#e0b896' }
-    );
-    clerk.root.position.set(opts.cx, 0.04, opts.cz - opts.d * 0.5 + 1.25);
-    clerk.root.rotation.y = 0;
-    group.add(clerk.root);
-    disposables.push({ dispose: () => clerk.dispose() });
+    // Interactive cashier NPC is rendered directly by INTERACTIVE_NPCS behind this counter (zero duplicate mesh!)
 
     houseZones.push({
       id: `${opts.id}_zone`,
@@ -3548,7 +3877,7 @@ export function buildNeighborhoodWorld(
       name: opts.name,
       enterX: opts.cx,
       enterY: 0.08,
-      enterZ: opts.cz + opts.d * 0.5 - 2.1,
+      enterZ: opts.cz + opts.d * 0.5 - 2.0,
       enterRotY: Math.PI,
       exitX: opts.exitX,
       exitY: 0.08,
@@ -3556,8 +3885,8 @@ export function buildNeighborhoodWorld(
       exitRotY: opts.exitRotY,
     });
 
-    // Counter action hotspot (opens actual shop/garage/modify modal inside!)
-    addHotspot(`hotspot_in_${opts.id}`, opts.cx, opts.cz - opts.d * 0.5 + 3.9, 1.9, opts.accentHex, {
+    // Direct counter action hotspot positioned cleanly on right side (cashier talk sits on left side!)
+    addHotspot(`hotspot_in_${opts.id}`, opts.cx + 1.55, opts.cz - opts.d * 0.5 + 3.9, 1.55, opts.accentHex, {
       ...opts.counterPrompt,
       footOnly: true,
     });
@@ -3577,8 +3906,8 @@ export function buildNeighborhoodWorld(
   buildWalkInShop({
     id: 'shop_market',
     name: 'Mahalle Market',
-    cx: 274,
-    cz: 256,
+    cx: -74,
+    cz: -308,
     w: 12,
     d: 10,
     h: 4.1,
@@ -3603,20 +3932,35 @@ export function buildNeighborhoodWorld(
     },
     decorate: (g) => {
       const shelfMat = track(new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.6 }));
-      const boxCols = [0xef4444, 0xf59e0b, 0x3b82f6, 0x22c55e];
+      const fridgeMat = track(new THREE.MeshStandardMaterial({ color: 0xbae6fd, emissive: 0x38bdf8, emissiveIntensity: 0.35, roughness: 0.18 }));
+      const boxCols = [0xef4444, 0xf59e0b, 0x3b82f6, 0x22c55e, 0xeab308];
       [-4.6, 4.6].forEach((sx, si) => {
-        const shelf = new THREE.Mesh(track(new THREE.BoxGeometry(0.9, 2.1, 5.2)), shelfMat);
-        shelf.position.set(sx, 1.05, 0.2);
+        const shelf = new THREE.Mesh(track(new THREE.BoxGeometry(0.95, 2.2, 5.6)), shelfMat);
+        shelf.position.set(sx, 1.1, 0.25);
         g.add(shelf);
-        for (let bi = 0; bi < 4; bi++) {
+        for (let bi = 0; bi < 5; bi++) {
           const item = new THREE.Mesh(
-            track(new THREE.BoxGeometry(0.55, 0.42, 0.85)),
-            track(new THREE.MeshStandardMaterial({ color: boxCols[(bi + si) % 4], roughness: 0.5 }))
+            track(new THREE.BoxGeometry(0.55, 0.4, 0.72)),
+            track(new THREE.MeshStandardMaterial({ color: boxCols[(bi + si) % boxCols.length], roughness: 0.45 }))
           );
-          item.position.set(sx > 0 ? sx - 0.35 : sx + 0.35, 1.45, -1.6 + bi * 1.15);
-          g.add(item);
+          item.position.set(sx > 0 ? sx - 0.36 : sx + 0.36, 1.55, -1.7 + bi * 0.95);
+          const itemLow = item.clone();
+          itemLow.position.y = 0.92;
+          g.add(item, itemLow);
         }
       });
+      // Illuminated cold drink fridge on back-right wall
+      const fridgeFrame = new THREE.Mesh(track(new THREE.BoxGeometry(2.3, 2.6, 0.75)), darkMetalMat);
+      fridgeFrame.position.set(4.1, 1.3, -4.45);
+      const fridgeGlass = new THREE.Mesh(track(new THREE.BoxGeometry(1.95, 2.1, 0.12)), fridgeMat);
+      fridgeGlass.position.set(4.1, 1.32, -4.05);
+      g.add(fridgeFrame, fridgeGlass);
+      // Center Turkish manav produce basket display
+      const basket = new THREE.Mesh(track(new THREE.BoxGeometry(1.8, 0.68, 1.2)), crateWoodMat);
+      basket.position.set(-3.1, 0.34, 2.5);
+      const oranges = new THREE.Mesh(track(new THREE.BoxGeometry(1.55, 0.18, 0.98)), fruitOrangeMat);
+      oranges.position.set(-3.1, 0.74, 2.5);
+      g.add(basket, oranges);
     },
   });
 
@@ -3624,8 +3968,8 @@ export function buildNeighborhoodWorld(
   buildWalkInShop({
     id: 'shop_barber',
     name: 'Makas Berber',
-    cx: 302,
-    cz: 256,
+    cx: -40,
+    cz: -308,
     w: 11,
     d: 9.5,
     h: 4.0,
@@ -3649,17 +3993,31 @@ export function buildNeighborhoodWorld(
       actionLabel: 'Saç Kesimi',
     },
     decorate: (g) => {
-      const chairMat = track(new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.4 }));
-      const mirrorMat = track(new THREE.MeshStandardMaterial({ color: 0xbae6fd, metalness: 0.85, roughness: 0.1 }));
-      [-3.8, 3.8].forEach((cx) => {
-        const seat = new THREE.Mesh(track(new THREE.BoxGeometry(0.9, 0.55, 0.9)), chairMat);
-        seat.position.set(cx, 0.55, 0.4);
-        const back = new THREE.Mesh(track(new THREE.BoxGeometry(0.85, 0.8, 0.2)), chairMat);
+      const chairMat = track(new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.38 }));
+      const chromePedMat = track(new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85, roughness: 0.18 }));
+      const mirrorMat = track(new THREE.MeshStandardMaterial({ color: 0xbae6fd, metalness: 0.88, roughness: 0.08 }));
+      [-3.6, 3.6].forEach((cx) => {
+        const base = new THREE.Mesh(track(new THREE.CylinderGeometry(0.45, 0.48, 0.25, 14)), chromePedMat);
+        base.position.set(cx, 0.125, 0.4);
+        const seat = new THREE.Mesh(track(new THREE.BoxGeometry(0.9, 0.42, 0.9)), chairMat);
+        seat.position.set(cx, 0.56, 0.4);
+        const back = new THREE.Mesh(track(new THREE.BoxGeometry(0.85, 0.88, 0.2)), chairMat);
         back.position.set(cx, 1.05, 0.82);
-        const mirror = new THREE.Mesh(track(new THREE.BoxGeometry(0.08, 1.6, 1.3)), mirrorMat);
-        mirror.position.set(cx > 0 ? 5.35 : -5.35, 1.55, 0.4);
-        g.add(seat, back, mirror);
+        const mirror = new THREE.Mesh(track(new THREE.BoxGeometry(0.08, 1.75, 1.45)), mirrorMat);
+        mirror.position.set(cx > 0 ? 5.32 : -5.32, 1.62, 0.4);
+        const vanity = new THREE.Mesh(track(new THREE.BoxGeometry(0.48, 0.12, 1.6)), darkMetalMat);
+        vanity.position.set(cx > 0 ? 5.08 : -5.08, 0.82, 0.4);
+        g.add(base, seat, back, mirror, vanity);
       });
+      // Indoor glowing barber pole beside counter
+      const pole = new THREE.Mesh(track(new THREE.CylinderGeometry(0.11, 0.11, 1.05, 14)), barberPoleMat);
+      pole.position.set(-4.3, 1.9, -4.15);
+      barberPoleMeshes.push(pole);
+      g.add(pole);
+      // Waiting bench
+      const waitBench = new THREE.Mesh(track(new THREE.BoxGeometry(2.6, 0.48, 0.72)), darkMetalMat);
+      waitBench.position.set(3.4, 0.24, 3.6);
+      g.add(waitBench);
     },
   });
 
@@ -3667,8 +4025,8 @@ export function buildNeighborhoodWorld(
   buildWalkInShop({
     id: 'shop_petshop',
     name: 'Mahalle Pet Shop',
-    cx: 330,
-    cz: 256,
+    cx: -6,
+    cz: -308,
     w: 11.5,
     d: 9.5,
     h: 4.0,
@@ -3692,20 +4050,38 @@ export function buildNeighborhoodWorld(
       actionLabel: 'Pet Shop Aç',
     },
     decorate: (g) => {
-      const cageMat = track(new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.6, roughness: 0.3, wireframe: true }));
-      const birdCols = [0x38bdf8, 0xfacc15, 0xf87171, 0x4ade80];
+      const cageMat = track(new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.65, roughness: 0.28, wireframe: true }));
+      const rackStandMat = track(new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.75 }));
+      const birdCols = [0x38bdf8, 0xfacc15, 0xf87171, 0x4ade80, 0xf8fafc, 0xc084fc];
       [-4.2, 4.2].forEach((sx, si) => {
-        for (let ci = 0; ci < 2; ci++) {
-          const cage = new THREE.Mesh(track(new THREE.BoxGeometry(1.1, 1.3, 1.1)), cageMat);
-          cage.position.set(sx, 1.45, -1.0 + ci * 2.2);
+        const stand = new THREE.Mesh(track(new THREE.BoxGeometry(1.3, 0.62, 4.4)), rackStandMat);
+        stand.position.set(sx, 0.31, 0.1);
+        g.add(stand);
+        for (let ci = 0; ci < 3; ci++) {
+          const cage = new THREE.Mesh(track(new THREE.BoxGeometry(1.05, 1.18, 1.05)), cageMat);
+          cage.position.set(sx, 1.24, -1.35 + ci * 1.45);
           const bird = new THREE.Mesh(
-            track(new THREE.SphereGeometry(0.16, 8, 8)),
-            track(new THREE.MeshStandardMaterial({ color: birdCols[(si * 2 + ci) % 4], roughness: 0.5 }))
+            track(new THREE.SphereGeometry(0.17, 8, 8)),
+            track(new THREE.MeshStandardMaterial({ color: birdCols[(si * 3 + ci) % birdCols.length], roughness: 0.5 }))
           );
-          bird.position.set(sx, 1.35, -1.0 + ci * 2.2);
+          bird.position.set(sx, 1.18, -1.35 + ci * 1.45);
           g.add(cage, bird);
         }
       });
+      // Glowing blue aquarium tank on back-left wall + feed sacks
+      const aqFrame = new THREE.Mesh(track(new THREE.BoxGeometry(2.1, 1.35, 0.65)), darkMetalMat);
+      aqFrame.position.set(-4.1, 1.25, -4.2);
+      const aqWater = new THREE.Mesh(
+        track(new THREE.BoxGeometry(1.88, 1.05, 0.48)),
+        track(new THREE.MeshBasicMaterial({ color: 0x0ea5e9 }))
+      );
+      aqWater.position.set(-4.1, 1.26, -4.15);
+      const sackMat = track(new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.92 }));
+      const sack1 = new THREE.Mesh(track(new THREE.BoxGeometry(0.75, 0.85, 0.58)), sackMat);
+      sack1.position.set(4.1, 0.425, -3.95);
+      const sack2 = sack1.clone();
+      sack2.position.set(3.2, 0.425, -3.95);
+      g.add(aqFrame, aqWater, sack1, sack2);
     },
   });
 
@@ -3713,8 +4089,8 @@ export function buildNeighborhoodWorld(
   buildWalkInShop({
     id: 'shop_garage',
     name: 'Usta Garaj & Galeri',
-    cx: 358,
-    cz: 256,
+    cx: 30,
+    cz: -308,
     w: 14,
     d: 11,
     h: 4.5,
@@ -3740,14 +4116,45 @@ export function buildNeighborhoodWorld(
     decorate: (g) => {
       const padMat = track(new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.3, metalness: 0.4 }));
       const rimGlow = track(new THREE.MeshBasicMaterial({ color: 0xf97316 }));
-      [-4.2, 4.2].forEach((px) => {
-        const pad = new THREE.Mesh(track(new THREE.CylinderGeometry(1.7, 1.85, 0.16, 20)), padMat);
+      const showcaseBikes: Array<{ id: 'turuncu_450_sxf' | 'yamaha_r25'; px: number }> = [
+        { id: 'turuncu_450_sxf', px: -4.1 },
+        { id: 'yamaha_r25', px: 4.1 },
+      ];
+      showcaseBikes.forEach(({ id, px }) => {
+        const pad = new THREE.Mesh(track(new THREE.CylinderGeometry(1.75, 1.9, 0.16, 20)), padMat);
         pad.position.set(px, 0.08, 0.5);
-        const ring = new THREE.Mesh(track(new THREE.TorusGeometry(1.75, 0.05, 8, 28)), rimGlow);
+        const ring = new THREE.Mesh(track(new THREE.TorusGeometry(1.8, 0.055, 8, 28)), rimGlow);
         ring.rotation.x = Math.PI / 2;
         ring.position.set(px, 0.17, 0.5);
         g.add(pad, ring);
+        const spec = MOTORCYCLES.find((m) => m.id === id);
+        if (spec) {
+          const dispRig = buildMotorcycleModel(
+            spec.bikeClass,
+            DEFAULT_BIKE_MODS(spec.defaultColor),
+            contactTex,
+            false,
+            spec.id
+          );
+          dispRig.root.position.set(px, 0.16, 0.5);
+          dispRig.root.rotation.y = px < 0 ? 0.55 : -0.55;
+          dispRig.setLights(true, false, true);
+          g.add(dispRig.root);
+          disposables.push(dispRig);
+        }
       });
+      // Red showroom tool chest on back-right wall
+      const chest = new THREE.Mesh(
+        track(new THREE.BoxGeometry(1.8, 1.25, 0.65)),
+        track(new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.32, metalness: 0.45 }))
+      );
+      chest.position.set(5.2, 0.625, -4.6);
+      g.add(chest);
+      // Solid podium + display bike colliders inside showroom
+      colliders.push(
+        { minX: 30 - 4.1 - 1.35, maxX: 30 - 4.1 + 1.35, minZ: -307.5 - 1.35, maxZ: -307.5 + 1.35, maxY: 1.45, tag: 'garage_display_l' },
+        { minX: 30 + 4.1 - 1.35, maxX: 30 + 4.1 + 1.35, minZ: -307.5 - 1.35, maxZ: -307.5 + 1.35, maxY: 1.45, tag: 'garage_display_r' }
+      );
     },
   });
 
@@ -3755,8 +4162,8 @@ export function buildNeighborhoodWorld(
   buildWalkInShop({
     id: 'shop_modify',
     name: 'Tamirhane & Modifiye',
-    cx: 388,
-    cz: 256,
+    cx: 68,
+    cz: -308,
     w: 13.5,
     d: 10.5,
     h: 4.4,
@@ -3780,11 +4187,29 @@ export function buildNeighborhoodWorld(
       actionLabel: 'Modifiye Et',
     },
     decorate: (g) => {
-      const liftMat = track(new THREE.MeshStandardMaterial({ color: 0x0ea5e9, metalness: 0.45, roughness: 0.35 }));
-      const lift = new THREE.Mesh(track(new THREE.BoxGeometry(2.6, 0.22, 3.8)), liftMat);
-      lift.position.set(0, 0.11, 0.8);
+      const liftMat = track(new THREE.MeshStandardMaterial({ color: 0x0ea5e9, metalness: 0.5, roughness: 0.32 }));
+      const lift = new THREE.Mesh(track(new THREE.BoxGeometry(2.6, 0.24, 3.8)), liftMat);
+      lift.position.set(0, 0.12, 0.9);
+      const liftRamp = new THREE.Mesh(track(new THREE.BoxGeometry(1.4, 0.14, 1.0)), darkMetalMat);
+      liftRamp.position.set(0, 0.07, 3.2);
+      liftRamp.rotation.x = 0.22;
+      const modSpec = MOTORCYCLES.find((m) => m.id === 'mavi_wr450f');
+      if (modSpec) {
+        const liftBike = buildMotorcycleModel(
+          modSpec.bikeClass,
+          DEFAULT_BIKE_MODS(modSpec.defaultColor),
+          contactTex,
+          false,
+          modSpec.id
+        );
+        liftBike.root.position.set(0, 0.24, 0.9);
+        liftBike.root.rotation.y = Math.PI * 0.12;
+        liftBike.setLights(true, false, true);
+        g.add(liftBike.root);
+        disposables.push(liftBike);
+      }
       const tireMat = track(new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.9 }));
-      [-5.2, 5.2].forEach((tx) => {
+      [-5.1, 5.1].forEach((tx) => {
         for (let i = 0; i < 3; i++) {
           const tire = new THREE.Mesh(track(new THREE.TorusGeometry(0.42, 0.16, 8, 16)), tireMat);
           tire.rotation.x = Math.PI / 2;
@@ -3792,7 +4217,20 @@ export function buildNeighborhoodWorld(
           g.add(tire);
         }
       });
-      g.add(lift);
+      const drumMat = track(new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.42, metalness: 0.5 }));
+      const drum = new THREE.Mesh(track(new THREE.CylinderGeometry(0.38, 0.38, 1.05, 12)), drumMat);
+      drum.position.set(-4.8, 0.525, -3.6);
+      const bench = new THREE.Mesh(track(new THREE.BoxGeometry(2.8, 0.95, 0.72)), darkMetalMat);
+      bench.position.set(4.5, 0.475, -4.4);
+      g.add(lift, liftRamp, drum, bench);
+      colliders.push({
+        minX: 68 - 1.35,
+        maxX: 68 + 1.35,
+        minZ: -307.1 - 1.95,
+        maxZ: -307.1 + 1.95,
+        maxY: 1.65,
+        tag: 'modify_lift_bike',
+      });
     },
   });
 
@@ -3800,8 +4238,8 @@ export function buildNeighborhoodWorld(
   buildWalkInShop({
     id: 'shop_clothes',
     name: 'Moda Tekstil',
-    cx: 418,
-    cz: 256,
+    cx: 104,
+    cz: -308,
     w: 12,
     d: 10,
     h: 4.1,
@@ -3825,22 +4263,36 @@ export function buildNeighborhoodWorld(
       actionLabel: 'Giyim Aç',
     },
     decorate: (g) => {
-      const rackMat = track(new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.7, roughness: 0.25 }));
+      const rackMat = track(new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.72, roughness: 0.24 }));
       const clothCols = [0x1e293b, 0xdc2626, 0x2563eb, 0x16a34a, 0xf59e0b];
       [-4.2, 4.2].forEach((rx, ri) => {
-        const bar = new THREE.Mesh(track(new THREE.CylinderGeometry(0.05, 0.05, 4.2, 8)), rackMat);
+        const bar = new THREE.Mesh(track(new THREE.CylinderGeometry(0.05, 0.05, 4.4, 8)), rackMat);
         bar.rotation.x = Math.PI / 2;
         bar.position.set(rx, 1.55, 0.3);
-        g.add(bar);
+        const legA = new THREE.Mesh(track(new THREE.BoxGeometry(0.08, 1.55, 0.55)), rackMat);
+        legA.position.set(rx, 0.775, -1.8);
+        const legB = legA.clone();
+        legB.position.z = 2.4;
+        g.add(bar, legA, legB);
         for (let ci = 0; ci < 4; ci++) {
           const jkt = new THREE.Mesh(
-            track(new THREE.BoxGeometry(0.45, 0.9, 0.55)),
+            track(new THREE.BoxGeometry(0.45, 0.92, 0.56)),
             track(new THREE.MeshStandardMaterial({ color: clothCols[(ci + ri * 2) % clothCols.length], roughness: 0.7 }))
           );
           jkt.position.set(rx, 1.08, -1.2 + ci * 0.95);
           g.add(jkt);
         }
       });
+      // Fitting room curtain + full-length dressing mirror
+      const curtainMat = track(new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.85 }));
+      const curtain = new THREE.Mesh(track(new THREE.BoxGeometry(2.1, 2.35, 0.14)), curtainMat);
+      curtain.position.set(-4.1, 1.175, -4.45);
+      const mirror = new THREE.Mesh(
+        track(new THREE.BoxGeometry(1.15, 2.1, 0.08)),
+        track(new THREE.MeshStandardMaterial({ color: 0xbae6fd, metalness: 0.88, roughness: 0.08 }))
+      );
+      mirror.position.set(4.5, 1.25, -4.75);
+      g.add(curtain, mirror);
     },
   });
 
@@ -3889,15 +4341,25 @@ export function buildNeighborhoodWorld(
       maxY: 1.8,
       tag: npcSpec.id,
     });
-    addHotspot(`hotspot_${npcSpec.id}`, npcSpec.x, npcSpec.z, 2.25, 0xa855f7, {
-      id: `hotspot_${npcSpec.id}`,
-      type: 'npc_talk',
-      title: `${npcSpec.name}`,
-      subtitle: `${npcSpec.role} · Sohbet ve görev`,
-      actionLabel: 'Konuş',
-      npcId: npcSpec.id,
-      footOnly: true,
-    });
+    const isCashier = npcSpec.id.startsWith('cashier_');
+    addHotspot(
+      `hotspot_${npcSpec.id}`,
+      isCashier ? npcSpec.x - 1.4 : npcSpec.x,
+      isCashier ? npcSpec.z + 2.65 : npcSpec.z,
+      isCashier ? 1.8 : 2.25,
+      0xa855f7,
+      {
+        id: `hotspot_${npcSpec.id}`,
+        type: 'npc_talk',
+        title: `${npcSpec.name}`,
+        subtitle: isCashier
+          ? `${npcSpec.role} · Konuş ve alışveriş yap`
+          : `${npcSpec.role} · Sohbet ve görev`,
+        actionLabel: 'Konuş',
+        npcId: npcSpec.id,
+        footOnly: true,
+      }
+    );
   });
 
   // --- HASAN DAYI TAKSİ DURAĞI (Exact brick-wall + red/white striped awning + yellow sign + seated Hasan Dayı + rug + radio table + crates/barrels + wide-open parked taxi) ---
@@ -4150,6 +4612,15 @@ export function buildNeighborhoodWorld(
   barrelRight.position.set(1.18, 0.49, -1.16);
   barrelRight.castShadow = true;
   taxiStandGroup.add(blueBox, barrelLeft, barrelRight);
+  // Solid colliders for taxi stand rear crates/barrels/armchair block (in world coords: rotation.y = -PI/2 -> local z maps to -world x)
+  colliders.push({
+    minX: txX + 0.15,
+    maxX: txX + 1.75,
+    minZ: txZ - 1.85,
+    maxZ: txZ + 1.85,
+    maxY: 1.35,
+    tag: 'taxi_stand_props',
+  });
 
   // 9) Right side: small wooden stool (tabure)
   const stoolGroup = new THREE.Group();
@@ -4187,8 +4658,18 @@ export function buildNeighborhoodWorld(
   parkedTaxiRig.setLights(true, false);
   group.add(parkedTaxiRig.root);
   disposables.push(parkedTaxiRig);
+  const parkedTaxiCollider: AABB = {
+    minX: 8.8 - 1.0,
+    maxX: 8.8 + 1.0,
+    minZ: 24.5 - 2.2,
+    maxZ: 24.5 + 2.2,
+    maxY: 1.65,
+    tag: 'parked_taxi',
+  };
+  colliders.push(parkedTaxiCollider);
   const setParkedTaxiVisible = (visible: boolean) => {
     parkedTaxiRig.root.visible = visible;
+    parkedTaxiCollider.disabled = !visible;
   };
 
   addHotspot('hotspot_taxi_stand', 10.6, 31.5, 3.0, 0xfacc15, {
@@ -4222,8 +4703,17 @@ export function buildNeighborhoodWorld(
     mxRig.root.position.set(bx, groundHeightAt(bx, bz), bz);
     mxRig.root.rotation.y = Math.PI; // Facing North toward plaza center
     mxRig.chassisGroup.rotation.z = 0.08; // Slight kickstand tilt
+    mxRig.setLights(true, false, false);
     group.add(mxRig.root);
     disposables.push(mxRig);
+    colliders.push({
+      minX: bx - 0.56,
+      maxX: bx + 0.56,
+      minZ: bz - 1.15,
+      maxZ: bz + 1.15,
+      maxY: 1.45,
+      tag: `display_${mxId}`,
+    });
   });
 
   const roofFeedHotspots = new Map<string, WorldHotspot>();

@@ -494,7 +494,7 @@ export class GameEngine {
       side: THREE.DoubleSide,
     });
     this.headlightBeamMesh = new THREE.Mesh(beamGeo, this.headlightBeamMat);
-    this.headlightBeamMesh.position.set(0, -0.02, 0.2);
+    this.headlightBeamMesh.position.set(0, 0, 0);
     this.headlightBeamMesh.rotation.x = 0.08;
     this.headlightBeamMesh.visible = false;
 
@@ -594,7 +594,7 @@ export class GameEngine {
     this.playerRig = buildCharacterModel(initialSave.clothing, this.contactTex);
     this.bikeRig = buildMotorcycleModel(spec.bikeClass, mods, this.contactTex, !this.isSoftwareGl, spec.id);
     this.scene.add(this.bikeRig.root);
-    this.bikeRig.forkGroup.add(this.headlightBeamMesh);
+    this.bikeRig.headlightBeamAnchor.add(this.headlightBeamMesh);
     this.bikeRig.riderSeatAnchor.add(this.playerRig.root);
     this.playerRig.root.position.set(0, 0, 0);
 
@@ -1903,14 +1903,14 @@ export class GameEngine {
     if (this.currentBikeMeshId !== spec.id) {
       const wasOnBike = this.playerState.onBike;
       this.bikeRig.riderSeatAnchor.remove(this.playerRig.root);
-      this.bikeRig.forkGroup.remove(this.headlightBeamMesh);
+      this.headlightBeamMesh.removeFromParent();
       this.scene.remove(this.bikeRig.root);
       this.bikeRig.dispose();
 
       this.bikeRig = buildMotorcycleModel(spec.bikeClass, mods, this.contactTex, !this.isSoftwareGl, spec.id);
       this.bikeRig.root.visible = !this.inTaxi;
       this.scene.add(this.bikeRig.root);
-      this.bikeRig.forkGroup.add(this.headlightBeamMesh);
+      this.bikeRig.headlightBeamAnchor.add(this.headlightBeamMesh);
       if (wasOnBike) {
         this.bikeRig.riderSeatAnchor.add(this.playerRig.root);
         this.playerRig.root.position.set(0, 0, 0);
@@ -3671,6 +3671,30 @@ export class GameEngine {
           simDt,
           this.world.roofZones
         );
+
+        // Keep on-foot player outside their own parked motorcycle (2-circle oriented capsule push-out)
+        if (!this.inTaxi && !this.playerState.onBike && !this.isSitting && this.mountAnimTimer <= 0) {
+          const sinR = Math.sin(this.bikeState.rotY);
+          const cosR = Math.cos(this.bikeState.rotY);
+          const minDist = 0.86;
+          if (Math.abs(this.playerState.y - this.bikeState.y) < 1.3) {
+            for (const endOff of [-0.52, 0.52] as const) {
+              const cx = this.bikeState.x + sinR * endOff;
+              const cz = this.bikeState.z + cosR * endOff;
+              const dx = this.playerState.x - cx;
+              const dz = this.playerState.z - cz;
+              const distSq = dx * dx + dz * dz;
+              if (distSq < minDist * minDist) {
+                const dist = Math.sqrt(distSq);
+                const nx = dist > 0.001 ? dx / dist : cosR;
+                const nz = dist > 0.001 ? dz / dist : -sinR;
+                const push = minDist - dist;
+                this.playerState.x += nx * push;
+                this.playerState.z += nz * push;
+              }
+            }
+          }
+        }
 
         if (this.attackKind) {
           this.attackElapsed += simDt;

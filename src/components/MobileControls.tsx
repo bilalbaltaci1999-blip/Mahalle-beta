@@ -5,7 +5,6 @@ import {
   Camera,
   Cigarette,
   CircleDot,
-  Flame,
   Sparkles,
   Volume2,
   Wind,
@@ -61,22 +60,42 @@ const BrakePedalIcon: React.FC = () => (
 );
 
 const HandbrakeLeverIcon: React.FC = () => (
-  <svg viewBox="0 0 32 32" className="h-6 w-6" fill="none" aria-hidden="true">
-    <rect x="6" y="12" width="14" height="4.5" rx="2" fill="currentColor" />
-    <path d="M18 14.2h6.5a2 2 0 0 1 0 4H18" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
-    <path d="M14 16.5l7.5 3.5a1.8 1.8 0 0 1-1.3 3.3l-8.2-3" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-    <circle cx="10" cy="14.2" r="1.3" fill="#422006" />
-    <circle cx="17" cy="14.2" r="1.3" fill="#422006" />
+  <svg viewBox="0 0 32 32" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <circle cx="15" cy="14" r="6.5" />
+    <circle cx="15" cy="14" r="2.2" fill="currentColor" stroke="none" />
+    <path d="M9.5 22c-1.8 1.4-2.5 2.8-1 4.2M20.5 22c1.8 1.4 2.5 2.8 1 4.2M15 22.8v3.6" strokeWidth="2" />
   </svg>
 );
 
 const WheelieBikeIcon: React.FC = () => (
-  <svg viewBox="0 0 32 32" className="h-6 w-6 sm:h-7 sm:w-7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <circle cx="9.5" cy="22.5" r="3.6" />
-    <circle cx="23.5" cy="12" r="3.1" />
-    <path d="M9.5 22.5l5-7.5 5.5-2 3.5-1" />
-    <path d="M14.5 15l2.5-5.5 3.5 1.5" />
-    <circle cx="17.2" cy="7.2" r="1.6" fill="currentColor" stroke="none" />
+  <svg viewBox="0 0 34 34" className="h-7 w-7 sm:h-8 sm:w-8" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <circle cx="9.5" cy="23.5" r="3.9" />
+    <circle cx="24.2" cy="12" r="3.2" />
+    <path d="M9.5 23.5l5.4-7.4 5.6-2.4 3.7-1.7" />
+    <path d="M14.8 15.8l2.8-5.6 3.5 1.8" />
+    <circle cx="17.8" cy="7.2" r="1.7" fill="currentColor" stroke="none" />
+    <path d="M26 23a10 10 0 0 0 2.2-6.5" strokeWidth="1.9" />
+    <polyline points="25.5 18.6 28.2 16 30.2 18.9" strokeWidth="1.9" />
+  </svg>
+);
+
+const AeroTuckIcon: React.FC = () => (
+  <svg viewBox="0 0 36 32" className="h-6 w-7 sm:h-7 sm:w-8" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <circle cx="9.5" cy="22.5" r="3.4" />
+    <circle cx="26.5" cy="22.5" r="3.4" />
+    <path d="M9.5 22.5h17" />
+    <path d="M11.5 18.5l6.5-2.6h6.5l2 6.6" />
+    <path d="M13 14.2c3.5-2.2 7.8-2.4 11.2-.2" strokeWidth="2.4" />
+    <circle cx="25.6" cy="13.2" r="2.1" fill="currentColor" stroke="none" />
+    <path d="M3 10.5h7M2 15h6M4 19.2h4" strokeWidth="1.8" />
+  </svg>
+);
+
+const RevExhaustIcon: React.FC = () => (
+  <svg viewBox="0 0 32 32" className="h-5 w-5 sm:h-6 sm:w-6" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M4 18h10l4-4h2v8h-2l-4-4H4" fill="currentColor" fillOpacity="0.22" />
+    <path d="M22.5 16c1.5-2 3.5-2.4 5.5-.8-1 1.6-.6 2.8.8 3.6-2 1-4.3.7-6.3-1.2" fill="currentColor" stroke="none" />
+    <path d="M21 12.2l2.5-2.4M21 21.8l2.5 2.4" strokeWidth="1.8" />
   </svg>
 );
 
@@ -360,20 +379,19 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
               <HeadlightBeamIcon />
             </button>
 
-            {/* Upper-Right: Aero-Tuck (YAT) integrated cleanly with motorcycle controls */}
+            {/* Upper-Right: Aero-Tuck (icon-only, zero text) */}
             <button
               type="button"
               onClick={() => onAction('aero_tuck')}
               aria-label="Yatış Modu"
               title="Yatış Modu (X)"
-              className={`absolute top-0 right-0 flex h-[38px] w-[48px] sm:h-[46px] sm:w-[58px] flex-col items-center justify-center rounded-full border-2 text-[9px] sm:text-[10px] font-black tracking-wide shadow-lg active:scale-95 transition-all ${
+              className={`absolute top-0 right-0 flex h-[42px] w-[42px] sm:h-[50px] sm:w-[50px] items-center justify-center rounded-full border-2 shadow-lg active:scale-95 transition-all ${
                 isAeroTuck
-                  ? 'border-cyan-200 bg-cyan-500/95 text-slate-950 shadow-[0_0_14px_rgba(34,211,238,0.65)]'
-                  : 'border-cyan-300/75 bg-slate-950/65 text-cyan-200'
+                  ? 'border-cyan-200 bg-cyan-500/95 text-slate-950 shadow-[0_0_16px_rgba(34,211,238,0.72)]'
+                  : 'border-cyan-300/80 bg-slate-950/68 text-cyan-200'
               }`}
             >
-              <Wind className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-              <span className="leading-none">YAT</span>
+              <AeroTuckIcon />
             </button>
 
             {/* Mid-Left Utility: Horn */}
@@ -398,27 +416,26 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
               <HandbrakeLeverIcon />
             </button>
 
-            {/* Mid-Right: Wheelie (ÖN KALDIR) */}
+            {/* Mid-Right: Wheelie (icon-only, zero text) */}
             <button
               type="button"
               {...holdButton('wheelie')}
               aria-label="Ön Kaldır"
               title="Ön Kaldır (Q · Basılı Tut)"
-              className="touch-none-zone absolute top-[46px] sm:top-[58px] right-0 flex h-[44px] w-[44px] sm:h-[56px] sm:w-[56px] flex-col items-center justify-center rounded-full border-2 border-emerald-300/90 bg-emerald-600/48 text-emerald-100 shadow-lg active:bg-emerald-400/55 active:scale-95 transition-transform"
+              className="touch-none-zone absolute top-[46px] sm:top-[58px] right-0 flex h-[44px] w-[44px] sm:h-[56px] sm:w-[56px] items-center justify-center rounded-full border-2 border-emerald-300/90 bg-emerald-600/52 text-emerald-100 shadow-lg active:bg-emerald-400/60 active:scale-95 transition-transform"
             >
               <WheelieBikeIcon />
-              <span className="text-[7px] font-black leading-none tracking-tight -mt-0.5">KALDIR</span>
             </button>
 
-            {/* Bottom-Left Utility: Ara Gaz / Kesici */}
+            {/* Bottom-Left Utility: Ara Gaz / Egzoz Patlatma */}
             <button
               type="button"
               {...holdButton('rev')}
               aria-label="Ara Gaz"
               title="Ara Gaz (Basılı Tut)"
-              className="touch-none-zone absolute bottom-[6px] left-0 flex h-8 w-8 sm:h-10 sm:w-10 items-center justify-center rounded-full border-2 border-orange-400/90 bg-orange-950/62 text-orange-200 shadow-lg active:bg-orange-500/55 active:scale-95 transition-transform"
+              className="touch-none-zone absolute bottom-[6px] left-0 flex h-9 w-9 sm:h-11 sm:w-11 items-center justify-center rounded-full border-2 border-orange-400/90 bg-orange-950/65 text-orange-200 shadow-lg active:bg-orange-500/55 active:scale-95 transition-transform"
             >
-              <Flame className="h-3.5 w-3.5 sm:h-4.5 sm:w-4.5" />
+              <RevExhaustIcon />
             </button>
 
             {/* Bottom-Center: Brake Pedal */}

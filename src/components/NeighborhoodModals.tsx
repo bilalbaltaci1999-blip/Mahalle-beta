@@ -587,8 +587,9 @@ export const NpcDialogModal: React.FC<{
   saveData: SaveData;
   onAcceptQuest: (questId: string) => void;
   onCompleteQuest: (questId: string, rewardMoney: number, rewardXp: number) => void;
+  onOpenShopAction?: (screen: 'market' | 'barber' | 'petshop' | 'garage' | 'modify' | 'clothes') => void;
   onClose: () => void;
-}> = ({ npcId, saveData, onAcceptQuest, onCompleteQuest, onClose }) => {
+}> = ({ npcId, saveData, onAcceptQuest, onCompleteQuest, onOpenShopAction, onClose }) => {
   const npc = INTERACTIVE_NPCS.find((n) => n.id === npcId) ?? INTERACTIVE_NPCS[0];
   const [lineIndex, setLineIndex] = useState(0);
 
@@ -620,6 +621,17 @@ export const NpcDialogModal: React.FC<{
             </button>
           )}
         </div>
+
+        {npc.shopAction && onOpenShopAction && (
+          <button
+            type="button"
+            onClick={() => onOpenShopAction(npc.shopAction!.screen)}
+            className="w-full flex items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 py-3 text-sm font-extrabold text-slate-950 shadow-lg hover:bg-emerald-400 active:scale-[0.98] transition"
+          >
+            <Check className="h-4 w-4" />
+            {npc.shopAction.label}
+          </button>
+        )}
 
         {q && (
           <div className="rounded-xl border border-white/12 bg-slate-900/75 p-4 space-y-2.5">
