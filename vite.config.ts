@@ -2,8 +2,11 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
+import {fileURLToPath} from 'url';
 import {defineConfig} from 'vite';
 import {VitePWA} from 'vite-plugin-pwa';
+
+const configDir = path.dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig(({command}) => {
   const isBuild = command === 'build';
@@ -114,8 +117,7 @@ export default defineConfig(({command}) => {
           ],
         },
         devOptions: {
-          enabled: true,
-          type: 'module',
+          enabled: false,
         },
       }),
       // Inject embedded buildId + pre-bundle boot check so stale cached PWAs immediately reload to the latest GitHub deploy
@@ -135,8 +137,8 @@ export default defineConfig(({command}) => {
         apply: 'build',
         closeBundle(error?: Error): void {
           if (error) return;
-          const distDir = path.resolve(__dirname, 'dist');
-          const srcVersion = path.resolve(__dirname, 'public/version.json');
+          const distDir = path.resolve(configDir, 'dist');
+          const srcVersion = path.resolve(configDir, 'public/version.json');
           const distVersion = path.resolve(distDir, 'version.json');
           if (!fs.existsSync(distDir) || !fs.existsSync(srcVersion)) return;
           try {
@@ -162,8 +164,8 @@ export default defineConfig(({command}) => {
           if (error) {
             return;
           }
-          const distDir = path.resolve(__dirname, 'dist');
-          const srcAssets = path.resolve(__dirname, 'src/assets');
+          const distDir = path.resolve(configDir, 'dist');
+          const srcAssets = path.resolve(configDir, 'src/assets');
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
@@ -176,15 +178,15 @@ export default defineConfig(({command}) => {
         },
       },
     ],
-    // Pre-bundle pre-installed React hook libraries at boot so lazy discovery
-    // with HMR disabled cannot split React across mismatched .vite/deps hashes.
+    // Pre-bundle pre-installed libraries at boot so lazy discovery
+    // with HMR disabled cannot split React or Three.js across mismatched .vite/deps hashes.
     optimizeDeps: {
-      include: ['react', 'react-dom', 'react-dom/client', 'lucide-react'],
+      include: ['react', 'react-dom', 'react-dom/client', 'lucide-react', 'three'],
     },
     resolve: {
-      dedupe: ['react', 'react-dom'],
+      dedupe: ['react', 'react-dom', 'three'],
       alias: {
-        '@': path.resolve(__dirname, '.'),
+        '@': path.resolve(configDir, '.'),
       },
     },
     server: {

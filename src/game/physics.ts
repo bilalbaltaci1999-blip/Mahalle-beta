@@ -62,6 +62,8 @@ export interface PhysicsStepEvents {
   airtimeSec: number;
   rpmRatio: number;
   gear: number;
+  gearChanged: 'up' | 'down' | null;
+  decelPop: boolean;
   surfaceType: 'asphalt' | 'dirt' | 'offroad';
 }
 
@@ -309,6 +311,10 @@ export function stepCharacterPhysics(
 }
 
 let physicsSimTime = 0;
+let prevGearTracked = 1;
+let shiftDipTimer = 0;
+let decelPopCooldown = 0;
+let prevThrottleHeld = false;
 
 export function stepMotorcyclePhysics(
   bike: BikePhysicsState,
@@ -340,6 +346,8 @@ export function stepMotorcyclePhysics(
     airtimeSec: 0,
     rpmRatio: 0.15,
     gear: 1,
+    gearChanged: null,
+    decelPop: false,
     surfaceType: initialSurface,
   };
 
@@ -370,12 +378,11 @@ export function stepMotorcyclePhysics(
 
   physicsSimTime += Math.min(0.1, Math.max(0, dt));
 
-  // Upgrade multipliers from Modifiye + Exhaust + Aero-Tuck
+  // Upgrade multipliers from Modifiye + Exhaust + Aero-Tuck (balanced realistic curves)
   const exhaustBonusPct = EXHAUST_OPTIONS.find((e) => e.value === mods.exhaustType)?.powerBonusPct ?? 0;
-  const exhaustPowerMult = 1 + Math.min(0.12, exhaustBonusPct / 160);
   const isAeroTuck = playerOnBike && Boolean(input.aeroTuck);
-  const aeroSpeedMult = isAeroTuck ? 1.12 : 1.0;
-  const aeroAccelMult = isAeroTuck ? 1.08 : 1.0;
+  const aeroSpeedMult = isAeroTuck ? 1.09 : 1.0;
+  const aeroAccelMult = isAeroTuck ? 1.07 : 1.0;
 
   events.isAeroTuck = isAeroTuck;
 
@@ -386,7 +393,8 @@ export function stepMotorcyclePhysics(
   const spBrakeAdd = (sp?.brakeBonus ?? 0) * specialLv;
   const spGripAdd = (sp?.gripBonus ?? 0) * specialLv;
 
-  const engineMult = (1 + mods.engineLevel * 0.08) * exhaustPowerMult;
+  const engineSpeedMult = 1 + mods.engineLevel * 0.055 + exhaustBonusPct * 0.004;
+  const engineAccelMult = (1 + mods.engineLevel * 0.088) * (1 + Math.min(0.14, exhaustBonusPct / 145));
   const brakeMult = 1 + mods.brakeLevel * 0.14;
   const suspMult = 1 + mods.suspensionLevel * 0.14;
   const tireMult = 1 + mods.tireLevel * 0.1;
@@ -400,10 +408,19 @@ export function stepMotorcyclePhysics(
   const healthFactor = health < 25 ? 0.65 : 1.0;
   const fuelFactor = fuel <= 0.1 ? 0.35 : 1.0; // Limp mode if out of fuel so player can reach Mahalle Petrol
 
-  const maxFwdSpeed =
-    ((spec.maxSpeedKmh / 3.6) * engineMult + spSpeedAddMs) * healthFactor * fuelFactor * aeroSpeedMult;
+  const maxFwdSpeed = Math.min(
+    75, // Hard safety ceiling (~270 km/h) aligned with multiplayer netProtocol
+    ((spec.maxSpeedKmh / 3.6) * engineSpeedMult + spSpeedAddMs) * healthFactor * fuelFactor * aeroSpeedMult
+  );
+  if (shiftDipTimer > 0) shiftDipTimer = Math.max(0, shiftDipTimer - dt);
+  if (decelPopCooldown > 0) decelPopCooldown = Math.max(0, decelPopCooldown - dt);
+  const shiftTorqueScale = shiftDipTimer > 0 ? 0.62 : 1.0;
   const accel =
-    (spec.acceleration * engineMult + spAccelAdd) * healthFactor * fuelFactor * aeroAccelMult;
+    (spec.acceleration * engineAccelMult + spAccelAdd) *
+    healthFactor *
+    fuelFactor *
+    aeroAccelMult *
+    shiftTorqueScale;
   const brakeForce = (spec.braking + spBrakeAdd) * brakeMult;
 
   const surface = getSurfaceType(bike.x, bike.z);
@@ -781,6 +798,33 @@ export function stepMotorcyclePhysics(
     const inGear = (speedNorm - bandMin) / Math.max(0.01, bandMax - bandMin);
     rawRpm = Math.max(0.2, Math.min(0.97, 0.26 + inGear * 0.66 + (effectiveThrottle ? 0.06 : 0)));
   }
+  if (playerOnBike && !isCvt && !wantsBurnout && !wantsRev && gear !== prevGearTracked) {
+    if (gear > prevGearTracked && absSpeed > 3.5) {
+      events.gearChanged = 'up';
+      shiftDipTimer = 0.09; // Crisp clutch/torque shift dip
+    } else if (gear < prevGearTracked && absSpeed > 3.5) {
+      events.gearChanged = 'down';
+    }
+    prevGearTracked = gear;
+  } else if (!playerOnBike) {
+    prevGearTracked = 1;
+  }
+
+  // Subtle realistic high-RPM exhaust deceleration burble/pop on throttle lift
+  if (
+    playerOnBike &&
+    !wantsBurnout &&
+    prevThrottleHeld &&
+    !effectiveThrottle &&
+    rawRpm > 0.56 &&
+    mods.exhaustType !== 'stock' &&
+    decelPopCooldown <= 0
+  ) {
+    events.decelPop = true;
+    decelPopCooldown = 0.72 + Math.random() * 0.45;
+  }
+  prevThrottleHeld = playerOnBike && effectiveThrottle;
+
   events.gear = gear;
   events.rpmRatio = rawRpm;
 

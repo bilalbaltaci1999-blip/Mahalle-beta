@@ -1,4 +1,4 @@
-export const APP_VERSION = '2.9.2';
+export const APP_VERSION = '2.9.3';
 export const MAINTENANCE_LOCK = false;
 export const CHANGELOG_STORAGE_KEY = 'mahalle_krali_seen_version';
 export const PREVIOUS_VERSION_STORAGE_KEY = 'mahalle_krali_prev_version';
@@ -30,8 +30,37 @@ export interface ChangelogRelease {
 
 export const CHANGELOG_RELEASES: ChangelogRelease[] = [
   {
-    version: '2.9.2',
+    version: '2.9.3',
     dateLabel: 'Güncel Sürüm',
+    title: 'Gelişmiş Yürüyüş Sesi, Otomatik Açılan Dükkan Kapıları, Canlı Karakter & Gerçekçi Mekanikler',
+    summary:
+      'Mevcut HUD barları ve tüm v2.9.2 özellikleri korunarak; zemine göre değişen gerçekçi yürüyüş ve iniş sesleri, tüm 6 dükkânda otomatik açılan camlı menteşeli çift kapılar ve pirinç kapı zili, daha canlı karakter animasyonları, ağırlık tepkili motora binme/inme ve geliştirilmiş vites/egzoz mekanikleri eklendi.',
+    highlights: [
+      {
+        category: 'Gelişmiş Zemine Duyarlı Yürüyüş & İniş Sesleri',
+        tag: 'yeni',
+        text: 'Asfalt, toprak, çim, dükkân seramiği ve ev parkesi için ayrı katmanlı gerçekçi adım sesleri eklendi. Koşarken ritim/ağırlık artar, sağ-sol adım tonu değişir ve zıplamadan inişte tok zemin sesi çalar.',
+      },
+      {
+        category: 'Otomatik Açılan Menteşeli Dükkan Kapıları & Kapı Zili',
+        tag: 'yeni',
+        text: 'Market, Berber, Pet Shop, Usta Garaj & Galeri, Tamirhane & Modifiye ve Moda Tekstil kapıları sabit kutu yerine yaklaşınca yumuşakça açılıp kapanan camlı çift kanatlı kapılara dönüştürüldü. Giriş-çıkışta klasik dükkân pirinç kapı zili çalar.',
+      },
+      {
+        category: 'Daha Canlı Karakter & Gerçekçi Binme/İnme',
+        tag: 'iyilestirme',
+        text: 'Beklemede göğüs nefesi ve doğal bakış gezdirme; yürüyüş/koşuda kalça-gövde karşı dönüşü; sürüşte viraja bakış eklendi. Motora binerken/inerken motosiklet sürücünün ağırlığına göre hafifçe yatar, bacak arkadan yüksek kavisle aşar, ayaklık ve sele sesleri tam zamanında çalar ve marş oturunca basılır.',
+      },
+      {
+        category: 'Gelişmiş Vites, Egzoz & Hız Dengesi',
+        tag: 'iyilestirme',
+        text: 'Vites geçişlerinde hafif debriyaj/tork geçişi ve mekanik şanzıman sesi eklendi. Modifiye egzozlarda gazı bırakınca yüksek devirde patlama/burble tetiklenir; hız ve ivme eğrileri ayrıştırılıp güvenli tavanla dengelendi.',
+      },
+    ],
+  },
+  {
+    version: '2.9.2',
+    dateLabel: 'Önceki Sürüm',
     title: 'Anında Otomatik Güncelleme, Büyük Gerçekçi Dükkan İçleri & Katı Çarpışmalar',
     summary:
       'Önbellekte takılı kalan sürüm sorunu kökten çözüldü; GitHub’a gönderilen her güncelleme artık oyun açılır açılmaz otomatik devreye giriyor. Tüm 6 dükkan ve apartman lobisi büyütülüp dokulu zeminler, aydınlatma, gerçekçi raflar/tezgahlar/liftlerle baştan tasarlandı ve içerideki tüm öğelere katı çarpışma eklendi.',

@@ -1,8 +1,8 @@
 {
-  "version": "2.9.2",
+  "version": "2.9.3",
   "dateLabel": "Güncel Sürüm",
-  "title": "Anında Otomatik Güncelleme, Büyük Gerçekçi Dükkan İçleri & Katı Çarpışmalar",
-  "summary": "Önbellekte takılı kalan sürüm sorunu kökten çözüldü; GitHub’a gönderilen her güncelleme artık oyun açılır açılmaz otomatik devreye giriyor. Tüm 6 dükkan ve apartman lobisi büyütülüp dokulu zeminler, aydınlatma, gerçekçi raflar/tezgahlar/liftlerle baştan tasarlandı ve içerideki tüm öğelere katı çarpışma eklendi.",
+  "title": "Gelişmiş Yürüyüş Sesi, Otomatik Açılan Dükkan Kapıları, Canlı Karakter & Gerçekçi Mekanikler",
+  "summary": "Mevcut HUD barları ve tüm v2.9.2 özellikleri korunarak; zemine göre değişen gerçekçi yürüyüş ve iniş sesleri, tüm 6 dükkânda otomatik açılan camlı menteşeli çift kapılar ve pirinç kapı zili, daha canlı karakter animasyonları, ağırlık tepkili motora binme/inme ve geliştirilmiş vites/egzoz mekanikleri eklendi.",
   "maintenance": {
     "enabled": false,
     "title": "Büyük Bakım & Güncelleme",
@@ -11,24 +11,24 @@
   },
   "highlights": [
     {
-      "category": "Anında GitHub Güncelleme Sistemi",
-      "tag": "duzeltme",
-      "text": "index.html artık her açılışta ağdan taze kontrol ediliyor; eski Service Worker/önbellek otomatik temizlenip buildId ve sürüm farkında yeni yayın doğrudan açılıyor."
-    },
-    {
-      "category": "Büyütülmüş & Gerçekçi 6 Dükkan İçi",
+      "category": "Gelişmiş Zemine Duyarlı Yürüyüş & İniş Sesleri",
       "tag": "yeni",
-      "text": "Market, Berber, Pet Shop, Usta Garaj & Galeri, Tamirhane & Modifiye, Moda Tekstil ve Çınar Apartmanı lobisi ~%50 büyütüldü; desenli seramik/parke/epoksi zeminler, ürünlü reyonlar, dolaplar, hidrolik liftler, koltuklar, deneme kabinleri ve güçlü LED aydınlatma eklendi."
+      "text": "Asfalt, toprak, çim, dükkân seramiği ve ev parkesi için ayrı katmanlı gerçekçi adım sesleri eklendi. Koşarken ritim/ağırlık artar, sağ-sol adım tonu değişir ve zıplamadan inişte tok zemin sesi çalar."
     },
     {
-      "category": "Dükkan İçi Katı Eşya Çarpışmaları",
-      "tag": "duzeltme",
-      "text": "Artık reyonların, dolapların, masaların, berber koltuklarının, kuş kafeslerinin, akvaryumun, kıyafet askılarının ve liftteki motorların içinden geçilmiyor."
+      "category": "Otomatik Açılan Menteşeli Dükkan Kapıları & Kapı Zili",
+      "tag": "yeni",
+      "text": "Market, Berber, Pet Shop, Usta Garaj & Galeri, Tamirhane & Modifiye ve Moda Tekstil kapıları sabit kutu yerine yaklaşınca yumuşakça açılıp kapanan camlı çift kanatlı kapılara dönüştürüldü. Giriş-çıkışta klasik dükkân pirinç kapı zili çalar."
     },
     {
-      "category": "Sade Ana Menü, Hata Analizi & Performans",
+      "category": "Daha Canlı Karakter & Gerçekçi Binme/İnme",
       "tag": "iyilestirme",
-      "text": "Ana menü sadeleştirildi, sağ tarafa otomatik Hata Analizi butonu eklendi, oyun içi HUD ve simgeli motor kontrolleri düzenlendi ve mobilde kasma/donma önlemleri güçlendirildi."
+      "text": "Beklemede göğüs nefesi ve doğal bakış gezdirme; yürüyüş/koşuda kalça-gövde karşı dönüşü; sürüşte viraja bakış eklendi. Motora binerken/inerken motosiklet sürücünün ağırlığına göre hafifçe yatar, bacak arkadan yüksek kavisle aşar, ayaklık ve sele sesleri tam zamanında çalar ve marş oturunca basılır."
+    },
+    {
+      "category": "Gelişmiş Vites, Egzoz & Hız Dengesi",
+      "tag": "iyilestirme",
+      "text": "Vites geçişlerinde hafif debriyaj/tork geçişi ve mekanik şanzıman sesi eklendi. Modifiye egzozlarda gazı bırakınca yüksek devirde patlama/burble tetiklenir; hız ve ivme eğrileri ayrıştırılıp güvenli tavanla dengelendi."
     }
   ]
 }

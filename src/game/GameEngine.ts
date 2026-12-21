@@ -63,7 +63,7 @@ import {
   SaveData,
   TurnSignalState,
 } from './types';
-import { buildNeighborhoodWorld, groundHeightAt, NeighborhoodWorld } from './world';
+import { buildNeighborhoodWorld, getSurfaceType, groundHeightAt, NeighborhoodWorld } from './world';
 
 // Pre-allocated math helpers for zero-GC render loop
 const _camTarget = new THREE.Vector3();
@@ -268,8 +268,15 @@ export class GameEngine {
   private bonusBadge: { text: string; id: number } | null = null;
   private bonusBadgeTimer = 0;
   private bonusSeq = 1;
+  private static readonly MOUNT_ANIM_DURATION = 0.9;
   private mountAnimTimer = 0;
   private mountAnimKind: 'mount' | 'dismount' | null = null;
+  private mountFoleyStage = 0;
+  private wasOnFootGrounded = true;
+  private mountSideSign = -1; // -1 = left side of bike (classic), +1 = right side
+  private dismountStartX = 0;
+  private dismountStartY = 0;
+  private dismountStartZ = 0;
   private wheelieHoldSec = 0;
   private stoppieHoldSec = 0;
   private prevAirborne = false;
@@ -2317,21 +2324,32 @@ export class GameEngine {
   }
 
   private mountBike(): void {
+    // Detect which side the player approached from (default left = -1)
+    const rightX = Math.cos(this.bikeState.rotY);
+    const rightZ = -Math.sin(this.bikeState.rotY);
+    const relX = this.playerState.x - this.bikeState.x;
+    const relZ = this.playerState.z - this.bikeState.z;
+    const sideDot = relX * rightX + relZ * rightZ;
+    this.mountSideSign = sideDot > 0.25 ? 1 : -1;
+
     this.playerState.onBike = true;
     this.scene.remove(this.playerRig.root);
     this.bikeRig.riderSeatAnchor.add(this.playerRig.root);
-    // Start slightly offset beside seat and smoothly settle onto saddle in syncVisualTransforms
-    this.playerRig.root.position.set(-0.34, 0.08, 0);
-    this.playerRig.root.rotation.set(0, 0, 0.14);
-    this.mountBlendTimer = 0.56;
+    const seatLocalY = this.bikeRig.riderSeatAnchor.position.y || 0.78;
+    // Start standing firmly beside the bike at ground level (no floating or tank clipping)
+    this.playerRig.root.position.set(this.mountSideSign * 0.78, -seatLocalY, -0.08);
+    this.playerRig.root.rotation.set(0, 0, 0);
+    this.mountBlendTimer = GameEngine.MOUNT_ANIM_DURATION;
     this.mountAnimKind = 'mount';
-    this.mountAnimTimer = 0.56;
+    this.mountAnimTimer = GameEngine.MOUNT_ANIM_DURATION;
+    this.mountFoleyStage = 0;
+    this.bikeState.suspensionVel -= 0.24;
     let diff = this.cameraYaw - this.bikeState.rotY;
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
     this.cameraManualOffset = diff;
     this.camIdleTimer = 0.8;
-    this.audio.playStarter();
+    this.audio.playMountFoley('mount_step');
   }
 
   private dismountBike(): void {
@@ -2340,19 +2358,32 @@ export class GameEngine {
     this.turnSignal = 'off';
     this.signalBlinkTimer = 0;
     this.signalPrevLit = false;
+
+    // Capture exact world position of riderSeatAnchor BEFORE reparenting so frame 0 has zero pop
+    this.bikeRig.root.updateMatrixWorld(true);
+    const seatWorld = new THREE.Vector3();
+    this.bikeRig.riderSeatAnchor.getWorldPosition(seatWorld);
+    this.dismountStartX = seatWorld.x;
+    this.dismountStartY = seatWorld.y;
+    this.dismountStartZ = seatWorld.z;
+
     this.bikeRig.riderSeatAnchor.remove(this.playerRig.root);
     this.scene.add(this.playerRig.root);
-    const sideX = -Math.cos(this.bikeState.rotY) * 1.15;
-    const sideZ = Math.sin(this.bikeState.rotY) * 1.15;
-    // Try left side first; if blocked by building, try right side and resolve AABB
-    let targetX = this.bikeState.x + sideX;
-    let targetZ = this.bikeState.z + sideZ;
-    let col = resolveCircleAABB(targetX, targetZ, 0.45, this.world.colliders);
+
+    // Try classic left side first; if blocked by building/wall, step off right side cleanly
+    const leftX = -Math.cos(this.bikeState.rotY) * 0.96;
+    const leftZ = Math.sin(this.bikeState.rotY) * 0.96;
+    let chosenSide = -1;
+    let targetX = this.bikeState.x + leftX;
+    let targetZ = this.bikeState.z + leftZ;
+    let col = resolveCircleAABB(targetX, targetZ, 0.42, this.world.colliders);
     if (col.hit) {
-      targetX = this.bikeState.x - sideX;
-      targetZ = this.bikeState.z - sideZ;
-      col = resolveCircleAABB(targetX, targetZ, 0.45, this.world.colliders);
+      chosenSide = 1;
+      targetX = this.bikeState.x - leftX;
+      targetZ = this.bikeState.z - leftZ;
+      col = resolveCircleAABB(targetX, targetZ, 0.42, this.world.colliders);
     }
+    this.mountSideSign = chosenSide;
     this.playerState.x = col.x;
     this.playerState.z = col.z;
     this.playerState.y = groundHeightAt(this.playerState.x, this.playerState.z);
@@ -2360,12 +2391,28 @@ export class GameEngine {
     this.playerState.vy = 0;
     this.playerState.vz = 0;
     this.playerState.rotY = this.bikeState.rotY;
-    this.playerRig.root.position.set(this.bikeState.x, this.bikeState.y + 0.06, this.bikeState.z);
-    this.mountBlendTimer = 0.56;
+    this.playerRig.root.position.set(this.dismountStartX, this.dismountStartY, this.dismountStartZ);
+    this.playerRig.root.rotation.set(0, this.bikeState.rotY, 0);
+    this.mountBlendTimer = GameEngine.MOUNT_ANIM_DURATION;
     this.mountAnimKind = 'dismount';
-    this.mountAnimTimer = 0.56;
+    this.mountAnimTimer = GameEngine.MOUNT_ANIM_DURATION;
+    this.mountFoleyStage = 0;
+    this.bikeState.suspensionVel += 0.28;
     this.freeCamYaw = this.cameraYaw;
     this.cameraManualOffset = 0;
+    this.audio.playMountFoley('dismount_kick');
+  }
+
+  private getPlayerFootSurface(): 'asphalt' | 'dirt' | 'offroad' | 'tile' | 'wood' {
+    const px = this.playerState.x;
+    const pz = this.playerState.z;
+    for (let i = 0; i < this.world.houseZones.length; i++) {
+      const z = this.world.houseZones[i];
+      if (px >= z.minX && px <= z.maxX && pz >= z.minZ && pz <= z.maxZ) {
+        return z.id.startsWith('shop_') ? 'tile' : 'wood';
+      }
+    }
+    return getSurfaceType(px, pz);
   }
 
   private mergeInputs(): void {
@@ -2881,6 +2928,9 @@ export class GameEngine {
       const apt = this.world.apartments.find((a) => a.id === prompt.apartmentId);
       if (apt) {
         this.audio.playDoorSwing(true);
+        if (apt.id.startsWith('shop_')) {
+          this.audio.playShopBell();
+        }
         this.markNpcQuestFlag('visited_apartment');
         this.transitionApplied = false;
         this.transitionTargetApt = {
@@ -2895,6 +2945,9 @@ export class GameEngine {
       const apt = this.world.apartments.find((a) => a.id === prompt.apartmentId);
       if (apt) {
         this.audio.playDoorSwing(false);
+        if (apt.id.startsWith('shop_')) {
+          this.audio.playShopBell();
+        }
         this.transitionApplied = false;
         this.transitionTargetApt = {
           x: apt.exitX,
@@ -3487,6 +3540,8 @@ export class GameEngine {
           airtimeSec: 0,
           rpmRatio: 0.15,
           gear: 1,
+          gearChanged: null,
+          decelPop: false,
           surfaceType: 'asphalt' as const,
         }
       : stepMotorcyclePhysics(
@@ -3585,9 +3640,33 @@ export class GameEngine {
       this.lastCharAnimState = 'ride';
       if (this.mountAnimTimer > 0 && this.mountAnimKind === 'mount') {
         this.mountAnimTimer = Math.max(0, this.mountAnimTimer - dt);
-        const mountProgress = Math.max(0, Math.min(1, 1 - this.mountAnimTimer / 0.56));
-        this.playerRig.animate(dt, 'mount', 0, 0, 0, this.bikeRig.ridePose, mountProgress);
-        if (this.mountAnimTimer <= 0) this.mountAnimKind = null;
+        const mountProgress = Math.max(0, Math.min(1, 1 - this.mountAnimTimer / GameEngine.MOUNT_ANIM_DURATION));
+        // Weight-reactive subtle motorcycle roll toward the mounting rider
+        const weightDip = Math.sin(mountProgress * Math.PI);
+        this.bikeState.leanAngle = this.mountSideSign * weightDip * 0.085;
+        if (this.mountFoleyStage < 1 && mountProgress >= 0.72) {
+          this.mountFoleyStage = 1;
+          this.bikeState.suspensionVel -= 0.48;
+          this.audio.playMountFoley('mount_seat');
+        }
+        if (this.mountFoleyStage < 2 && mountProgress >= 0.85) {
+          this.mountFoleyStage = 2;
+          this.audio.playStarter();
+        }
+        this.playerRig.animate(
+          dt,
+          'mount',
+          0,
+          0,
+          0,
+          this.bikeRig.ridePose,
+          mountProgress,
+          this.mountSideSign < 0 ? 1 : -1
+        );
+        if (this.mountAnimTimer <= 0) {
+          this.mountAnimKind = null;
+          this.mountFoleyStage = 0;
+        }
       } else {
         this.playerRig.animate(
           dt,
@@ -3787,10 +3866,29 @@ export class GameEngine {
           }
         } else if (this.mountAnimTimer > 0 && this.mountAnimKind === 'dismount') {
           this.mountAnimTimer = Math.max(0, this.mountAnimTimer - dt);
-          const dismountProgress = Math.max(0, Math.min(1, 1 - this.mountAnimTimer / 0.56));
+          const dismountProgress = Math.max(0, Math.min(1, 1 - this.mountAnimTimer / GameEngine.MOUNT_ANIM_DURATION));
+          const weightDip = Math.sin(dismountProgress * Math.PI);
+          this.bikeState.leanAngle = this.mountSideSign * weightDip * 0.075;
+          if (this.mountFoleyStage < 1 && dismountProgress >= 0.68) {
+            this.mountFoleyStage = 1;
+            this.bikeState.suspensionVel += 0.36;
+            this.audio.playMountFoley('dismount_land');
+          }
           this.lastCharAnimState = 'idle';
-          this.playerRig.animate(dt, 'dismount', 0, 0, 0, this.bikeRig.ridePose, dismountProgress);
-          if (this.mountAnimTimer <= 0) this.mountAnimKind = null;
+          this.playerRig.animate(
+            dt,
+            'dismount',
+            0,
+            0,
+            0,
+            this.bikeRig.ridePose,
+            dismountProgress,
+            this.mountSideSign < 0 ? 1 : -1
+          );
+          if (this.mountAnimTimer <= 0) {
+            this.mountAnimKind = null;
+            this.mountFoleyStage = 0;
+          }
         } else if (this.tossAnimTimer > 0) {
           this.tossAnimTimer = Math.max(0, this.tossAnimTimer - dt);
           this.lastCharAnimState = 'toss';
@@ -3798,8 +3896,13 @@ export class GameEngine {
         } else {
           this.lastCharAnimState = charRes.animState;
           this.playerRig.animate(dt, charRes.animState, charRes.speedFactor, 0, 0);
+          const footSurface = this.getPlayerFootSurface();
+          if (!this.wasOnFootGrounded && this.playerState.grounded) {
+            this.audio.playLandingStep(footSurface);
+          }
+          this.wasOnFootGrounded = this.playerState.grounded;
           if (charRes.animState === 'walk' || charRes.animState === 'run') {
-            this.audio.playFootstep(charRes.animState === 'run');
+            this.audio.playFootstep(charRes.animState === 'run', footSurface);
             const footDrain = charRes.animState === 'run' ? 0.72 : 0.18;
             this.energy = Math.max(0, this.energy - footDrain * dt);
           }
@@ -4467,8 +4570,13 @@ export class GameEngine {
       this.playerState.onBike &&
       ((this.prevBurnout && !isBurnout) ||
         (this.prevRevving && !isRevving) ||
+        bikeEvents.decelPop ||
         (this.prevThrottle && !effectiveThrottle && bikeEvents.rpmRatio > (smokeStyle === 'pop_flame' ? 0.34 : 0.44)) ||
         (isSportExhaust && bikeEvents.gear > this.prevGear && effectiveThrottle));
+
+    if (this.playerState.onBike && bikeEvents.gearChanged) {
+      this.audio.playGearShift(bikeEvents.gearChanged === 'up');
+    }
 
     if (limiterHit || releasePop) {
       this.audio.playBackfire(mods.exhaustType, spec.soundProfile?.crackFreq);
@@ -4863,25 +4971,57 @@ export class GameEngine {
         : !(this.playerState.onBike && this.cameraMode === 'first');
 
     if (this.playerState.onBike) {
-      this.playerRig.root.position.x = THREE.MathUtils.damp(this.playerRig.root.position.x, 0, 18, dt);
-      this.playerRig.root.position.y = THREE.MathUtils.damp(this.playerRig.root.position.y, 0, 18, dt);
-      this.playerRig.root.position.z = THREE.MathUtils.damp(this.playerRig.root.position.z, 0, 18, dt);
-      this.playerRig.root.rotation.z = THREE.MathUtils.damp(this.playerRig.root.rotation.z, 0, 18, dt);
-      if (this.cameraMode !== 'first' || this.previewActive) {
-        this.bikeRig.root.updateMatrixWorld(true);
-        this.bikeRig.leftGripAnchor.getWorldPosition(_gripWorldL);
-        this.bikeRig.rightGripAnchor.getWorldPosition(_gripWorldR);
-        _gripAxisL.set(1, 0, 0).transformDirection(this.bikeRig.leftGripAnchor.matrixWorld);
-        _gripAxisR.set(1, 0, 0).transformDirection(this.bikeRig.rightGripAnchor.matrixWorld);
-        this.playerRig.aimArmsToGrips(_gripWorldL, _gripWorldR, _gripAxisL, _gripAxisR);
+      if (this.mountAnimTimer > 0 && this.mountAnimKind === 'mount') {
+        const p = Math.max(0, Math.min(1, 1 - this.mountAnimTimer / GameEngine.MOUNT_ANIM_DURATION));
+        const glide = THREE.MathUtils.clamp((p - 0.34) / 0.58, 0, 1);
+        const smooth = glide * glide * (3 - 2 * glide);
+        const seatLocalY = this.bikeRig.riderSeatAnchor.position.y || 0.78;
+        this.playerRig.root.position.set(
+          THREE.MathUtils.lerp(this.mountSideSign * 0.78, 0, smooth),
+          THREE.MathUtils.lerp(-seatLocalY, 0, smooth),
+          THREE.MathUtils.lerp(-0.08, 0, smooth)
+        );
+        this.playerRig.root.rotation.set(0, 0, 0);
+        // Only engage arm-to-grip IK once rider is mostly settled onto the saddle
+        if (p >= 0.84 && (this.cameraMode !== 'first' || this.previewActive)) {
+          this.bikeRig.root.updateMatrixWorld(true);
+          this.bikeRig.leftGripAnchor.getWorldPosition(_gripWorldL);
+          this.bikeRig.rightGripAnchor.getWorldPosition(_gripWorldR);
+          _gripAxisL.set(1, 0, 0).transformDirection(this.bikeRig.leftGripAnchor.matrixWorld);
+          _gripAxisR.set(1, 0, 0).transformDirection(this.bikeRig.rightGripAnchor.matrixWorld);
+          this.playerRig.aimArmsToGrips(_gripWorldL, _gripWorldR, _gripAxisL, _gripAxisR);
+        }
+      } else {
+        this.playerRig.root.position.x = THREE.MathUtils.damp(this.playerRig.root.position.x, 0, 22, dt);
+        this.playerRig.root.position.y = THREE.MathUtils.damp(this.playerRig.root.position.y, 0, 22, dt);
+        this.playerRig.root.position.z = THREE.MathUtils.damp(this.playerRig.root.position.z, 0, 22, dt);
+        this.playerRig.root.rotation.z = THREE.MathUtils.damp(this.playerRig.root.rotation.z, 0, 22, dt);
+        if (this.cameraMode !== 'first' || this.previewActive) {
+          this.bikeRig.root.updateMatrixWorld(true);
+          this.bikeRig.leftGripAnchor.getWorldPosition(_gripWorldL);
+          this.bikeRig.rightGripAnchor.getWorldPosition(_gripWorldR);
+          _gripAxisL.set(1, 0, 0).transformDirection(this.bikeRig.leftGripAnchor.matrixWorld);
+          _gripAxisR.set(1, 0, 0).transformDirection(this.bikeRig.rightGripAnchor.matrixWorld);
+          this.playerRig.aimArmsToGrips(_gripWorldL, _gripWorldR, _gripAxisL, _gripAxisR);
+        }
       }
+    } else if (this.mountAnimTimer > 0 && this.mountAnimKind === 'dismount') {
+      const raw = Math.max(0, Math.min(1, 1 - this.mountAnimTimer / GameEngine.MOUNT_ANIM_DURATION));
+      const glide = THREE.MathUtils.clamp((raw - 0.1) / 0.62, 0, 1);
+      const smooth = glide * glide * (3 - 2 * glide);
+      this.playerRig.root.position.set(
+        THREE.MathUtils.lerp(this.dismountStartX, this.playerState.x, smooth),
+        THREE.MathUtils.lerp(this.dismountStartY, this.playerState.y, smooth),
+        THREE.MathUtils.lerp(this.dismountStartZ, this.playerState.z, smooth)
+      );
+      this.playerRig.root.rotation.set(0, this.playerState.rotY, 0);
     } else {
-      const followRate = this.mountBlendTimer > 0 ? 16 : 60;
+      const followRate = this.mountBlendTimer > 0 ? 20 : 60;
       this.playerRig.root.position.x = THREE.MathUtils.damp(this.playerRig.root.position.x, this.playerState.x, followRate, dt);
       this.playerRig.root.position.y = THREE.MathUtils.damp(this.playerRig.root.position.y, this.playerState.y, followRate, dt);
       this.playerRig.root.position.z = THREE.MathUtils.damp(this.playerRig.root.position.z, this.playerState.z, followRate, dt);
       this.playerRig.root.rotation.y = this.playerState.rotY;
-      this.playerRig.root.rotation.z = THREE.MathUtils.damp(this.playerRig.root.rotation.z, 0, 18, dt);
+      this.playerRig.root.rotation.z = THREE.MathUtils.damp(this.playerRig.root.rotation.z, 0, 20, dt);
     }
 
     // Pulse visible world hotspot markers subtly

@@ -72,6 +72,7 @@ export interface InteractiveDoor {
   collider: AABB;
   x: number;
   z: number;
+  autoSwing?: boolean;
 }
 
 export interface InteractiveDoorbell {
@@ -4105,23 +4106,79 @@ export function buildNeighborhoodWorld(
     const sideWingTop = new THREE.Mesh(track(new THREE.BoxGeometry(1.08, 0.11, 1.52)), concreteMat);
     sideWingTop.position.set(counterW * 0.5 - 0.475, 1.09, counterZ - 0.72);
 
-    // Double glass-trimmed exit door + illuminated green ÇIKIŞ sign + welcome runner
-    const exitDoorFrame = new THREE.Mesh(track(new THREE.BoxGeometry(2.75, 2.9, 0.26)), darkMetalMat);
-    exitDoorFrame.position.set(0, 1.45, opts.d * 0.5 - 0.18);
-    const exitDoor = new THREE.Mesh(track(new THREE.BoxGeometry(2.35, 2.65, 0.16)), interiorDoorMat);
-    exitDoor.position.set(0, 1.325, opts.d * 0.5 - 0.16);
-    const exitDoorGlassL = new THREE.Mesh(track(new THREE.BoxGeometry(0.78, 1.65, 0.2)), glassTintMat);
-    exitDoorGlassL.position.set(-0.56, 1.55, opts.d * 0.5 - 0.16);
-    const exitDoorGlassR = exitDoorGlassL.clone();
-    exitDoorGlassR.position.x = 0.56;
-    const exitHandleL = new THREE.Mesh(track(new THREE.BoxGeometry(0.06, 0.42, 0.1)), chromeMat);
-    exitHandleL.position.set(-0.14, 1.15, opts.d * 0.5 - 0.28);
-    const exitHandleR = exitHandleL.clone();
-    exitHandleR.position.x = 0.14;
+    // Hinged double glass-trimmed automatic swinging exit doors + brass entry bell + illuminated ÇIKIŞ sign
+    const exitDoorZ = opts.d * 0.5 - 0.18;
+    const exitDoorFrameL = new THREE.Mesh(track(new THREE.BoxGeometry(0.18, 2.9, 0.28)), darkMetalMat);
+    exitDoorFrameL.position.set(-1.32, 1.45, exitDoorZ);
+    const exitDoorFrameR = exitDoorFrameL.clone();
+    exitDoorFrameR.position.x = 1.32;
+    const exitDoorFrameTop = new THREE.Mesh(track(new THREE.BoxGeometry(2.82, 0.2, 0.28)), darkMetalMat);
+    exitDoorFrameTop.position.set(0, 2.86, exitDoorZ);
+
+    const shopBrassMat = track(new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.82, roughness: 0.26 }));
+    const shopKickMat = track(new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.65, roughness: 0.35 }));
+
+    const shopPivotL = new THREE.Group();
+    shopPivotL.position.set(-1.22, 1.35, exitDoorZ);
+    const leafL = new THREE.Mesh(track(new THREE.BoxGeometry(1.18, 2.66, 0.1)), interiorDoorMat);
+    leafL.position.set(0.59, 0, 0);
+    const leafGlassL = new THREE.Mesh(track(new THREE.BoxGeometry(0.84, 1.62, 0.12)), glassTintMat);
+    leafGlassL.position.set(0.59, 0.22, 0);
+    const kickL = new THREE.Mesh(track(new THREE.BoxGeometry(1.16, 0.26, 0.12)), shopKickMat);
+    kickL.position.set(0.59, -1.16, 0);
+    const pushBarL = new THREE.Mesh(track(new THREE.BoxGeometry(0.86, 0.06, 0.14)), chromeMat);
+    pushBarL.position.set(0.59, -0.22, -0.09);
+    const handleL = new THREE.Mesh(track(new THREE.BoxGeometry(0.05, 0.38, 0.1)), shopBrassMat);
+    handleL.position.set(1.04, -0.15, -0.09);
+    shopPivotL.add(leafL, leafGlassL, kickL, pushBarL, handleL);
+
+    const shopPivotR = new THREE.Group();
+    shopPivotR.position.set(1.22, 1.35, exitDoorZ);
+    const leafR = new THREE.Mesh(track(new THREE.BoxGeometry(1.18, 2.66, 0.1)), interiorDoorMat);
+    leafR.position.set(-0.59, 0, 0);
+    const leafGlassR = new THREE.Mesh(track(new THREE.BoxGeometry(0.84, 1.62, 0.12)), glassTintMat);
+    leafGlassR.position.set(-0.59, 0.22, 0);
+    const kickR = new THREE.Mesh(track(new THREE.BoxGeometry(1.16, 0.26, 0.12)), shopKickMat);
+    kickR.position.set(-0.59, -1.16, 0);
+    const pushBarR = new THREE.Mesh(track(new THREE.BoxGeometry(0.86, 0.06, 0.14)), chromeMat);
+    pushBarR.position.set(-0.59, -0.22, -0.09);
+    const handleR = new THREE.Mesh(track(new THREE.BoxGeometry(0.05, 0.38, 0.1)), shopBrassMat);
+    handleR.position.set(-1.04, -0.15, -0.09);
+    shopPivotR.add(leafR, leafGlassR, kickR, pushBarR, handleR);
+
+    // Classic overhead Turkish corner-shop brass entry bell
+    const bellBracket = new THREE.Mesh(track(new THREE.BoxGeometry(0.06, 0.18, 0.16)), darkMetalMat);
+    bellBracket.position.set(0.32, 2.74, exitDoorZ - 0.18);
+    const bellCup = new THREE.Mesh(track(new THREE.SphereGeometry(0.075, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.65)), shopBrassMat);
+    bellCup.position.set(0.32, 2.62, exitDoorZ - 0.22);
+
     const exitSignBox = new THREE.Mesh(track(new THREE.BoxGeometry(1.05, 0.28, 0.1)), exitGlowMat);
     exitSignBox.position.set(0, 3.12, opts.d * 0.5 - 0.24);
     const matWelcome = new THREE.Mesh(track(new THREE.BoxGeometry(2.8, 0.032, 1.4)), accentMat);
     matWelcome.position.set(0, 0.03, opts.d * 0.5 - 1.15);
+
+    const shopDoorCollider: AABB = {
+      minX: opts.cx - 1.24,
+      maxX: opts.cx + 1.24,
+      minZ: opts.cz + exitDoorZ - 0.18,
+      maxZ: opts.cz + exitDoorZ + 0.18,
+      maxY: 2.8,
+      disabled: true,
+    };
+    doors.push({
+      id: `door_exit_${opts.id}`,
+      label: `${opts.name} Kapısı`,
+      pivotL: shopPivotL,
+      pivotR: shopPivotR,
+      openRotL: -1.32,
+      openRotR: 1.32,
+      isOpen: false,
+      progress: 0,
+      collider: shopDoorCollider,
+      x: opts.cx,
+      z: opts.cz + exitDoorZ,
+      autoSwing: true,
+    });
 
     // Full ceiling grid of bright linear LED light fixtures (4 bars across large shop)
     const ledGeo = track(new THREE.BoxGeometry(Math.min(opts.w * 0.36, 5.8), 0.09, 0.46));
@@ -4137,7 +4194,8 @@ export function buildNeighborhoodWorld(
       fl, ceil, wL, wR, wB, wF, wsL, wsR, wsB, corniceB, corniceL, corniceR,
       signBoard, counter, counterTop, counterKick, sideWing, sideWingTop,
       regBase, regScreen, cardTerm, cardScreen,
-      exitDoorFrame, exitDoor, exitDoorGlassL, exitDoorGlassR, exitHandleL, exitHandleR, exitSignBox, matWelcome
+      exitDoorFrameL, exitDoorFrameR, exitDoorFrameTop,
+      shopPivotL, shopPivotR, bellBracket, bellCup, exitSignBox, matWelcome
     );
 
     const helpers: ShopBuildHelpers = {
@@ -5793,12 +5851,22 @@ export function buildNeighborhoodWorld(
   };
 
   const updateInteractiveWorld = (dt: number, playerX: number, playerZ: number) => {
-    // Animate independent hinged doors smoothly
+    // Animate independent hinged doors smoothly (shop doors auto-swing smoothly on proximity!)
     for (let i = 0; i < doors.length; i++) {
       const d = doors[i];
+      if (d.autoSwing) {
+        const dist = Math.hypot(playerX - d.x, playerZ - d.z);
+        if (!d.isOpen && dist < 3.4) {
+          d.isOpen = true;
+          d.collider.disabled = true;
+        } else if (d.isOpen && dist > 4.2) {
+          d.isOpen = false;
+          d.collider.disabled = true;
+        }
+      }
       const target = d.isOpen ? 1 : 0;
       if (Math.abs(d.progress - target) > 0.002) {
-        d.progress = THREE.MathUtils.lerp(d.progress, target, Math.min(1, dt * 6.5));
+        d.progress = THREE.MathUtils.lerp(d.progress, target, Math.min(1, dt * (d.autoSwing ? 5.6 : 6.5)));
         const eased = d.progress * d.progress * (3 - 2 * d.progress);
         d.pivotL.rotation.y = d.openRotL * eased;
         if (d.pivotR && typeof d.openRotR === 'number') {

@@ -1740,15 +1740,19 @@ export function buildCharacterModel(
     const arcCols = 14;
     const bPos: number[] = [];
     const bIdx: number[] = [];
+    const bUv: number[] = [];
     for (let i = 0; i < jawPts.length; i++) {
       const st = jawPts[i];
+      const v = i / (jawPts.length - 1);
       for (let j = 0; j <= arcCols; j++) {
-        const ang = THREE.MathUtils.lerp(-Math.PI * 0.52, Math.PI * 0.52, j / arcCols);
+        const u = j / arcCols;
+        const ang = THREE.MathUtils.lerp(-Math.PI * 0.52, Math.PI * 0.52, u);
         const sx = Math.sin(ang);
         const cz = Math.cos(ang);
         const x = st.rx * signedPow(sx, 2 / 2.25);
         const z = st.zc + st.rz * signedPow(cz, 2 / 2.25);
         bPos.push(x, st.y, z);
+        bUv.push(u, v);
       }
     }
     const stride = arcCols + 1;
@@ -1763,6 +1767,7 @@ export function buildCharacterModel(
     }
     const beardGeo = new THREE.BufferGeometry();
     beardGeo.setAttribute('position', new THREE.Float32BufferAttribute(bPos, 3));
+    beardGeo.setAttribute('uv', new THREE.Float32BufferAttribute(bUv, 2));
     beardGeo.setIndex(bIdx);
     beardGeo.computeVertexNormals();
     const beardVolume = new THREE.Mesh(beardGeo, hairMat);
@@ -3287,10 +3292,11 @@ export function buildCharacterModel(
         torso.position.y = 0.91 + rideBreath;
         torso.rotation.x = torsoLean - wheelieCounter + rideBreath * 0.5;
         torso.rotation.z = leanRad * 0.3;
+        // Rider naturally looks into corners & reacts smoothly to acceleration/wheelie
         head.rotation.set(
           -torsoLean * 0.72 + wheelieCounter * 0.5 - rideBreath * 0.4,
-          -leanRad * 0.35,
-          -leanRad * 0.2
+          -leanRad * 0.48,
+          -leanRad * 0.22
         );
       }
 
@@ -3692,9 +3698,17 @@ export function buildCharacterModel(
       leftArmRig.elbow.rotation.set(-0.35 - Math.max(0, s) * 0.45, 0, 0);
       rightArmRig.elbow.rotation.set(-0.35 - Math.max(0, -s) * 0.45, 0, 0);
 
-      torso.rotation.x = state === 'run' ? 0.16 : 0.05;
-      torso.rotation.z = -s * 0.025;
-      bodyPivot.position.y = Math.abs(s) * (state === 'run' ? 0.055 : 0.022);
+      torso.rotation.x = state === 'run' ? 0.16 : 0.055;
+      torso.rotation.y = -s * (state === 'run' ? 0.11 : 0.07);
+      torso.rotation.z = -s * 0.028;
+      torso.scale.set(1, 1, 1);
+      bodyPivot.rotation.y = s * (state === 'run' ? 0.075 : 0.048);
+      bodyPivot.position.y = Math.abs(s) * (state === 'run' ? 0.058 : 0.024);
+      head.rotation.set(
+        -(state === 'run' ? 0.12 : 0.03) + Math.abs(c) * 0.018,
+        s * (state === 'run' ? 0.045 : 0.032),
+        s * 0.012
+      );
       if (state === 'walk') {
         applySmokingOverlay(dt);
       }
@@ -3709,39 +3723,98 @@ export function buildCharacterModel(
       rightArmRig.elbow.rotation.set(-0.4, 0, 0);
       torso.rotation.x = 0.12;
     } else if (state === 'mount' || state === 'dismount') {
-      // Smooth leg-swing mounting & dismounting sequence
+      // Natural 4-phase mounting & dismounting sequence:
+      // attackVariant < 0 means right-side approach (+X); default >= 0 means classic left-side (-X).
       const raw = Math.max(0, Math.min(1, attackProgress));
+      // p: 0 = standing cleanly beside bike, 1 = seated flush on riderSeatAnchor
       const p = state === 'mount' ? raw : 1 - raw;
-      const swing = Math.sin(p * Math.PI);
-      const smooth = p * p * (3 - 2 * p);
+      const onLeftSide = attackVariant >= 0;
+      const sideSign = onLeftSide ? -1 : 1; // -1 left side, +1 right side
+      const easeOutCubic = (x: number) => 1 - Math.pow(1 - x, 3);
+      const smoothStep = (e0: number, e1: number, x: number) => {
+        const t = THREE.MathUtils.clamp((x - e0) / (e1 - e0), 0, 1);
+        return t * t * (3 - 2 * t);
+      };
 
-      shadowPlane.visible = state === 'dismount' && raw > 0.6;
-      bodyPivot.position.set(0, THREE.MathUtils.lerp(0, -0.78, smooth) + swing * 0.14, 0);
-      bodyPivot.rotation.set(0, 0, swing * 0.16);
-      torso.position.y = 0.91;
-      torso.rotation.set(0.24 * smooth + 0.18 * swing, -0.22 * swing, 0.08 * swing);
-      head.rotation.set(-0.14 * smooth, 0.16 * swing, 0);
+      // Phase weights
+      const reachHands = smoothStep(0.0, 0.3, p);
+      const sitBlend = smoothStep(0.44, 0.94, p);
+      const legArcRaw = THREE.MathUtils.clamp((p - 0.16) / 0.62, 0, 1);
+      const legSwing = Math.sin(legArcRaw * Math.PI);
+      const legOver = easeOutCubic(legArcRaw);
+      const settleBounce = p > 0.8 ? Math.sin(((p - 0.8) / 0.2) * Math.PI) * -0.025 : 0;
 
-      // Right leg stays planted, left leg swings cleanly up and over the seat
-      rightLegRig.hip.position.set(0.14, 0.87, 0.01);
-      rightLegRig.hip.rotation.set(THREE.MathUtils.lerp(-0.12, -1.04, smooth), -0.08 * smooth, 0.06);
-      rightLegRig.knee.rotation.set(THREE.MathUtils.lerp(0.18, 1.32, smooth), 0, 0);
+      // Exact target seated posture matched to rideStyle so final frame blends seamlessly
+      const isSportRide = rideStyle === 'sport' || rideStyle === 'superbike';
+      const isScooterRide = rideStyle === 'scooter' || rideStyle === 'retro_scooter';
+      const isMotocrossRide = rideStyle === 'motocross';
+      const seatTorsoLean = isSportRide ? 0.56 : isMotocrossRide ? 0.34 : isScooterRide ? 0.1 : 0.2;
+      const seatHeadPitch = isSportRide ? -0.34 : isMotocrossRide ? -0.18 : -0.1;
+      const seatHipX = isSportRide ? -1.16 : isScooterRide ? -1.42 : isMotocrossRide ? -1.12 : -1.04;
+      const seatKneeX = isSportRide ? 1.54 : isScooterRide ? 1.48 : isMotocrossRide ? 1.46 : 1.36;
+      const seatArmX = isSportRide ? -1.08 : isScooterRide ? -0.96 : isMotocrossRide ? -1.04 : -1.02;
+      const seatElbowX = isSportRide ? -0.4 : isScooterRide ? -0.34 : isMotocrossRide ? -0.52 : -0.38;
+      const seatSplay = isSportRide ? 0.12 : isMotocrossRide ? 0.3 : 0.16;
 
-      leftLegRig.hip.position.set(-0.14, 0.87, 0.01);
-      leftLegRig.hip.rotation.set(
-        THREE.MathUtils.lerp(-0.08, -1.04, smooth) - swing * 0.65,
-        0.12 * smooth,
-        -0.06 - swing * 0.92
+      // Turn body slightly toward bike while swinging leg over, then square forward on saddle
+      const faceBikeYaw = -sideSign * (1 - sitBlend) * (0.48 + legSwing * 0.22);
+      shadowPlane.visible = state === 'dismount' ? raw > 0.48 : raw < 0.28;
+
+      // bodyPivot.y = 0 when standing (root at groundY), -0.79 when seated (root at riderSeatAnchor)
+      bodyPivot.position.set(0, THREE.MathUtils.lerp(0, -0.79, sitBlend) + legSwing * 0.068 + settleBounce, 0);
+      bodyPivot.rotation.set(0, faceBikeYaw, -sideSign * legSwing * 0.11);
+      torso.position.y = THREE.MathUtils.lerp(0.92, 0.9, sitBlend);
+      torso.scale.set(1, 1, 1);
+      torso.rotation.set(
+        THREE.MathUtils.lerp(0.02, seatTorsoLean, sitBlend) + legSwing * 0.2,
+        -sideSign * legSwing * 0.15,
+        sideSign * legSwing * 0.08
       );
-      leftLegRig.knee.rotation.set(THREE.MathUtils.lerp(0.12, 1.32, smooth) + swing * 0.55, 0, 0);
+      head.rotation.set(
+        THREE.MathUtils.lerp(0.04, seatHeadPitch, sitBlend) + legSwing * 0.12,
+        sideSign * (1 - sitBlend) * 0.3,
+        -sideSign * legSwing * 0.04
+      );
 
-      // Arms reach smoothly forward to/from the handlebars
-      leftArmRig.shoulder.rotation.set(THREE.MathUtils.lerp(-0.2, -1.05, smooth), 0, -0.14);
-      rightArmRig.shoulder.rotation.set(THREE.MathUtils.lerp(-0.2, -1.05, smooth), 0, 0.14);
-      leftArmRig.elbow.rotation.set(THREE.MathUtils.lerp(-0.2, -0.45, smooth), 0, 0);
-      rightArmRig.elbow.rotation.set(THREE.MathUtils.lerp(-0.2, -0.45, smooth), 0, 0);
-      leftArmRig.handWrist.rotation.set(0, 0, 0);
-      rightArmRig.handWrist.rotation.set(0, 0, 0);
+      // Planted foot stays grounded & steady while opposite leg swings cleanly HIGH & BACK over tail/seat
+      const plantedLeg = onLeftSide ? leftLegRig : rightLegRig;
+      const swingLeg = onLeftSide ? rightLegRig : leftLegRig;
+      const plantSign = onLeftSide ? -1 : 1;
+      const swingSign = -plantSign;
+
+      plantedLeg.hip.position.set(plantSign * THREE.MathUtils.lerp(0.11, 0.142, sitBlend), 0.87, 0.015 * sitBlend);
+      plantedLeg.hip.rotation.set(
+        THREE.MathUtils.lerp(-0.04, seatHipX, sitBlend),
+        -plantSign * THREE.MathUtils.lerp(0.04, 0.18, sitBlend),
+        plantSign * THREE.MathUtils.lerp(0.03, 0.13, sitBlend)
+      );
+      plantedLeg.knee.rotation.set(THREE.MathUtils.lerp(0.06, seatKneeX, sitBlend), 0, 0);
+      plantedLeg.footGroup.rotation.x = THREE.MathUtils.lerp(0, -0.18, sitBlend);
+
+      // Swinging leg arcs smoothly HIGH behind/over the rear tail (clears mudguard & rack cleanly)
+      const swingHipX = THREE.MathUtils.lerp(0.0, seatHipX, legOver) + legSwing * 0.54;
+      const swingHipZ = swingSign * (0.03 + legSwing * 1.04 + 0.1 * sitBlend);
+      const swingKneeX = THREE.MathUtils.lerp(0.06, seatKneeX, legOver) + legSwing * 0.72;
+      swingLeg.hip.position.set(swingSign * THREE.MathUtils.lerp(0.11, 0.142, sitBlend), 0.87, 0.015 * sitBlend);
+      swingLeg.hip.rotation.set(swingHipX, -swingSign * 0.16 * sitBlend, swingHipZ);
+      swingLeg.knee.rotation.set(swingKneeX, 0, 0);
+      swingLeg.footGroup.rotation.x = THREE.MathUtils.lerp(0, -0.18, sitBlend) + legSwing * 0.28;
+
+      // Arms smoothly reach from relaxed side hang up onto tank/handlebars
+      leftArmRig.shoulder.rotation.set(
+        THREE.MathUtils.lerp(-0.06, seatArmX, reachHands),
+        0,
+        THREE.MathUtils.lerp(0.07, -seatSplay, reachHands)
+      );
+      rightArmRig.shoulder.rotation.set(
+        THREE.MathUtils.lerp(-0.06, seatArmX, reachHands),
+        0,
+        THREE.MathUtils.lerp(-0.07, seatSplay, reachHands)
+      );
+      leftArmRig.elbow.rotation.set(THREE.MathUtils.lerp(-0.18, seatElbowX, reachHands), 0, 0);
+      rightArmRig.elbow.rotation.set(THREE.MathUtils.lerp(-0.18, seatElbowX, reachHands), 0, 0);
+      leftArmRig.handWrist.rotation.set(0, THREE.MathUtils.lerp(1.2, 0, reachHands), 0);
+      rightArmRig.handWrist.rotation.set(0, THREE.MathUtils.lerp(-1.2, 0, reachHands), 0);
       return;
     } else if (state === 'toss') {
       const p = Math.max(0, Math.min(1, attackProgress));
@@ -3773,14 +3846,15 @@ export function buildCharacterModel(
       rightArmRig.shoulder.rotation.set(-breath * 0.022, 0, -0.08 - breath * 0.012);
       leftArmRig.elbow.rotation.set(-0.18 - breath * 0.02, 0, 0);
       rightArmRig.elbow.rotation.set(-0.18 - breath * 0.02, 0, 0);
-      torso.rotation.x = breath * 0.016;
-      torso.rotation.z = sway * 0.018;
-      torso.rotation.y = sway * 0.03;
-      torso.position.y = 0.92 + breath * 0.01;
+      torso.rotation.x = breath * 0.018;
+      torso.rotation.z = sway * 0.02;
+      torso.rotation.y = sway * 0.034;
+      torso.position.y = 0.92 + breath * 0.011;
+      torso.scale.set(1 + breath * 0.008, 1, 1 + breath * 0.014);
       head.rotation.set(
-        -breath * 0.018 + Math.sin(phase * 0.27) * 0.025,
+        -breath * 0.018 + Math.sin(phase * 0.27) * 0.032,
         Math.sin(phase * 0.34) * gazeWander,
-        sway * 0.015
+        sway * 0.018
       );
       applySmokingOverlay(dt);
     }

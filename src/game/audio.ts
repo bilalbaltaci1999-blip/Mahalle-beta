@@ -47,7 +47,9 @@ export class GameAudioEngine {
 
   private settings: GameSettings;
   private lastStepTime = 0;
+  private stepAlt = 0;
   private lastBackfireTime = 0;
+  private lastGearShiftTime = 0;
 
   constructor(settings: GameSettings) {
     this.settings = { ...settings };
@@ -777,25 +779,298 @@ export class GameAudioEngine {
     }
   }
 
-  public playFootstep(sprinting: boolean): void {
+  public playFootstep(
+    sprinting: boolean,
+    surface: 'asphalt' | 'dirt' | 'offroad' | 'tile' | 'wood' = 'asphalt'
+  ): void {
     if (!this.ctx || !this.sfxGain || this.ctx.state !== 'running') return;
     try {
       const now = this.ctx.currentTime;
-      const interval = sprinting ? 0.26 : 0.4;
+      const interval = sprinting ? 0.245 : 0.39;
       if (now - this.lastStepTime < interval) return;
       this.lastStepTime = now;
+      this.stepAlt = 1 - this.stepAlt;
+      const altBias = this.stepAlt === 0 ? 1.0 : 0.91;
+      const rnd = 0.94 + Math.random() * 0.12;
+      const runGain = sprinting ? 1.38 : 1.0;
 
+      // 1) Heel-strike low impact body (distinct resonant pitch per surface)
       const osc = this.ctx.createOscillator();
       const g = this.ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(95 + Math.random() * 20, now);
-      osc.frequency.exponentialRampToValueAtTime(45, now + 0.06);
-      g.gain.setValueAtTime(0.08, now);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+      osc.type = surface === 'wood' ? 'triangle' : 'sine';
+      const baseHz =
+        surface === 'wood'
+          ? 168
+          : surface === 'tile'
+          ? 142
+          : surface === 'dirt'
+          ? 92
+          : surface === 'offroad'
+          ? 78
+          : 112;
+      const endHz =
+        surface === 'wood'
+          ? 64
+          : surface === 'tile'
+          ? 58
+          : surface === 'offroad'
+          ? 36
+          : 44;
+      osc.frequency.setValueAtTime(baseHz * altBias * rnd, now);
+      osc.frequency.exponentialRampToValueAtTime(endHz * rnd, now + (surface === 'wood' ? 0.085 : 0.06));
+      const bodyVol =
+        (surface === 'tile' ? 0.065 : surface === 'wood' ? 0.095 : surface === 'offroad' ? 0.06 : 0.082) *
+        runGain *
+        altBias;
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(bodyVol, now + 0.006);
+      g.gain.exponentialRampToValueAtTime(0.001, now + (surface === 'wood' ? 0.1 : 0.072));
       osc.connect(g);
       g.connect(this.sfxGain);
       osc.start(now);
-      osc.stop(now + 0.075);
+      osc.stop(now + 0.11);
+
+      // 2) Surface texture grit / toe-scuff layer (bandpass filtered noise)
+      if (this.noiseBuffer) {
+        const src = this.ctx.createBufferSource();
+        src.buffer = this.noiseBuffer;
+        const bp = this.ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        const gritFreq =
+          surface === 'tile'
+            ? 2450
+            : surface === 'wood'
+            ? 740
+            : surface === 'dirt'
+            ? 1420
+            : surface === 'offroad'
+            ? 980
+            : 1680;
+        bp.frequency.setValueAtTime(gritFreq * rnd, now);
+        bp.frequency.exponentialRampToValueAtTime(gritFreq * 0.52, now + 0.065);
+        bp.Q.value = surface === 'tile' ? 3.2 : surface === 'dirt' ? 1.05 : surface === 'offroad' ? 0.85 : 1.5;
+
+        const ng = this.ctx.createGain();
+        const gritVol =
+          (surface === 'tile' ? 0.058 : surface === 'dirt' ? 0.072 : surface === 'offroad' ? 0.06 : 0.048) *
+          runGain *
+          altBias;
+        ng.gain.setValueAtTime(0.001, now + 0.004);
+        ng.gain.linearRampToValueAtTime(gritVol, now + 0.014);
+        ng.gain.exponentialRampToValueAtTime(0.001, now + (surface === 'dirt' || surface === 'offroad' ? 0.095 : 0.058));
+
+        src.connect(bp);
+        bp.connect(ng);
+        ng.connect(this.sfxGain);
+        src.start(now + Math.random() * 0.01);
+        src.stop(now + 0.11);
+
+        // 3) Subtle crisp tile click or asphalt sole tap delayed slightly (heel-to-toe roll)
+        if (surface === 'tile' || surface === 'asphalt' || sprinting) {
+          const toeT = now + (sprinting ? 0.032 : 0.052);
+          const toeSrc = this.ctx.createBufferSource();
+          toeSrc.buffer = this.noiseBuffer;
+          const toeBp = this.ctx.createBiquadFilter();
+          toeBp.type = 'bandpass';
+          toeBp.frequency.value = (surface === 'tile' ? 3100 : 1950) * rnd;
+          toeBp.Q.value = surface === 'tile' ? 4.0 : 2.1;
+          const toeG = this.ctx.createGain();
+          toeG.gain.setValueAtTime(0.001, toeT);
+          toeG.gain.linearRampToValueAtTime((surface === 'tile' ? 0.034 : 0.022) * runGain, toeT + 0.006);
+          toeG.gain.exponentialRampToValueAtTime(0.001, toeT + 0.034);
+          toeSrc.connect(toeBp);
+          toeBp.connect(toeG);
+          toeG.connect(this.sfxGain);
+          toeSrc.start(toeT);
+          toeSrc.stop(toeT + 0.04);
+        }
+      }
+    } catch {
+      // Ignore WebAudio scheduling errors
+    }
+  }
+
+  public playLandingStep(surface: 'asphalt' | 'dirt' | 'offroad' | 'tile' | 'wood' = 'asphalt'): void {
+    if (!this.ctx || !this.sfxGain || this.ctx.state !== 'running') return;
+    try {
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = surface === 'wood' ? 'triangle' : 'sine';
+      osc.frequency.setValueAtTime(surface === 'wood' ? 132 : 108, now);
+      osc.frequency.exponentialRampToValueAtTime(34, now + 0.14);
+      g.gain.setValueAtTime(0.16, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+      osc.connect(g);
+      g.connect(this.sfxGain);
+      osc.start(now);
+      osc.stop(now + 0.17);
+
+      if (this.noiseBuffer) {
+        const src = this.ctx.createBufferSource();
+        src.buffer = this.noiseBuffer;
+        const bp = this.ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.value = surface === 'tile' ? 2100 : surface === 'dirt' ? 1150 : 1400;
+        bp.Q.value = 1.2;
+        const ng = this.ctx.createGain();
+        ng.gain.setValueAtTime(0.095, now);
+        ng.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+        src.connect(bp);
+        bp.connect(ng);
+        ng.connect(this.sfxGain);
+        src.start(now);
+        src.stop(now + 0.12);
+      }
+    } catch {
+      // Ignore WebAudio scheduling errors
+    }
+  }
+
+  public playMountFoley(kind: 'mount_step' | 'mount_seat' | 'dismount_kick' | 'dismount_land'): void {
+    if (!this.ctx || !this.sfxGain || this.ctx.state !== 'running') return;
+    try {
+      const now = this.ctx.currentTime;
+      if (kind === 'mount_step' && this.noiseBuffer) {
+        // Leather jacket & pants fabric shift as leg lifts over tail
+        const src = this.ctx.createBufferSource();
+        src.buffer = this.noiseBuffer;
+        const bp = this.ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(720, now);
+        bp.frequency.exponentialRampToValueAtTime(420, now + 0.16);
+        bp.Q.value = 1.0;
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(0.001, now);
+        g.gain.linearRampToValueAtTime(0.06, now + 0.045);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+        src.connect(bp);
+        bp.connect(g);
+        g.connect(this.sfxGain);
+        src.start(now);
+        src.stop(now + 0.2);
+      } else if (kind === 'mount_seat') {
+        // Soft saddle foam compression thud + suspension creak
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(98, now);
+        osc.frequency.exponentialRampToValueAtTime(40, now + 0.12);
+        g.gain.setValueAtTime(0.11, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+        osc.connect(g);
+        g.connect(this.sfxGain);
+        osc.start(now);
+        osc.stop(now + 0.14);
+
+        const click = this.ctx.createOscillator();
+        const cg = this.ctx.createGain();
+        click.type = 'triangle';
+        click.frequency.setValueAtTime(1480, now + 0.06);
+        click.frequency.exponentialRampToValueAtTime(620, now + 0.095);
+        cg.gain.setValueAtTime(0.045, now + 0.06);
+        cg.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+        click.connect(cg);
+        cg.connect(this.sfxGain);
+        click.start(now + 0.06);
+        click.stop(now + 0.11);
+      } else if (kind === 'dismount_kick') {
+        // Classic metallic side-stand flick clink
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(1750, now);
+        osc.frequency.exponentialRampToValueAtTime(840, now + 0.055);
+        g.gain.setValueAtTime(0.075, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+        osc.connect(g);
+        g.connect(this.sfxGain);
+        osc.start(now);
+        osc.stop(now + 0.07);
+
+        const osc2 = this.ctx.createOscillator();
+        const g2 = this.ctx.createGain();
+        osc2.type = 'sine';
+        osc2.frequency.setValueAtTime(520, now + 0.05);
+        osc2.frequency.exponentialRampToValueAtTime(240, now + 0.11);
+        g2.gain.setValueAtTime(0.06, now + 0.05);
+        g2.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+        osc2.connect(g2);
+        g2.connect(this.sfxGain);
+        osc2.start(now + 0.05);
+        osc2.stop(now + 0.13);
+      } else if (kind === 'dismount_land') {
+        this.playFootstep(false, 'asphalt');
+      }
+    } catch {
+      // Ignore WebAudio scheduling errors
+    }
+  }
+
+  public playShopBell(): void {
+    if (!this.ctx || !this.sfxGain || this.ctx.state === 'closed') return;
+    try {
+      const now = this.ctx.currentTime;
+      // Realistic Turkish corner-shop brass entry bell ("ding-ting")
+      const chimes = [
+        { freq: 1568, t: 0, dur: 0.55, vol: 0.075 },
+        { freq: 3136, t: 0, dur: 0.28, vol: 0.025 },
+        { freq: 2093, t: 0.11, dur: 0.62, vol: 0.068 },
+        { freq: 4186, t: 0.11, dur: 0.3, vol: 0.02 },
+      ];
+      for (const c of chimes) {
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(c.freq, now + c.t);
+        g.gain.setValueAtTime(0.001, now + c.t);
+        g.gain.linearRampToValueAtTime(c.vol, now + c.t + 0.008);
+        g.gain.exponentialRampToValueAtTime(0.0008, now + c.t + c.dur);
+        osc.connect(g);
+        g.connect(this.sfxGain);
+        osc.start(now + c.t);
+        osc.stop(now + c.t + c.dur + 0.03);
+      }
+    } catch {
+      // Ignore WebAudio scheduling errors
+    }
+  }
+
+  public playGearShift(upshift: boolean): void {
+    if (!this.ctx || !this.sfxGain || this.ctx.state !== 'running') return;
+    const now = this.ctx.currentTime;
+    if (now - this.lastGearShiftTime < 0.22) return;
+    this.lastGearShiftTime = now;
+    try {
+      // Subtle crisp sequential dog-box shifter "clack"
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(upshift ? 420 : 320, now);
+      osc.frequency.exponentialRampToValueAtTime(upshift ? 185 : 140, now + 0.045);
+      g.gain.setValueAtTime(0.048, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+      osc.connect(g);
+      g.connect(this.sfxGain);
+      osc.start(now);
+      osc.stop(now + 0.06);
+
+      if (this.noiseBuffer) {
+        const src = this.ctx.createBufferSource();
+        src.buffer = this.noiseBuffer;
+        const bp = this.ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.value = upshift ? 1650 : 1220;
+        bp.Q.value = 2.6;
+        const ng = this.ctx.createGain();
+        ng.gain.setValueAtTime(0.026, now);
+        ng.gain.exponentialRampToValueAtTime(0.001, now + 0.035);
+        src.connect(bp);
+        bp.connect(ng);
+        ng.connect(this.sfxGain);
+        src.start(now);
+        src.stop(now + 0.042);
+      }
     } catch {
       // Ignore WebAudio scheduling errors
     }
