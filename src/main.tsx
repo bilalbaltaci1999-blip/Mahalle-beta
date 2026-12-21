@@ -31,77 +31,97 @@ interface MahalleWindow extends Window {
 
 if ('serviceWorker' in navigator) {
   try {
-    const win = window as unknown as MahalleWindow;
-    const hadController = Boolean(navigator.serviceWorker.controller);
-    let userInitiatedUpdate = false;
+    const host = typeof window !== 'undefined' ? window.location.hostname.toLowerCase() : '';
+    const isPreviewOrDevHost =
+      host === 'localhost' ||
+      host === '127.0.0.1' ||
+      host.startsWith('ais-dev-') ||
+      host.startsWith('ais-pre-');
 
-    const notifyPendingUpdate = () => {
-      win.__mahalleUpdatePending = true;
-      window.dispatchEvent(new CustomEvent('mahalle:update-available'));
-    };
+    if (isPreviewOrDevHost) {
+      navigator.serviceWorker
+        .getRegistrations()
+        .then((regs) => Promise.all(regs.map((r) => r.unregister().catch(() => false))))
+        .catch(() => {});
+      if (typeof caches !== 'undefined' && typeof caches.keys === 'function') {
+        caches
+          .keys()
+          .then((keys) => Promise.all(keys.map((k) => caches.delete(k).catch(() => false))))
+          .catch(() => {});
+      }
+    } else {
+      const win = window as unknown as MahalleWindow;
+      const hadController = Boolean(navigator.serviceWorker.controller);
+      let userInitiatedUpdate = false;
 
-    navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (!hadController || userInitiatedUpdate) return;
-      notifyPendingUpdate();
-    });
+      const notifyPendingUpdate = () => {
+        win.__mahalleUpdatePending = true;
+        window.dispatchEvent(new CustomEvent('mahalle:update-available'));
+      };
 
-    const updateSW = registerSW({
-      immediate: true,
-      onRegisteredSW(_swUrl, registration) {
-        if (!registration) return;
-
-        if (registration.waiting) {
-          notifyPendingUpdate();
-        }
-
-        const checkUpdate = async () => {
-          try {
-            await registration.update();
-            if (registration.waiting) {
-              notifyPendingUpdate();
-              return true;
-            }
-            return Boolean(win.__mahalleUpdatePending);
-          } catch {
-            return false;
-          }
-        };
-
-        win.__checkMahalleUpdate = checkUpdate;
-
-        window.setInterval(() => {
-          if (document.visibilityState === 'visible') {
-            void checkUpdate();
-          }
-        }, 20 * 1000);
-        window.addEventListener('focus', () => {
-          void checkUpdate();
-        });
-        window.addEventListener('online', () => {
-          void checkUpdate();
-        });
-        document.addEventListener('visibilitychange', () => {
-          if (document.visibilityState === 'visible') {
-            void checkUpdate();
-          }
-        });
-      },
-      onNeedRefresh() {
-        win.__applyMahalleUpdate = async () => {
-          userInitiatedUpdate = true;
-          await updateSW(true);
-        };
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (!hadController || userInitiatedUpdate) return;
         notifyPendingUpdate();
-      },
-      onRegisterError(err) {
-        console.warn('[PWA] Service worker kayıt uyarısı:', err);
-      },
-    });
+      });
 
-    win.__applyMahalleUpdate = async () => {
-      userInitiatedUpdate = true;
-      await updateSW(true);
-    };
+      const updateSW = registerSW({
+        immediate: true,
+        onRegisteredSW(_swUrl, registration) {
+          if (!registration) return;
+
+          if (registration.waiting) {
+            notifyPendingUpdate();
+          }
+
+          const checkUpdate = async () => {
+            try {
+              await registration.update();
+              if (registration.waiting) {
+                notifyPendingUpdate();
+                return true;
+              }
+              return Boolean(win.__mahalleUpdatePending);
+            } catch {
+              return false;
+            }
+          };
+
+          win.__checkMahalleUpdate = checkUpdate;
+
+          window.setInterval(() => {
+            if (document.visibilityState === 'visible') {
+              void checkUpdate();
+            }
+          }, 20 * 1000);
+          window.addEventListener('focus', () => {
+            void checkUpdate();
+          });
+          window.addEventListener('online', () => {
+            void checkUpdate();
+          });
+          document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') {
+              void checkUpdate();
+            }
+          });
+        },
+        onNeedRefresh() {
+          win.__applyMahalleUpdate = async () => {
+            userInitiatedUpdate = true;
+            await updateSW(true);
+          };
+          notifyPendingUpdate();
+        },
+        onRegisterError(err) {
+          console.warn('[PWA] Service worker kayıt uyarısı:', err);
+        },
+      });
+
+      win.__applyMahalleUpdate = async () => {
+        userInitiatedUpdate = true;
+        await updateSW(true);
+      };
+    }
   } catch {
     // Ignore unsupported service worker registration environments
   }

@@ -65,7 +65,15 @@ export default defineConfig(({command}) => {
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           navigateFallback: null,
           globPatterns: ['**/*.{js,css,ico,png,jpg,jpeg,webp,svg,woff,woff2}'],
-          globIgnores: ['assets/aistudio/**', 'src/assets/**', 'version.json', 'index.html'],
+          globIgnores: [
+            'assets/aistudio/**',
+            'src/assets/**',
+            'version.json',
+            'index.html',
+            'pwa-192x192.png',
+            'pwa-512x512.png',
+            'pwa-maskable-512x512.png',
+          ],
           runtimeCaching: [
             {
               urlPattern: ({url}) => url.pathname === '/version.json',
@@ -126,7 +134,7 @@ export default defineConfig(({command}) => {
         apply: 'build',
         transformIndexHtml(html: string): string {
           const guard = `<meta name="app-build-id" content="${buildId}" />
-    <script>(function(){try{var id=${JSON.stringify(buildId)};if(!navigator.onLine||!window.fetch)return;fetch('/version.json?b='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(d){if(!d||!d.buildId||d.buildId===id)return;try{if(sessionStorage.getItem('mahalle_boot_sync')===d.buildId)return;sessionStorage.setItem('mahalle_boot_sync',d.buildId);}catch(e){}var cleanup=[];if('serviceWorker'in navigator&&navigator.serviceWorker.getRegistrations){cleanup.push(navigator.serviceWorker.getRegistrations().then(function(rs){return Promise.all(rs.map(function(rg){return rg.unregister().catch(function(){});}));}).catch(function(){}));}if(window.caches&&caches.keys){cleanup.push(caches.keys().then(function(ks){return Promise.all(ks.map(function(k){return caches.delete(k).catch(function(){});}));}).catch(function(){}));}Promise.all(cleanup).finally(function(){try{localStorage.setItem('mahalle_krali_just_updated','1');}catch(e){}try{var u=new URL(location.href);u.searchParams.set('_u',d.buildId);location.replace(u.toString());}catch(e){location.reload();}});}).catch(function(){});}catch(e){}})();</script>`;
+    <script>(function(){try{var id=${JSON.stringify(buildId)};if(!navigator.onLine||!window.fetch)return;var curU='';try{curU=new URL(location.href).searchParams.get('_u')||'';}catch(e){}fetch('/version.json?b='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(d){try{if(!d||!d.buildId||d.buildId===id)return;if(curU===d.buildId)return;try{if(sessionStorage.getItem('mahalle_boot_sync')===d.buildId)return;sessionStorage.setItem('mahalle_boot_sync',d.buildId);}catch(e){if(window.name==='mahalle_boot_'+d.buildId)return;window.name='mahalle_boot_'+d.buildId;}var cleanup=[];if('serviceWorker'in navigator&&navigator.serviceWorker.getRegistrations){cleanup.push(navigator.serviceWorker.getRegistrations().then(function(rs){return Promise.all(rs.map(function(rg){return rg.unregister().catch(function(){});}));}).catch(function(){}));}if(window.caches&&caches.keys){cleanup.push(caches.keys().then(function(ks){return Promise.all(ks.map(function(k){return caches.delete(k).catch(function(){});}));}).catch(function(){}));}Promise.all(cleanup).finally(function(){try{localStorage.setItem('mahalle_krali_just_updated','1');}catch(e){}try{var u=new URL(location.href);u.searchParams.set('_u',d.buildId);location.replace(u.toString());}catch(e){}});}catch(e){}}).catch(function(){});}catch(e){}})();</script>`;
           return html.replace('</head>', `    ${guard}\n  </head>`);
         },
       },
