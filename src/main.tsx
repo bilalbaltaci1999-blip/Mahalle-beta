@@ -10,6 +10,16 @@ installGlobalErrorShield();
 void testConnection();
 void consumeGoogleRedirectResult().catch(() => {});
 
+if (typeof window !== 'undefined' && window.location.search.includes('_u=')) {
+  try {
+    const cleanUrl = new URL(window.location.href);
+    cleanUrl.searchParams.delete('_u');
+    window.history.replaceState({}, '', `${cleanUrl.pathname}${cleanUrl.search}${cleanUrl.hash}`);
+  } catch {
+    // Ignore history API issues
+  }
+}
+
 interface MahalleWindow extends Window {
   __applyMahalleUpdate?: () => Promise<void>;
   __checkMahalleUpdate?: () => Promise<boolean>;

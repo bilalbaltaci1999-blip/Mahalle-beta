@@ -380,16 +380,44 @@ export function useChangelogModal(options?: { onBeforeAutoRouteUpdate?: () => vo
 
     if ('serviceWorker' in navigator) {
       try {
-        const reg = await navigator.serviceWorker.getRegistration();
-        await reg?.update();
+        const registrations = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(
+          registrations.map(async (reg) => {
+            try {
+              await reg.update();
+            } catch {
+              // Ignore update errors before unregister
+            }
+            try {
+              await reg.unregister();
+            } catch {
+              // Ignore unregister errors
+            }
+          })
+        );
+      } catch {
+        // Ignore
+      }
+    }
+
+    if (typeof caches !== 'undefined' && typeof caches.keys === 'function') {
+      try {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((key) => caches.delete(key)));
       } catch {
         // Ignore
       }
     }
 
     window.setTimeout(() => {
-      window.location.reload();
-    }, 650);
+      try {
+        const nextUrl = new URL(window.location.href);
+        nextUrl.searchParams.set('_u', Date.now().toString(36));
+        window.location.replace(nextUrl.toString());
+      } catch {
+        window.location.reload();
+      }
+    }, 350);
   };
 
   return {
