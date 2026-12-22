@@ -5,9 +5,6 @@ import {
   Camera,
   Cigarette,
   CircleDot,
-  Hand,
-  Package,
-  Smartphone,
   Sparkles,
   Volume2,
   Wind,
@@ -20,7 +17,6 @@ interface MobileControlsProps {
   nearBike: boolean;
   isSmoking?: boolean;
   isAeroTuck?: boolean;
-  activeGesture?: string | null;
   headlightOn: boolean;
   cameraMode?: CameraMode;
   hasInteraction: boolean;
@@ -28,7 +24,7 @@ interface MobileControlsProps {
   steeringControlStyle?: SteeringControlStyle;
   onTouchInput: (partial: Partial<InputState>) => void;
   onAction: (
-    action: 'horn' | 'interact' | 'mount' | 'headlight' | 'camera' | 'punch' | 'kick' | 'smoke' | 'puff' | 'smoke_ring' | 'ash_flick' | 'aero_tuck' | 'wave' | 'phone' | 'carry'
+    action: 'horn' | 'interact' | 'mount' | 'headlight' | 'camera' | 'punch' | 'kick' | 'smoke' | 'puff' | 'smoke_ring' | 'ash_flick' | 'aero_tuck'
   ) => void;
 }
 
@@ -142,7 +138,6 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
   nearBike,
   isSmoking = false,
   isAeroTuck = false,
-  activeGesture = null,
   headlightOn,
   cameraMode = 'third',
   hasInteraction,
@@ -498,39 +493,6 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
                 }`}
               >
                 <Cigarette className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => onAction('wave')}
-                aria-label="El Salla"
-                title="El Salla (H)"
-                className={`${utilBtnClass} ${
-                  activeGesture === 'wave' ? '!border-amber-300 !bg-amber-500/85 !text-slate-950' : ''
-                }`}
-              >
-                <Hand className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => onAction('phone')}
-                aria-label="Telefon"
-                title="Telefon (N)"
-                className={`${utilBtnClass} ${
-                  activeGesture === 'phone' ? '!border-sky-300 !bg-sky-500/85 !text-slate-950' : ''
-                }`}
-              >
-                <Smartphone className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => onAction('carry')}
-                aria-label="Koli Taşı"
-                title="Koli Taşı (G)"
-                className={`${utilBtnClass} ${
-                  activeGesture === 'carry' ? '!border-amber-300 !bg-amber-600/85 !text-white' : ''
-                }`}
-              >
-                <Package className="h-4 w-4" />
               </button>
             </div>
 

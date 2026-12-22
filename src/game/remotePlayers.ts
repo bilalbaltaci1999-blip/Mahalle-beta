@@ -375,7 +375,11 @@ export class RemotePlayersManager {
         ent.charRig.root.position.set(ent.curX, ent.curY, ent.curZ);
         ent.charRig.root.rotation.set(0, ent.curRotY, 0);
         const speedNorm = Math.min(1, speedAbs / 6);
-        ent.charRig.animate(dt, ent.animState, speedNorm, 0, 0);
+        const safeAnim =
+          ent.animState === 'wave' || ent.animState === 'phone' || ent.animState === 'carry'
+            ? 'idle'
+            : ent.animState;
+        ent.charRig.animate(dt, safeAnim, speedNorm, 0, 0);
         ent.charRig.setSmoking?.(ent.isSmoking, ent.smokeTimeSec, Math.min(0.95, ent.smokeTimeSec / 65));
         ent.nameSprite.position.set(ent.curX, ent.curY + 2.25, ent.curZ);
       }

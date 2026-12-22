@@ -281,11 +281,8 @@ export interface CharacterRig {
       | 'toss'
       | 'turn'
       | 'standup'
-      | 'wave'
-      | 'phone'
       | 'talk'
-      | 'door'
-      | 'carry',
+      | 'door',
     speedFactor: number,
     leanRad: number,
     wheelieRad: number,
@@ -2000,34 +1997,34 @@ export function buildCharacterModel(
     });
     head.add(defaultMustacheGroup);
 
-    // Iconic thick jet-black handlebar Turkish mustache for Kara Cemil (curls slightly upward at tips)
+    // Iconic thick jet-black handlebar Turkish mustache for Kara Cemil — aligned cleanly ABOVE upper lip (y=0.144) and BELOW nose tip (y=0.163)
     const kcMustacheGroup = new THREE.Group();
     kcMustacheGroup.name = 'kara_cemil_mustache';
     const kcMustacheMat = new THREE.MeshStandardMaterial({
-      color: 0x0e0b0a,
-      roughness: 0.76,
-      metalness: 0.06,
+      color: 0x0d0a09,
+      roughness: 0.72,
+      metalness: 0.08,
     });
     [-1, 1].forEach((side) => {
       const curve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(side * 0.002, 0.144, 0.114),
-        new THREE.Vector3(side * 0.018, 0.143, 0.113),
-        new THREE.Vector3(side * 0.036, 0.138, 0.105),
-        new THREE.Vector3(side * 0.049, 0.139, 0.097),
-        new THREE.Vector3(side * 0.056, 0.145, 0.092),
+        new THREE.Vector3(side * 0.002, 0.1535, 0.114),
+        new THREE.Vector3(side * 0.017, 0.1528, 0.113),
+        new THREE.Vector3(side * 0.035, 0.1495, 0.1055),
+        new THREE.Vector3(side * 0.048, 0.149, 0.097),
+        new THREE.Vector3(side * 0.055, 0.1535, 0.0915),
       ]);
       const stacheTube = new THREE.Mesh(
-        new THREE.TubeGeometry(curve, 16, 0.0092, 8, false),
+        new THREE.TubeGeometry(curve, 16, 0.0082, 8, false),
         kcMustacheMat
       );
-      stacheTube.scale.set(1.0, 1.02, 0.72);
+      stacheTube.scale.set(1.0, 0.94, 0.72);
       kcMustacheGroup.add(stacheTube);
 
-      // Tapered upward curled mustache tip
-      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.0072, 0.018, 8), kcMustacheMat);
-      tip.position.set(side * 0.057, 0.148, 0.09);
-      tip.rotation.z = side * -0.95;
-      tip.rotation.y = side * -0.25;
+      // Tapered subtle upward tip framing the upper lip cleanly
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.0064, 0.016, 8), kcMustacheMat);
+      tip.position.set(side * 0.056, 0.1555, 0.09);
+      tip.rotation.z = side * -0.92;
+      tip.rotation.y = side * -0.24;
       kcMustacheGroup.add(tip);
     });
     kcMustacheGroup.visible = false;
@@ -2038,9 +2035,9 @@ export function buildCharacterModel(
   const noseBridge = new THREE.Mesh(
     buildLoftedY(
       [
-        { y: 0.145, zCenter: 0.102, rx: 0.013, rz: 0.017, power: 2.0 },
-        { y: 0.158, zCenter: 0.112, rx: 0.015, rz: 0.018, power: 2.0 },
-        { y: 0.195, zCenter: 0.102, rx: 0.01, rz: 0.012, power: 2.0 },
+        { y: 0.157, zCenter: 0.103, rx: 0.0125, rz: 0.016, power: 2.0 },
+        { y: 0.168, zCenter: 0.112, rx: 0.014, rz: 0.0175, power: 2.0 },
+        { y: 0.197, zCenter: 0.103, rx: 0.0095, rz: 0.012, power: 2.0 },
       ],
       8
     ),
@@ -2049,15 +2046,15 @@ export function buildCharacterModel(
   head.add(noseBridge);
 
   if (!isNpc) {
-    // Refined nostril wings & subtle nose tip dome on player
-    const noseTip = new THREE.Mesh(new THREE.SphereGeometry(0.013, 8, 6), skinMat);
-    noseTip.scale.set(1.02, 0.84, 0.96);
-    noseTip.position.set(0, 0.153, 0.118);
+    // Refined nostril wings & subtle nose tip dome raised cleanly above mustache
+    const noseTip = new THREE.Mesh(new THREE.SphereGeometry(0.0122, 8, 6), skinMat);
+    noseTip.scale.set(1.0, 0.8, 0.94);
+    noseTip.position.set(0, 0.164, 0.118);
     head.add(noseTip);
-    [-0.011, 0.011].forEach((nx) => {
-      const wing = new THREE.Mesh(new THREE.SphereGeometry(0.0085, 6, 5), skinMat);
-      wing.scale.set(0.95, 0.72, 0.82);
-      wing.position.set(nx, 0.148, 0.112);
+    [-0.0105, 0.0105].forEach((nx) => {
+      const wing = new THREE.Mesh(new THREE.SphereGeometry(0.008, 6, 5), skinMat);
+      wing.scale.set(0.95, 0.7, 0.8);
+      wing.position.set(nx, 0.159, 0.112);
       head.add(wing);
     });
   }
@@ -2114,11 +2111,11 @@ export function buildCharacterModel(
       ? npcRes.geos.hairCap
       : buildLoftedY(
           [
-            { y: 0.172, zCenter: -0.02, rx: 0.101, rz: 0.104, power: 2.0 },
-            { y: 0.214, zCenter: -0.01, rx: 0.106, rz: 0.118, power: 2.0 },
-            { y: 0.252, zCenter: -0.006, rx: 0.098, rz: 0.11, power: 2.0 },
-            { y: 0.284, zCenter: -0.008, rx: 0.072, rz: 0.084, power: 2.0 },
-            { y: 0.301, zCenter: -0.01, rx: 0.036, rz: 0.042, power: 2.0 },
+            { y: 0.186, zCenter: -0.026, rx: 0.101, rz: 0.098, power: 2.0 },
+            { y: 0.226, zCenter: -0.015, rx: 0.106, rz: 0.114, power: 2.0 },
+            { y: 0.258, zCenter: -0.008, rx: 0.098, rz: 0.109, power: 2.0 },
+            { y: 0.287, zCenter: -0.008, rx: 0.072, rz: 0.084, power: 2.0 },
+            { y: 0.303, zCenter: -0.01, rx: 0.036, rz: 0.042, power: 2.0 },
           ],
           22
         ),
@@ -2795,52 +2792,7 @@ export function buildCharacterModel(
     rightArmRig.handWrist.add(lighterGroup);
   }
 
-  // --- INTERACTIVE 3D PROPS: SMARTPHONE (right hand) & MARKET PARCEL BAG (carry) ---
-  const phoneGroup = new THREE.Group();
-  const carryPropGroup = new THREE.Group();
-  if (!isNpc) {
-    const phoneBodyMat = new THREE.MeshStandardMaterial({
-      color: 0x111827,
-      roughness: 0.28,
-      metalness: 0.65,
-    });
-    const phoneScreenMat = new THREE.MeshStandardMaterial({
-      color: 0x38bdf8,
-      emissive: 0x0ea5e9,
-      emissiveIntensity: 0.72,
-      roughness: 0.12,
-      metalness: 0.2,
-    });
-    const phoneBody = new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.145, 0.01), phoneBodyMat);
-    const phoneScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.062, 0.128), phoneScreenMat);
-    phoneScreen.position.z = 0.0056;
-    phoneGroup.add(phoneBody, phoneScreen);
-    phoneGroup.position.set(0.01, -0.065, 0.028);
-    phoneGroup.rotation.set(-0.35, 0.18, 0.08);
-    phoneGroup.visible = false;
-    leftArmRig.handWrist.add(phoneGroup);
-
-    const kraftMat = new THREE.MeshStandardMaterial({
-      color: 0xb98552,
-      roughness: 0.88,
-      metalness: 0.02,
-    });
-    const tapeMat = new THREE.MeshStandardMaterial({
-      color: 0xd6c7ad,
-      roughness: 0.6,
-      metalness: 0.04,
-    });
-    const boxBody = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.24, 0.24), kraftMat);
-    boxBody.castShadow = true;
-    const boxTapeTop = new THREE.Mesh(new THREE.BoxGeometry(0.325, 0.008, 0.052), tapeMat);
-    boxTapeTop.position.y = 0.121;
-    const boxTapeFront = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.072, 0.246), tapeMat);
-    boxTapeFront.position.y = 0.085;
-    carryPropGroup.add(boxBody, boxTapeTop, boxTapeFront);
-    carryPropGroup.position.set(0, 0.24, 0.27);
-    carryPropGroup.visible = false;
-    torso.add(carryPropGroup);
-  }
+  // Phone & parcel carry props removed per user request.
 
   // --- ANATOMICAL TAPERED LEGS (Thigh -> Knee -> Calf -> Ergonomic 3D Sneaker) ---
   const thighGeo = npcRes
@@ -3603,15 +3555,11 @@ export function buildCharacterModel(
     shadowPlane.visible = state !== 'ride';
     leftArmRig.shoulder.position.y = 0.435;
     rightArmRig.shoulder.position.y = 0.435;
-    if (!isNpc) {
-      phoneGroup.visible = state === 'phone';
-      carryPropGroup.visible = state === 'carry';
-    }
     updateEyelids(dt);
 
     if (state === 'ride') {
-      // Hips rest directly on bike riderSeatAnchor
-      bodyPivot.position.set(0, -0.79, 0);
+      // Raised seat clearance so Kara Cemil's hips, thighs, jacket & head stay 100% visible above every bike saddle/tank
+      bodyPivot.position.set(0, -0.71, -0.02);
       bodyPivot.rotation.set(0, 0, 0);
       torso.rotation.y = 0;
 
@@ -3624,37 +3572,36 @@ export function buildCharacterModel(
       const rideBreath = Math.sin(phase) * 0.012;
 
       const baseLean = isTuck
-        ? 1.4
+        ? 1.38
         : isMotocrossPose
-        ? 0.34
+        ? 0.28
         : rideStyle === 'superbike'
-        ? 0.56
-        : rideStyle === 'sport'
         ? 0.48
+        : rideStyle === 'sport'
+        ? 0.42
         : rideStyle === 'naked'
-        ? 0.3
-        : rideStyle === 'commuter' || rideStyle === 'upright' || rideStyle === 'city'
-        ? 0.28
-        : rideStyle === 'retro_scooter'
         ? 0.24
+        : rideStyle === 'commuter' || rideStyle === 'upright' || rideStyle === 'city'
+        ? 0.22
+        : rideStyle === 'retro_scooter'
+        ? 0.18
         : rideStyle === 'scooter'
-        ? 0.28
-        : 0.26;
+        ? 0.22
+        : 0.2;
       const torsoLean = isTuck
-        ? 1.4 + Math.min(0.08, Math.max(0, speedFactor) * 0.06)
-        : baseLean + Math.min(0.16, Math.max(0, speedFactor) * 0.12);
-      const wheelieCounter = Math.min(isTuck ? 0.36 : 0.58, wheelieRad * 0.38);
+        ? 1.38 + Math.min(0.08, Math.max(0, speedFactor) * 0.06)
+        : baseLean + Math.min(0.14, Math.max(0, speedFactor) * 0.1);
+      const wheelieCounter = Math.min(isTuck ? 0.34 : 0.48, wheelieRad * 0.42);
 
       if (isTuck) {
-        // True Superman horizontal flat-plank pose matching reference photo:
-        // Hips & torso connected seamlessly at y=0.87, chest flat on tank, head upright, legs arrow-straight behind tail.
-        bodyPivot.position.set(0, -0.78, -0.02);
-        torso.position.y = 0.87 + rideBreath * 0.6;
-        torso.rotation.x = Math.min(1.54, torsoLean + 0.04) - wheelieCounter * 0.55;
+        // Horizontal aero tuck resting cleanly above tank (zero clipping)
+        bodyPivot.position.set(0, -0.69, -0.04);
+        torso.position.y = 0.89 + rideBreath * 0.6;
+        torso.rotation.x = Math.min(1.48, torsoLean + 0.04) - wheelieCounter * 0.48;
         torso.rotation.z = leanRad * 0.2;
-        head.rotation.set(-1.38 + wheelieCounter * 0.38, -leanRad * 0.22, -leanRad * 0.14);
+        head.rotation.set(-1.32 + wheelieCounter * 0.36, -leanRad * 0.22, -leanRad * 0.14);
       } else {
-        torso.position.y = 0.91 + rideBreath;
+        torso.position.y = 0.92 + rideBreath;
         torso.rotation.x = torsoLean - wheelieCounter + rideBreath * 0.5;
         torso.rotation.z = leanRad * 0.3;
         // Rider naturally looks into corners & reacts smoothly to acceleration/wheelie
@@ -3927,154 +3874,188 @@ export function buildCharacterModel(
     }
 
     if (state === 'punch') {
+      // Overhauled boxing kinetic chain: guard -> coil -> snap extension -> crisp retract
       const p = Math.max(0, Math.min(1, attackProgress));
       const comboVariant = ((attackVariant % 3) + 3) % 3;
-      const isHookFinisher = comboVariant === 2;
-      const isLeft = comboVariant !== 1; // 0: left jab, 1: right cross, 2: heavy left hook/uppercut
-      const sideSign = isLeft ? -1 : 1;
-      const strikeArm = isLeft ? leftArmRig : rightArmRig;
-      const guardArm = isLeft ? rightArmRig : leftArmRig;
+      const isHook = comboVariant === 2;
+      const isLeftLead = comboVariant !== 1; // 0: jab, 1: cross, 2: lead hook
+      // Anatomical left arm sits at +X (rightArmRig), anatomical right at -X (leftArmRig) when facing +Z
+      const strikeArm = isLeftLead ? rightArmRig : leftArmRig;
+      const guardArm = isLeftLead ? leftArmRig : rightArmRig;
+      const sSign = isLeftLead ? 1 : -1;
 
-      let thrust = 0;
-      if (p < 0.2) {
-        thrust = -0.42 * Math.sin((p / 0.2) * (Math.PI * 0.5));
-      } else if (p < 0.4) {
-        const k = (p - 0.2) / 0.2;
-        thrust = -0.42 + 1.42 * (1 - Math.pow(1 - k, 3));
-      } else if (p < 0.56) {
-        thrust = 1.0;
+      const easeOutExpo = (x: number) => (x >= 1 ? 1 : 1 - Math.pow(2, -9 * x));
+      let coil = 0;
+      let snap = 0;
+      if (p < 0.16) {
+        coil = Math.sin((p / 0.16) * (Math.PI * 0.5));
+      } else if (p < 0.34) {
+        const k = (p - 0.16) / 0.18;
+        coil = 1 - k;
+        snap = easeOutExpo(k);
+      } else if (p < 0.50) {
+        snap = 1.0;
       } else {
-        const k = (p - 0.56) / 0.44;
-        thrust = 1.0 - k * k * (3 - 2 * k);
+        const k = (p - 0.50) / 0.50;
+        const r = 1 - k * k * (3 - 2 * k);
+        snap = r;
       }
 
-      const ext = Math.max(0, thrust);
-      bodyPivot.position.z = ext * (isHookFinisher ? 0.16 : 0.11);
-      bodyPivot.position.y = -ext * (isHookFinisher ? 0.05 : 0.032);
+      const fwd = isHook ? 0.14 : isLeftLead ? 0.10 : 0.15;
+      bodyPivot.position.set(-sSign * snap * 0.025, -snap * 0.042 - coil * 0.02, snap * fwd - coil * 0.04);
+      bodyPivot.rotation.set(0, sSign * (coil * 0.22 - snap * (isHook ? 0.56 : 0.38)), 0);
 
-      if (isHookFinisher) {
-        // Explosive wide hook / uppercut whip
-        torso.rotation.set(0.18 + ext * 0.14, sideSign * (0.34 - thrust * 0.88), -sideSign * ext * 0.12);
-        head.rotation.set(-0.12, -sideSign * (0.18 - thrust * 0.52), 0);
-        strikeArm.shoulder.rotation.set(-1.15 - ext * 0.55, sideSign * (0.55 - ext * 1.15), sideSign * (0.58 - ext * 0.32));
-        strikeArm.elbow.rotation.set(-1.42 + ext * 0.58, 0, 0);
-        strikeArm.handWrist.rotation.set(0.15 * ext, sideSign * ext * 1.4, 0);
+      if (isHook) {
+        // Horizontal boxing hook: tight 90° elbow whipping across the centerline
+        const hookSweep = -coil * 0.58 + snap * 0.82;
+        torso.rotation.set(0.16 + snap * 0.10, sSign * (coil * 0.28 - snap * 0.62), -sSign * snap * 0.10);
+        head.rotation.set(-0.08, -sSign * (coil * 0.16 - snap * 0.42), sSign * 0.04 * snap);
+        strikeArm.shoulder.rotation.set(-1.38 - snap * 0.18, sSign * hookSweep, sSign * (0.42 - snap * 0.28));
+        strikeArm.elbow.rotation.set(-1.42 + snap * 0.24, 0, 0);
+        strikeArm.handWrist.rotation.set(0.08 * snap, -sSign * (0.95 + snap * 0.4), 0);
       } else {
-        // Crisp jab / right cross
-        torso.rotation.set(0.14 + ext * 0.14, sideSign * (0.24 - thrust * 0.68), -sideSign * ext * 0.06);
-        head.rotation.set(-0.08, -sideSign * (0.14 - thrust * 0.45), 0);
-        strikeArm.shoulder.rotation.set(-0.92 - thrust * 0.72, -sideSign * thrust * 0.1, sideSign * 0.08);
-        strikeArm.elbow.rotation.set(-1.38 + ext * 1.28, 0, 0);
-        strikeArm.handWrist.rotation.set(0, sideSign * ext * 1.35, 0);
+        // Straight crisp jab / cross punching straight along +Z
+        torso.rotation.set(0.12 + snap * 0.14, sSign * (coil * 0.24 - snap * (isLeftLead ? 0.32 : 0.54)), -sSign * snap * 0.05);
+        head.rotation.set(-0.08, -sSign * (coil * 0.16 - snap * (isLeftLead ? 0.24 : 0.42)), 0);
+        strikeArm.shoulder.rotation.set(-1.05 - snap * 0.58 + coil * 0.18, sSign * (-snap * 0.12 + coil * 0.16), sSign * 0.08);
+        strikeArm.elbow.rotation.set(-1.45 + snap * 1.38, 0, 0);
+        strikeArm.handWrist.rotation.set(0, -sSign * (1.28 - snap * 1.2), sSign * snap * 0.3);
       }
 
-      // Tight off-hand boxing guard
-      guardArm.shoulder.rotation.set(-0.82 + ext * 0.28, 0, -sideSign * 0.18);
-      guardArm.elbow.rotation.set(-1.68, 0, 0);
+      // Opposite hand stays glued tightly to chin/cheek in true boxing guard
+      guardArm.shoulder.rotation.set(-1.02 + snap * 0.12, -sSign * 0.18, -sSign * 0.16);
+      guardArm.elbow.rotation.set(-1.74, 0, 0);
+      guardArm.handWrist.rotation.set(0, sSign * 0.85, 0);
 
-      // Grounded boxing split step
-      leftLegRig.hip.rotation.set(-0.26 - ext * 0.16, 0, -0.05);
-      rightLegRig.hip.rotation.set(0.2 + ext * 0.18, 0, 0.05);
-      leftLegRig.knee.rotation.set(0.3 + ext * 0.08, 0, 0);
-      rightLegRig.knee.rotation.set(0.24, 0, 0);
+      // Grounded athletic stance with rear heel pivot on cross/hook
+      leftLegRig.hip.rotation.set(-0.22 - snap * 0.14, sSign < 0 ? 0.18 * snap : 0, -0.06);
+      rightLegRig.hip.rotation.set(0.24 + snap * 0.14, sSign > 0 ? -0.18 * snap : 0, 0.06);
+      leftLegRig.knee.rotation.set(0.26 + snap * 0.1, 0, 0);
+      rightLegRig.knee.rotation.set(0.24 + snap * 0.08, 0, 0);
       return;
     }
 
     if (state === 'kick') {
+      // Overhauled martial arts kicks: chamber -> whip extension -> balance guard -> recoil
       const p = Math.max(0, Math.min(1, attackProgress));
       const isRoundhouse = attackVariant % 2 === 1;
-      let lift = 0;
+      const easeOutCubic = (x: number) => 1 - Math.pow(1 - x, 3);
+      let chamber = 0;
       let ext = 0;
       if (p < 0.22) {
         const k = p / 0.22;
-        lift = Math.sin(k * Math.PI * 0.5);
-        ext = 0.08 * lift;
-      } else if (p < 0.42) {
-        const k = (p - 0.22) / 0.2;
-        lift = 1.0;
-        ext = 0.08 + 0.92 * (1 - Math.pow(1 - k, 3));
-      } else if (p < 0.58) {
-        lift = 1.0;
+        chamber = Math.sin(k * Math.PI * 0.5);
+      } else if (p < 0.40) {
+        const k = (p - 0.22) / 0.18;
+        chamber = 1.0;
+        ext = easeOutCubic(k);
+      } else if (p < 0.54) {
+        chamber = 1.0;
         ext = 1.0;
+      } else if (p < 0.74) {
+        const k = (p - 0.54) / 0.20;
+        chamber = 1.0;
+        ext = 1.0 - k * k;
       } else {
-        const k = (p - 0.58) / 0.42;
-        const ease = 1 - k * k * (3 - 2 * k);
-        lift = ease;
-        ext = ease;
+        const k = (p - 0.74) / 0.26;
+        chamber = 1.0 - k * k * (3 - 2 * k);
       }
 
       if (isRoundhouse) {
-        // High sweeping roundhouse kick (döner tekme)
-        bodyPivot.rotation.y = -0.35 * lift + ext * 0.85;
-        bodyPivot.position.y = -0.02 * lift;
-        bodyPivot.position.z = 0.08 * ext;
-        torso.rotation.set(-0.14 * ext, -0.38 * ext, -0.34 * ext);
-        head.rotation.set(0.12 * ext, -0.22 * ext, 0.18 * ext);
+        // High athletic roundhouse kick (döner tekme) with hip turnover & counterweight arms
+        bodyPivot.rotation.set(0, -0.32 * chamber + ext * 0.78, -0.12 * ext);
+        bodyPivot.position.set(-0.04 * ext, -0.025 * chamber, 0.06 * ext);
+        torso.rotation.set(-0.14 * ext, -0.28 * ext, -0.32 * ext);
+        head.rotation.set(0.10 * ext, -0.28 * ext, 0.22 * ext);
 
-        rightLegRig.hip.rotation.set(-lift * 1.05 - ext * 0.58, -0.25 * lift, 0.72 * lift);
-        rightLegRig.knee.rotation.set(1.62 * lift * (1 - ext * 0.94), 0, 0);
-        rightLegRig.footGroup.rotation.x = 0.28 * ext;
+        leftLegRig.hip.rotation.set(-chamber * 1.12 - ext * 0.42, -0.22 * chamber, -0.68 * chamber - 0.18 * ext);
+        leftLegRig.knee.rotation.set(1.55 * chamber * (1 - ext * 0.94), 0, 0);
+        leftLegRig.footGroup.rotation.x = 0.34 * ext;
 
-        leftLegRig.hip.rotation.set(0.12 * ext, 0, -0.1 * ext);
-        leftLegRig.knee.rotation.set(0.18 * lift, 0, 0);
+        rightLegRig.hip.rotation.set(0.10 * ext, 0.35 * chamber, 0.08 * ext);
+        rightLegRig.knee.rotation.set(0.16 * chamber, 0, 0);
+        rightLegRig.footGroup.rotation.x = 0;
 
-        leftArmRig.shoulder.rotation.set(-0.45, 0, -0.58 * lift);
-        rightArmRig.shoulder.rotation.set(0.32 * ext, 0, 0.52 * lift);
-        leftArmRig.elbow.rotation.set(-1.15, 0, 0);
-        rightArmRig.elbow.rotation.set(-0.78, 0, 0);
+        leftArmRig.shoulder.rotation.set(0.28 * ext - 0.25 * chamber, 0, -0.52 * chamber);
+        rightArmRig.shoulder.rotation.set(-0.92, -0.18, 0.24);
+        leftArmRig.elbow.rotation.set(-0.78, 0, 0);
+        rightArmRig.elbow.rotation.set(-1.55, 0, 0);
       } else {
-        // Explosive front push kick (teep)
-        torso.rotation.set(-0.24 * ext - 0.06 * lift, -0.24 * lift, -0.06 * ext);
-        head.rotation.set(0.18 * ext, 0.14 * lift, 0);
-        bodyPivot.position.y = -0.025 * lift;
-        bodyPivot.position.z = 0.08 * ext;
+        // Clean Muay Thai front push kick (teep) driving straight forward
+        bodyPivot.position.set(0, -0.02 * chamber, 0.07 * ext);
+        bodyPivot.rotation.set(-0.06 * ext, 0.08 * chamber, 0);
+        torso.rotation.set(-0.22 * ext - 0.05 * chamber, -0.18 * chamber, -0.05 * ext);
+        head.rotation.set(0.16 * ext, 0.12 * chamber, 0);
 
-        rightLegRig.hip.rotation.set(-lift * 1.2 - ext * 0.55, -0.06 * lift, 0.05 * lift);
-        rightLegRig.knee.rotation.set(1.58 * lift * (1 - ext * 0.95), 0, 0);
-        rightLegRig.footGroup.rotation.x = -0.36 * ext;
+        leftLegRig.hip.rotation.set(-chamber * 1.28 - ext * 0.38, 0, -0.04);
+        leftLegRig.knee.rotation.set(1.68 * chamber * (1 - ext * 0.96), 0, 0);
+        leftLegRig.footGroup.rotation.x = -0.38 * ext;
 
-        leftLegRig.hip.rotation.set(0.15 * ext, 0, -0.04);
-        leftLegRig.knee.rotation.set(0.18 * lift, 0, 0);
+        rightLegRig.hip.rotation.set(0.12 * ext, 0, 0.04);
+        rightLegRig.knee.rotation.set(0.14 * chamber, 0, 0);
+        rightLegRig.footGroup.rotation.x = 0;
 
-        leftArmRig.shoulder.rotation.set(-0.55 - 0.3 * ext, 0, -0.34 * lift);
-        rightArmRig.shoulder.rotation.set(-0.25 + 0.45 * ext, 0, 0.4 * lift);
-        leftArmRig.elbow.rotation.set(-1.1, 0, 0);
-        rightArmRig.elbow.rotation.set(-0.85, 0, 0);
+        leftArmRig.shoulder.rotation.set(-0.2 + 0.42 * ext, 0, -0.36 * chamber);
+        rightArmRig.shoulder.rotation.set(-0.98, -0.14, 0.20);
+        leftArmRig.elbow.rotation.set(-0.92, 0, 0);
+        rightArmRig.elbow.rotation.set(-1.62, 0, 0);
       }
       return;
     }
 
     if (state === 'walk' || state === 'run') {
-      const rate = state === 'run' ? 11.5 : 7.4;
+      // Upgraded biomechanical walk/run cycle: heel-toe roll, double-bob, hip sway, counter-twist, steady head
+      const isRun = state === 'run';
+      const rate = isRun ? 11.4 : 7.6;
       phase += dt * rate * Math.max(0.55, speedFactor);
-      const amp = state === 'run' ? 0.68 : 0.44;
+      const amp = isRun ? 0.72 : 0.46;
       const s = Math.sin(phase);
       const c = Math.cos(phase);
+      const s2 = Math.sin(phase * 2);
 
-      leftLegRig.hip.rotation.set(s * amp, 0, 0);
-      rightLegRig.hip.rotation.set(-s * amp, 0, 0);
-      leftLegRig.knee.rotation.set(Math.max(0.08, -c * amp * 1.05 + 0.25), 0, 0);
-      rightLegRig.knee.rotation.set(Math.max(0.08, c * amp * 1.05 + 0.25), 0, 0);
-      leftLegRig.footGroup.rotation.x = -s * 0.22;
-      rightLegRig.footGroup.rotation.x = s * 0.22;
+      // Left leg forward when s > 0, right leg forward when s < 0
+      const lSwing = Math.max(0, -c);
+      const rSwing = Math.max(0, c);
+      leftLegRig.hip.rotation.set(s * amp, 0, -0.015 * s);
+      rightLegRig.hip.rotation.set(-s * amp, 0, -0.015 * s);
+      leftLegRig.knee.rotation.set(
+        isRun
+          ? 0.14 + lSwing * 1.12 + Math.max(0, s) * 0.18
+          : 0.06 + lSwing * 0.62 + Math.max(0, s) * 0.08,
+        0,
+        0
+      );
+      rightLegRig.knee.rotation.set(
+        isRun
+          ? 0.14 + rSwing * 1.12 + Math.max(0, -s) * 0.18
+          : 0.06 + rSwing * 0.62 + Math.max(0, -s) * 0.08,
+        0,
+        0
+      );
+      // Heel strike & toe-off ankle roll so feet never look stiff or slidey
+      leftLegRig.footGroup.rotation.x = -s * (isRun ? 0.28 : 0.22) + lSwing * 0.16;
+      rightLegRig.footGroup.rotation.x = s * (isRun ? 0.28 : 0.22) + rSwing * 0.16;
 
-      leftArmRig.shoulder.rotation.set(-s * amp * 0.8, 0, 0.08);
-      rightArmRig.shoulder.rotation.set(s * amp * 0.8, 0, -0.08);
-      leftArmRig.elbow.rotation.set(-0.35 - Math.max(0, s) * 0.45, 0, 0);
-      rightArmRig.elbow.rotation.set(-0.35 - Math.max(0, -s) * 0.45, 0, 0);
+      // Natural opposite arm swing with athletic bent elbow on forward drive
+      const armAmp = isRun ? 0.74 : 0.42;
+      leftArmRig.shoulder.rotation.set(-s * armAmp, 0, 0.08);
+      rightArmRig.shoulder.rotation.set(s * armAmp, 0, -0.08);
+      leftArmRig.elbow.rotation.set((isRun ? -0.95 : -0.26) - Math.max(0, -s) * (isRun ? 0.55 : 0.36), 0, 0);
+      rightArmRig.elbow.rotation.set((isRun ? -0.95 : -0.26) - Math.max(0, s) * (isRun ? 0.55 : 0.36), 0, 0);
 
-      torso.rotation.x = state === 'run' ? 0.16 : 0.055;
-      torso.rotation.y = -s * (state === 'run' ? 0.11 : 0.07);
-      torso.rotation.z = -s * 0.028;
+      // Pelvis bob (lowest on double-support, highest passing) + counter-rotated ribcage + steady head
+      const bob = isRun ? Math.abs(s) * 0.056 : (0.5 - 0.5 * s2) * 0.024;
+      bodyPivot.position.set(s * (isRun ? 0.012 : 0.016), bob, 0);
+      bodyPivot.rotation.set(0, s * (isRun ? 0.085 : 0.055), s * (isRun ? 0.02 : 0.014));
+      torso.position.y = 0.92;
+      torso.rotation.set(isRun ? 0.18 : 0.05, -s * (isRun ? 0.14 : 0.095), -s * (isRun ? 0.032 : 0.022));
       torso.scale.set(1, 1, 1);
-      bodyPivot.rotation.y = s * (state === 'run' ? 0.075 : 0.048);
-      bodyPivot.position.y = Math.abs(s) * (state === 'run' ? 0.058 : 0.024);
       head.rotation.set(
-        -(state === 'run' ? 0.12 : 0.03) + Math.abs(c) * 0.018,
-        s * (state === 'run' ? 0.045 : 0.032),
+        -(isRun ? 0.14 : 0.04) + s2 * 0.012,
+        s * (isRun ? 0.04 : 0.028),
         s * 0.012
       );
-      if (state === 'walk') {
+      if (!isRun) {
         applySmokingOverlay(dt);
       }
     } else if (state === 'jump') {
@@ -4088,98 +4069,96 @@ export function buildCharacterModel(
       rightArmRig.elbow.rotation.set(-0.4, 0, 0);
       torso.rotation.x = 0.12;
     } else if (state === 'mount' || state === 'dismount') {
-      // Natural 4-phase mounting & dismounting sequence:
-      // attackVariant < 0 means right-side approach (+X); default >= 0 means classic left-side (-X).
+      // Upgraded 4-phase motorcycle mount & dismount:
+      // step close -> brace hands on bars -> swing outer leg HIGH & WIDE over tail -> settle cleanly onto -0.71 seat height
       const raw = Math.max(0, Math.min(1, attackProgress));
-      // p: 0 = standing cleanly beside bike, 1 = seated flush on riderSeatAnchor
       const p = state === 'mount' ? raw : 1 - raw;
       const onLeftSide = attackVariant >= 0;
-      const sideSign = onLeftSide ? -1 : 1; // -1 left side, +1 right side
-      const easeOutCubic = (x: number) => 1 - Math.pow(1 - x, 3);
+      const sideSign = onLeftSide ? -1 : 1;
       const smoothStep = (e0: number, e1: number, x: number) => {
         const t = THREE.MathUtils.clamp((x - e0) / (e1 - e0), 0, 1);
         return t * t * (3 - 2 * t);
       };
 
-      // Phase weights
-      const reachHands = smoothStep(0.0, 0.3, p);
-      const sitBlend = smoothStep(0.44, 0.94, p);
-      const legArcRaw = THREE.MathUtils.clamp((p - 0.16) / 0.62, 0, 1);
+      const reachHands = smoothStep(0.0, 0.34, p);
+      const legArcRaw = THREE.MathUtils.clamp((p - 0.14) / 0.56, 0, 1);
       const legSwing = Math.sin(legArcRaw * Math.PI);
-      const legOver = easeOutCubic(legArcRaw);
-      const settleBounce = p > 0.8 ? Math.sin(((p - 0.8) / 0.2) * Math.PI) * -0.025 : 0;
+      const legOver = smoothStep(0.0, 1.0, legArcRaw);
+      const sitBlend = smoothStep(0.46, 0.92, p);
+      const settleBounce = p > 0.78 ? Math.sin(((p - 0.78) / 0.22) * Math.PI) * -0.028 : 0;
 
-      // Exact target seated posture matched to rideStyle so final frame blends seamlessly
       const isSportRide = rideStyle === 'sport' || rideStyle === 'superbike';
       const isScooterRide = rideStyle === 'scooter' || rideStyle === 'retro_scooter';
       const isMotocrossRide = rideStyle === 'motocross';
-      const seatTorsoLean = isSportRide ? 0.56 : isMotocrossRide ? 0.34 : isScooterRide ? 0.1 : 0.2;
-      const seatHeadPitch = isSportRide ? -0.34 : isMotocrossRide ? -0.18 : -0.1;
-      const seatHipX = isSportRide ? -1.16 : isScooterRide ? -1.42 : isMotocrossRide ? -1.12 : -1.04;
-      const seatKneeX = isSportRide ? 1.54 : isScooterRide ? 1.48 : isMotocrossRide ? 1.46 : 1.36;
-      const seatArmX = isSportRide ? -1.08 : isScooterRide ? -0.96 : isMotocrossRide ? -1.04 : -1.02;
-      const seatElbowX = isSportRide ? -0.4 : isScooterRide ? -0.34 : isMotocrossRide ? -0.52 : -0.38;
-      const seatSplay = isSportRide ? 0.12 : isMotocrossRide ? 0.3 : 0.16;
+      const seatTorsoLean = isSportRide ? 0.45 : isMotocrossRide ? 0.28 : isScooterRide ? 0.20 : 0.22;
+      const seatHeadPitch = isSportRide ? -0.32 : isMotocrossRide ? -0.18 : -0.12;
+      const seatHipX = isSportRide ? -1.08 : isScooterRide ? -1.26 : isMotocrossRide ? -1.04 : -1.02;
+      const seatKneeX = isSportRide ? 1.48 : isScooterRide ? 1.32 : isMotocrossRide ? 1.38 : 1.32;
+      const seatArmX = isSportRide ? -1.10 : isScooterRide ? -0.96 : isMotocrossRide ? -1.04 : -1.02;
+      const seatElbowX = isSportRide ? -0.40 : isScooterRide ? -0.34 : isMotocrossRide ? -0.52 : -0.38;
+      const seatSplay = isSportRide ? 0.12 : isMotocrossRide ? 0.30 : 0.16;
 
-      // Turn body slightly toward bike while swinging leg over, then square forward on saddle
-      const faceBikeYaw = -sideSign * (1 - sitBlend) * (0.48 + legSwing * 0.22);
-      shadowPlane.visible = state === 'dismount' ? raw > 0.48 : raw < 0.28;
-
-      // bodyPivot.y = 0 when standing (root at groundY), -0.79 when seated (root at riderSeatAnchor)
-      bodyPivot.position.set(0, THREE.MathUtils.lerp(0, -0.79, sitBlend) + legSwing * 0.068 + settleBounce, 0);
-      bodyPivot.rotation.set(0, faceBikeYaw, -sideSign * legSwing * 0.11);
-      torso.position.y = THREE.MathUtils.lerp(0.92, 0.9, sitBlend);
+      shadowPlane.visible = state === 'dismount' ? raw > 0.55 : raw < 0.25;
+      // Rotate body gently to face seat while throwing leg over, then square forward smoothly
+      const faceBikeYaw = -sideSign * (1 - sitBlend) * (0.42 + legSwing * 0.24);
+      // Matches ride state EXACTLY at p=1 (bodyPivot.y = -0.71, torso.y = 0.92) -> zero pop!
+      bodyPivot.position.set(
+        0,
+        THREE.MathUtils.lerp(0, -0.71, sitBlend) + legSwing * 0.08 + settleBounce,
+        THREE.MathUtils.lerp(0, -0.02, sitBlend)
+      );
+      bodyPivot.rotation.set(0, faceBikeYaw, -sideSign * legSwing * 0.09);
+      torso.position.y = 0.92;
       torso.scale.set(1, 1, 1);
       torso.rotation.set(
-        THREE.MathUtils.lerp(0.02, seatTorsoLean, sitBlend) + legSwing * 0.2,
-        -sideSign * legSwing * 0.15,
-        sideSign * legSwing * 0.08
+        THREE.MathUtils.lerp(0.04, seatTorsoLean, sitBlend) + legSwing * 0.16,
+        -sideSign * legSwing * 0.14,
+        sideSign * legSwing * 0.06
       );
       head.rotation.set(
-        THREE.MathUtils.lerp(0.04, seatHeadPitch, sitBlend) + legSwing * 0.12,
-        sideSign * (1 - sitBlend) * 0.3,
+        THREE.MathUtils.lerp(0.04, seatHeadPitch, sitBlend) + legSwing * 0.08,
+        sideSign * (1 - sitBlend) * 0.26,
         -sideSign * legSwing * 0.04
       );
 
-      // Planted foot stays grounded & steady while opposite leg swings cleanly HIGH & BACK over tail/seat
       const plantedLeg = onLeftSide ? leftLegRig : rightLegRig;
       const swingLeg = onLeftSide ? rightLegRig : leftLegRig;
       const plantSign = onLeftSide ? -1 : 1;
       const swingSign = -plantSign;
 
-      plantedLeg.hip.position.set(plantSign * THREE.MathUtils.lerp(0.11, 0.142, sitBlend), 0.87, 0.015 * sitBlend);
+      // Planted foot stays anchored firmly on ground until hip seats
+      plantedLeg.hip.position.set(plantSign * THREE.MathUtils.lerp(0.11, 0.144, sitBlend), 0.87, 0.015 * sitBlend);
       plantedLeg.hip.rotation.set(
         THREE.MathUtils.lerp(-0.04, seatHipX, sitBlend),
         -plantSign * THREE.MathUtils.lerp(0.04, 0.18, sitBlend),
-        plantSign * THREE.MathUtils.lerp(0.03, 0.13, sitBlend)
+        plantSign * THREE.MathUtils.lerp(0.02, 0.13, sitBlend)
       );
       plantedLeg.knee.rotation.set(THREE.MathUtils.lerp(0.06, seatKneeX, sitBlend), 0, 0);
-      plantedLeg.footGroup.rotation.x = THREE.MathUtils.lerp(0, -0.18, sitBlend);
+      plantedLeg.footGroup.rotation.x = THREE.MathUtils.lerp(0, -0.16, sitBlend);
 
-      // Swinging leg arcs smoothly HIGH behind/over the rear tail (clears mudguard & rack cleanly)
-      const swingHipX = THREE.MathUtils.lerp(0.0, seatHipX, legOver) + legSwing * 0.54;
-      const swingHipZ = swingSign * (0.03 + legSwing * 1.04 + 0.1 * sitBlend);
-      const swingKneeX = THREE.MathUtils.lerp(0.06, seatKneeX, legOver) + legSwing * 0.72;
-      swingLeg.hip.position.set(swingSign * THREE.MathUtils.lerp(0.11, 0.142, sitBlend), 0.87, 0.015 * sitBlend);
-      swingLeg.hip.rotation.set(swingHipX, -swingSign * 0.16 * sitBlend, swingHipZ);
+      // Outer leg lifts high & swings cleanly behind/over the tail section
+      const swingHipX = THREE.MathUtils.lerp(0.0, seatHipX, legOver) + legSwing * 0.62;
+      const swingHipZ = swingSign * (0.04 + legSwing * 1.18 + 0.12 * sitBlend);
+      const swingKneeX = THREE.MathUtils.lerp(0.08, seatKneeX, legOver) + legSwing * 0.85;
+      swingLeg.hip.position.set(swingSign * THREE.MathUtils.lerp(0.11, 0.144, sitBlend), 0.87, 0.015 * sitBlend);
+      swingLeg.hip.rotation.set(swingHipX, -swingSign * 0.18 * sitBlend, swingHipZ);
       swingLeg.knee.rotation.set(swingKneeX, 0, 0);
-      swingLeg.footGroup.rotation.x = THREE.MathUtils.lerp(0, -0.18, sitBlend) + legSwing * 0.28;
+      swingLeg.footGroup.rotation.x = THREE.MathUtils.lerp(0, -0.16, sitBlend) + legSwing * 0.32;
 
-      // Arms smoothly reach from relaxed side hang up onto tank/handlebars
       leftArmRig.shoulder.rotation.set(
-        THREE.MathUtils.lerp(-0.06, seatArmX, reachHands),
+        THREE.MathUtils.lerp(-0.08, seatArmX, reachHands),
         0,
         THREE.MathUtils.lerp(0.07, -seatSplay, reachHands)
       );
       rightArmRig.shoulder.rotation.set(
-        THREE.MathUtils.lerp(-0.06, seatArmX, reachHands),
+        THREE.MathUtils.lerp(-0.08, seatArmX, reachHands),
         0,
         THREE.MathUtils.lerp(-0.07, seatSplay, reachHands)
       );
-      leftArmRig.elbow.rotation.set(THREE.MathUtils.lerp(-0.18, seatElbowX, reachHands), 0, 0);
-      rightArmRig.elbow.rotation.set(THREE.MathUtils.lerp(-0.18, seatElbowX, reachHands), 0, 0);
-      leftArmRig.handWrist.rotation.set(0, THREE.MathUtils.lerp(1.2, 0, reachHands), 0);
-      rightArmRig.handWrist.rotation.set(0, THREE.MathUtils.lerp(-1.2, 0, reachHands), 0);
+      leftArmRig.elbow.rotation.set(THREE.MathUtils.lerp(-0.20, seatElbowX, reachHands), 0, 0);
+      rightArmRig.elbow.rotation.set(THREE.MathUtils.lerp(-0.20, seatElbowX, reachHands), 0, 0);
+      leftArmRig.handWrist.rotation.set(0, THREE.MathUtils.lerp(1.15, 0, reachHands), 0);
+      rightArmRig.handWrist.rotation.set(0, THREE.MathUtils.lerp(-1.15, 0, reachHands), 0);
       return;
     } else if (state === 'toss') {
       const p = Math.max(0, Math.min(1, attackProgress));
@@ -4227,41 +4206,6 @@ export function buildCharacterModel(
       rightArmRig.shoulder.rotation.set(-0.5 * inv - leanPeak * 0.3, 0, 0.1);
       leftArmRig.elbow.rotation.set(-0.8 * inv - 0.18 * ease, 0, 0);
       rightArmRig.elbow.rotation.set(-0.8 * inv - 0.18 * ease, 0, 0);
-    } else if (state === 'wave') {
-      // Friendly Turkish neighborhood greeting wave with anatomical right hand (leftArmRig at -X)
-      phase += dt * 7.2;
-      const wave = Math.sin(phase);
-      const breath = Math.sin(phase * 0.35);
-      torso.rotation.set(-0.02 + breath * 0.012, -0.14, 0.04);
-      head.rotation.set(-0.04, 0.16, 0.04 * wave);
-      leftLegRig.hip.rotation.set(0.02, 0, -0.04);
-      rightLegRig.hip.rotation.set(-0.02, 0, 0.04);
-      leftLegRig.knee.rotation.set(0.04, 0, 0);
-      rightLegRig.knee.rotation.set(0.04, 0, 0);
-      // Right hand raised high waving side to side
-      leftArmRig.shoulder.rotation.set(-2.35, -0.22, -0.45 + wave * 0.24);
-      leftArmRig.elbow.rotation.set(-0.48 + wave * 0.12, 0, -0.2 + wave * 0.22);
-      leftArmRig.handWrist.rotation.set(0, 0.35, wave * 0.32);
-      // Left hand relaxed by hip
-      rightArmRig.shoulder.rotation.set(0.04, 0, -0.08);
-      rightArmRig.elbow.rotation.set(-0.24, 0, 0);
-    } else if (state === 'phone') {
-      // Looking down at glowing smartphone held in right hand (leftArmRig)
-      phase += dt * 1.9;
-      const breath = Math.sin(phase);
-      torso.rotation.set(0.08 + breath * 0.01, -0.06, 0);
-      head.rotation.set(0.34, -0.08, 0.02);
-      leftLegRig.hip.rotation.set(0.01, 0, -0.03);
-      rightLegRig.hip.rotation.set(-0.01, 0, 0.03);
-      leftLegRig.knee.rotation.set(0.05, 0, 0);
-      rightLegRig.knee.rotation.set(0.05, 0, 0);
-      // Right hand raises smartphone cleanly in front of chest/eyes
-      leftArmRig.shoulder.rotation.set(-1.12, 0.18, 0.12);
-      leftArmRig.elbow.rotation.set(-1.32 + breath * 0.02, 0, 0);
-      leftArmRig.handWrist.rotation.set(-0.22, 0.45, 0.14);
-      // Left hand steady near waist or lightly poised
-      rightArmRig.shoulder.rotation.set(-0.24, 0, -0.1);
-      rightArmRig.elbow.rotation.set(-0.45, 0, 0);
     } else if (state === 'talk') {
       // Expressive conversational gestures & subtle nod during NPC dialogues
       phase += dt * 3.1;
@@ -4289,33 +4233,11 @@ export function buildCharacterModel(
       rightLegRig.hip.rotation.set(0.16 * reach, 0, 0);
       leftLegRig.knee.rotation.set(0.18 * reach + 0.04, 0, 0);
       rightLegRig.knee.rotation.set(0.08, 0, 0);
-      // Right hand reaches forward to grab handle & push open
       leftArmRig.shoulder.rotation.set(-1.32 * reach, -0.12 * reach, 0.06);
       leftArmRig.elbow.rotation.set(-0.28 * reach - 0.18, 0, 0);
       leftArmRig.handWrist.rotation.set(-0.18 * reach, 0.3, 0);
       rightArmRig.shoulder.rotation.set(0.08 * reach, 0, -0.08);
       rightArmRig.elbow.rotation.set(-0.25, 0, 0);
-    } else if (state === 'carry') {
-      // Carrying parcel / market bag with both hands (supports standing & walking blend!)
-      const isMoving = speedFactor > 0.08;
-      phase += dt * (isMoving ? 6.6 : 1.7) * Math.max(0.55, speedFactor || 1);
-      const s = isMoving ? Math.sin(phase) : 0;
-      const c = isMoving ? Math.cos(phase) : 0;
-      const bob = isMoving ? Math.abs(s) * 0.022 : Math.sin(phase) * 0.008;
-      bodyPivot.position.y = bob;
-      torso.rotation.set(isMoving ? 0.04 : -0.02, -s * 0.04, -s * 0.015);
-      head.rotation.set(0.08, s * 0.02, 0);
-      leftLegRig.hip.rotation.set(s * 0.36, 0, -0.02);
-      rightLegRig.hip.rotation.set(-s * 0.36, 0, 0.02);
-      leftLegRig.knee.rotation.set(Math.max(0.06, -c * 0.38 + 0.18), 0, 0);
-      rightLegRig.knee.rotation.set(Math.max(0.06, c * 0.38 + 0.18), 0, 0);
-      // Both forearms cradled forward supporting the box firmly
-      leftArmRig.shoulder.rotation.set(-0.78, 0.22, 0.16);
-      rightArmRig.shoulder.rotation.set(-0.78, -0.22, -0.16);
-      leftArmRig.elbow.rotation.set(-0.98 + bob * 0.4, 0, 0);
-      rightArmRig.elbow.rotation.set(-0.98 + bob * 0.4, 0, 0);
-      leftArmRig.handWrist.rotation.set(0.18, 0.85, 0);
-      rightArmRig.handWrist.rotation.set(0.18, -0.85, 0);
     } else {
       phase += dt * 1.75;
       const breath = Math.sin(phase) + Math.sin(phase * 2.0) * 0.18;
@@ -4634,7 +4556,7 @@ export function buildMotorcycleModel(
     modelId === 'kirmizi_crf250f';
 
   const paintMat = new THREE.MeshPhysicalMaterial({
-    color: initialMods.paintColor,
+    color: initialMods.paintColor || '#ef4444',
     roughness: 0.14,
     metalness: 0.62,
     clearcoat: 1.0,
@@ -4709,7 +4631,7 @@ export function buildMotorcycleModel(
     metalness: 0.04,
   });
   const rimMat = new THREE.MeshStandardMaterial({
-    color: initialMods.rimColor,
+    color: initialMods.rimColor || '#94a3b8',
     roughness: 0.18,
     metalness: 0.92,
     side: THREE.DoubleSide,
@@ -4730,7 +4652,7 @@ export function buildMotorcycleModel(
         side: THREE.DoubleSide,
       })
     : new THREE.MeshPhysicalMaterial({
-        color: initialMods.paintColor,
+        color: initialMods.paintColor || '#ef4444',
         roughness: 0.14,
         metalness: 0.62,
         clearcoat: 1.0,
@@ -4744,7 +4666,7 @@ export function buildMotorcycleModel(
     side: THREE.DoubleSide,
   });
   const seatMat = new THREE.MeshStandardMaterial({
-    color: initialMods.seatColor,
+    color: initialMods.seatColor || '#1e293b',
     bumpMap: fabricBump,
     bumpScale: 0.008,
     roughness: 0.76,
@@ -4852,13 +4774,13 @@ export function buildMotorcycleModel(
   const rearZ = -wheelbase * 0.5;
   const frontZ = wheelbase * 0.5;
 
-  // Pivot around rear axle Z at ground level (y = 0) so wheelies keep rear tire planted cleanly on asphalt
+  // Pivot strictly around the REAR AXLE CENTER (y = wheelR, z = rearZ) so wheelies NEVER push rear tire below y = 0!
   const wheeliePivot = new THREE.Group();
-  wheeliePivot.position.set(0, 0, rearZ);
+  wheeliePivot.position.set(0, wheelR, rearZ);
   root.add(wheeliePivot);
 
   const chassisGroup = new THREE.Group();
-  chassisGroup.position.set(0, 0, -rearZ);
+  chassisGroup.position.set(0, -wheelR, -rearZ);
   wheeliePivot.add(chassisGroup);
 
   const rimStyleGroups: {

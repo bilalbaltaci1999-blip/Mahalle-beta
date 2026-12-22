@@ -431,7 +431,8 @@ export interface InteractionPrompt {
     | 'apt_enter'
     | 'apt_exit'
     | 'npc_talk'
-    | 'trash_bin';
+    | 'trash_bin'
+    | 'shop_job';
   title: string;
   subtitle: string;
   actionLabel: string;
@@ -441,6 +442,8 @@ export interface InteractionPrompt {
   doorId?: string;
   apartmentId?: string;
   npcId?: string;
+  rewardMoney?: number;
+  rewardXp?: number;
   footOnly?: boolean;
 }
 

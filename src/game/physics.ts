@@ -538,23 +538,23 @@ export function stepMotorcyclePhysics(
       fwdVel *= Math.max(0, 1 - dt * 0.35);
     }
 
-    // Wheelie (Tek Teker): holding Wheelie auto-engages forward drive & lifts smoothly (also works with Gaz held)
+    // Wheelie (Tek Teker): controlled street balance angle (never flips over or clips tires underground)
     if (wantsWheelieDrive && !wantsBurnout && bike.grounded && fwdVel >= -0.25) {
-      const targetAngle = 1.24; // ~71 deg crisp vertical balance point
-      const liftGain = 1.65 + Math.min(1.6, spec.acceleration / 15);
+      const targetAngle = 0.56; // ~32 deg realistic street wheelie balance point
+      const liftGain = 1.45 + Math.min(1.25, spec.acceleration / 16);
       const angleErr = targetAngle - bike.wheelieAngle;
-      bike.wheelieVel += (angleErr * 8.4 * liftGain - bike.wheelieVel * 5.6) * dt;
+      bike.wheelieVel += (angleErr * 7.8 * liftGain - bike.wheelieVel * 6.2) * dt;
     } else {
       // Gravity & balance spring returns front wheel smoothly
-      bike.wheelieVel -= (bike.wheelieAngle * 14.5 + bike.wheelieVel * 5.5) * dt;
+      bike.wheelieVel -= (bike.wheelieAngle * 14.5 + bike.wheelieVel * 5.8) * dt;
     }
     bike.wheelieAngle += bike.wheelieVel * dt;
     if (bike.wheelieAngle < 0) {
       bike.wheelieAngle = 0;
       bike.wheelieVel = 0;
     }
-    if (bike.wheelieAngle > 1.32) {
-      bike.wheelieAngle = 1.32;
+    if (bike.wheelieAngle > 0.68) {
+      bike.wheelieAngle = 0.68;
       if (bike.wheelieVel > 0) bike.wheelieVel = 0;
     }
 

@@ -199,10 +199,7 @@ export class GameEngine {
   private tossAnimTimer = 0;
   private standUpAnimTimer = 0;
   private doorAnimTimer = 0;
-  private waveAnimTimer = 0;
-  private carryAnimTimer = 0;
-  private carryToggled = false;
-  private phoneToggled = false;
+  private shopJobCooldowns: Record<string, number> = {};
   private prevPlayerRotY = 0;
   private isSmoking = false;
   private smokeTimeSec = 0;
@@ -278,7 +275,7 @@ export class GameEngine {
   private bonusBadge: { text: string; id: number } | null = null;
   private bonusBadgeTimer = 0;
   private bonusSeq = 1;
-  private static readonly MOUNT_ANIM_DURATION = 0.9;
+  private static readonly MOUNT_ANIM_DURATION = 0.95;
   private mountAnimTimer = 0;
   private mountAnimKind: 'mount' | 'dismount' | null = null;
   private mountFoleyStage = 0;
@@ -1011,18 +1008,8 @@ export class GameEngine {
     this.audio.unlock();
 
     if (!this.keys.has(code)) {
-      if (code === 'KeyH') {
-        if (this.playerState.onBike) {
-          this.input.hornJustPressed = true;
-        } else if (this.screen === 'playing' && !this.isSleeping && !this.transitionTargetApt) {
-          this.triggerGesture('wave');
-        }
-      }
-      if (code === 'KeyN' && !this.playerState.onBike && this.screen === 'playing' && !this.isSleeping && !this.transitionTargetApt) {
-        this.triggerGesture('phone');
-      }
-      if (code === 'KeyG' && !this.playerState.onBike && this.screen === 'playing' && !this.isSleeping && !this.transitionTargetApt) {
-        this.triggerGesture('carry');
+      if (code === 'KeyH' && this.playerState.onBike) {
+        this.input.hornJustPressed = true;
       }
       if (code === 'KeyE') this.input.interactJustPressed = true;
       if (code === 'KeyF') this.input.toggleMountJustPressed = true;
@@ -1368,9 +1355,6 @@ export class GameEngine {
       | 'smoke_ring'
       | 'ash_flick'
       | 'aero_tuck'
-      | 'wave'
-      | 'phone'
-      | 'carry'
   ): void {
     this.audio.unlock();
     if (action === 'horn') this.input.hornJustPressed = true;
@@ -1387,9 +1371,6 @@ export class GameEngine {
     else if (action === 'smoke') this.toggleSmoking();
     else if (action === 'smoke_ring' || action === 'puff') this.triggerSmokeRing();
     else if (action === 'ash_flick') this.triggerAshFlick();
-    else if (action === 'wave' || action === 'phone' || action === 'carry') {
-      this.triggerGesture(action);
-    }
     else if (action === 'aero_tuck' && this.playerState.onBike && !this.inTaxi) {
       this.aeroTuckToggled = !this.aeroTuckToggled;
       this.notify(
@@ -1399,52 +1380,8 @@ export class GameEngine {
     }
   }
 
-  public triggerGesture(gesture: 'wave' | 'phone' | 'carry' | 'none'): void {
-    if (this.isSleeping || this.playerState.onBike) {
-      if (gesture !== 'none' && this.playerState.onBike) {
-        this.notify('Bu hareketi yapmak için önce motordan in.', 'info');
-      }
-      this.phoneToggled = false;
-      this.carryToggled = false;
-      this.waveAnimTimer = 0;
-      this.carryAnimTimer = 0;
-      return;
-    }
-    if (gesture === 'none') {
-      this.phoneToggled = false;
-      this.carryToggled = false;
-      this.waveAnimTimer = 0;
-      this.carryAnimTimer = 0;
-      return;
-    }
-    if (gesture === 'wave') {
-      this.phoneToggled = false;
-      this.waveAnimTimer = 1.65;
-      this.audio.playUiClick();
-    } else if (gesture === 'phone') {
-      this.phoneToggled = !this.phoneToggled;
-      if (this.phoneToggled) {
-        this.carryToggled = false;
-        this.carryAnimTimer = 0;
-        this.waveAnimTimer = 0;
-      }
-      this.audio.playUiClick();
-    } else if (gesture === 'carry') {
-      this.carryToggled = !this.carryToggled;
-      this.carryAnimTimer = 0;
-      if (this.carryToggled) {
-        this.phoneToggled = false;
-        this.waveAnimTimer = 0;
-      }
-      this.audio.playUiClick();
-    }
-  }
-
-  public triggerCarryPulse(durationSec = 8): void {
-    if (this.playerState.onBike || this.isSleeping) return;
-    this.phoneToggled = false;
-    this.waveAnimTimer = 0;
-    this.carryAnimTimer = Math.max(this.carryAnimTimer, durationSec);
+  public triggerCarryPulse(_durationSec = 0): void {
+    // Carry box gesture removed per user request; keep method as safe no-op.
   }
 
   public addReputation(delta: number): void {
@@ -2431,10 +2368,6 @@ export class GameEngine {
   }
 
   private mountBike(): void {
-    this.phoneToggled = false;
-    this.carryToggled = false;
-    this.waveAnimTimer = 0;
-    this.carryAnimTimer = 0;
     this.standUpAnimTimer = 0;
     this.doorAnimTimer = 0;
     // Detect which side the player approached from (default left = -1)
@@ -2450,7 +2383,7 @@ export class GameEngine {
     this.bikeRig.riderSeatAnchor.add(this.playerRig.root);
     const seatLocalY = this.bikeRig.riderSeatAnchor.position.y || 0.78;
     // Start standing firmly beside the bike at ground level (no floating or tank clipping)
-    this.playerRig.root.position.set(this.mountSideSign * 0.78, -seatLocalY, -0.08);
+    this.playerRig.root.position.set(this.mountSideSign * 0.72, -seatLocalY, -0.06);
     this.playerRig.root.rotation.set(0, 0, 0);
     this.mountBlendTimer = GameEngine.MOUNT_ANIM_DURATION;
     this.mountAnimKind = 'mount';
@@ -2937,7 +2870,7 @@ export class GameEngine {
     let bestDistSq = Infinity;
 
     for (const hs of this.world.hotspots) {
-      if (!hs.markerMesh.visible) continue;
+      if (hs.enabled === false) continue;
       if (hs.prompt.footOnly && this.playerState.onBike) continue;
       if (Math.abs((hs.y ?? 0.1) - py) > 2.2) continue;
       const dx = hs.x - px;
@@ -2990,6 +2923,49 @@ export class GameEngine {
       this.onScreenRequest('npc_dialog');
     } else if (prompt.type === 'trash_bin') {
       this.onScreenRequest('trash');
+    } else if (prompt.type === 'shop_job') {
+      if (this.playerState.onBike) {
+        this.notify('Dükkan işini yapmak için önce motordan inmelisin.', 'warn');
+        return;
+      }
+      const now = Date.now();
+      const jobKey = prompt.jobId ?? prompt.id;
+      const readyAt = this.shopJobCooldowns[jobKey] ?? 0;
+      if (now < readyAt) {
+        const waitSec = Math.ceil((readyAt - now) / 1000);
+        this.notify(`Bu görev az önce yapıldı. ${waitSec} sn sonra tekrar çalışabilirsin.`, 'info');
+        return;
+      }
+      const rewardMoney = prompt.rewardMoney ?? 240;
+      const rewardXp = prompt.rewardXp ?? 35;
+      this.shopJobCooldowns[jobKey] = now + 22000;
+      this.doorAnimTimer = 0.55;
+      this.audio.playCashRegister();
+      const xpRes = applyXpGain(
+        {
+          ...this.saveData,
+          money: this.saveData.money + rewardMoney,
+        },
+        rewardXp
+      );
+      this.saveData = xpRes.next;
+      this.addReputation(4);
+      this.hunger = Math.max(10, this.hunger - 3);
+      this.thirst = Math.max(10, this.thirst - 4);
+      this.onSaveChange(this.saveData);
+      this.persistSave(this.saveData);
+      this.bonusBadge = {
+        text: `+${rewardMoney} ₺ · ${prompt.title}`,
+        id: this.bonusSeq++,
+      };
+      this.bonusBadgeTimer = 2.6;
+      this.notify(
+        `${prompt.title} tamamlandı! +${rewardMoney} ₺ · +${rewardXp} XP`,
+        'success'
+      );
+      if (xpRes.leveledUp) {
+        this.notify(`Seviye Atladın! Yeni Seviye: ${this.saveData.level}`, 'success');
+      }
     } else if (prompt.type === 'bench_sit') {
       if (this.isSitting) {
         this.standUpFromSofa();
@@ -4046,15 +4022,6 @@ export class GameEngine {
           if (this.doorAnimTimer > 0) {
             this.doorAnimTimer = Math.max(0, this.doorAnimTimer - dt);
           }
-          if (this.waveAnimTimer > 0) {
-            this.waveAnimTimer = Math.max(0, this.waveAnimTimer - dt);
-          }
-          if (this.carryAnimTimer > 0) {
-            this.carryAnimTimer = Math.max(0, this.carryAnimTimer - dt);
-          }
-          if (this.phoneToggled && this.input.sprint && horizSpeed > 5.2) {
-            this.phoneToggled = false;
-          }
 
           if (this.standUpAnimTimer > 0) {
             this.lastCharAnimState = 'standup';
@@ -4062,15 +4029,6 @@ export class GameEngine {
           } else if (this.doorAnimTimer > 0) {
             this.lastCharAnimState = 'door';
             this.playerRig.animate(dt, 'door', 0, 0, 0, undefined, 1 - this.doorAnimTimer / 0.48);
-          } else if (this.waveAnimTimer > 0) {
-            this.lastCharAnimState = 'wave';
-            this.playerRig.animate(dt, 'wave', 0, 0, 0);
-          } else if (this.phoneToggled) {
-            this.lastCharAnimState = 'phone';
-            this.playerRig.animate(dt, 'phone', Math.min(1, horizSpeed / 4.8), 0, 0);
-          } else if (this.carryToggled || this.carryAnimTimer > 0) {
-            this.lastCharAnimState = 'carry';
-            this.playerRig.animate(dt, 'carry', Math.min(1, horizSpeed / 4.8), 0, 0);
           } else if (
             this.playerState.grounded &&
             horizSpeed < 0.45 &&
@@ -4925,14 +4883,7 @@ export class GameEngine {
         health: Math.round(this.health),
         reputation: Math.round(this.reputation),
         characterName: this.saveData.playerName || 'Kara Cemil',
-        activeGesture:
-          this.waveAnimTimer > 0
-            ? 'wave'
-            : this.phoneToggled
-              ? 'phone'
-              : this.carryToggled || this.carryAnimTimer > 0
-                ? 'carry'
-                : null,
+        activeGesture: null,
         isSitting: this.isSitting,
         sittingTarget: this.isSitting ? (this.sittingBenchId ? 'bench' : 'sofa') : null,
         isSleeping: this.isSleeping,
@@ -5095,16 +5046,22 @@ export class GameEngine {
     this.bikeRig.root.position.set(this.bikeState.x, this.bikeState.y, this.bikeState.z);
     this.bikeRig.root.rotation.y = this.bikeState.rotY;
 
-    this.bikeRig.chassisGroup.position.y = this.bikeState.suspensionOffset;
+    // Keep rear axle pivot strictly grounded so neither rear nor front wheel ever sinks under the road
+    const wheelR = this.bikeRig.wheelRadius || 0.3;
+    const clampedSusp = Math.max(-0.015, Math.min(0.14, this.bikeState.suspensionOffset));
+    this.bikeRig.wheeliePivot.position.y = wheelR;
+    this.bikeRig.chassisGroup.position.y = -wheelR + clampedSusp;
     if (this.bikeState.tippedOver) {
       this.bikeRig.wheeliePivot.rotation.x = 0;
       this.bikeRig.chassisGroup.rotation.z = 1.25;
       this.bikeRig.chassisGroup.rotation.x = 0;
     } else {
-      // Pivot wheelie strictly around rear axle so rear tire never sinks below road
-      this.bikeRig.wheeliePivot.rotation.x = -this.bikeState.wheelieAngle;
+      const safeWheelie = THREE.MathUtils.clamp(this.bikeState.wheelieAngle, 0, 0.68);
+      // Pivot wheelie strictly around rear axle center (0, wheelR, rearZ)
+      this.bikeRig.wheeliePivot.rotation.x = -safeWheelie;
       this.bikeRig.chassisGroup.rotation.z = this.bikeState.leanAngle;
-      this.bikeRig.chassisGroup.rotation.x = this.bikeState.pitchAngle;
+      // Only allow gentle braking dive (never nose-diving front wheel underground)
+      this.bikeRig.chassisGroup.rotation.x = THREE.MathUtils.clamp(this.bikeState.pitchAngle, -0.06, 0.14);
     }
 
     this.bikeRig.updateSuspension(this.bikeState.frontComp, this.bikeState.rearComp);
@@ -5189,13 +5146,13 @@ export class GameEngine {
         const smooth = glide * glide * (3 - 2 * glide);
         const seatLocalY = this.bikeRig.riderSeatAnchor.position.y || 0.78;
         this.playerRig.root.position.set(
-          THREE.MathUtils.lerp(this.mountSideSign * 0.78, 0, smooth),
-          THREE.MathUtils.lerp(-seatLocalY, 0, smooth),
-          THREE.MathUtils.lerp(-0.08, 0, smooth)
+          THREE.MathUtils.lerp(this.mountSideSign * 0.72, 0, smooth),
+          THREE.MathUtils.lerp(-seatLocalY, 0, smooth) + Math.sin(smooth * Math.PI) * 0.12,
+          THREE.MathUtils.lerp(-0.06, 0, smooth)
         );
         this.playerRig.root.rotation.set(0, 0, 0);
         // Only engage arm-to-grip IK once rider is mostly settled onto the saddle
-        if (p >= 0.84 && (this.cameraMode !== 'first' || this.previewActive)) {
+        if (p >= 0.80 && (this.cameraMode !== 'first' || this.previewActive)) {
           this.bikeRig.root.updateMatrixWorld(true);
           this.bikeRig.leftGripAnchor.getWorldPosition(_gripWorldL);
           this.bikeRig.rightGripAnchor.getWorldPosition(_gripWorldR);
@@ -5219,11 +5176,11 @@ export class GameEngine {
       }
     } else if (this.mountAnimTimer > 0 && this.mountAnimKind === 'dismount') {
       const raw = Math.max(0, Math.min(1, 1 - this.mountAnimTimer / GameEngine.MOUNT_ANIM_DURATION));
-      const glide = THREE.MathUtils.clamp((raw - 0.1) / 0.62, 0, 1);
+      const glide = THREE.MathUtils.clamp((raw - 0.08) / 0.68, 0, 1);
       const smooth = glide * glide * (3 - 2 * glide);
       this.playerRig.root.position.set(
         THREE.MathUtils.lerp(this.dismountStartX, this.playerState.x, smooth),
-        THREE.MathUtils.lerp(this.dismountStartY, this.playerState.y, smooth),
+        THREE.MathUtils.lerp(this.dismountStartY, this.playerState.y, smooth) + Math.sin(smooth * Math.PI) * 0.10,
         THREE.MathUtils.lerp(this.dismountStartZ, this.playerState.z, smooth)
       );
       this.playerRig.root.rotation.set(0, this.playerState.rotY, 0);

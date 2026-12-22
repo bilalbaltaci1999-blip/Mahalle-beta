@@ -7,20 +7,16 @@ import {
   Droplets,
   Flag,
   Fuel,
-  Hand,
   Heart,
   MapPin,
   Moon,
-  Package,
   ShieldAlert,
-  Smartphone,
   Star,
   Undo2,
   UserRound,
   Users,
   UtensilsCrossed,
   X,
-  Zap,
 } from 'lucide-react';
 import { DISCOVERY_ZONES, HOUSES, KARA_CEMIL_PROFILE } from '../game/config';
 import {
@@ -48,7 +44,6 @@ interface GameHudProps {
   onAcceptDynamicEvent: (missionId: string) => void;
   characterCardOpen?: boolean;
   onToggleCharacterCard?: () => void;
-  onTriggerGesture?: (gesture: 'wave' | 'phone' | 'carry') => void;
 }
 
 const RADAR_SIZE = 96;
@@ -166,25 +161,26 @@ const STATIC_RADAR_GEO = (
 const SurvivalBar: React.FC<{
   pct: number;
   label: string;
+  barColor: string;
   children: React.ReactNode;
-}> = ({ pct, label, children }) => {
+}> = ({ pct, label, barColor, children }) => {
   const clamped = Math.max(0, Math.min(100, Math.round(pct)));
   const isLow = clamped <= 22;
   return (
     <div
       title={`${label}: %${clamped}`}
       aria-label={`${label} yüzde ${clamped}`}
-      className={`relative flex h-6 w-6 sm:h-7 sm:w-7 shrink-0 items-center justify-center overflow-hidden rounded-lg border bg-slate-950/75 shadow ${
-        isLow ? 'border-rose-300 animate-pulse' : 'border-white/55'
+      className={`relative flex h-6 flex-1 min-w-0 items-center justify-center overflow-hidden rounded-lg border bg-slate-950/82 shadow ${
+        isLow ? 'border-rose-300 animate-pulse' : 'border-white/40'
       }`}
     >
       <div
         className={`absolute inset-x-0 bottom-0 transition-all duration-300 ${
-          isLow ? 'bg-rose-500/90' : 'bg-[#4ade80]/85'
+          isLow ? 'bg-rose-500/90' : barColor
         }`}
         style={{ height: `${clamped}%` }}
       />
-      <span className="relative z-10 flex items-center justify-center text-white drop-shadow-[0_1px_2px_rgba(2,6,23,0.85)]">
+      <span className="relative z-10 flex items-center justify-center text-white drop-shadow-[0_1px_2px_rgba(2,6,23,0.9)]">
         {children}
       </span>
     </div>
@@ -223,7 +219,6 @@ export const GameHud: React.FC<GameHudProps> = ({
   onAcceptDynamicEvent,
   characterCardOpen = false,
   onToggleCharacterCard,
-  onTriggerGesture,
 }) => {
   const px = hud.playerPos.x;
   const pz = hud.playerPos.z;
@@ -278,7 +273,7 @@ export const GameHud: React.FC<GameHudProps> = ({
       <div className="flex items-start justify-between gap-2 px-3 pt-2.5 sm:px-4 sm:pt-3 safe-top safe-left safe-right">
         {/* TOP-LEFT */}
         <div className="flex flex-col items-start gap-1.5 min-w-0 max-w-[calc(100vw-160px)] sm:max-w-sm">
-          <div className="flex items-start gap-2">
+          <div className="flex flex-col items-center gap-1.5 w-[82px] sm:w-[94px]">
             {/* Circular Mini-Map Radar */}
             <button
               type="button"
@@ -432,21 +427,16 @@ export const GameHud: React.FC<GameHudProps> = ({
               </svg>
             </button>
 
-            {/* Vertical-Stacked Survival Tiles beside Radar for ultra-clean perimeter */}
-            <div className="flex flex-col gap-1 pt-0.5">
-              {typeof hud.health === 'number' && (
-                <SurvivalBar pct={hud.health} label="Sağlık">
-                  <Heart className="h-3.5 w-3.5 fill-current text-rose-200" />
-                </SurvivalBar>
-              )}
-              <SurvivalBar pct={hud.energy} label="Enerji">
-                <Zap className="h-3.5 w-3.5 fill-current" />
+            {/* Exactly 3 Survival Bars positioned neatly UNDERNEATH the minimap: Can · Yemek · Su */}
+            <div className="flex w-full items-center gap-1">
+              <SurvivalBar pct={typeof hud.health === 'number' ? hud.health : 100} label="Can" barColor="bg-rose-500/85">
+                <Heart className="h-3.5 w-3.5 fill-current text-rose-100" />
               </SurvivalBar>
-              <SurvivalBar pct={hud.hunger} label="Yemek">
-                <UtensilsCrossed className="h-3.5 w-3.5" strokeWidth={2.4} />
+              <SurvivalBar pct={hud.hunger} label="Yemek" barColor="bg-amber-500/85">
+                <UtensilsCrossed className="h-3 w-3" strokeWidth={2.5} />
               </SurvivalBar>
-              <SurvivalBar pct={hud.thirst} label="Su">
-                <Droplets className="h-3.5 w-3.5 fill-current" />
+              <SurvivalBar pct={hud.thirst} label="Su" barColor="bg-sky-500/85">
+                <Droplets className="h-3.5 w-3.5 fill-current text-sky-100" />
               </SurvivalBar>
             </div>
           </div>
@@ -878,63 +868,30 @@ export const GameHud: React.FC<GameHudProps> = ({
 
             <div>
               <div className="flex justify-between text-slate-300">
-                <span>Enerji</span>
-                <span className="font-mono-num font-bold text-emerald-300">%{Math.round(hud.energy)}</span>
+                <span>Yemek</span>
+                <span className="font-mono-num font-bold text-amber-300">%{Math.round(hud.hunger)}</span>
               </div>
               <div className="mt-0.5 h-1.5 overflow-hidden rounded-full bg-slate-800">
                 <div
-                  className="h-full rounded-full bg-emerald-400 transition-all duration-300"
-                  style={{ width: `${Math.max(0, Math.min(100, Math.round(hud.energy)))}%` }}
+                  className="h-full rounded-full bg-amber-400 transition-all duration-300"
+                  style={{ width: `${Math.max(0, Math.min(100, Math.round(hud.hunger)))}%` }}
+                />
+              </div>
+            </div>
+
+            <div>
+              <div className="flex justify-between text-slate-300">
+                <span>Su</span>
+                <span className="font-mono-num font-bold text-sky-300">%{Math.round(hud.thirst)}</span>
+              </div>
+              <div className="mt-0.5 h-1.5 overflow-hidden rounded-full bg-slate-800">
+                <div
+                  className="h-full rounded-full bg-sky-400 transition-all duration-300"
+                  style={{ width: `${Math.max(0, Math.min(100, Math.round(hud.thirst)))}%` }}
                 />
               </div>
             </div>
           </div>
-
-          {onTriggerGesture && !hud.onBike && (
-            <div className="mt-2.5 border-t border-white/10 pt-2">
-              <div className="mb-1 text-[9px] font-semibold uppercase tracking-wider text-slate-400">
-                Karakter Hareketleri
-              </div>
-              <div className="grid grid-cols-3 gap-1">
-                <button
-                  type="button"
-                  onClick={() => onTriggerGesture('wave')}
-                  className={`flex items-center justify-center gap-1 rounded-lg border px-1.5 py-1 text-[10px] font-bold transition-colors cursor-pointer ${
-                    hud.activeGesture === 'wave'
-                      ? 'border-amber-300 bg-amber-500 text-slate-950'
-                      : 'border-white/15 bg-slate-900 text-slate-200 hover:bg-slate-800'
-                  }`}
-                >
-                  <Hand className="h-3 w-3" />
-                  El Salla
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onTriggerGesture('phone')}
-                  className={`flex items-center justify-center gap-1 rounded-lg border px-1.5 py-1 text-[10px] font-bold transition-colors cursor-pointer ${
-                    hud.activeGesture === 'phone'
-                      ? 'border-sky-300 bg-sky-500 text-slate-950'
-                      : 'border-white/15 bg-slate-900 text-slate-200 hover:bg-slate-800'
-                  }`}
-                >
-                  <Smartphone className="h-3 w-3" />
-                  Telefon
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onTriggerGesture('carry')}
-                  className={`flex items-center justify-center gap-1 rounded-lg border px-1.5 py-1 text-[10px] font-bold transition-colors cursor-pointer ${
-                    hud.activeGesture === 'carry'
-                      ? 'border-amber-300 bg-amber-600 text-white'
-                      : 'border-white/15 bg-slate-900 text-slate-200 hover:bg-slate-800'
-                  }`}
-                >
-                  <Package className="h-3 w-3" />
-                  Koli
-                </button>
-              </div>
-            </div>
-          )}
         </div>
       )}
 

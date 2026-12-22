@@ -1070,7 +1070,6 @@ export default function App() {
             onAcceptDynamicEvent={(missionId) => engineRef.current?.startMission(missionId)}
             characterCardOpen={characterCardOpen}
             onToggleCharacterCard={() => setCharacterCardOpen((prev) => !prev)}
-            onTriggerGesture={(gesture) => engineRef.current?.triggerMobileAction(gesture)}
           />
           {!hud.photoMode && (
             <MobileControls
@@ -1078,7 +1077,6 @@ export default function App() {
               nearBike={hud.nearBike}
               isSmoking={Boolean(hud.isSmoking)}
               isAeroTuck={Boolean(hud.isAeroTuck)}
-              activeGesture={hud.activeGesture}
               headlightOn={hud.headlightOn}
               cameraMode={hud.cameraMode}
               hasInteraction={Boolean(hud.interaction)}
