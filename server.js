@@ -57,9 +57,24 @@ var ALLOWED_ANIM_STATES = /* @__PURE__ */ new Set([
   "stagger",
   "getup",
   "guard",
-  "toss"
+  "toss",
+  "turn",
+  "standup",
+  "wave",
+  "phone",
+  "talk",
+  "door",
+  "carry"
 ]);
-var ALLOWED_JACKETS = /* @__PURE__ */ new Set(["hoodie", "leather", "vest", "tshirt", "bomber", "track"]);
+var ALLOWED_JACKETS = /* @__PURE__ */ new Set([
+  "kara_cemil",
+  "hoodie",
+  "leather",
+  "vest",
+  "tshirt",
+  "bomber",
+  "track"
+]);
 var ALLOWED_PANTS = /* @__PURE__ */ new Set(["classic", "slim", "cargo", "jogger"]);
 var ALLOWED_SHOES = /* @__PURE__ */ new Set(["sneaker", "boot", "classic"]);
 var ALLOWED_HELMETS = /* @__PURE__ */ new Set(["none", "open", "full"]);
