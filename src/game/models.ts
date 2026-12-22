@@ -5,6 +5,9 @@ import {
   getSharedFabricBumpTexture,
   getSharedFaceTexture,
   getSharedHairTexture,
+  getSharedKaraCemilFaceTexture,
+  getSharedKaraCemilLeatherTexture,
+  getSharedKaraCemilShirtTexture,
   getSharedNpcFaceTexture,
   getSharedTireBumpTexture,
 } from './textures';
@@ -275,7 +278,14 @@ export interface CharacterRig {
       | 'kick'
       | 'mount'
       | 'dismount'
-      | 'toss',
+      | 'toss'
+      | 'turn'
+      | 'standup'
+      | 'wave'
+      | 'phone'
+      | 'talk'
+      | 'door'
+      | 'carry',
     speedFactor: number,
     leanRad: number,
     wheelieRad: number,
@@ -1223,6 +1233,9 @@ export function buildCharacterModel(
   const faceTex = isNpc
     ? getSharedNpcFaceTexture(npcAppearance?.faceVariant ?? 0)
     : getSharedFaceTexture();
+  const karaCemilFaceTex = isNpc ? null : getSharedKaraCemilFaceTexture();
+  const karaCemilShirtTex = isNpc ? null : getSharedKaraCemilShirtTexture();
+  const karaCemilLeatherTex = isNpc ? null : getSharedKaraCemilLeatherTexture();
   const hairTex = isNpc ? null : getSharedHairTexture();
 
   const skinMat =
@@ -1268,6 +1281,35 @@ export function buildCharacterModel(
         bumpScale: 0.005,
         roughness: 0.82,
         metalness: 0.02,
+      });
+  const karaCemilShirtMat = isNpc
+    ? jacketMat
+    : new THREE.MeshStandardMaterial({
+        map: karaCemilShirtTex,
+        color: 0xffffff,
+        bumpMap: fabricBump,
+        bumpScale: 0.004,
+        roughness: 0.78,
+        metalness: 0.02,
+      });
+  const karaCemilLeatherMat = isNpc
+    ? jacketMat
+    : new THREE.MeshPhysicalMaterial({
+        map: karaCemilLeatherTex,
+        color: 0xffffff,
+        roughness: 0.44,
+        metalness: 0.14,
+        clearcoat: 0.18,
+        clearcoatRoughness: 0.55,
+      });
+  const karaCemilRibMat = isNpc
+    ? jacketMat
+    : new THREE.MeshStandardMaterial({
+        color: 0x1c1410,
+        bumpMap: fabricBump,
+        bumpScale: 0.012,
+        roughness: 0.88,
+        metalness: 0.04,
       });
   const pantsMat = new THREE.MeshStandardMaterial({
     color: initialClothing.pantsColor,
@@ -1439,6 +1481,7 @@ export function buildCharacterModel(
       chainMat
     );
     torso.add(silverChain);
+    silverChain.name = 'player_silver_chain';
   }
 
   // Leather belt & brushed buckle
@@ -1680,6 +1723,159 @@ export function buildCharacterModel(
     }
   }
 
+  // --- KARA CEMIL SIGNATURE OPEN LEATHER BOMBER JACKET & RETRO PATTERNED SHIRT ---
+  const karaCemilJacketGroup = new THREE.Group();
+  if (!isNpc) {
+    // Tanned open V-neck chest skin wedge showing subtle chest hair
+    const kcSkinMat = new THREE.MeshStandardMaterial({
+      color: 0xd9a888,
+      roughness: 0.62,
+      metalness: 0.01,
+    });
+    const chestV = new THREE.Mesh(
+      new THREE.BoxGeometry(0.088, 0.145, 0.022),
+      kcSkinMat
+    );
+    chestV.position.set(0, 0.468, 0.106);
+    chestV.rotation.x = -0.22;
+    chestV.scale.set(1.0, 1.0, 1.0);
+    karaCemilJacketGroup.add(chestV);
+
+    // Subtle dark chest hair tufts inside open shirt collar
+    const chestHairMat = new THREE.MeshStandardMaterial({
+      color: 0x261d18,
+      roughness: 0.92,
+      metalness: 0.0,
+      transparent: true,
+      opacity: 0.48,
+    });
+    const chestHairPatch = new THREE.Mesh(new THREE.PlaneGeometry(0.068, 0.092), chestHairMat);
+    chestHairPatch.position.set(0, 0.452, 0.119);
+    chestHairPatch.rotation.x = -0.2;
+    karaCemilJacketGroup.add(chestHairPatch);
+
+    // Open V-neck pointed camp collar flaps on patterned shirt
+    [-1, 1].forEach((side) => {
+      const shirtCollar = new THREE.Mesh(
+        new THREE.BoxGeometry(0.064, 0.115, 0.016),
+        karaCemilShirtMat
+      );
+      shirtCollar.position.set(side * 0.049, 0.468, 0.116);
+      shirtCollar.rotation.z = side * -0.34;
+      shirtCollar.rotation.x = -0.18;
+      shirtCollar.rotation.y = side * -0.14;
+      karaCemilJacketGroup.add(shirtCollar);
+    });
+
+    // Small dark shirt buttons down front placket below open V-neck
+    [0.375, 0.305, 0.235, 0.165, 0.095].forEach((by) => {
+      const btn = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.0055, 0.0055, 0.008, 8),
+        karaCemilRibMat
+      );
+      btn.rotation.x = Math.PI / 2;
+      btn.position.set(0, by, by > 0.2 ? 0.132 : 0.12);
+      karaCemilJacketGroup.add(btn);
+    });
+
+    // Back shell of open dark espresso leather bomber jacket
+    const kcBackShell = new THREE.Mesh(
+      buildLoftedY(
+        [
+          { y: 0.055, zCenter: -0.022, rx: 0.172, rz: 0.104, power: 2.35 },
+          { y: 0.21, zCenter: -0.016, rx: 0.194, rz: 0.118, power: 2.4 },
+          { y: 0.36, zCenter: -0.01, rx: 0.228, rz: 0.128, power: 2.45 },
+          { y: 0.465, zCenter: -0.016, rx: 0.216, rz: 0.112, power: 2.3 },
+          { y: 0.515, zCenter: -0.022, rx: 0.134, rz: 0.088, power: 2.15 },
+        ],
+        20
+      ),
+      karaCemilLeatherMat
+    );
+    kcBackShell.castShadow = true;
+    kcBackShell.scale.set(1.02, 1.0, 0.92);
+    karaCemilJacketGroup.add(kcBackShell);
+
+    // Left & right open front leather jacket panels framing the diamond shirt cleanly
+    [-1, 1].forEach((side) => {
+      const panel = new THREE.Mesh(
+        new THREE.BoxGeometry(0.118, 0.435, 0.145),
+        karaCemilLeatherMat
+      );
+      panel.position.set(side * 0.146, 0.285, 0.068);
+      panel.rotation.y = side * -0.24;
+      panel.rotation.z = side * -0.05;
+      panel.castShadow = true;
+      karaCemilJacketGroup.add(panel);
+
+      // Shoulder leather cap joining torso cleanly to sleeves
+      const shCap = new THREE.Mesh(new THREE.SphereGeometry(0.082, 12, 10), karaCemilLeatherMat);
+      shCap.scale.set(1.12, 0.85, 1.05);
+      shCap.position.set(side * 0.188, 0.445, 0.008);
+      karaCemilJacketGroup.add(shCap);
+
+      // Silver zipper teeth strip running vertically down each open front edge
+      const zipStrip = new THREE.Mesh(new THREE.BoxGeometry(0.009, 0.41, 0.012), metalMat);
+      zipStrip.position.set(side * 0.088, 0.275, 0.136);
+      zipStrip.rotation.z = side * -0.04;
+      karaCemilJacketGroup.add(zipStrip);
+
+      // Slant welt pocket on lower front hip
+      const pocket = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.095, 0.018), karaCemilRibMat);
+      pocket.position.set(side * 0.145, 0.18, 0.142);
+      pocket.rotation.z = side * 0.26;
+      pocket.rotation.y = side * -0.3;
+      karaCemilJacketGroup.add(pocket);
+
+      // Folded pointed leather jacket collar flaring outside shirt collar
+      const jCollar = new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.095, 0.036), karaCemilLeatherMat);
+      jCollar.position.set(side * 0.082, 0.492, 0.078);
+      jCollar.rotation.z = side * -0.45;
+      jCollar.rotation.x = -0.34;
+      jCollar.rotation.y = side * -0.42;
+      karaCemilJacketGroup.add(jCollar);
+
+      // Split ribbed dark-brown waist hem along bottom front edge
+      const hemSeg = new THREE.Mesh(new THREE.BoxGeometry(0.125, 0.052, 0.15), karaCemilRibMat);
+      hemSeg.position.set(side * 0.14, 0.068, 0.062);
+      hemSeg.rotation.y = side * -0.22;
+      karaCemilJacketGroup.add(hemSeg);
+    });
+
+    // Dangling silver zipper pull on left inner edge
+    const kcPull = new THREE.Mesh(new THREE.BoxGeometry(0.011, 0.026, 0.008), metalMat);
+    kcPull.position.set(-0.088, 0.092, 0.143);
+    kcPull.rotation.z = 0.22;
+    karaCemilJacketGroup.add(kcPull);
+
+    // Back ribbed waist hem
+    const backHem = new THREE.Mesh(
+      buildLoftedY(
+        [
+          { y: 0.042, zCenter: -0.022, rx: 0.174, rz: 0.104, power: 2.35 },
+          { y: 0.094, zCenter: -0.022, rx: 0.176, rz: 0.106, power: 2.35 },
+        ],
+        16
+      ),
+      karaCemilRibMat
+    );
+    backHem.scale.set(1.02, 1.0, 0.92);
+    karaCemilJacketGroup.add(backHem);
+
+    // Rear jacket collar band behind neck
+    const rearCollar = new THREE.Mesh(
+      new THREE.TorusGeometry(0.092, 0.022, 8, 18, Math.PI * 1.15),
+      karaCemilLeatherMat
+    );
+    rearCollar.rotation.x = Math.PI / 2 + 0.18;
+    rearCollar.rotation.z = Math.PI * 0.925;
+    rearCollar.position.set(0, 0.525, -0.016);
+    karaCemilJacketGroup.add(rearCollar);
+
+    karaCemilJacketGroup.visible = false;
+    torso.add(karaCemilJacketGroup);
+  }
+
   const crewNeck = new THREE.Mesh(
     npcRes ? npcRes.geos.crewNeck : new THREE.TorusGeometry(0.084, 0.018, 8, 18),
     jacketMat
@@ -1785,9 +1981,12 @@ export function buildCharacterModel(
     beardGeo.setIndex(bIdx);
     beardGeo.computeVertexNormals();
     const beardVolume = new THREE.Mesh(beardGeo, hairMat);
+    beardVolume.name = 'player_beard_volume';
     head.add(beardVolume);
 
     // Sculpted 3D Turkish mustache bridging seamlessly across upper lip
+    const defaultMustacheGroup = new THREE.Group();
+    defaultMustacheGroup.name = 'player_default_mustache';
     [-1, 1].forEach((side) => {
       const stacheSide = new THREE.Mesh(
         new THREE.CapsuleGeometry(0.0102, 0.025, 4, 8),
@@ -1797,8 +1996,42 @@ export function buildCharacterModel(
       stacheSide.rotation.z = side * 1.28;
       stacheSide.rotation.y = side * -0.34;
       stacheSide.scale.set(0.88, 1.0, 0.72);
-      head.add(stacheSide);
+      defaultMustacheGroup.add(stacheSide);
     });
+    head.add(defaultMustacheGroup);
+
+    // Iconic thick jet-black handlebar Turkish mustache for Kara Cemil (curls slightly upward at tips)
+    const kcMustacheGroup = new THREE.Group();
+    kcMustacheGroup.name = 'kara_cemil_mustache';
+    const kcMustacheMat = new THREE.MeshStandardMaterial({
+      color: 0x0e0b0a,
+      roughness: 0.76,
+      metalness: 0.06,
+    });
+    [-1, 1].forEach((side) => {
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(side * 0.002, 0.144, 0.114),
+        new THREE.Vector3(side * 0.018, 0.143, 0.113),
+        new THREE.Vector3(side * 0.036, 0.138, 0.105),
+        new THREE.Vector3(side * 0.049, 0.139, 0.097),
+        new THREE.Vector3(side * 0.056, 0.145, 0.092),
+      ]);
+      const stacheTube = new THREE.Mesh(
+        new THREE.TubeGeometry(curve, 16, 0.0092, 8, false),
+        kcMustacheMat
+      );
+      stacheTube.scale.set(1.0, 1.02, 0.72);
+      kcMustacheGroup.add(stacheTube);
+
+      // Tapered upward curled mustache tip
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.0072, 0.018, 8), kcMustacheMat);
+      tip.position.set(side * 0.057, 0.148, 0.09);
+      tip.rotation.z = side * -0.95;
+      tip.rotation.y = side * -0.25;
+      kcMustacheGroup.add(tip);
+    });
+    kcMustacheGroup.visible = false;
+    head.add(kcMustacheGroup);
   }
 
   // Sculpted 3D nose bridge & ears for ALL humans (player & NPCs alike)
@@ -1949,6 +2182,24 @@ export function buildCharacterModel(
     const waveR = waveL.clone();
     waveR.position.x = 0.074;
     playerWavyGroup.add(wavyTop, waveL, waveR);
+
+    // Side-parted swept-back top volume for Kara Cemil (parted on character's right / viewer's left)
+    const kcHairCrest = new THREE.Mesh(
+      buildLoftedBody(
+        [
+          { z: -0.092, yCenter: 0.268, rx: 0.088, ry: 0.028, power: 2.0 },
+          { z: -0.01, yCenter: 0.296, rx: 0.098, ry: 0.036, power: 2.0, topPinch: 0.88 },
+          { z: 0.068, yCenter: 0.292, rx: 0.086, ry: 0.034, power: 2.0, topPinch: 0.86 },
+          { z: 0.112, yCenter: 0.272, rx: 0.056, ry: 0.019, power: 2.0 },
+        ],
+        16
+      ),
+      hairMat
+    );
+    kcHairCrest.position.set(-0.014, -0.004, 0.002);
+    kcHairCrest.rotation.z = 0.12;
+    kcHairCrest.name = 'kara_cemil_hair_crest';
+    playerWavyGroup.add(kcHairCrest);
     hairGroup.add(playerWavyGroup);
 
     playerPonyGroup = new THREE.Group();
@@ -2544,6 +2795,53 @@ export function buildCharacterModel(
     rightArmRig.handWrist.add(lighterGroup);
   }
 
+  // --- INTERACTIVE 3D PROPS: SMARTPHONE (right hand) & MARKET PARCEL BAG (carry) ---
+  const phoneGroup = new THREE.Group();
+  const carryPropGroup = new THREE.Group();
+  if (!isNpc) {
+    const phoneBodyMat = new THREE.MeshStandardMaterial({
+      color: 0x111827,
+      roughness: 0.28,
+      metalness: 0.65,
+    });
+    const phoneScreenMat = new THREE.MeshStandardMaterial({
+      color: 0x38bdf8,
+      emissive: 0x0ea5e9,
+      emissiveIntensity: 0.72,
+      roughness: 0.12,
+      metalness: 0.2,
+    });
+    const phoneBody = new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.145, 0.01), phoneBodyMat);
+    const phoneScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.062, 0.128), phoneScreenMat);
+    phoneScreen.position.z = 0.0056;
+    phoneGroup.add(phoneBody, phoneScreen);
+    phoneGroup.position.set(0.01, -0.065, 0.028);
+    phoneGroup.rotation.set(-0.35, 0.18, 0.08);
+    phoneGroup.visible = false;
+    leftArmRig.handWrist.add(phoneGroup);
+
+    const kraftMat = new THREE.MeshStandardMaterial({
+      color: 0xb98552,
+      roughness: 0.88,
+      metalness: 0.02,
+    });
+    const tapeMat = new THREE.MeshStandardMaterial({
+      color: 0xd6c7ad,
+      roughness: 0.6,
+      metalness: 0.04,
+    });
+    const boxBody = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.24, 0.24), kraftMat);
+    boxBody.castShadow = true;
+    const boxTapeTop = new THREE.Mesh(new THREE.BoxGeometry(0.325, 0.008, 0.052), tapeMat);
+    boxTapeTop.position.y = 0.121;
+    const boxTapeFront = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.072, 0.246), tapeMat);
+    boxTapeFront.position.y = 0.085;
+    carryPropGroup.add(boxBody, boxTapeTop, boxTapeFront);
+    carryPropGroup.position.set(0, 0.24, 0.27);
+    carryPropGroup.visible = false;
+    torso.add(carryPropGroup);
+  }
+
   // --- ANATOMICAL TAPERED LEGS (Thigh -> Knee -> Calf -> Ergonomic 3D Sneaker) ---
   const thighGeo = npcRes
     ? npcRes.geos.thigh
@@ -2596,6 +2894,7 @@ export function buildCharacterModel(
   const slimCuffGroups: THREE.Group[] = [];
   const bootShaftGroups: THREE.Group[] = [];
   const sneakerDetailGroups: THREE.Group[] = [];
+  const loaferDetailGroups: THREE.Group[] = [];
   const shoeUpperMeshes: THREE.Mesh[] = [];
   const shoeSoleMeshes: THREE.Mesh[] = [];
 
@@ -2714,6 +3013,23 @@ export function buildCharacterModel(
       bootShaft.add(shaft, collar, laceStrip);
       footGroup.add(bootShaft);
       bootShaftGroups.push(bootShaft);
+
+      // Sleek penny loafer vamp strap & subtle ankle sliver for Kara Cemil classic shoes
+      const loaferDetail = new THREE.Group();
+      const vampStrap = new THREE.Mesh(new THREE.BoxGeometry(0.092, 0.012, 0.028), shoeMat);
+      vampStrap.position.set(0, 0.068, 0.036);
+      vampStrap.rotation.x = 0.18;
+      const strapSlot = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.014, 0.008), trimMat);
+      strapSlot.position.set(0, 0.069, 0.036);
+      const ankleSkin = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.039, 0.038, 0.034, 12),
+        new THREE.MeshStandardMaterial({ color: 0xd4a483, roughness: 0.65, metalness: 0.01 })
+      );
+      ankleSkin.position.set(0, 0.088, -0.028);
+      loaferDetail.add(vampStrap, strapSlot, ankleSkin);
+      loaferDetail.visible = false;
+      footGroup.add(loaferDetail);
+      loaferDetailGroups.push(loaferDetail);
     }
 
     knee.add(footGroup);
@@ -2736,6 +3052,25 @@ export function buildCharacterModel(
     const jacketStyle = cfg.jacketStyle;
     const pantsStyle = cfg.pantsStyle ?? 'classic';
     const shoeStyle = cfg.shoeStyle ?? 'sneaker';
+    const isKaraCemil = !isNpc && jacketStyle === 'kara_cemil';
+
+    if (!isNpc) {
+      if (karaCemilFaceTex) {
+        faceMat.map = isKaraCemil ? karaCemilFaceTex : faceTex;
+        faceMat.needsUpdate = true;
+      }
+      const beardObj = head.getObjectByName('player_beard_volume');
+      const defMustache = head.getObjectByName('player_default_mustache');
+      const kcMustache = head.getObjectByName('kara_cemil_mustache');
+      const chainObj = torso.getObjectByName('player_silver_chain');
+      if (beardObj) beardObj.visible = !isKaraCemil;
+      if (defMustache) defMustache.visible = !isKaraCemil;
+      if (kcMustache) kcMustache.visible = isKaraCemil;
+      if (chainObj) chainObj.visible = !isKaraCemil;
+
+      chestMesh.material = isKaraCemil ? karaCemilShirtMat : jacketMat;
+      karaCemilJacketGroup.visible = isKaraCemil;
+    }
 
     jacketMat.color.set(cfg.jacketColor);
     jacketMat.roughness =
@@ -2744,8 +3079,14 @@ export function buildCharacterModel(
     if ('clearcoat' in jacketMat) {
       jacketMat.clearcoat = jacketStyle === 'leather' ? 0.28 : jacketStyle === 'bomber' ? 0.14 : 0.04;
     }
+    if (!isNpc && karaCemilLeatherMat !== jacketMat && isKaraCemil) {
+      karaCemilLeatherMat.color.set(cfg.jacketColor ? new THREE.Color(cfg.jacketColor).multiplyScalar(1.9) : 0xffffff);
+    }
     if (!isNpc && innerShirtMat !== jacketMat && cfg.innerShirtColor) {
       innerShirtMat.color.set(cfg.innerShirtColor);
+      if (isKaraCemil && karaCemilShirtMat !== jacketMat) {
+        karaCemilShirtMat.color.set(cfg.innerShirtColor === '#efe2cb' ? 0xffffff : cfg.innerShirtColor);
+      }
     }
 
     hoodieGroup.visible = jacketStyle === 'hoodie';
@@ -2759,7 +3100,12 @@ export function buildCharacterModel(
     }
 
     [leftArmRig, rightArmRig].forEach((arm) => {
-      if (jacketStyle === 'vest') {
+      if (isKaraCemil) {
+        arm.deltoid.material = karaCemilLeatherMat;
+        arm.upperSleeve.material = karaCemilLeatherMat;
+        arm.elbowJoint.material = karaCemilLeatherMat;
+        arm.forearmMesh.material = karaCemilLeatherMat;
+      } else if (jacketStyle === 'vest') {
         arm.deltoid.material = innerShirtMat;
         arm.upperSleeve.material = innerShirtMat;
         arm.elbowJoint.material = innerShirtMat;
@@ -2796,16 +3142,17 @@ export function buildCharacterModel(
     rightLegRig.hip.scale.set(legWidthScale, 1, legWidthScale);
 
     shoeMat.color.set(cfg.shoeColor);
-    shoeMat.roughness = shoeStyle === 'classic' ? 0.34 : shoeStyle === 'boot' ? 0.5 : 0.54;
-    shoeMat.metalness = shoeStyle === 'classic' ? 0.16 : shoeStyle === 'boot' ? 0.12 : 0.05;
+    shoeMat.roughness = shoeStyle === 'classic' ? 0.28 : shoeStyle === 'boot' ? 0.5 : 0.54;
+    shoeMat.metalness = shoeStyle === 'classic' ? 0.18 : shoeStyle === 'boot' ? 0.12 : 0.05;
     for (const g of bootShaftGroups) g.visible = shoeStyle === 'boot';
     for (const g of sneakerDetailGroups) g.visible = shoeStyle === 'sneaker';
+    for (const g of loaferDetailGroups) g.visible = shoeStyle === 'classic' && isKaraCemil;
     for (const sm of shoeSoleMeshes) {
       sm.material = shoeStyle === 'sneaker' ? soleMat : bootSoleMat;
-      sm.scale.y = shoeStyle === 'boot' ? 1.65 : shoeStyle === 'classic' ? 0.85 : 1.05;
+      sm.scale.y = shoeStyle === 'boot' ? 1.65 : shoeStyle === 'classic' ? 0.82 : 1.05;
     }
     for (const um of shoeUpperMeshes) {
-      um.scale.set(shoeStyle === 'boot' ? 1.06 : 1.0, shoeStyle === 'classic' ? 0.88 : 1.0, 1.0);
+      um.scale.set(shoeStyle === 'boot' ? 1.06 : 1.0, shoeStyle === 'classic' ? 0.84 : 1.0, 1.0);
     }
 
     if (!isNpc) {
@@ -3256,6 +3603,10 @@ export function buildCharacterModel(
     shadowPlane.visible = state !== 'ride';
     leftArmRig.shoulder.position.y = 0.435;
     rightArmRig.shoulder.position.y = 0.435;
+    if (!isNpc) {
+      phoneGroup.visible = state === 'phone';
+      carryPropGroup.visible = state === 'carry';
+    }
     updateEyelids(dt);
 
     if (state === 'ride') {
@@ -3843,6 +4194,128 @@ export function buildCharacterModel(
       rightArmRig.elbow.rotation.set(-0.45 + 0.35 * swing, 0, 0);
       leftArmRig.shoulder.rotation.set(-0.18 * swing, 0, -0.08);
       leftArmRig.elbow.rotation.set(-0.24, 0, 0);
+    } else if (state === 'turn') {
+      // Pivot turn with grounded stepping feet & gentle torso lead
+      phase += dt * 7.8;
+      const step = Math.sin(phase);
+      const dir = attackVariant >= 0 ? 1 : -1;
+      bodyPivot.position.set(0, Math.abs(step) * 0.014, 0);
+      torso.rotation.set(0.04, dir * 0.14, -dir * 0.03);
+      head.rotation.set(0.02, dir * 0.18, 0);
+      leftLegRig.hip.rotation.set(step * 0.22, dir * 0.1, -0.04);
+      rightLegRig.hip.rotation.set(-step * 0.22, dir * 0.1, 0.04);
+      leftLegRig.knee.rotation.set(Math.max(0.06, Math.abs(step) * 0.26), 0, 0);
+      rightLegRig.knee.rotation.set(Math.max(0.06, Math.abs(-step) * 0.26), 0, 0);
+      leftArmRig.shoulder.rotation.set(-step * 0.14, 0, 0.12);
+      rightArmRig.shoulder.rotation.set(step * 0.14, 0, -0.12);
+      leftArmRig.elbow.rotation.set(-0.28, 0, 0);
+      rightArmRig.elbow.rotation.set(-0.28, 0, 0);
+    } else if (state === 'standup') {
+      // Smooth rise from seated position (0 = seated, 1 = standing upright)
+      const p = Math.max(0, Math.min(1, attackProgress));
+      const ease = p * p * (3 - 2 * p);
+      const inv = 1 - ease;
+      const leanPeak = Math.sin(p * Math.PI);
+      bodyPivot.position.set(0, -0.44 * inv, -0.06 * inv);
+      torso.rotation.set(leanPeak * 0.36, 0, 0);
+      head.rotation.set(-leanPeak * 0.22, 0, 0);
+      leftLegRig.hip.rotation.set(-1.35 * inv, 0.04 * inv, -0.02);
+      rightLegRig.hip.rotation.set(-1.35 * inv, -0.04 * inv, 0.02);
+      leftLegRig.knee.rotation.set(1.42 * inv + 0.04, 0, 0);
+      rightLegRig.knee.rotation.set(1.42 * inv + 0.04, 0, 0);
+      leftArmRig.shoulder.rotation.set(-0.5 * inv - leanPeak * 0.3, 0, -0.1);
+      rightArmRig.shoulder.rotation.set(-0.5 * inv - leanPeak * 0.3, 0, 0.1);
+      leftArmRig.elbow.rotation.set(-0.8 * inv - 0.18 * ease, 0, 0);
+      rightArmRig.elbow.rotation.set(-0.8 * inv - 0.18 * ease, 0, 0);
+    } else if (state === 'wave') {
+      // Friendly Turkish neighborhood greeting wave with anatomical right hand (leftArmRig at -X)
+      phase += dt * 7.2;
+      const wave = Math.sin(phase);
+      const breath = Math.sin(phase * 0.35);
+      torso.rotation.set(-0.02 + breath * 0.012, -0.14, 0.04);
+      head.rotation.set(-0.04, 0.16, 0.04 * wave);
+      leftLegRig.hip.rotation.set(0.02, 0, -0.04);
+      rightLegRig.hip.rotation.set(-0.02, 0, 0.04);
+      leftLegRig.knee.rotation.set(0.04, 0, 0);
+      rightLegRig.knee.rotation.set(0.04, 0, 0);
+      // Right hand raised high waving side to side
+      leftArmRig.shoulder.rotation.set(-2.35, -0.22, -0.45 + wave * 0.24);
+      leftArmRig.elbow.rotation.set(-0.48 + wave * 0.12, 0, -0.2 + wave * 0.22);
+      leftArmRig.handWrist.rotation.set(0, 0.35, wave * 0.32);
+      // Left hand relaxed by hip
+      rightArmRig.shoulder.rotation.set(0.04, 0, -0.08);
+      rightArmRig.elbow.rotation.set(-0.24, 0, 0);
+    } else if (state === 'phone') {
+      // Looking down at glowing smartphone held in right hand (leftArmRig)
+      phase += dt * 1.9;
+      const breath = Math.sin(phase);
+      torso.rotation.set(0.08 + breath * 0.01, -0.06, 0);
+      head.rotation.set(0.34, -0.08, 0.02);
+      leftLegRig.hip.rotation.set(0.01, 0, -0.03);
+      rightLegRig.hip.rotation.set(-0.01, 0, 0.03);
+      leftLegRig.knee.rotation.set(0.05, 0, 0);
+      rightLegRig.knee.rotation.set(0.05, 0, 0);
+      // Right hand raises smartphone cleanly in front of chest/eyes
+      leftArmRig.shoulder.rotation.set(-1.12, 0.18, 0.12);
+      leftArmRig.elbow.rotation.set(-1.32 + breath * 0.02, 0, 0);
+      leftArmRig.handWrist.rotation.set(-0.22, 0.45, 0.14);
+      // Left hand steady near waist or lightly poised
+      rightArmRig.shoulder.rotation.set(-0.24, 0, -0.1);
+      rightArmRig.elbow.rotation.set(-0.45, 0, 0);
+    } else if (state === 'talk') {
+      // Expressive conversational gestures & subtle nod during NPC dialogues
+      phase += dt * 3.1;
+      const g1 = Math.sin(phase);
+      const g2 = Math.cos(phase * 0.72);
+      torso.rotation.set(0.03 + g2 * 0.025, g1 * 0.08, 0);
+      head.rotation.set(Math.abs(g1) * 0.09 - 0.03, g2 * 0.14, g1 * 0.04);
+      leftLegRig.hip.rotation.set(0.02, 0, -0.03);
+      rightLegRig.hip.rotation.set(-0.02, 0, 0.03);
+      leftLegRig.knee.rotation.set(0.04, 0, 0);
+      rightLegRig.knee.rotation.set(0.04, 0, 0);
+      leftArmRig.shoulder.rotation.set(-0.68 + g1 * 0.24, 0.18, 0.18 + g2 * 0.1);
+      leftArmRig.elbow.rotation.set(-1.05 + g2 * 0.28, 0, 0);
+      leftArmRig.handWrist.rotation.set(0.12 * g1, 0.9, 0);
+      rightArmRig.shoulder.rotation.set(-0.48 - g2 * 0.18, -0.16, -0.16 - g1 * 0.08);
+      rightArmRig.elbow.rotation.set(-0.88 - g1 * 0.2, 0, 0);
+      rightArmRig.handWrist.rotation.set(-0.1 * g2, -0.9, 0);
+    } else if (state === 'door') {
+      // Natural reach-and-push door opening motion
+      const p = Math.max(0, Math.min(1, attackProgress));
+      const reach = Math.sin(p * Math.PI);
+      torso.rotation.set(0.12 * reach, -0.2 * reach, 0);
+      head.rotation.set(0.06 * reach, 0.12 * reach, 0);
+      leftLegRig.hip.rotation.set(-0.18 * reach, 0, 0);
+      rightLegRig.hip.rotation.set(0.16 * reach, 0, 0);
+      leftLegRig.knee.rotation.set(0.18 * reach + 0.04, 0, 0);
+      rightLegRig.knee.rotation.set(0.08, 0, 0);
+      // Right hand reaches forward to grab handle & push open
+      leftArmRig.shoulder.rotation.set(-1.32 * reach, -0.12 * reach, 0.06);
+      leftArmRig.elbow.rotation.set(-0.28 * reach - 0.18, 0, 0);
+      leftArmRig.handWrist.rotation.set(-0.18 * reach, 0.3, 0);
+      rightArmRig.shoulder.rotation.set(0.08 * reach, 0, -0.08);
+      rightArmRig.elbow.rotation.set(-0.25, 0, 0);
+    } else if (state === 'carry') {
+      // Carrying parcel / market bag with both hands (supports standing & walking blend!)
+      const isMoving = speedFactor > 0.08;
+      phase += dt * (isMoving ? 6.6 : 1.7) * Math.max(0.55, speedFactor || 1);
+      const s = isMoving ? Math.sin(phase) : 0;
+      const c = isMoving ? Math.cos(phase) : 0;
+      const bob = isMoving ? Math.abs(s) * 0.022 : Math.sin(phase) * 0.008;
+      bodyPivot.position.y = bob;
+      torso.rotation.set(isMoving ? 0.04 : -0.02, -s * 0.04, -s * 0.015);
+      head.rotation.set(0.08, s * 0.02, 0);
+      leftLegRig.hip.rotation.set(s * 0.36, 0, -0.02);
+      rightLegRig.hip.rotation.set(-s * 0.36, 0, 0.02);
+      leftLegRig.knee.rotation.set(Math.max(0.06, -c * 0.38 + 0.18), 0, 0);
+      rightLegRig.knee.rotation.set(Math.max(0.06, c * 0.38 + 0.18), 0, 0);
+      // Both forearms cradled forward supporting the box firmly
+      leftArmRig.shoulder.rotation.set(-0.78, 0.22, 0.16);
+      rightArmRig.shoulder.rotation.set(-0.78, -0.22, -0.16);
+      leftArmRig.elbow.rotation.set(-0.98 + bob * 0.4, 0, 0);
+      rightArmRig.elbow.rotation.set(-0.98 + bob * 0.4, 0, 0);
+      leftArmRig.handWrist.rotation.set(0.18, 0.85, 0);
+      rightArmRig.handWrist.rotation.set(0.18, -0.85, 0);
     } else {
       phase += dt * 1.75;
       const breath = Math.sin(phase) + Math.sin(phase * 2.0) * 0.18;

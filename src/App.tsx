@@ -125,6 +125,10 @@ const INITIAL_HUD: HudSnapshot = {
   energy: 100,
   hunger: 100,
   thirst: 100,
+  health: 100,
+  reputation: 25,
+  characterName: 'Kara Cemil',
+  activeGesture: null,
   isSitting: false,
   isSleeping: false,
   isSmoking: false,
@@ -151,6 +155,9 @@ export default function App() {
     xp: initialLoad.data.xp,
     nextLevelXp: xpForNextLevel(initialLoad.data.level),
     discoveredZoneIds: initialLoad.data.discoveredZoneIds,
+    health: initialLoad.data.health ?? 100,
+    reputation: initialLoad.data.reputation ?? 25,
+    characterName: initialLoad.data.playerName || 'Kara Cemil',
   }));
   const [recoveryNotice] = useState<boolean>(initialLoad.recoveredFromCorrupt);
   const [engineError, setEngineError] = useState<string | null>(null);
@@ -168,11 +175,12 @@ export default function App() {
   const [analyzerOpen, setAnalyzerOpen] = useState<boolean>(false);
   const [liveErrorCount, setLiveErrorCount] = useState<number>(() => getRecentErrors().length);
   const [onlineOpen, setOnlineOpen] = useState<boolean>(false);
+  const [characterCardOpen, setCharacterCardOpen] = useState<boolean>(false);
   const [onlineUi, setOnlineUi] = useState<OnlineUiSnapshot>({
     status: 'offline',
     roomId: null,
     playerId: null,
-    playerName: initialLoad.data.playerName || 'Mahalleli',
+    playerName: initialLoad.data.playerName || 'Kara Cemil',
     isVerified: false,
     roomCount: 0,
     maxPlayers: MAX_PLAYERS_PER_ROOM,
@@ -362,7 +370,16 @@ export default function App() {
         e.preventDefault();
         engineRef.current?.audio.playUiClick();
         setScreen((prev) => (prev === 'map' ? 'playing' : 'map'));
+      } else if (e.code === 'KeyI' && screen === 'playing') {
+        e.preventDefault();
+        engineRef.current?.audio.playUiClick();
+        setCharacterCardOpen((prev) => !prev);
       } else if (e.code === 'Escape') {
+        if (characterCardOpen && screen === 'playing') {
+          e.preventDefault();
+          setCharacterCardOpen(false);
+          return;
+        }
         if (analyzerOpen) {
           e.preventDefault();
           setAnalyzerOpen(false);
@@ -394,7 +411,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [screen, modalOrigin, showSplash, changelogOpen, isMaintenanceActive, supportOpen, analyzerOpen]);
+  }, [screen, modalOrigin, showSplash, changelogOpen, isMaintenanceActive, supportOpen, analyzerOpen, characterCardOpen]);
 
   // Auto-clear custom map waypoint upon arrival
   useEffect(() => {
@@ -446,19 +463,6 @@ export default function App() {
     engineRef.current?.audio.unlock();
     engineRef.current?.audio.playStarter();
     setScreen('playing');
-  };
-
-  const handleNewGame = () => {
-    tryEnterAndroidFullscreen();
-    engineRef.current?.audio.unlock();
-    const fresh = resetSaveData();
-    saveDataRef.current = fresh;
-    setSaveData(fresh);
-    engineRef.current?.setSaveData(fresh);
-    engineRef.current?.resetRunState();
-    engineRef.current?.audio.playStarter();
-    setScreen('playing');
-    engineRef.current?.notify('Yeni mahalle hikâyesi başladı!', 'info');
   };
 
   const openModalFrom = (
@@ -830,6 +834,7 @@ export default function App() {
           : s.npcQuestFlags,
     }));
     engineRef.current?.audio.playCashRegister();
+    engineRef.current?.triggerCarryPulse(8);
     return {
       ok: true,
       msg: `${item.name} satın alındı! Çantanda şimdi ${prevQty + 1} adet var.`,
@@ -1063,6 +1068,9 @@ export default function App() {
             onClearWaypoint={() => setCustomWaypoint(null)}
             onCancelMission={() => engineRef.current?.cancelMission()}
             onAcceptDynamicEvent={(missionId) => engineRef.current?.startMission(missionId)}
+            characterCardOpen={characterCardOpen}
+            onToggleCharacterCard={() => setCharacterCardOpen((prev) => !prev)}
+            onTriggerGesture={(gesture) => engineRef.current?.triggerMobileAction(gesture)}
           />
           {!hud.photoMode && (
             <MobileControls
@@ -1070,6 +1078,7 @@ export default function App() {
               nearBike={hud.nearBike}
               isSmoking={Boolean(hud.isSmoking)}
               isAeroTuck={Boolean(hud.isAeroTuck)}
+              activeGesture={hud.activeGesture}
               headlightOn={hud.headlightOn}
               cameraMode={hud.cameraMode}
               hasInteraction={Boolean(hud.interaction)}

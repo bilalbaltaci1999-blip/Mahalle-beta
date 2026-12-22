@@ -158,6 +158,7 @@ export const WardrobeModal: React.FC<WardrobeModalProps> = ({
   }, [saveData.clothing, draft]);
 
   const showInnerColor =
+    draft.jacketStyle === 'kara_cemil' ||
     draft.jacketStyle === 'vest' ||
     draft.jacketStyle === 'bomber' ||
     draft.jacketStyle === 'track' ||

@@ -234,8 +234,9 @@ export function stepCharacterPhysics(
   }
 
   const mag = Math.hypot(input.moveX, input.moveY);
-  const sprinting = input.sprint && mag > 0.2;
-  const maxWalkSpeed = sprinting ? 7.8 : 4.8;
+  const slowWalking = Boolean(input.slowWalk) || (mag > 0.05 && mag < 0.52);
+  const sprinting = input.sprint && !slowWalking && mag > 0.2;
+  const maxWalkSpeed = sprinting ? 7.8 : slowWalking ? 2.45 : 4.8;
 
   if (mag > 0.05) {
     // Camera-relative movement: camera forward XZ is (sin(cameraYaw), cos(cameraYaw))

@@ -145,7 +145,7 @@ export interface MotorcycleSpec {
 
 export type HairStyleId = 'fade' | 'buzz' | 'wavy' | 'cap' | 'ponytail';
 
-export type JacketStyleId = 'hoodie' | 'leather' | 'vest' | 'tshirt' | 'bomber' | 'track';
+export type JacketStyleId = 'kara_cemil' | 'hoodie' | 'leather' | 'vest' | 'tshirt' | 'bomber' | 'track';
 export type PantsStyleId = 'classic' | 'slim' | 'cargo' | 'jogger';
 export type ShoeStyleId = 'sneaker' | 'boot' | 'classic';
 
@@ -394,6 +394,9 @@ export interface SaveData {
   npcQuestFlags: Record<string, boolean>;
   ownedHairStyles: HairStyleId[];
   dayNumber?: number;
+  reputation?: number;
+  health?: number;
+  characterId?: 'kara_cemil' | 'custom';
   settings: GameSettings;
 }
 
@@ -448,6 +451,10 @@ export interface HudSnapshot {
   onBike: boolean;
   nearBike: boolean;
   fuel: number;
+  health?: number;
+  reputation?: number;
+  characterName?: string;
+  activeGesture?: string | null;
   energy: number;
   hunger: number;
   thirst: number;
@@ -531,6 +538,7 @@ export interface InputState {
   aeroTuck?: boolean;
   jump: boolean;
   sprint: boolean;
+  slowWalk?: boolean;
   hornJustPressed: boolean;
   interactJustPressed: boolean;
   toggleMountJustPressed: boolean;

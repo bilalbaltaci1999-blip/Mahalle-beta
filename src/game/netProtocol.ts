@@ -55,9 +55,24 @@ export const ALLOWED_ANIM_STATES = new Set([
   'getup',
   'guard',
   'toss',
+  'turn',
+  'standup',
+  'wave',
+  'phone',
+  'talk',
+  'door',
+  'carry',
 ]);
 
-export const ALLOWED_JACKETS = new Set(['hoodie', 'leather', 'vest', 'tshirt', 'bomber', 'track']);
+export const ALLOWED_JACKETS = new Set([
+  'kara_cemil',
+  'hoodie',
+  'leather',
+  'vest',
+  'tshirt',
+  'bomber',
+  'track',
+]);
 export const ALLOWED_PANTS = new Set(['classic', 'slim', 'cargo', 'jogger']);
 export const ALLOWED_SHOES = new Set(['sneaker', 'boot', 'classic']);
 export const ALLOWED_HELMETS = new Set(['none', 'open', 'full']);
@@ -78,10 +93,17 @@ export type NetAnimState =
   | 'stagger'
   | 'getup'
   | 'guard'
-  | 'toss';
+  | 'toss'
+  | 'turn'
+  | 'standup'
+  | 'wave'
+  | 'phone'
+  | 'talk'
+  | 'door'
+  | 'carry';
 
 export interface NetAppearance {
-  jacketStyle: 'hoodie' | 'leather' | 'vest' | 'tshirt' | 'bomber' | 'track';
+  jacketStyle: 'kara_cemil' | 'hoodie' | 'leather' | 'vest' | 'tshirt' | 'bomber' | 'track';
   jacketColor: string;
   pantsStyle: 'classic' | 'slim' | 'cargo' | 'jogger';
   pantsColor: string;

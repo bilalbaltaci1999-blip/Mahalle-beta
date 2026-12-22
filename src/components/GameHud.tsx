@@ -7,16 +7,22 @@ import {
   Droplets,
   Flag,
   Fuel,
+  Hand,
   Heart,
   MapPin,
   Moon,
+  Package,
   ShieldAlert,
+  Smartphone,
+  Star,
   Undo2,
+  UserRound,
   Users,
   UtensilsCrossed,
   X,
+  Zap,
 } from 'lucide-react';
-import { DISCOVERY_ZONES, HOUSES } from '../game/config';
+import { DISCOVERY_ZONES, HOUSES, KARA_CEMIL_PROFILE } from '../game/config';
 import {
   CityWaypoint,
   computeRoadRoute,
@@ -40,6 +46,9 @@ interface GameHudProps {
   onOpenMenu: (screen: GameScreen) => void;
   onCancelMission: () => void;
   onAcceptDynamicEvent: (missionId: string) => void;
+  characterCardOpen?: boolean;
+  onToggleCharacterCard?: () => void;
+  onTriggerGesture?: (gesture: 'wave' | 'phone' | 'carry') => void;
 }
 
 const RADAR_SIZE = 96;
@@ -212,6 +221,9 @@ export const GameHud: React.FC<GameHudProps> = ({
   onOpenMenu,
   onCancelMission,
   onAcceptDynamicEvent,
+  characterCardOpen = false,
+  onToggleCharacterCard,
+  onTriggerGesture,
 }) => {
   const px = hud.playerPos.x;
   const pz = hud.playerPos.z;
@@ -422,8 +434,13 @@ export const GameHud: React.FC<GameHudProps> = ({
 
             {/* Vertical-Stacked Survival Tiles beside Radar for ultra-clean perimeter */}
             <div className="flex flex-col gap-1 pt-0.5">
+              {typeof hud.health === 'number' && (
+                <SurvivalBar pct={hud.health} label="Sağlık">
+                  <Heart className="h-3.5 w-3.5 fill-current text-rose-200" />
+                </SurvivalBar>
+              )}
               <SurvivalBar pct={hud.energy} label="Enerji">
-                <Heart className="h-3.5 w-3.5 fill-current" />
+                <Zap className="h-3.5 w-3.5 fill-current" />
               </SurvivalBar>
               <SurvivalBar pct={hud.hunger} label="Yemek">
                 <UtensilsCrossed className="h-3.5 w-3.5" strokeWidth={2.4} />
@@ -524,6 +541,21 @@ export const GameHud: React.FC<GameHudProps> = ({
             <div className="h-7 w-px bg-white/12" />
 
             <div className="flex items-center gap-1.5">
+              {onToggleCharacterCard && (
+                <button
+                  type="button"
+                  onClick={onToggleCharacterCard}
+                  aria-label="Kara Cemil Karakter Bilgisi"
+                  title="Kara Cemil Karakter Kartı (I)"
+                  className={`flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-lg border transition-all active:scale-95 cursor-pointer ${
+                    characterCardOpen
+                      ? 'border-amber-300 bg-amber-500/85 text-slate-950'
+                      : 'border-white/25 bg-slate-900/90 text-amber-200 hover:bg-slate-800'
+                  }`}
+                >
+                  <UserRound className="h-4 w-4" />
+                </button>
+              )}
               {onOpenOnline && (
                 <button
                   type="button"
@@ -768,6 +800,142 @@ export const GameHud: React.FC<GameHudProps> = ({
           className="pointer-events-none fixed inset-0 z-40 bg-slate-950"
           style={{ opacity: Math.min(1, hud.transitionFade ?? 0) }}
         />
+      )}
+
+      {/* Compact Kara Cemil Character Info Card */}
+      {characterCardOpen && onToggleCharacterCard && !hud.photoMode && (
+        <div className="pointer-events-auto fixed right-3 top-16 sm:right-4 sm:top-[68px] z-30 w-[264px] rounded-2xl border border-amber-300/35 bg-slate-950/92 p-3.5 text-slate-100 shadow-2xl safe-right">
+          <div className="flex items-start justify-between gap-2 border-b border-white/10 pb-2">
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <span className="font-display text-base font-extrabold tracking-wide text-amber-300 truncate">
+                  {hud.characterName || KARA_CEMIL_PROFILE.nickname}
+                </span>
+                <span className="rounded bg-amber-400/20 px-1.5 py-0.5 text-[9px] font-bold text-amber-200">
+                  Sv.{hud.level}
+                </span>
+              </div>
+              <p className="text-[10px] font-medium text-slate-400 truncate">
+                {KARA_CEMIL_PROFILE.realName} · {KARA_CEMIL_PROFILE.age} · {KARA_CEMIL_PROFILE.role}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onToggleCharacterCard}
+              aria-label="Kapat"
+              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-white/10 text-slate-300 hover:bg-white/20 hover:text-white cursor-pointer"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+
+          <div className="mt-2.5 grid grid-cols-2 gap-1.5 text-[11px]">
+            <div className="rounded-lg bg-slate-900/90 px-2 py-1.5">
+              <div className="text-[9px] font-semibold text-slate-400">Para</div>
+              <div className="font-mono-num font-extrabold text-emerald-400">
+                ₺{hud.money.toLocaleString('tr-TR')}
+              </div>
+            </div>
+            <div className="rounded-lg bg-slate-900/90 px-2 py-1.5">
+              <div className="text-[9px] font-semibold text-slate-400">Mahalle İtibarı</div>
+              <div className="flex items-center gap-1 font-mono-num font-extrabold text-amber-300">
+                <Star className="h-3 w-3 fill-amber-300" />
+                {hud.reputation ?? 25}
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-2 space-y-1.5 text-[10px]">
+            <div>
+              <div className="flex justify-between text-slate-300">
+                <span>Deneyim (XP)</span>
+                <span className="font-mono-num font-bold text-sky-300">
+                  {hud.xp} / {hud.nextLevelXp}
+                </span>
+              </div>
+              <div className="mt-0.5 h-1.5 overflow-hidden rounded-full bg-slate-800">
+                <div
+                  className="h-full rounded-full bg-sky-400 transition-all duration-300"
+                  style={{
+                    width: `${Math.max(0, Math.min(100, Math.round((hud.xp / Math.max(1, hud.nextLevelXp)) * 100)))}%`,
+                  }}
+                />
+              </div>
+            </div>
+
+            <div>
+              <div className="flex justify-between text-slate-300">
+                <span>Sağlık</span>
+                <span className="font-mono-num font-bold text-rose-300">%{Math.round(hud.health ?? 100)}</span>
+              </div>
+              <div className="mt-0.5 h-1.5 overflow-hidden rounded-full bg-slate-800">
+                <div
+                  className="h-full rounded-full bg-rose-400 transition-all duration-300"
+                  style={{ width: `${Math.max(0, Math.min(100, Math.round(hud.health ?? 100)))}%` }}
+                />
+              </div>
+            </div>
+
+            <div>
+              <div className="flex justify-between text-slate-300">
+                <span>Enerji</span>
+                <span className="font-mono-num font-bold text-emerald-300">%{Math.round(hud.energy)}</span>
+              </div>
+              <div className="mt-0.5 h-1.5 overflow-hidden rounded-full bg-slate-800">
+                <div
+                  className="h-full rounded-full bg-emerald-400 transition-all duration-300"
+                  style={{ width: `${Math.max(0, Math.min(100, Math.round(hud.energy)))}%` }}
+                />
+              </div>
+            </div>
+          </div>
+
+          {onTriggerGesture && !hud.onBike && (
+            <div className="mt-2.5 border-t border-white/10 pt-2">
+              <div className="mb-1 text-[9px] font-semibold uppercase tracking-wider text-slate-400">
+                Karakter Hareketleri
+              </div>
+              <div className="grid grid-cols-3 gap-1">
+                <button
+                  type="button"
+                  onClick={() => onTriggerGesture('wave')}
+                  className={`flex items-center justify-center gap-1 rounded-lg border px-1.5 py-1 text-[10px] font-bold transition-colors cursor-pointer ${
+                    hud.activeGesture === 'wave'
+                      ? 'border-amber-300 bg-amber-500 text-slate-950'
+                      : 'border-white/15 bg-slate-900 text-slate-200 hover:bg-slate-800'
+                  }`}
+                >
+                  <Hand className="h-3 w-3" />
+                  El Salla
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onTriggerGesture('phone')}
+                  className={`flex items-center justify-center gap-1 rounded-lg border px-1.5 py-1 text-[10px] font-bold transition-colors cursor-pointer ${
+                    hud.activeGesture === 'phone'
+                      ? 'border-sky-300 bg-sky-500 text-slate-950'
+                      : 'border-white/15 bg-slate-900 text-slate-200 hover:bg-slate-800'
+                  }`}
+                >
+                  <Smartphone className="h-3 w-3" />
+                  Telefon
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onTriggerGesture('carry')}
+                  className={`flex items-center justify-center gap-1 rounded-lg border px-1.5 py-1 text-[10px] font-bold transition-colors cursor-pointer ${
+                    hud.activeGesture === 'carry'
+                      ? 'border-amber-300 bg-amber-600 text-white'
+                      : 'border-white/15 bg-slate-900 text-slate-200 hover:bg-slate-800'
+                  }`}
+                >
+                  <Package className="h-3 w-3" />
+                  Koli
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
       )}
 
       {/* Calm Full-Screen Sleep Transition Overlay */}

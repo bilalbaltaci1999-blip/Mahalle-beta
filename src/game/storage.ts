@@ -71,7 +71,7 @@ export function createInitialSaveData(): SaveData {
 
   return {
     version: SAVE_VERSION,
-    playerName: 'Kral Sürücü',
+    playerName: 'Kara Cemil',
     money: 1500,
     xp: 0,
     level: 1,
@@ -81,7 +81,15 @@ export function createInitialSaveData(): SaveData {
     bikeFuelById,
     bikeHealthById,
     clothing: { ...DEFAULT_CLOTHING },
-    ownedClothingIds: ['jacket_hoodie', 'pants_classic', 'shoe_sneaker', 'helmet_none', 'helmet_open'],
+    ownedClothingIds: [
+      'jacket_kara_cemil',
+      'jacket_hoodie',
+      'pants_classic',
+      'shoe_classic',
+      'shoe_sneaker',
+      'helmet_none',
+      'helmet_open',
+    ],
     ownedHouseIds: [],
     activeHouseId: null,
     houseDecorById: {},
@@ -129,7 +137,10 @@ export function createInitialSaveData(): SaveData {
     acceptedNpcQuestIds: [],
     completedNpcQuestIds: [],
     npcQuestFlags: {},
-    ownedHairStyles: ['fade'],
+    ownedHairStyles: ['fade', 'wavy'],
+    reputation: 25,
+    health: 100,
+    characterId: 'kara_cemil',
     settings: { ...DEFAULT_SETTINGS },
   };
 }
@@ -408,13 +419,15 @@ export function validateSaveData(raw: unknown): SaveData {
     bikeHealthById,
     clothing: {
       jacketStyle:
+        rawClothing.jacketStyle === 'kara_cemil' ||
         rawClothing.jacketStyle === 'leather' ||
         rawClothing.jacketStyle === 'vest' ||
         rawClothing.jacketStyle === 'tshirt' ||
         rawClothing.jacketStyle === 'bomber' ||
-        rawClothing.jacketStyle === 'track'
+        rawClothing.jacketStyle === 'track' ||
+        rawClothing.jacketStyle === 'hoodie'
           ? rawClothing.jacketStyle
-          : 'hoodie',
+          : 'kara_cemil',
       jacketColor: typeof rawClothing.jacketColor === 'string' ? rawClothing.jacketColor : base.clothing.jacketColor,
       innerShirtColor:
         typeof rawClothing.innerShirtColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(rawClothing.innerShirtColor)
@@ -537,9 +550,13 @@ export function validateSaveData(raw: unknown): SaveData {
       const validHairIds = new Set<string>(BARBER_HAIRSTYLES.map((h) => h.id));
       const out = uniqueValidIds(obj.ownedHairStyles, validHairIds) as HairStyleId[];
       if (!out.includes('fade')) out.unshift('fade');
+      if (!out.includes('wavy')) out.push('wavy');
       return out;
     })(),
     dayNumber: Math.max(1, Math.floor(clampNumber(obj.dayNumber, 1, 99999, 1))),
+    reputation: Math.round(clampNumber(obj.reputation, 0, 1000, base.reputation ?? 25)),
+    health: Math.round(clampNumber(obj.health, 1, 100, base.health ?? 100)),
+    characterId: obj.characterId === 'custom' ? 'custom' : 'kara_cemil',
     settings: {
       masterVolume: clampNumber(rawSettings.masterVolume, 0, 1, base.settings.masterVolume),
       sfxVolume: clampNumber(rawSettings.sfxVolume, 0, 1, base.settings.sfxVolume),

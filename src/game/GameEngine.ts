@@ -161,6 +161,9 @@ export class GameEngine {
   private energy = 100;
   private hunger = 100;
   private thirst = 100;
+  private health = 100;
+  private reputation = 25;
+  private lowHealthWarned = false;
   private lowHungerWarned = false;
   private lowThirstWarned = false;
   private isSitting = false;
@@ -194,6 +197,13 @@ export class GameEngine {
   };
   private clothingFillLight!: THREE.DirectionalLight;
   private tossAnimTimer = 0;
+  private standUpAnimTimer = 0;
+  private doorAnimTimer = 0;
+  private waveAnimTimer = 0;
+  private carryAnimTimer = 0;
+  private carryToggled = false;
+  private phoneToggled = false;
+  private prevPlayerRotY = 0;
   private isSmoking = false;
   private smokeTimeSec = 0;
   private smokeLifeRemainingSec = 0;
@@ -383,6 +393,8 @@ export class GameEngine {
     this.cameraMode = initialSave.settings.cameraMode === 'first' ? 'first' : 'third';
     this.cameraPitch = this.cameraMode === 'first' ? 0.02 : 0.32;
     this.dayNumber = Math.max(1, Math.floor(initialSave.dayNumber ?? 1));
+    this.health = Math.max(1, Math.min(100, initialSave.health ?? 100));
+    this.reputation = Math.max(0, Math.min(1000, initialSave.reputation ?? 25));
     this.onHudUpdate = callbacks.onHudUpdate;
     this.onScreenRequest = callbacks.onScreenRequest;
     this.onSaveChange = callbacks.onSaveChange;
@@ -615,7 +627,7 @@ export class GameEngine {
     this.scene.add(this.remotePlayers.root);
     this.multiplayer = new MultiplayerClient({
       getHelloPayload: () => ({
-        name: this.saveData.playerName || 'Mahalleli',
+        name: this.saveData.playerName || 'Kara Cemil',
         appearance: this.getNetAppearance(),
         bikeId: this.saveData.activeBikeId,
         bikeColor: this.getActiveBikeMods().paintColor,
@@ -999,7 +1011,19 @@ export class GameEngine {
     this.audio.unlock();
 
     if (!this.keys.has(code)) {
-      if (code === 'KeyH') this.input.hornJustPressed = true;
+      if (code === 'KeyH') {
+        if (this.playerState.onBike) {
+          this.input.hornJustPressed = true;
+        } else if (this.screen === 'playing' && !this.isSleeping && !this.transitionTargetApt) {
+          this.triggerGesture('wave');
+        }
+      }
+      if (code === 'KeyN' && !this.playerState.onBike && this.screen === 'playing' && !this.isSleeping && !this.transitionTargetApt) {
+        this.triggerGesture('phone');
+      }
+      if (code === 'KeyG' && !this.playerState.onBike && this.screen === 'playing' && !this.isSleeping && !this.transitionTargetApt) {
+        this.triggerGesture('carry');
+      }
       if (code === 'KeyE') this.input.interactJustPressed = true;
       if (code === 'KeyF') this.input.toggleMountJustPressed = true;
       if (code === 'KeyL') this.input.headlightJustPressed = true;
@@ -1243,6 +1267,8 @@ export class GameEngine {
     if (!this.saveDirty) return;
     this.saveDirty = false;
     this.ensureCurrentPeriods();
+    this.saveData.health = Math.max(1, Math.min(100, Math.round(this.health)));
+    this.saveData.reputation = Math.max(0, Math.min(1000, Math.round(this.reputation)));
     const snapshot = this.cloneSave(this.saveData);
     this.saveData = snapshot;
     this.persistSave(snapshot);
@@ -1342,6 +1368,9 @@ export class GameEngine {
       | 'smoke_ring'
       | 'ash_flick'
       | 'aero_tuck'
+      | 'wave'
+      | 'phone'
+      | 'carry'
   ): void {
     this.audio.unlock();
     if (action === 'horn') this.input.hornJustPressed = true;
@@ -1358,6 +1387,9 @@ export class GameEngine {
     else if (action === 'smoke') this.toggleSmoking();
     else if (action === 'smoke_ring' || action === 'puff') this.triggerSmokeRing();
     else if (action === 'ash_flick') this.triggerAshFlick();
+    else if (action === 'wave' || action === 'phone' || action === 'carry') {
+      this.triggerGesture(action);
+    }
     else if (action === 'aero_tuck' && this.playerState.onBike && !this.inTaxi) {
       this.aeroTuckToggled = !this.aeroTuckToggled;
       this.notify(
@@ -1365,6 +1397,69 @@ export class GameEngine {
         'info'
       );
     }
+  }
+
+  public triggerGesture(gesture: 'wave' | 'phone' | 'carry' | 'none'): void {
+    if (this.isSleeping || this.playerState.onBike) {
+      if (gesture !== 'none' && this.playerState.onBike) {
+        this.notify('Bu hareketi yapmak için önce motordan in.', 'info');
+      }
+      this.phoneToggled = false;
+      this.carryToggled = false;
+      this.waveAnimTimer = 0;
+      this.carryAnimTimer = 0;
+      return;
+    }
+    if (gesture === 'none') {
+      this.phoneToggled = false;
+      this.carryToggled = false;
+      this.waveAnimTimer = 0;
+      this.carryAnimTimer = 0;
+      return;
+    }
+    if (gesture === 'wave') {
+      this.phoneToggled = false;
+      this.waveAnimTimer = 1.65;
+      this.audio.playUiClick();
+    } else if (gesture === 'phone') {
+      this.phoneToggled = !this.phoneToggled;
+      if (this.phoneToggled) {
+        this.carryToggled = false;
+        this.carryAnimTimer = 0;
+        this.waveAnimTimer = 0;
+      }
+      this.audio.playUiClick();
+    } else if (gesture === 'carry') {
+      this.carryToggled = !this.carryToggled;
+      this.carryAnimTimer = 0;
+      if (this.carryToggled) {
+        this.phoneToggled = false;
+        this.waveAnimTimer = 0;
+      }
+      this.audio.playUiClick();
+    }
+  }
+
+  public triggerCarryPulse(durationSec = 8): void {
+    if (this.playerState.onBike || this.isSleeping) return;
+    this.phoneToggled = false;
+    this.waveAnimTimer = 0;
+    this.carryAnimTimer = Math.max(this.carryAnimTimer, durationSec);
+  }
+
+  public addReputation(delta: number): void {
+    if (!Number.isFinite(delta) || delta === 0) return;
+    this.reputation = Math.max(0, Math.min(1000, this.reputation + delta));
+    this.saveData.reputation = Math.round(this.reputation);
+    this.saveDirty = true;
+  }
+
+  public adjustHealth(delta: number): void {
+    if (!Number.isFinite(delta) || delta === 0) return;
+    this.health = Math.max(1, Math.min(100, this.health + delta));
+    if (this.health > 25) this.lowHealthWarned = false;
+    this.saveData.health = Math.round(this.health);
+    this.saveDirty = true;
   }
 
   public toggleSmoking(): void {
@@ -1562,11 +1657,16 @@ export class GameEngine {
       this.thirst = Math.min(100, this.thirst + thirst);
       if (this.thirst > 15) this.lowThirstWarned = false;
     }
+    if ((Number.isFinite(energy) && energy > 0) || (Number.isFinite(hunger) && hunger > 0)) {
+      const heal = Math.min(24, Math.max(4, Math.round(((energy || 0) + (hunger || 0)) * 0.22)));
+      this.adjustHealth(heal);
+    }
   }
 
   public triggerTrashToss(): void {
     this.tossAnimTimer = 0.65;
     this.audio.playTrashToss();
+    this.addReputation(2);
     this.markNpcQuestFlag('rested_or_cleaned');
   }
 
@@ -1766,6 +1866,12 @@ export class GameEngine {
     const prevBikeId = this.saveData.activeBikeId;
     const prevTheme = this.saveData.garageTheme;
     this.saveData = this.cloneSave(next);
+    if (typeof next.health === 'number' && Number.isFinite(next.health)) {
+      this.health = Math.max(1, Math.min(100, next.health));
+    }
+    if (typeof next.reputation === 'number' && Number.isFinite(next.reputation)) {
+      this.reputation = Math.max(0, Math.min(1000, next.reputation));
+    }
     this.saveDirty = false;
     this.audio.applySettings(next.settings);
     if (prevCameraMode !== next.settings.cameraMode) {
@@ -2320,10 +2426,17 @@ export class GameEngine {
     this.playerState.vy = 0;
     this.playerState.vz = 0;
     this.isSitting = false;
+    this.standUpAnimTimer = 0.45;
     this.audio.playUiClick();
   }
 
   private mountBike(): void {
+    this.phoneToggled = false;
+    this.carryToggled = false;
+    this.waveAnimTimer = 0;
+    this.carryAnimTimer = 0;
+    this.standUpAnimTimer = 0;
+    this.doorAnimTimer = 0;
     // Detect which side the player approached from (default left = -1)
     const rightX = Math.cos(this.bikeState.rotY);
     const rightZ = -Math.sin(this.bikeState.rotY);
@@ -2440,6 +2553,10 @@ export class GameEngine {
     this.input.rev = Boolean(this.touchInput.rev) || this.keys.has('KeyG');
     this.input.jump = this.keys.has('Space') || Boolean(this.touchInput.jump);
     this.input.sprint = this.keys.has('ShiftLeft') || Boolean(this.touchInput.sprint);
+    this.input.slowWalk =
+      this.keys.has('ControlLeft') ||
+      this.keys.has('AltLeft') ||
+      Boolean(this.touchInput.slowWalk);
     this.input.inhale = Boolean(this.touchInput.inhale) || this.keys.has('KeyY');
   }
 
@@ -2902,6 +3019,7 @@ export class GameEngine {
     } else if (prompt.type === 'door_toggle' && prompt.doorId) {
       const toggled = this.world.toggleDoor(prompt.doorId);
       if (toggled) {
+        this.doorAnimTimer = 0.48;
         this.audio.playDoorSwing(toggled.isOpen);
         this.notify(
           toggled.isOpen ? `${toggled.label} açıldı.` : `${toggled.label} kapatıldı.`,
@@ -2910,6 +3028,7 @@ export class GameEngine {
       }
     } else if (prompt.type === 'doorbell' && prompt.apartmentId) {
       const bell = this.world.pulseDoorbell(prompt.apartmentId);
+      this.doorAnimTimer = 0.42;
       this.audio.playDoorbell();
       this.markNpcQuestFlag('visited_apartment');
       const isOwned =
@@ -2927,6 +3046,7 @@ export class GameEngine {
       }
       const apt = this.world.apartments.find((a) => a.id === prompt.apartmentId);
       if (apt) {
+        this.doorAnimTimer = 0.48;
         this.audio.playDoorSwing(true);
         if (apt.id.startsWith('shop_')) {
           this.audio.playShopBell();
@@ -2944,6 +3064,7 @@ export class GameEngine {
     } else if (prompt.type === 'apt_exit' && prompt.apartmentId) {
       const apt = this.world.apartments.find((a) => a.id === prompt.apartmentId);
       if (apt) {
+        this.doorAnimTimer = 0.48;
         this.audio.playDoorSwing(false);
         if (apt.id.startsWith('shop_')) {
           this.audio.playShopBell();
@@ -3009,6 +3130,7 @@ export class GameEngine {
         xpBonus
       );
       this.saveData = xpRes.next;
+      this.addReputation(3);
       this.world.pulseFeedFlock(houseId);
       this.onSaveChange(this.saveData);
       this.persistSave(this.saveData);
@@ -3086,6 +3208,7 @@ export class GameEngine {
         45
       );
       this.saveData = xpRes.next;
+      this.addReputation(1);
       if (this.ai.wantedStars > 0) {
         this.ai.wantedCooldown = Math.min(this.ai.wantedCooldown, 4);
       }
@@ -3442,6 +3565,19 @@ export class GameEngine {
       return;
     }
 
+    // Keep Kara Cemil visibly talking while NPC dialog is open
+    if (this.screen === 'npc_dialog') {
+      if (!this.playerState.onBike && !this.isSitting) {
+        this.lastCharAnimState = 'talk';
+        this.playerRig.animate(dt, 'talk', 0, 0, 0);
+      }
+      this.audio.updateEngine(false, 0, false, 60, 'stock', 0);
+      this.audio.updateAmbient(false, false, 0);
+      this.renderFrame();
+      this.frameId = window.setTimeout(this.tick, 65);
+      return;
+    }
+
     // Paused / Opaque Modal state — stop redundant 3D renders so devices stay cool and snappy
     if (this.screen !== 'playing') {
       this.audio.updateEngine(false, 0, false, 60, 'stock', 0);
@@ -3592,6 +3728,8 @@ export class GameEngine {
         this.onSaveChange(this.saveData);
         this.persistSave(this.saveData);
         this.energy = 100;
+        this.health = 100;
+        this.lowHealthWarned = false;
         this.hunger = Math.max(55, this.hunger - 12);
         this.thirst = Math.max(55, this.thirst - 15);
         this.lowEnergyWarned = false;
@@ -3608,13 +3746,14 @@ export class GameEngine {
       if (this.sleepTimer <= 0) {
         this.isSleeping = false;
         this.sleepHouseId = null;
-        this.notify(`Günaydın! Gün ${this.dayNumber} · enerjin %100 doldu.`, 'success');
+        this.notify(`Günaydın! Gün ${this.dayNumber} · enerjin ve sağlığın %100 doldu.`, 'success');
       }
       this.stopSmoking(true);
       this.lastCharAnimState = 'sleep';
       this.playerRig.animate(dt, 'sleep', 0, 0, 0);
     } else if (this.isSitting) {
       this.energy = Math.min(100, this.energy + dt * 8.5);
+      this.health = Math.min(100, this.health + dt * 1.5);
       if (this.energy > 12) this.lowEnergyWarned = false;
       this.lastCharAnimState = 'sit';
       this.playerRig.animate(dt, 'sit', 0, 0, 0);
@@ -3894,8 +4033,56 @@ export class GameEngine {
           this.lastCharAnimState = 'toss';
           this.playerRig.animate(dt, 'toss', 0, 0, 0, undefined, 1 - this.tossAnimTimer / 0.65);
         } else {
-          this.lastCharAnimState = charRes.animState;
-          this.playerRig.animate(dt, charRes.animState, charRes.speedFactor, 0, 0);
+          // Compute signed angular velocity for turning animation
+          let yawDelta = this.playerState.rotY - this.prevPlayerRotY;
+          while (yawDelta > Math.PI) yawDelta -= Math.PI * 2;
+          while (yawDelta < -Math.PI) yawDelta += Math.PI * 2;
+          this.prevPlayerRotY = this.playerState.rotY;
+          const horizSpeed = Math.hypot(this.playerState.vx, this.playerState.vz);
+
+          if (this.standUpAnimTimer > 0) {
+            this.standUpAnimTimer = Math.max(0, this.standUpAnimTimer - dt);
+          }
+          if (this.doorAnimTimer > 0) {
+            this.doorAnimTimer = Math.max(0, this.doorAnimTimer - dt);
+          }
+          if (this.waveAnimTimer > 0) {
+            this.waveAnimTimer = Math.max(0, this.waveAnimTimer - dt);
+          }
+          if (this.carryAnimTimer > 0) {
+            this.carryAnimTimer = Math.max(0, this.carryAnimTimer - dt);
+          }
+          if (this.phoneToggled && this.input.sprint && horizSpeed > 5.2) {
+            this.phoneToggled = false;
+          }
+
+          if (this.standUpAnimTimer > 0) {
+            this.lastCharAnimState = 'standup';
+            this.playerRig.animate(dt, 'standup', 0, 0, 0, undefined, 1 - this.standUpAnimTimer / 0.45);
+          } else if (this.doorAnimTimer > 0) {
+            this.lastCharAnimState = 'door';
+            this.playerRig.animate(dt, 'door', 0, 0, 0, undefined, 1 - this.doorAnimTimer / 0.48);
+          } else if (this.waveAnimTimer > 0) {
+            this.lastCharAnimState = 'wave';
+            this.playerRig.animate(dt, 'wave', 0, 0, 0);
+          } else if (this.phoneToggled) {
+            this.lastCharAnimState = 'phone';
+            this.playerRig.animate(dt, 'phone', Math.min(1, horizSpeed / 4.8), 0, 0);
+          } else if (this.carryToggled || this.carryAnimTimer > 0) {
+            this.lastCharAnimState = 'carry';
+            this.playerRig.animate(dt, 'carry', Math.min(1, horizSpeed / 4.8), 0, 0);
+          } else if (
+            this.playerState.grounded &&
+            horizSpeed < 0.45 &&
+            Math.abs(yawDelta / Math.max(0.008, dt)) > 1.4
+          ) {
+            this.lastCharAnimState = 'turn';
+            this.playerRig.animate(dt, 'turn', 0, 0, 0, undefined, 0, yawDelta >= 0 ? 1 : -1);
+          } else {
+            this.lastCharAnimState = charRes.animState;
+            this.playerRig.animate(dt, charRes.animState, charRes.speedFactor, 0, 0);
+          }
+
           const footSurface = this.getPlayerFootSurface();
           if (!this.wasOnFootGrounded && this.playerState.grounded) {
             this.audio.playLandingStep(footSurface);
@@ -4033,8 +4220,17 @@ export class GameEngine {
       const sprintBonus = !this.playerState.onBike && this.input.sprint ? 0.045 : 0;
       this.hunger = Math.max(0, this.hunger - (0.055 + sprintBonus) * dt);
       this.thirst = Math.max(0, this.thirst - (0.078 + sprintBonus * 1.2) * dt);
+      if (this.hunger <= 0 || this.thirst <= 0) {
+        this.health = Math.max(10, this.health - 0.55 * dt);
+      } else if (this.hunger > 45 && this.thirst > 45 && this.health < 100) {
+        this.health = Math.min(100, this.health + 0.18 * dt);
+      }
     }
 
+    if (this.health <= 25 && !this.lowHealthWarned) {
+      this.lowHealthWarned = true;
+      this.notify('Sağlığın azaldı! Marketten yemek al veya eve gidip dinlen.', 'warn');
+    }
     if (this.energy <= 0 && !this.lowEnergyWarned) {
       this.lowEnergyWarned = true;
       this.notify('Enerjin bitti! Akşam eve gidip yatağında uyu ya da koltukta dinlen.', 'warn');
@@ -4124,6 +4320,9 @@ export class GameEngine {
       if (this.saveData.settings.cameraShake) {
         this.cameraShake = Math.min(0.65, bikeEvents.impactSpeed * 0.025);
       }
+      if (bikeEvents.impactSpeed > 13) {
+        this.adjustHealth(-Math.min(18, Math.round((bikeEvents.impactSpeed - 12) * 0.85)));
+      }
       this.audio.playCrash(Math.min(1, bikeEvents.impactSpeed / 22));
     }
 
@@ -4163,6 +4362,7 @@ export class GameEngine {
         this.attackKind = null;
         this.queuedAttack = null;
         this.energy = Math.max(5, this.energy - 6);
+        this.adjustHealth(-7);
         this.audio.playHitImpact(false, false);
         if (this.saveData.settings.cameraShake) {
           this.cameraShake = Math.max(this.cameraShake, 0.15);
@@ -4342,6 +4542,7 @@ export class GameEngine {
       }
 
       this.saveData = updatedSave;
+      this.addReputation(15);
       this.onSaveChange(this.saveData);
       this.persistSave(this.saveData);
       this.audio.playMissionSuccess();
@@ -4721,6 +4922,17 @@ export class GameEngine {
         energy: Math.round(this.energy),
         hunger: Math.round(this.hunger),
         thirst: Math.round(this.thirst),
+        health: Math.round(this.health),
+        reputation: Math.round(this.reputation),
+        characterName: this.saveData.playerName || 'Kara Cemil',
+        activeGesture:
+          this.waveAnimTimer > 0
+            ? 'wave'
+            : this.phoneToggled
+              ? 'phone'
+              : this.carryToggled || this.carryAnimTimer > 0
+                ? 'carry'
+                : null,
         isSitting: this.isSitting,
         sittingTarget: this.isSitting ? (this.sittingBenchId ? 'bench' : 'sofa') : null,
         isSleeping: this.isSleeping,

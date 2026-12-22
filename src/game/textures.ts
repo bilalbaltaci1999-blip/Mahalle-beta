@@ -1501,3 +1501,378 @@ export function createHeadlightGroundPoolTexture(): THREE.CanvasTexture {
   return tex;
 }
 
+// ============================================================================
+// KARA CEMIL (Cemil Yılmaz, 35) SIGNATURE PROCEDURAL PBR TEXTURES
+// Faithfully matched to reference portrait (light stubble, diamond shirt, brown leather)
+// ============================================================================
+
+let _karaCemilFaceTex: THREE.CanvasTexture | null = null;
+export function getSharedKaraCemilFaceTexture(): THREE.CanvasTexture {
+  if (_karaCemilFaceTex) return _karaCemilFaceTex;
+  const W = 512;
+  const H = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d')!;
+
+  // Olive / warm light-tan Turkish skin matching reference portrait
+  const baseGrad = ctx.createLinearGradient(0, 0, 0, H);
+  baseGrad.addColorStop(0.0, '#d2a282');
+  baseGrad.addColorStop(0.28, '#e0b394');
+  baseGrad.addColorStop(0.62, '#d6a584');
+  baseGrad.addColorStop(1.0, '#b98869');
+  ctx.fillStyle = baseGrad;
+  ctx.fillRect(0, 0, W, H);
+
+  // Fine realistic skin pores & micro tone variation
+  for (let i = 0; i < 4000; i++) {
+    const px = hash2(i * 2, 1301) * W;
+    const py = hash2(i * 2 + 1, 1301) * H;
+    ctx.fillStyle =
+      i % 3 === 0
+        ? 'rgba(255,235,216,0.065)'
+        : i % 3 === 1
+          ? 'rgba(110,64,42,0.06)'
+          : 'rgba(164,96,70,0.04)';
+    ctx.fillRect(px, py, 2.0, 2.0);
+  }
+
+  const cx = W * 0.5;
+
+  // Forehead highlight & calm subtle brow creases
+  const foreheadGlow = ctx.createRadialGradient(cx, H * 0.34, 8, cx, H * 0.34, 76);
+  foreheadGlow.addColorStop(0, 'rgba(255, 234, 214, 0.25)');
+  foreheadGlow.addColorStop(1, 'rgba(255, 234, 214, 0)');
+  ctx.fillStyle = foreheadGlow;
+  ctx.fillRect(cx - 86, H * 0.22, 172, 120);
+
+  ctx.strokeStyle = 'rgba(104, 60, 40, 0.16)';
+  ctx.lineWidth = 1.2;
+  [0.34, 0.372].forEach((fy) => {
+    ctx.beginPath();
+    ctx.moveTo(cx - 28, H * fy);
+    ctx.quadraticCurveTo(cx, H * (fy - 0.006), cx + 28, H * fy);
+    ctx.stroke();
+  });
+
+  // Under-jaw & neck contour shadow (square jaw definition)
+  const neckShadow = ctx.createLinearGradient(0, H * 0.72, 0, H);
+  neckShadow.addColorStop(0, 'rgba(78, 42, 26, 0)');
+  neckShadow.addColorStop(1, 'rgba(60, 30, 18, 0.45)');
+  ctx.fillStyle = neckShadow;
+  ctx.fillRect(0, H * 0.72, W, H * 0.28);
+
+  // Sculpted masculine cheekbones & light nasolabial lines
+  [-56, 56].forEach((dx) => {
+    const sign = Math.sign(dx);
+    const cheekHi = ctx.createRadialGradient(cx + dx, H * 0.515, 3, cx + dx, H * 0.515, 30);
+    cheekHi.addColorStop(0, 'rgba(255, 228, 206, 0.22)');
+    cheekHi.addColorStop(1, 'rgba(255, 228, 206, 0)');
+    ctx.fillStyle = cheekHi;
+    ctx.beginPath();
+    ctx.arc(cx + dx, H * 0.515, 30, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = 'rgba(92, 48, 32, 0.24)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(cx + sign * 16, H * 0.576);
+    ctx.quadraticCurveTo(cx + sign * 30, H * 0.618, cx + sign * 28, H * 0.662);
+    ctx.stroke();
+  });
+
+  // Light 5 o'clock stubble shadow ONLY (NO heavy boxed beard!)
+  const stubbleWash = ctx.createRadialGradient(cx, H * 0.7, 14, cx, H * 0.7, 94);
+  stubbleWash.addColorStop(0, 'rgba(54, 42, 36, 0.26)');
+  stubbleWash.addColorStop(0.62, 'rgba(58, 44, 38, 0.2)');
+  stubbleWash.addColorStop(1, 'rgba(58, 44, 38, 0)');
+  ctx.fillStyle = stubbleWash;
+  ctx.beginPath();
+  ctx.ellipse(cx, H * 0.695, 84, 54, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  for (let i = 0; i < 1900; i++) {
+    const u = (hash2(i * 3, 1709) - 0.5) * 164;
+    const v = H * (0.6 + hash2(i * 3 + 1, 1709) * 0.16);
+    const distNorm = Math.hypot(u / 82, (v - H * 0.695) / 52);
+    if (distNorm > 1.0) continue;
+    if (Math.abs(u) < 48 && v < H * 0.624) continue;
+    if (Math.abs(u) < 22 && v > H * 0.638 && v < H * 0.674) continue;
+    ctx.fillStyle = i % 3 === 0 ? 'rgba(26, 20, 17, 0.34)' : 'rgba(42, 33, 28, 0.24)';
+    ctx.fillRect(cx + u, v, 1.3, 1.8);
+  }
+
+  // Tapered short sideburns blending cleanly downward
+  [-1, 1].forEach((side) => {
+    const burnGrad = ctx.createLinearGradient(cx + side * 72, H * 0.44, cx + side * 90, H * 0.62);
+    burnGrad.addColorStop(0, 'rgba(20, 15, 13, 0.72)');
+    burnGrad.addColorStop(0.65, 'rgba(24, 18, 15, 0.42)');
+    burnGrad.addColorStop(1, 'rgba(24, 18, 15, 0)');
+    ctx.fillStyle = burnGrad;
+    ctx.beginPath();
+    ctx.ellipse(cx + side * 80, H * 0.535, 13, 38, side * 0.14, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  // Prominent jet-black handlebar Turkish mustache base across upper lip (pairs with 3D mustache)
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 620; i++) {
+    const t = (hash2(i * 2, 1919) - 0.5) * 2;
+    const u = t * 34;
+    const curl = Math.pow(Math.abs(t), 2.4) * -9;
+    const arch = Math.pow(Math.abs(t), 1.4) * 7;
+    const v = H * 0.612 + arch + curl + hash2(i * 2 + 1, 1919) * 11;
+    ctx.strokeStyle = i % 5 === 0 ? 'rgba(34, 26, 22, 0.85)' : 'rgba(12, 10, 9, 0.94)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(cx + u, v);
+    ctx.lineTo(cx + u + Math.sign(u || 1) * 3.0, v + (Math.abs(t) > 0.72 ? -1.4 : 2.8));
+    ctx.stroke();
+  }
+
+  // Calm, confident dark espresso eyes + defined straight Turkish eyebrows
+  [-34, 34].forEach((dx) => {
+    const sign = Math.sign(dx || 1);
+    const ex = cx + dx;
+    const ey = H * 0.452;
+
+    const sock = ctx.createRadialGradient(ex, ey, 4, ex, ey, 26);
+    sock.addColorStop(0, 'rgba(92, 50, 34, 0.34)');
+    sock.addColorStop(1, 'rgba(92, 50, 34, 0)');
+    ctx.fillStyle = sock;
+    ctx.beginPath();
+    ctx.arc(ex, ey, 26, 0, Math.PI * 2);
+    ctx.fill();
+
+    const scleraGrad = ctx.createRadialGradient(ex, ey, 4, ex, ey, 14);
+    scleraGrad.addColorStop(0, '#f8fafc');
+    scleraGrad.addColorStop(0.85, '#ece4dd');
+    scleraGrad.addColorStop(1, '#c9b4a6');
+    ctx.fillStyle = scleraGrad;
+    ctx.beginPath();
+    ctx.ellipse(ex, ey, 13.8, 6.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#140c07';
+    ctx.beginPath();
+    ctx.arc(ex, ey, 6.1, 0, Math.PI * 2);
+    ctx.fill();
+
+    const irisGrad = ctx.createRadialGradient(ex, ey, 1.2, ex, ey, 5.4);
+    irisGrad.addColorStop(0, '#1e1008');
+    irisGrad.addColorStop(0.55, '#3f2412');
+    irisGrad.addColorStop(1, '#120804');
+    ctx.fillStyle = irisGrad;
+    ctx.beginPath();
+    ctx.arc(ex, ey, 5.4, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#05070b';
+    ctx.beginPath();
+    ctx.arc(ex, ey, 2.7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(ex - 1.7, ey - 1.7, 1.35, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = '#140f0c';
+    ctx.lineWidth = 2.8;
+    ctx.beginPath();
+    ctx.ellipse(ex, ey - 0.7, 14.5, 6.4, 0, Math.PI * 1.05, Math.PI * 1.95);
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(78, 42, 26, 0.5)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.ellipse(ex, ey - 4.4, 14.8, 5.2, 0, Math.PI * 1.12, Math.PI * 1.88);
+    ctx.stroke();
+
+    // Thick, sharp dark eyebrows
+    for (let s = 0; s < 32; s++) {
+      const k = s / 31;
+      const bx = ex - 18 * sign + k * 36 * sign;
+      const arch = k < 0.62 ? k * 3.8 : (1 - k) * 7.2;
+      const by = ey - 13.0 - arch + (hash2(s, dx > 0 ? 1411 : 1412) - 0.5) * 1.4;
+      ctx.strokeStyle = s % 5 === 0 ? 'rgba(30, 22, 18, 0.88)' : '#100c0a';
+      ctx.lineWidth = 3.2 - k * 0.9;
+      ctx.beginPath();
+      ctx.moveTo(bx, by + 1.6);
+      ctx.lineTo(bx + sign * 2.8, by - 2.3);
+      ctx.stroke();
+    }
+  });
+
+  // Straight sculpted nose bridge shading & nostrils
+  const noseGrad = ctx.createLinearGradient(cx - 12, H * 0.44, cx + 12, H * 0.44);
+  noseGrad.addColorStop(0, 'rgba(98, 54, 34, 0.24)');
+  noseGrad.addColorStop(0.5, 'rgba(255, 232, 212, 0.3)');
+  noseGrad.addColorStop(1, 'rgba(98, 54, 34, 0.24)');
+  ctx.fillStyle = noseGrad;
+  ctx.fillRect(cx - 12, H * 0.44, 24, 58);
+
+  [-9, 9].forEach((dx) => {
+    ctx.fillStyle = 'rgba(64, 30, 20, 0.48)';
+    ctx.beginPath();
+    ctx.ellipse(cx + dx, H * 0.585, 4.2, 2.3, dx > 0 ? -0.25 : 0.25, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  // Natural composed lips with subtle confident half-smile
+  const lipGrad = ctx.createLinearGradient(0, H * 0.644, 0, H * 0.674);
+  lipGrad.addColorStop(0, '#9a5446');
+  lipGrad.addColorStop(0.5, '#b66c5d');
+  lipGrad.addColorStop(1, '#a05a4d');
+  ctx.fillStyle = lipGrad;
+  ctx.beginPath();
+  ctx.moveTo(cx - 21, H * 0.653);
+  ctx.quadraticCurveTo(cx - 10, H * 0.646, cx, H * 0.651);
+  ctx.quadraticCurveTo(cx + 10, H * 0.646, cx + 21, H * 0.653);
+  ctx.quadraticCurveTo(cx + 11, H * 0.672, cx, H * 0.673);
+  ctx.quadraticCurveTo(cx - 11, H * 0.672, cx - 21, H * 0.653);
+  ctx.fill();
+
+  ctx.strokeStyle = 'rgba(58, 24, 18, 0.68)';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(cx - 21, H * 0.652);
+  ctx.quadraticCurveTo(cx, H * 0.66, cx + 21, H * 0.651);
+  ctx.stroke();
+
+  _karaCemilFaceTex = finalizeTexture(canvas, 4, 1, 1, true, true);
+  _karaCemilFaceTex.wrapS = THREE.ClampToEdgeWrapping;
+  _karaCemilFaceTex.wrapT = THREE.ClampToEdgeWrapping;
+  return _karaCemilFaceTex;
+}
+
+let _karaCemilShirtTex: THREE.CanvasTexture | null = null;
+export function getSharedKaraCemilShirtTexture(): THREE.CanvasTexture {
+  if (_karaCemilShirtTex) return _karaCemilShirtTex;
+  const W = 512;
+  const H = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d')!;
+
+  // Cream / off-white retro Turkish shirt base
+  ctx.fillStyle = '#efe2cb';
+  ctx.fillRect(0, 0, W, H);
+
+  // Subtle woven cotton texture
+  for (let y = 0; y < H; y += 3) {
+    ctx.fillStyle = y % 6 === 0 ? 'rgba(130,96,64,0.04)' : 'rgba(255,250,240,0.06)';
+    ctx.fillRect(0, y, W, 1);
+  }
+
+  // Geometric retro diamond / rhombus tile motif (terracotta, burnt orange, tan, cream)
+  const tile = 64;
+  for (let row = -1; row <= H / tile + 1; row++) {
+    for (let col = -1; col <= W / tile + 1; col++) {
+      const cx = col * tile + (row % 2 === 0 ? 0 : tile * 0.5);
+      const cy = row * tile;
+
+      // Outer terracotta-brown diamond frame
+      ctx.strokeStyle = '#7c4527';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - 26);
+      ctx.lineTo(cx + 26, cy);
+      ctx.lineTo(cx, cy + 26);
+      ctx.lineTo(cx - 26, cy);
+      ctx.closePath();
+      ctx.stroke();
+
+      // Secondary tan inner diamond
+      ctx.fillStyle = '#c88c5d';
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - 17);
+      ctx.lineTo(cx + 17, cy);
+      ctx.lineTo(cx, cy + 17);
+      ctx.lineTo(cx - 17, cy);
+      ctx.closePath();
+      ctx.fill();
+
+      // Cream ring inset
+      ctx.fillStyle = '#f3e7d2';
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - 11);
+      ctx.lineTo(cx + 11, cy);
+      ctx.lineTo(cx, cy + 11);
+      ctx.lineTo(cx - 11, cy);
+      ctx.closePath();
+      ctx.fill();
+
+      // Burnt orange center lozenge
+      ctx.fillStyle = (row + col) % 2 === 0 ? '#a85124' : '#5e3420';
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - 6);
+      ctx.lineTo(cx + 6, cy);
+      ctx.lineTo(cx, cy + 6);
+      ctx.lineTo(cx - 6, cy);
+      ctx.closePath();
+      ctx.fill();
+
+      // Corner micro dot accents
+      ctx.fillStyle = '#6c3c22';
+      ctx.beginPath();
+      ctx.arc(cx + tile * 0.5, cy, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  _karaCemilShirtTex = finalizeTexture(canvas, 4, 1.5, 1.5, true, true);
+  _karaCemilShirtTex.wrapS = THREE.RepeatWrapping;
+  _karaCemilShirtTex.wrapT = THREE.RepeatWrapping;
+  return _karaCemilShirtTex;
+}
+
+let _karaCemilLeatherTex: THREE.CanvasTexture | null = null;
+export function getSharedKaraCemilLeatherTexture(): THREE.CanvasTexture {
+  if (_karaCemilLeatherTex) return _karaCemilLeatherTex;
+  const W = 512;
+  const H = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d')!;
+
+  // Distressed dark espresso-brown leather base
+  ctx.fillStyle = '#33241b';
+  ctx.fillRect(0, 0, W, H);
+
+  // Subtle mottled leather grain & warm patina highlights
+  for (let i = 0; i < 6500; i++) {
+    const px = hash2(i * 2, 2201) * W;
+    const py = hash2(i * 2 + 1, 2201) * H;
+    const w = 2 + hash2(i, 2202) * 5;
+    const h = 2 + hash2(i, 2203) * 4;
+    ctx.fillStyle =
+      i % 5 === 0
+        ? 'rgba(92, 62, 42, 0.14)'
+        : i % 3 === 0
+          ? 'rgba(20, 12, 8, 0.2)'
+          : 'rgba(62, 42, 28, 0.12)';
+    ctx.fillRect(px, py, w, h);
+  }
+
+  // Fine horizontal & diagonal jacket crease folds
+  ctx.strokeStyle = 'rgba(18, 11, 7, 0.36)';
+  ctx.lineWidth = 2;
+  for (let k = 0; k < 28; k++) {
+    const y0 = hash2(k, 2255) * H;
+    const x0 = hash2(k, 2256) * W;
+    ctx.beginPath();
+    ctx.moveTo(x0 - 40, y0);
+    ctx.quadraticCurveTo(x0, y0 + (hash2(k, 2257) - 0.5) * 14, x0 + 40, y0 + (hash2(k, 2258) - 0.5) * 10);
+    ctx.stroke();
+  }
+
+  _karaCemilLeatherTex = finalizeTexture(canvas, 4, 1, 1, true, true);
+  _karaCemilLeatherTex.wrapS = THREE.RepeatWrapping;
+  _karaCemilLeatherTex.wrapT = THREE.RepeatWrapping;
+  return _karaCemilLeatherTex;
+}
+
+

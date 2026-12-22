@@ -31,12 +31,6 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
 }
 
-interface MahalleWindow extends Window {
-  __applyMahalleUpdate?: () => Promise<void>;
-  __checkMahalleUpdate?: () => Promise<boolean>;
-  __mahalleUpdatePending?: boolean;
-}
-
 export type UpdateCheckResult = 'update_found' | 'up_to_date' | 'maintenance' | 'offline' | 'error';
 
 let sharedDeferredPrompt: BeforeInstallPromptEvent | null = null;
@@ -143,21 +137,10 @@ export function useChangelogModal(options?: { onBeforeAutoRouteUpdate?: () => vo
     }
   });
 
-  const [pendingUpdate, setPendingUpdate] = useState<ChangelogRelease | null>(() => {
-    const win = typeof window !== 'undefined' ? (window as unknown as MahalleWindow) : null;
-    if (win?.__mahalleUpdatePending) {
-      return {
-        ...CHANGELOG_RELEASES[0],
-        dateLabel: 'Canlı Güncelleme Hazır',
-      };
-    }
-    return null;
-  });
+  const [pendingUpdate, setPendingUpdate] = useState<ChangelogRelease | null>(null);
 
   const [open, setOpen] = useState<boolean>(() => {
     try {
-      const win = window as unknown as MahalleWindow;
-      if (win.__mahalleUpdatePending) return true;
       const seen = localStorage.getItem(CHANGELOG_STORAGE_KEY);
       const updatedFlag = localStorage.getItem('mahalle_krali_just_updated') === '1';
       if (updatedFlag) {
@@ -189,7 +172,7 @@ export function useChangelogModal(options?: { onBeforeAutoRouteUpdate?: () => vo
   const wasInMaintenanceRef = useRef<boolean>(MAINTENANCE_LOCK);
 
   const checkRemoteVersion = useCallback(
-    async (forceOpenOnSw = false, manual = false): Promise<UpdateCheckResult> => {
+    async (manual = false): Promise<UpdateCheckResult> => {
       if (typeof navigator !== 'undefined' && !navigator.onLine) {
         if (manual) setLastCheckResult('offline');
         return 'offline';
@@ -197,11 +180,6 @@ export function useChangelogModal(options?: { onBeforeAutoRouteUpdate?: () => vo
       if (manual) setIsCheckingUpdate(true);
 
       try {
-        const win = window as unknown as MahalleWindow;
-        if (typeof win.__checkMahalleUpdate === 'function') {
-          await win.__checkMahalleUpdate();
-        }
-
         const res = await fetch(`/version.json?t=${Date.now()}`, { cache: 'no-store' });
         const nowLabel = new Date().toLocaleTimeString('tr-TR', {
           hour: '2-digit',
@@ -281,21 +259,6 @@ export function useChangelogModal(options?: { onBeforeAutoRouteUpdate?: () => vo
           return 'update_found';
         }
 
-        if (forceOpenOnSw || win.__mahalleUpdatePending) {
-          const swRelease: ChangelogRelease = {
-            ...CHANGELOG_RELEASES[0],
-            dateLabel: 'Yeni Yayın',
-          };
-          setPendingUpdate((prev) => prev ?? swRelease);
-          setLastCheckResult('update_found');
-          if (manual || notifiedVersionRef.current !== 'sw_pending') {
-            notifiedVersionRef.current = 'sw_pending';
-            onBeforeAutoRouteRef.current?.();
-            setOpen(true);
-          }
-          return 'update_found';
-        }
-
         if (manual) setLastCheckResult('up_to_date');
         return 'up_to_date';
       } catch {
@@ -314,33 +277,28 @@ export function useChangelogModal(options?: { onBeforeAutoRouteUpdate?: () => vo
   );
 
   useEffect(() => {
-    const onSwUpdate = () => {
-      void checkRemoteVersion(true, false);
-    };
     const onVisible = () => {
       if (document.visibilityState === 'visible') {
-        void checkRemoteVersion(false, false);
+        void checkRemoteVersion(false);
       }
     };
     const onFocusOrOnline = () => {
-      void checkRemoteVersion(false, false);
+      void checkRemoteVersion(false);
     };
 
     // Immediate check on entry so anyone joining during maintenance or update lands on the proper screen
-    void checkRemoteVersion(false, false);
+    void checkRemoteVersion(false);
     const interval = window.setInterval(() => {
       if (document.visibilityState === 'visible' || wasInMaintenanceRef.current) {
-        void checkRemoteVersion(false, false);
+        void checkRemoteVersion(false);
       }
     }, 20 * 1000);
-    window.addEventListener('mahalle:update-available', onSwUpdate);
     window.addEventListener('focus', onFocusOrOnline);
     window.addEventListener('online', onFocusOrOnline);
     document.addEventListener('visibilitychange', onVisible);
 
     return () => {
       window.clearInterval(interval);
-      window.removeEventListener('mahalle:update-available', onSwUpdate);
       window.removeEventListener('focus', onFocusOrOnline);
       window.removeEventListener('online', onFocusOrOnline);
       document.removeEventListener('visibilitychange', onVisible);
@@ -417,7 +375,7 @@ export function useChangelogModal(options?: { onBeforeAutoRouteUpdate?: () => vo
     openChangelog: () => setOpen(true),
     dismissChangelog: dismiss,
     applyPendingUpdate,
-    checkForUpdatesNow: () => checkRemoteVersion(false, true),
+    checkForUpdatesNow: () => checkRemoteVersion(true),
   };
 }
 

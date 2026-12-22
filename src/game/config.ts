@@ -868,8 +868,18 @@ export const DEFAULT_HOUSE_DECOR: HouseDecor = {
   bikeStand: true,
 };
 
+export const KARA_CEMIL_PROFILE = {
+  id: 'kara_cemil' as const,
+  realName: 'Cemil Yılmaz',
+  nickname: 'Kara Cemil',
+  age: 35,
+  role: 'Ana Karakter',
+  bio: 'Mahallenin ağırbaşlı, saygın siması. Kahverengi deri ceketi, desenli gömleği ve palalı bıyığıyla tanınır.',
+};
+
 export const CLOTHING_CATALOG = {
   jackets: [
+    { id: 'jacket_kara_cemil', style: 'kara_cemil' as const, name: 'Kara Cemil Ceketi', desc: 'Açık kahverengi deri bomber & desenli gömlek', price: 0 },
     { id: 'jacket_hoodie', style: 'hoodie' as const, name: 'Mahalle Kapüşonlu', desc: 'Kanguru cepli rahat sokak stili', price: 0 },
     { id: 'jacket_tshirt', style: 'tshirt' as const, name: 'Yazlık Tişört', desc: 'Hafif pamuklu günlük kesim', price: 250 },
     { id: 'jacket_track', style: 'track' as const, name: 'Eşofman Üstü', desc: 'Çizgili spor dik yaka ceket', price: 390 },
@@ -940,6 +950,25 @@ export const CLOTHING_CATALOG = {
     { name: 'Haki Mat', hex: '#3f6212' },
   ],
   outfitPresets: [
+    {
+      id: 'preset_kara_cemil',
+      name: 'Kara Cemil (Orijinal)',
+      desc: 'Kahverengi deri ceket, desenli gömlek, koyu pantolon, makosen',
+      config: {
+        jacketStyle: 'kara_cemil' as const,
+        jacketColor: '#2d2018',
+        innerShirtColor: '#efe2cb',
+        pantsStyle: 'classic' as const,
+        pantsColor: '#281e18',
+        shoeStyle: 'classic' as const,
+        shoeColor: '#2e1a12',
+        helmetType: 'none' as const,
+        helmetColor: '#18181b',
+        sunglasses: false,
+        hairStyle: 'wavy' as const,
+        hairColor: '#171210',
+      },
+    },
     {
       id: 'preset_classic',
       name: 'Mahalle Klasiği',
@@ -1046,16 +1075,18 @@ export const CLOTHING_CATALOG = {
 };
 
 export const DEFAULT_CLOTHING: ClothingConfig = {
-  jacketStyle: 'leather',
-  jacketColor: '#1f2024',
-  innerShirtColor: '#f1f5f9',
-  pantsStyle: 'slim',
-  pantsColor: '#181b20',
+  jacketStyle: 'kara_cemil',
+  jacketColor: '#2d2018',
+  innerShirtColor: '#efe2cb',
+  pantsStyle: 'classic',
+  pantsColor: '#281e18',
   shoeStyle: 'classic',
-  shoeColor: '#0b0c10',
+  shoeColor: '#2e1a12',
   helmetType: 'none',
   helmetColor: '#18181b',
-  sunglasses: true,
+  sunglasses: false,
+  hairStyle: 'wavy',
+  hairColor: '#171210',
 };
 
 export const HOUSE_GROUND_OFFSET = 0.08;
