@@ -351,7 +351,7 @@ export function runAutomaticErrorAnalysis(options: {
     });
   }
 
-  if (probe.dpr >= 2.5 && probe.graphicsQuality === 'high') {
+  if (probe.dpr >= 2.5 && (probe.graphicsQuality === 'high' || probe.graphicsQuality === 'ultra')) {
     addFinding({
       id: 'probe_dpr',
       category: 'Donma / Kasma',

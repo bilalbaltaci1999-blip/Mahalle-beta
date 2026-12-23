@@ -931,12 +931,47 @@ export const SettingsModal: React.FC<{
               'Grafik & Performans',
               settings.graphicsQuality,
               [
-                { value: 'low', title: 'Akıcı (Pil)' },
+                { value: 'low', title: 'Akıcı' },
                 { value: 'medium', title: 'Dengeli' },
                 { value: 'high', title: 'Yüksek' },
+                { value: 'ultra', title: 'Ultra' },
               ],
               (graphicsQuality) => onChange({ ...settings, graphicsQuality })
             )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {renderSegmented(
+                'Gölge Kalitesi',
+                settings.shadowQuality ?? 'normal',
+                [
+                  { value: 'off', title: 'Kapalı' },
+                  { value: 'normal', title: 'Orta' },
+                  { value: 'high', title: 'Keskin' },
+                ],
+                (shadowQuality) => onChange({ ...settings, shadowQuality })
+              )}
+
+              {renderSegmented(
+                'Görüş Mesafesi',
+                settings.viewDistance ?? 'normal',
+                [
+                  { value: 'near', title: 'Yakın' },
+                  { value: 'normal', title: 'Orta' },
+                  { value: 'far', title: 'Uzak' },
+                ],
+                (viewDistance) => onChange({ ...settings, viewDistance })
+              )}
+
+              {renderSegmented(
+                'FPS Hedefi',
+                settings.targetFps === 30 ? '30' : '60',
+                [
+                  { value: '30', title: '30 FPS' },
+                  { value: '60', title: '60 FPS' },
+                ],
+                (val) => onChange({ ...settings, targetFps: val === '30' ? 30 : 60 })
+              )}
+            </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               {renderSegmented(

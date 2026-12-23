@@ -348,7 +348,7 @@ function createHippedRoofGeometry(
 
 export function buildNeighborhoodWorld(
   maxAnisotropy: number,
-  graphicsQuality: 'low' | 'medium' | 'high',
+  graphicsQuality: 'low' | 'medium' | 'high' | 'ultra',
   contactTex: THREE.Texture
 ): NeighborhoodWorld {
   const group = new THREE.Group();
@@ -1375,7 +1375,7 @@ export function buildNeighborhoodWorld(
       );
 
       if (isBarber) {
-        // Iconic rotating red-white-blue barber pole mounted beside storefront
+        // Iconic rotating red-white-blue barber pole + towel/cologne shelf mounted beside storefront
         const poleMount = new THREE.Group();
         poleMount.position.set(-signW * 0.52, 2.05, 0.32);
         const capGeo = track(new THREE.CylinderGeometry(0.11, 0.11, 0.08, 12));
@@ -1386,23 +1386,174 @@ export function buildNeighborhoodWorld(
         const cyl = new THREE.Mesh(track(new THREE.CylinderGeometry(0.095, 0.095, 0.82, 16)), barberPoleMat);
         barberPoleMeshes.push(cyl);
         poleMount.add(cyl, topCap, botCap);
-        storefrontGroup.add(poleMount);
-      } else if (isGrocery) {
-        // Wooden Turkish manav produce crates right under the awning
-        const fruitMats = [fruitOrangeMat, fruitRedMat, fruitGreenMat, fruitYellowMat];
-        for (let ci = 0; ci < 3; ci++) {
-          const cx = -signW * 0.34 + ci * 1.15;
-          const crate = new THREE.Mesh(track(new THREE.BoxGeometry(0.95, 0.52, 0.65)), crateWoodMat);
-          crate.position.set(cx, 0.26, 0.62);
-          crate.rotation.x = 0.08;
-          const produce = new THREE.Mesh(
-            track(new THREE.BoxGeometry(0.84, 0.18, 0.54)),
-            fruitMats[ci % fruitMats.length]
-          );
-          produce.position.set(cx, 0.54, 0.62);
-          produce.rotation.x = 0.08;
-          storefrontGroup.add(crate, produce);
+        const shelfLedge = new THREE.Mesh(track(new THREE.BoxGeometry(winW * 0.88, 0.1, 0.42)), darkWoodMat);
+        shelfLedge.position.set(winX, 0.72, 0.32);
+        const cologneMat = track(new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.2, metalness: 0.35 }));
+        const towelStackMat = track(new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.9 }));
+        for (let bi = 0; bi < 3; bi++) {
+          const bottle = new THREE.Mesh(track(new THREE.CylinderGeometry(0.075, 0.075, 0.28, 8)), cologneMat);
+          bottle.position.set(winX - 0.58 + bi * 0.28, 0.9, 0.32);
+          storefrontGroup.add(bottle);
         }
+        for (let ti = 0; ti < 2; ti++) {
+          const tw = new THREE.Mesh(track(new THREE.BoxGeometry(0.42, 0.14, 0.28)), towelStackMat);
+          tw.position.set(winX + 0.48, 0.84 + ti * 0.15, 0.32);
+          storefrontGroup.add(tw);
+        }
+        storefrontGroup.add(poleMount, shelfLedge);
+      } else if (isGrocery || upperTitle.includes('MARKET')) {
+        // Rich wooden Turkish manav produce crates with rounded piled produce + stacked water pack pallet
+        const fruitMats = [fruitOrangeMat, fruitRedMat, fruitGreenMat, fruitYellowMat];
+        const sphereGeo = track(new THREE.SphereGeometry(0.11, 7, 6));
+        for (let ci = 0; ci < 3; ci++) {
+          const cx = -signW * 0.36 + ci * 1.08;
+          const crate = new THREE.Mesh(track(new THREE.BoxGeometry(0.96, 0.5, 0.68)), crateWoodMat);
+          crate.position.set(cx, 0.25, 0.62);
+          crate.rotation.x = 0.08;
+          const fm = fruitMats[ci % fruitMats.length];
+          for (let fx = -1; fx <= 1; fx++) {
+            for (let fz = -1; fz <= 0; fz++) {
+              const fruit = new THREE.Mesh(sphereGeo, fm);
+              fruit.position.set(cx + fx * 0.24, 0.56 + (fx === 0 ? 0.06 : 0), 0.56 + fz * -0.18);
+              storefrontGroup.add(fruit);
+            }
+          }
+          storefrontGroup.add(crate);
+        }
+        // Water jug display pack on low sidewalk pallet
+        const jugMat = track(new THREE.MeshStandardMaterial({ color: 0x7dd3fc, roughness: 0.18, metalness: 0.1 }));
+        const pallet = new THREE.Mesh(track(new THREE.BoxGeometry(0.95, 0.1, 0.62)), crateWoodMat);
+        pallet.position.set(signW * 0.35, 0.05, 0.58);
+        storefrontGroup.add(pallet);
+        for (let ji = 0; ji < 3; ji++) {
+          const jug = new THREE.Mesh(track(new THREE.CylinderGeometry(0.11, 0.12, 0.36, 8)), jugMat);
+          jug.position.set(signW * 0.35 - 0.28 + ji * 0.28, 0.28, 0.58);
+          storefrontGroup.add(jug);
+        }
+      } else if (upperTitle.includes('FIRIN') || upperTitle.includes('PASTANE') || upperTitle.includes('BÖREK')) {
+        // Wooden bakery rack filled with golden loaves, simit rings & pastry box
+        const rackBase = new THREE.Mesh(track(new THREE.BoxGeometry(winW * 0.88, 0.72, 0.54)), warmWoodMat);
+        rackBase.position.set(winX, 0.36, 0.44);
+        const crustMat = track(new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.78 }));
+        const goldenMat = track(new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.72 }));
+        const glassCase = new THREE.Mesh(track(new THREE.BoxGeometry(winW * 0.84, 0.56, 0.48)), glassTintMat);
+        glassCase.position.set(winX, 1.0, 0.44);
+        storefrontGroup.add(rackBase, glassCase);
+        for (let li = 0; li < 4; li++) {
+          const loaf = new THREE.Mesh(track(new THREE.CapsuleGeometry(0.1, 0.26, 4, 7)), li % 2 === 0 ? goldenMat : crustMat);
+          loaf.rotation.z = Math.PI / 2;
+          loaf.position.set(winX - winW * 0.28 + li * (winW * 0.19), 0.86, 0.44);
+          storefrontGroup.add(loaf);
+        }
+        for (let si = 0; si < 3; si++) {
+          const simit = new THREE.Mesh(track(new THREE.TorusGeometry(0.11, 0.036, 6, 12)), goldenMat);
+          simit.rotation.x = Math.PI / 2;
+          simit.position.set(winX - 0.5 + si * 0.36, 1.12, 0.44);
+          storefrontGroup.add(simit);
+        }
+      } else if (upperTitle.includes('MODA') || upperTitle.includes('TEKSTİL') || upperTitle.includes('TERZİ')) {
+        // Boutique garment display rack + storefront mannequin torso under awning
+        const rackBar = new THREE.Mesh(track(new THREE.CylinderGeometry(0.03, 0.03, winW * 0.74, 8)), chromeMat);
+        rackBar.rotation.z = Math.PI / 2;
+        rackBar.position.set(winX, 1.48, 0.55);
+        const legGeo = track(new THREE.BoxGeometry(0.05, 1.48, 0.34));
+        const rLegL = new THREE.Mesh(legGeo, chromeMat);
+        rLegL.position.set(winX - winW * 0.35, 0.74, 0.55);
+        const rLegR = rLegL.clone();
+        rLegR.position.x = winX + winW * 0.35;
+        const garCols = [0x1d4ed8, 0xdc2626, 0x0f172a, 0xf59e0b];
+        for (let gi = 0; gi < 4; gi++) {
+          const coat = new THREE.Mesh(
+            track(new THREE.BoxGeometry(0.32, 0.76, 0.22)),
+            track(new THREE.MeshStandardMaterial({ color: garCols[gi % garCols.length], roughness: 0.72 }))
+          );
+          coat.position.set(winX - winW * 0.24 + gi * (winW * 0.16), 1.04, 0.55);
+          storefrontGroup.add(coat);
+        }
+        const manBase = new THREE.Mesh(track(new THREE.CylinderGeometry(0.2, 0.22, 0.08, 10)), chromeMat);
+        manBase.position.set(signW * 0.35, 0.04, 0.55);
+        const manTorso = new THREE.Mesh(
+          track(new THREE.CapsuleGeometry(0.16, 0.56, 5, 8)),
+          track(new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.5 }))
+        );
+        manTorso.position.set(signW * 0.35, 0.92, 0.55);
+        const manStand = new THREE.Mesh(track(new THREE.CylinderGeometry(0.025, 0.025, 0.65, 6)), chromeMat);
+        manStand.position.set(signW * 0.35, 0.36, 0.55);
+        storefrontGroup.add(rackBar, rLegL, rLegR, manBase, manTorso, manStand);
+      } else if (upperTitle.includes('PET SHOP') || upperTitle.includes('KUŞÇU')) {
+        // Sidewalk birdcage stand + burlap birdseed sacks
+        const cageStand = new THREE.Mesh(track(new THREE.BoxGeometry(0.86, 0.62, 0.56)), darkWoodMat);
+        cageStand.position.set(winX - 0.35, 0.31, 0.54);
+        const cageWire = new THREE.Mesh(
+          track(new THREE.BoxGeometry(0.76, 0.78, 0.48)),
+          track(new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.65, roughness: 0.3, wireframe: true }))
+        );
+        cageWire.position.set(winX - 0.35, 1.01, 0.54);
+        const miniBird = new THREE.Mesh(
+          track(new THREE.SphereGeometry(0.12, 8, 8)),
+          track(new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.45 }))
+        );
+        miniBird.position.set(winX - 0.35, 0.94, 0.54);
+        const sackMat = track(new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.9 }));
+        const sack = new THREE.Mesh(track(new THREE.BoxGeometry(0.56, 0.72, 0.44)), sackMat);
+        sack.position.set(winX + 0.55, 0.36, 0.56);
+        storefrontGroup.add(cageStand, cageWire, miniBird, sack);
+      } else if (upperTitle.includes('GARAJ') || upperTitle.includes('TAMİR') || upperTitle.includes('MODİFİYE')) {
+        // Stacked motorcycle/car tires + red steel oil drum + helmet display pedestal
+        const tireMat = track(new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.92 }));
+        const tireGeo = track(new THREE.TorusGeometry(0.32, 0.12, 7, 14));
+        for (let ti = 0; ti < 3; ti++) {
+          const tire = new THREE.Mesh(tireGeo, tireMat);
+          tire.rotation.x = Math.PI / 2;
+          tire.position.set(winX - 0.45, 0.12 + ti * 0.24, 0.58);
+          storefrontGroup.add(tire);
+        }
+        const drum = new THREE.Mesh(
+          track(new THREE.CylinderGeometry(0.28, 0.28, 0.86, 12)),
+          track(new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.36, metalness: 0.48 }))
+        );
+        drum.position.set(winX + 0.45, 0.43, 0.58);
+        const helmetDisp = new THREE.Mesh(
+          track(new THREE.SphereGeometry(0.18, 10, 8)),
+          track(new THREE.MeshStandardMaterial({ color: 0xf97316, metalness: 0.55, roughness: 0.2 }))
+        );
+        helmetDisp.position.set(winX + 0.45, 1.04, 0.58);
+        storefrontGroup.add(drum, helmetDisp);
+      } else if (isCafe) {
+        // Authentic Turkish kıraathane sidewalk tea table with two tabure stools & brass tray
+        const tTop = new THREE.Mesh(track(new THREE.BoxGeometry(0.84, 0.08, 0.84)), warmWoodMat);
+        tTop.position.set(winX, 0.68, 0.68);
+        const tLeg = new THREE.Mesh(track(new THREE.BoxGeometry(0.12, 0.68, 0.12)), darkMetalMat);
+        tLeg.position.set(winX, 0.34, 0.68);
+        const tray = new THREE.Mesh(
+          track(new THREE.CylinderGeometry(0.22, 0.18, 0.03, 12)),
+          track(new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.8, roughness: 0.24 }))
+        );
+        tray.position.set(winX, 0.74, 0.68);
+        [-0.65, 0.65].forEach((sx) => {
+          const stool = new THREE.Mesh(track(new THREE.BoxGeometry(0.36, 0.42, 0.36)), darkWoodMat);
+          stool.position.set(winX + sx, 0.21, 0.68);
+          storefrontGroup.add(stool);
+        });
+        storefrontGroup.add(tTop, tLeg, tray);
+      } else {
+        // General shop display rack (Eczane, Kasap, Nalbur, Kırtasiye, etc.) with colorful visible stock
+        const shelf = new THREE.Mesh(track(new THREE.BoxGeometry(winW * 0.82, 0.76, 0.46)), warmWoodMat);
+        shelf.position.set(winX, 0.38, 0.44);
+        const packCols = upperTitle.includes('ECZANE')
+          ? [0x10b981, 0xf8fafc, 0x38bdf8]
+          : upperTitle.includes('KASAP')
+          ? [0xdc2626, 0xfef2f2, 0xb91c1c]
+          : [0xf59e0b, 0x3b82f6, 0xef4444];
+        for (let pi = 0; pi < 3; pi++) {
+          const pack = new THREE.Mesh(
+            track(new THREE.BoxGeometry(0.42, 0.34, 0.34)),
+            track(new THREE.MeshStandardMaterial({ color: packCols[pi % packCols.length], roughness: 0.46 }))
+          );
+          pack.position.set(winX - 0.52 + pi * 0.52, 0.93, 0.44);
+          storefrontGroup.add(pack);
+        }
+        storefrontGroup.add(shelf);
       }
 
       const f = opts.sign.face;
@@ -1456,6 +1607,26 @@ export function buildNeighborhoodWorld(
     tag: 'clothes',
   });
   addBuilding({
+    x: -35,
+    z: -24,
+    w: 11,
+    d: 9,
+    h: 8.5,
+    colorHex: '#f5e6cf',
+    balconySide: 'north',
+    sign: { title: 'EKMEK FIRINI', subtitle: 'TAZE EKMEK · SİMİT · BÖREK', bg: '#9a3412', fg: '#fef3c7', face: 'south' },
+    tag: 'firin',
+  });
+  addBuilding({
+    x: -24,
+    z: -34,
+    w: 10.5,
+    d: 9,
+    h: 12.2,
+    colorHex: '#e2dcd2',
+    balconySide: 'north',
+  });
+  addBuilding({
     x: -34,
     z: -34,
     w: 10,
@@ -1465,7 +1636,7 @@ export function buildNeighborhoodWorld(
     balconySide: 'west',
   });
 
-  // --- NE BLOCK: Çınar Kıraathanesi, Makas Berber, Apartments ---
+  // --- NE BLOCK: Çınar Kıraathanesi, Makas Berber, Şifa Eczanesi, Apartments (yan yana) ---
   addBuilding({
     x: 24,
     z: -26,
@@ -1487,6 +1658,16 @@ export function buildNeighborhoodWorld(
     sign: { title: 'MAKAS BERBER', subtitle: 'ERKEK KUAFÖRÜ', bg: '#0f172a', fg: '#38bdf8', face: 'west' },
   });
   addBuilding({
+    x: 34,
+    z: -26.25,
+    w: 8.5,
+    d: 9.2,
+    h: 9.2,
+    colorHex: '#ecfdf5',
+    sign: { title: 'ŞİFA ECZANESİ', subtitle: 'SAĞLIK · İLAÇ · BAKIM', bg: '#047857', fg: '#ecfdf5', face: 'east' },
+    tag: 'eczane',
+  });
+  addBuilding({
     x: 16,
     z: -35,
     w: 9,
@@ -1494,6 +1675,15 @@ export function buildNeighborhoodWorld(
     h: 14,
     colorHex: '#cbd5e1',
     balconySide: 'west',
+  });
+  addBuilding({
+    x: 25,
+    z: -35.5,
+    w: 9.2,
+    d: 9,
+    h: 11.5,
+    colorHex: '#dfd3c3',
+    balconySide: 'north',
   });
   addBuilding({
     x: 34,
@@ -1506,7 +1696,17 @@ export function buildNeighborhoodWorld(
     tag: 'petshop',
   });
 
-  // --- SW BLOCK: Usta Tamirci & Garaj, Mahalle Petrol ---
+  // --- SW BLOCK: Yılmaz Nalbur, Usta Tamirci & Garaj, Mahalle Petrol (yan yana) ---
+  addBuilding({
+    x: -37.75,
+    z: 20,
+    w: 8.5,
+    d: 9,
+    h: 7.5,
+    colorHex: '#cbd5e1',
+    sign: { title: 'YILMAZ NALBUR', subtitle: 'BOYA · HIRDAVAT · ALET', bg: '#b45309', fg: '#fef3c7', face: 'north' },
+    tag: 'nalbur',
+  });
   addBuilding({
     x: -28,
     z: 20,
@@ -1559,7 +1759,17 @@ export function buildNeighborhoodWorld(
   });
   group.add(canopyGroup);
 
-  // --- SE BLOCK: Mahalle Market & Mahalle Parkı ---
+  // --- SE BLOCK: Köşe Pastane, Mahalle Market & Lezzet Kasabı (yan yana) ---
+  addBuilding({
+    x: 13.5,
+    z: 18,
+    w: 10,
+    d: 8.5,
+    h: 7.8,
+    colorHex: '#fde8e8',
+    sign: { title: 'KÖŞE PASTANE', subtitle: 'BÖREK · POĞAÇA · TATLI', bg: '#9d174d', fg: '#fef3c7', face: 'north' },
+    tag: 'pastane',
+  });
   addBuilding({
     x: 24,
     z: 18,
@@ -1570,6 +1780,16 @@ export function buildNeighborhoodWorld(
     balconySide: 'north',
     sign: { title: 'MAHALLE MARKET', subtitle: 'UYGUN FİYAT · TESLİMAT', bg: '#0369a1', fg: '#ffffff', face: 'north' },
     tag: 'market',
+  });
+  addBuilding({
+    x: 34.5,
+    z: 18,
+    w: 10,
+    d: 8.5,
+    h: 8.6,
+    colorHex: '#fee2e2',
+    sign: { title: 'LEZZET KASABI', subtitle: 'GÜNLÜK ET · SUCUK · IZGARA', bg: '#991b1b', fg: '#fef08a', face: 'north' },
+    tag: 'kasap',
   });
 
   // Open plaza space cleared (no fountain or obstacles)
@@ -3469,7 +3689,10 @@ export function buildNeighborhoodWorld(
     group.add(nearestLampLight);
     lampLights.push(nearestLampLight);
   }
-  const secondLampLight = graphicsQuality === 'high' ? new THREE.PointLight(0xffd27d, 0, 24, 1.65) : null;
+  const secondLampLight =
+    graphicsQuality === 'high' || graphicsQuality === 'ultra'
+      ? new THREE.PointLight(0xffd27d, 0, 24, 1.65)
+      : null;
   if (secondLampLight) {
     secondLampLight.position.set(7.4, 4.6, 18);
     group.add(secondLampLight);
@@ -4239,7 +4462,8 @@ export function buildNeighborhoodWorld(
     signBg: string;
     signFg: string;
     counterPrompt: InteractionPrompt;
-    jobStation?: { lx: number; lz: number; prompt: InteractionPrompt };
+    jobStation?: { lx: number; lz: number; style?: string; prompt: InteractionPrompt };
+    extraJobStations?: Array<{ lx: number; lz: number; style?: string; prompt: InteractionPrompt }>;
     decorate?: (g: THREE.Group, h: ShopBuildHelpers) => void;
   }) => {
     const sg = new THREE.Group();
@@ -4532,40 +4756,105 @@ export function buildNeighborhoodWorld(
       ...opts.counterPrompt,
       footOnly: true,
     });
-    // Interactive in-shop work station (realistic crate/desk prop with solid collider + job prompt, no ground ring)
-    if (opts.jobStation) {
-      const { lx, lz, prompt: jobPrompt } = opts.jobStation;
+    // Interactive themed in-shop work stations (realistic shop furniture + solid colliders + zero ground rings)
+    const addJobStation = (lx: number, lz: number, style: string | undefined, jobPrompt: InteractionPrompt) => {
       const stGroup = new THREE.Group();
       stGroup.position.set(lx, 0, lz);
-      const stBase = new THREE.Mesh(track(new THREE.BoxGeometry(0.95, 0.72, 0.68)), warmWoodMat);
-      stBase.position.y = 0.36;
+      const stBase = new THREE.Mesh(track(new THREE.BoxGeometry(1.15, 0.78, 0.76)), warmWoodMat);
+      stBase.position.y = 0.39;
       stBase.castShadow = true;
-      const stTop = new THREE.Mesh(track(new THREE.BoxGeometry(1.04, 0.07, 0.76)), accentMat);
-      stTop.position.y = 0.75;
-      const stProp = new THREE.Mesh(
-        track(new THREE.BoxGeometry(0.42, 0.26, 0.36)),
-        track(new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.42 }))
+      const stTop = new THREE.Mesh(track(new THREE.BoxGeometry(1.24, 0.07, 0.84)), accentMat);
+      stTop.position.y = 0.81;
+      stGroup.add(stBase, stTop);
+      if (style === 'market_crates' || style === 'market_produce') {
+        const boxA = new THREE.Mesh(track(new THREE.BoxGeometry(0.46, 0.28, 0.44)), crateWoodMat);
+        boxA.position.set(-0.26, 0.99, 0);
+        const item = new THREE.Mesh(
+          track(new THREE.SphereGeometry(0.11, 7, 6)),
+          style === 'market_produce' ? fruitOrangeMat : fruitRedMat
+        );
+        item.position.set(-0.26, 1.18, 0);
+        const boxB = new THREE.Mesh(track(new THREE.BoxGeometry(0.42, 0.26, 0.4)), fruitGreenMat);
+        boxB.position.set(0.28, 0.98, 0);
+        stGroup.add(boxA, item, boxB);
+      } else if (style === 'barber_towel' || style === 'barber_sweep') {
+        const towelMat = track(new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.9 }));
+        const bottleMat = track(new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.2, metalness: 0.35 }));
+        const tw1 = new THREE.Mesh(track(new THREE.BoxGeometry(0.42, 0.14, 0.34)), towelMat);
+        tw1.position.set(-0.24, 0.92, 0);
+        const tw2 = tw1.clone();
+        tw2.position.y = 1.07;
+        const bt = new THREE.Mesh(track(new THREE.CylinderGeometry(0.08, 0.08, 0.3, 10)), bottleMat);
+        bt.position.set(0.32, 0.99, 0);
+        stGroup.add(tw1, tw2, bt);
+      } else if (style === 'pet_feed' || style === 'pet_aquarium') {
+        const sack = new THREE.Mesh(
+          track(new THREE.BoxGeometry(0.48, 0.34, 0.38)),
+          track(new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.9 }))
+        );
+        sack.position.set(-0.26, 1.01, 0);
+        const bowl = new THREE.Mesh(
+          track(new THREE.CylinderGeometry(0.2, 0.16, 0.12, 12)),
+          track(new THREE.MeshStandardMaterial({ color: style === 'pet_aquarium' ? 0x0ea5e9 : 0xf97316, roughness: 0.35 }))
+        );
+        bowl.position.set(0.3, 0.91, 0);
+        stGroup.add(sack, bowl);
+      } else if (style === 'garage_polish' || style === 'garage_tire' || style === 'modify_tools' || style === 'modify_oil') {
+        const chest = new THREE.Mesh(
+          track(new THREE.BoxGeometry(0.56, 0.36, 0.42)),
+          track(new THREE.MeshStandardMaterial({ color: style === 'modify_oil' ? 0xf59e0b : 0xdc2626, roughness: 0.35, metalness: 0.45 }))
+        );
+        chest.position.set(-0.22, 1.02, 0);
+        const can = new THREE.Mesh(
+          track(new THREE.CylinderGeometry(0.11, 0.11, 0.28, 10)),
+          chromeMat
+        );
+        can.position.set(0.34, 0.99, 0);
+        stGroup.add(chest, can);
+      } else {
+        // Boutique clothes folding / steam press table
+        const stackA = new THREE.Mesh(
+          track(new THREE.BoxGeometry(0.46, 0.16, 0.38)),
+          track(new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.78 }))
+        );
+        stackA.position.set(-0.24, 0.93, 0);
+        const stackB = new THREE.Mesh(
+          track(new THREE.BoxGeometry(0.46, 0.16, 0.38)),
+          track(new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.78 }))
+        );
+        stackB.position.set(-0.24, 1.09, 0);
+        const iron = new THREE.Mesh(track(new THREE.BoxGeometry(0.28, 0.16, 0.22)), chromeMat);
+        iron.position.set(0.3, 0.93, 0);
+        stGroup.add(stackA, stackB, iron);
+      }
+      // Subtle warm task indicator LED strip embedded neatly on front bevel
+      const ledStrip = new THREE.Mesh(
+        track(new THREE.BoxGeometry(0.56, 0.04, 0.04)),
+        track(new THREE.MeshBasicMaterial({ color: 0x22c55e }))
       );
-      stProp.position.set(-0.18, 0.91, 0);
-      const stLamp = new THREE.Mesh(
-        track(new THREE.CylinderGeometry(0.08, 0.11, 0.22, 10)),
-        track(new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x16a34a, emissiveIntensity: 0.75, roughness: 0.25 }))
-      );
-      stLamp.position.set(0.28, 0.89, 0);
-      stGroup.add(stBase, stTop, stProp, stLamp);
+      ledStrip.position.set(0, 0.81, 0.43);
+      stGroup.add(ledStrip);
       sg.add(stGroup);
       colliders.push({
-        minX: opts.cx + lx - 0.56,
-        maxX: opts.cx + lx + 0.56,
-        minZ: opts.cz + lz - 0.44,
-        maxZ: opts.cz + lz + 0.44,
-        maxY: 1.05,
-        tag: `shop_job_station_${opts.id}`,
+        minX: opts.cx + lx - 0.66,
+        maxX: opts.cx + lx + 0.66,
+        minZ: opts.cz + lz - 0.48,
+        maxZ: opts.cz + lz + 0.48,
+        maxY: 1.15,
+        tag: `shop_job_station_${jobPrompt.jobId || opts.id}`,
       });
-      addHotspot(jobPrompt.id, opts.cx + lx, opts.cz + lz, 1.95, 0x22c55e, {
+      addHotspot(jobPrompt.id, opts.cx + lx, opts.cz + lz, 2.05, 0x22c55e, {
         ...jobPrompt,
         footOnly: true,
       });
+    };
+    if (opts.jobStation) {
+      addJobStation(opts.jobStation.lx, opts.jobStation.lz, opts.jobStation.style, opts.jobStation.prompt);
+    }
+    if (opts.extraJobStations) {
+      for (const es of opts.extraJobStations) {
+        addJobStation(es.lx, es.lz, es.style, es.prompt);
+      }
     }
     // Exit door hotspot
     addHotspot(`hotspot_exit_${opts.id}`, opts.cx, opts.cz + opts.d * 0.5 - 1.15, 1.85, 0x14b8a6, {
@@ -4579,15 +4868,15 @@ export function buildNeighborhoodWorld(
     });
   };
 
-  // 1) Mahalle Market (18 × 15m, h = 4.9m) — spacious Turkish neighborhood supermarket
+  // 1) Mahalle Market (22 × 18m, h = 5.5m) — spacious Turkish neighborhood supermarket
   buildWalkInShop({
     id: 'shop_market',
     name: 'Mahalle Market',
     cx: -82,
     cz: -308,
-    w: 18,
-    d: 15,
-    h: 4.9,
+    w: 22,
+    d: 18,
+    h: 5.5,
     exitX: 24,
     exitZ: 10.6,
     exitRotY: Math.PI,
@@ -4609,7 +4898,8 @@ export function buildNeighborhoodWorld(
     },
     jobStation: {
       lx: -1.45,
-      lz: 1.4,
+      lz: 1.8,
+      style: 'market_crates',
       prompt: {
         id: 'hotspot_job_market',
         type: 'shop_job',
@@ -4621,6 +4911,23 @@ export function buildNeighborhoodWorld(
         rewardXp: 35,
       },
     },
+    extraJobStations: [
+      {
+        lx: 1.55,
+        lz: 4.9,
+        style: 'market_produce',
+        prompt: {
+          id: 'hotspot_job_market_produce',
+          type: 'shop_job',
+          jobId: 'job_market_produce',
+          title: 'Manav Kasası Diz',
+          subtitle: 'Taze meyve ve sebzeleri düzenle (+200 ₺, +32 XP)',
+          actionLabel: 'Kasa Diz',
+          rewardMoney: 200,
+          rewardXp: 32,
+        },
+      },
+    ],
     decorate: (g, h) => {
       const shelfMetal = track(new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.48, metalness: 0.3 }));
       const boardMat = track(new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.5 }));
@@ -4713,21 +5020,21 @@ export function buildNeighborhoodWorld(
       );
       aisleSignB.position.set(3.95, 3.35, 0.9);
       g.add(scaleBase, scaleTray, aisleSignA, aisleSignB);
-      h.addPoster(-8.76, 3.3, -1.2, Math.PI / 2, 2.2, 1.25, 'TAZE MANAV', 'GÜNLÜK MEYVE & SEBZE', '#064e3b', '#ecfdf5', '#facc15');
-      h.addPoster(8.76, 3.3, -1.2, -Math.PI / 2, 2.2, 1.25, 'SOĞUK İÇECEK', 'AYRAN · SU · GAZOZ', '#0c4a6e', '#e0f2fe', '#38bdf8');
+      h.addPoster(-10.76, 3.3, -1.2, Math.PI / 2, 2.2, 1.25, 'TAZE MANAV', 'GÜNLÜK MEYVE & SEBZE', '#064e3b', '#ecfdf5', '#facc15');
+      h.addPoster(10.76, 3.3, -1.2, -Math.PI / 2, 2.2, 1.25, 'SOĞUK İÇECEK', 'AYRAN · SU · GAZOZ', '#0c4a6e', '#e0f2fe', '#38bdf8');
       h.addPlant(7.8, 6.2, 1.05);
     },
   });
 
-  // 2) Makas Berber (17 × 14m, h = 4.8m) — classic upscale Turkish barbershop
+  // 2) Makas Berber (21 × 17m, h = 5.3m) — classic upscale Turkish barbershop
   buildWalkInShop({
     id: 'shop_barber',
     name: 'Makas Berber',
     cx: -38,
     cz: -308,
-    w: 17,
-    d: 14,
-    h: 4.8,
+    w: 21,
+    d: 17,
+    h: 5.3,
     exitX: 28.5,
     exitZ: -14.8,
     exitRotY: 0,
@@ -4751,6 +5058,7 @@ export function buildNeighborhoodWorld(
     jobStation: {
       lx: -2.4,
       lz: 0.4,
+      style: 'barber_towel',
       prompt: {
         id: 'hotspot_job_barber',
         type: 'shop_job',
@@ -4762,13 +5070,30 @@ export function buildNeighborhoodWorld(
         rewardXp: 38,
       },
     },
+    extraJobStations: [
+      {
+        lx: 2.3,
+        lz: 0.9,
+        style: 'barber_sweep',
+        prompt: {
+          id: 'hotspot_job_barber_sweep',
+          type: 'shop_job',
+          jobId: 'job_barber_sweep',
+          title: 'Zemin & Ayna Bakımı',
+          subtitle: 'Koltuk çevresini ve aynaları parlat (+210 ₺, +34 XP)',
+          actionLabel: 'Temizle',
+          rewardMoney: 210,
+          rewardXp: 34,
+        },
+      },
+    ],
     decorate: (g, h) => {
       const chairLeather = track(new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.36 }));
       const mirrorMat = track(new THREE.MeshStandardMaterial({ color: 0xcbe9ff, metalness: 0.9, roughness: 0.06 }));
       const sofaLeather = track(new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.42 }));
       // 4 hydraulic barber stations (2 left, 2 right) with solid colliders
       [-5.6, 5.6].forEach((sideX) => {
-        const wallX = sideX > 0 ? 8.12 : -8.12;
+        const wallX = sideX > 0 ? 10.12 : -10.12;
         const faceSign = sideX > 0 ? -1 : 1;
         [-1.3, 2.2].forEach((cz) => {
           // Vanity cabinet & mirror against side wall
@@ -4823,25 +5148,25 @@ export function buildNeighborhoodWorld(
       });
       const clockFace = new THREE.Mesh(track(new THREE.CylinderGeometry(0.36, 0.36, 0.06, 18)), track(new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 })));
       clockFace.rotation.x = Math.PI / 2;
-      clockFace.position.set(0, 3.1, -6.82);
+      clockFace.position.set(0, 3.1, -8.32);
       const clockRim = new THREE.Mesh(track(new THREE.TorusGeometry(0.37, 0.04, 8, 18)), darkMetalMat);
-      clockRim.position.set(0, 3.1, -6.8);
+      clockRim.position.set(0, 3.1, -8.3);
       g.add(clockFace, clockRim);
-      h.addPoster(0, 3.3, 6.82, Math.PI, 2.6, 1.25, 'MAKAS SALON', 'SAÇ · SAKAL · CİLT BAKIMI', '#0f172a', '#f8fafc', '#38bdf8');
+      h.addPoster(0, 3.3, 8.32, Math.PI, 2.6, 1.25, 'MAKAS SALON', 'SAÇ · SAKAL · CİLT BAKIMI', '#0f172a', '#f8fafc', '#38bdf8');
       h.addPlant(-7.2, 5.8, 1.15);
       h.addPlant(7.2, 5.8, 1.1);
     },
   });
 
-  // 3) Mahalle Pet Shop / Kuşçu (17 × 14.5m, h = 4.8m)
+  // 3) Mahalle Pet Shop / Kuşçu (21 × 17.5m, h = 5.3m)
   buildWalkInShop({
     id: 'shop_petshop',
     name: 'Mahalle Pet Shop',
     cx: 6,
     cz: -308,
-    w: 17,
-    d: 14.5,
-    h: 4.8,
+    w: 21,
+    d: 17.5,
+    h: 5.3,
     exitX: 39.8,
     exitZ: -34.2,
     exitRotY: 0,
@@ -4864,6 +5189,7 @@ export function buildNeighborhoodWorld(
     jobStation: {
       lx: 0.4,
       lz: 1.6,
+      style: 'pet_feed',
       prompt: {
         id: 'hotspot_job_petshop',
         type: 'shop_job',
@@ -4875,6 +5201,23 @@ export function buildNeighborhoodWorld(
         rewardXp: 40,
       },
     },
+    extraJobStations: [
+      {
+        lx: -4.2,
+        lz: -2.4,
+        style: 'pet_aquarium',
+        prompt: {
+          id: 'hotspot_job_petshop_aquarium',
+          type: 'shop_job',
+          jobId: 'job_petshop_aquarium',
+          title: 'Akvaryum Temizliği',
+          subtitle: 'Camları sil, filtreyi kontrol et (+260 ₺, +42 XP)',
+          actionLabel: 'Temizle',
+          rewardMoney: 260,
+          rewardXp: 42,
+        },
+      },
+    ],
     decorate: (g, h) => {
       const cageMat = track(new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.68, roughness: 0.28, wireframe: true }));
       const waterMat = track(new THREE.MeshStandardMaterial({ color: 0x0ea5e9, emissive: 0x0284c7, emissiveIntensity: 0.55, roughness: 0.12 }));
@@ -4930,22 +5273,22 @@ export function buildNeighborhoodWorld(
         bowl.position.set(2.45 + bx * 0.45, 1.09, 2.2);
         g.add(bowl);
       });
-      h.addPoster(-8.26, 3.25, -1.0, Math.PI / 2, 2.2, 1.25, 'TAKLACI KUŞLAR', 'KÜMES & ÖZEL YEMLER', '#831843', '#fdf2f8', '#facc15');
-      h.addPoster(8.26, 3.25, -1.0, -Math.PI / 2, 2.2, 1.25, 'AKVARYUM', 'BALIK · FİLTRE · DEKOR', '#0c4a6e', '#e0f2fe', '#38bdf8');
+      h.addPoster(-10.26, 3.25, -1.0, Math.PI / 2, 2.2, 1.25, 'TAKLACI KUŞLAR', 'KÜMES & ÖZEL YEMLER', '#831843', '#fdf2f8', '#facc15');
+      h.addPoster(10.26, 3.25, -1.0, -Math.PI / 2, 2.2, 1.25, 'AKVARYUM', 'BALIK · FİLTRE · DEKOR', '#0c4a6e', '#e0f2fe', '#38bdf8');
       h.addPlant(-6.6, 5.6, 1.15);
       h.addPlant(6.6, 5.6, 1.15);
     },
   });
 
-  // 4) Usta Garaj & Galeri (21 × 17m, h = 5.4m) — flagship motorcycle showroom
+  // 4) Usta Garaj & Galeri (24 × 20m, h = 5.9m) — flagship motorcycle showroom
   buildWalkInShop({
     id: 'shop_garage',
     name: 'Usta Garaj & Galeri',
     cx: 52,
     cz: -308,
-    w: 21,
-    d: 17,
-    h: 5.4,
+    w: 24,
+    d: 20,
+    h: 5.9,
     exitX: -28,
     exitZ: 11.4,
     exitRotY: Math.PI,
@@ -4968,7 +5311,8 @@ export function buildNeighborhoodWorld(
     },
     jobStation: {
       lx: -2.8,
-      lz: 4.1,
+      lz: 4.8,
+      style: 'garage_polish',
       prompt: {
         id: 'hotspot_job_garage',
         type: 'shop_job',
@@ -4980,6 +5324,23 @@ export function buildNeighborhoodWorld(
         rewardXp: 50,
       },
     },
+    extraJobStations: [
+      {
+        lx: 3.4,
+        lz: 4.8,
+        style: 'garage_tire',
+        prompt: {
+          id: 'hotspot_job_garage_tire',
+          type: 'shop_job',
+          jobId: 'job_garage_tire',
+          title: 'Lastik Basınç Kontrolü',
+          subtitle: 'Sergideki motorların havasını ayarla (+290 ₺, +46 XP)',
+          actionLabel: 'Kontrol Et',
+          rewardMoney: 290,
+          rewardXp: 46,
+        },
+      },
+    ],
     decorate: (g, h) => {
       const padMat = track(new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.25, metalness: 0.55 }));
       const rimGlow = track(new THREE.MeshBasicMaterial({ color: 0xf97316 }));
@@ -5045,21 +5406,21 @@ export function buildNeighborhoodWorld(
       plaqueStand.position.set(3.2, 0.48, 2.6);
       plaqueStand.rotation.x = -0.22;
       g.add(plaqueStand);
-      h.addPoster(-10.26, 3.55, -1.6, Math.PI / 2, 2.8, 1.5, 'SUPERBIKE', '0% PEŞİN · TAKAS İMKANI', '#7c2d12', '#ffedd5', '#f97316');
-      h.addPoster(10.26, 3.55, -1.6, -Math.PI / 2, 2.8, 1.5, 'ENDURO FİLO', 'YENİ MODEL MOTOCROSS', '#0f172a', '#f8fafc', '#f97316');
+      h.addPoster(-11.76, 3.55, -1.6, Math.PI / 2, 2.8, 1.5, 'SUPERBIKE', '0% PEŞİN · TAKAS İMKANI', '#7c2d12', '#ffedd5', '#f97316');
+      h.addPoster(11.76, 3.55, -1.6, -Math.PI / 2, 2.8, 1.5, 'ENDURO FİLO', 'YENİ MODEL MOTOCROSS', '#0f172a', '#f8fafc', '#f97316');
       h.addPlant(8.8, 6.8, 1.25);
     },
   });
 
-  // 5) Tamirhane & Modifiye (20 × 16m, h = 5.2m) — heavy-duty performance workshop
+  // 5) Tamirhane & Modifiye (24 × 19m, h = 5.7m) — heavy-duty performance workshop
   buildWalkInShop({
     id: 'shop_modify',
     name: 'Tamirhane & Modifiye',
     cx: 98,
     cz: -308,
-    w: 20,
-    d: 16,
-    h: 5.2,
+    w: 24,
+    d: 19,
+    h: 5.7,
     exitX: -22,
     exitZ: 11.4,
     exitRotY: Math.PI,
@@ -5083,6 +5444,7 @@ export function buildNeighborhoodWorld(
     jobStation: {
       lx: 0,
       lz: 2.3,
+      style: 'modify_tools',
       prompt: {
         id: 'hotspot_job_modify',
         type: 'shop_job',
@@ -5094,6 +5456,23 @@ export function buildNeighborhoodWorld(
         rewardXp: 55,
       },
     },
+    extraJobStations: [
+      {
+        lx: -5.4,
+        lz: -3.2,
+        style: 'modify_oil',
+        prompt: {
+          id: 'hotspot_job_modify_oil',
+          type: 'shop_job',
+          jobId: 'job_modify_oil',
+          title: 'Yağ & Zincir Bakımı',
+          subtitle: 'Motor yağı ve zincir gerginliğini kontrol et (+360 ₺, +58 XP)',
+          actionLabel: 'Bakım Yap',
+          rewardMoney: 360,
+          rewardXp: 58,
+        },
+      },
+    ],
     decorate: (g, h) => {
       const liftMat = track(new THREE.MeshStandardMaterial({ color: 0x0ea5e9, metalness: 0.55, roughness: 0.3 }));
       const hazardMat = track(new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.45 }));
@@ -5166,8 +5545,8 @@ export function buildNeighborhoodWorld(
       g.add(mon);
       // Exposed ceiling steel I-beams
       [-3.5, 0, 3.5].forEach((bz) => {
-        const beam = new THREE.Mesh(track(new THREE.BoxGeometry(19.6, 0.24, 0.26)), darkMetalMat);
-        beam.position.set(0, 4.92, bz);
+        const beam = new THREE.Mesh(track(new THREE.BoxGeometry(23.6, 0.24, 0.26)), darkMetalMat);
+        beam.position.set(0, 5.42, bz);
         g.add(beam);
       });
       // Blue workshop air compressor tank on back-left wall + wrench pegboard
@@ -5176,22 +5555,22 @@ export function buildNeighborhoodWorld(
         track(new THREE.BoxGeometry(3.4, 1.2, 0.08)),
         track(new THREE.MeshStandardMaterial({ color: 0x3f3f46, roughness: 0.65, metalness: 0.35 }))
       );
-      pegBoard.position.set(6.8, 2.25, -7.82);
+      pegBoard.position.set(6.8, 2.25, -9.32);
       g.add(pegBoard);
-      h.addPoster(-9.76, 3.35, -1.8, Math.PI / 2, 2.5, 1.4, 'PERFORMANS', 'EGZOZ & YAZILIM AYARI', '#0c4a6e', '#e0f2fe', '#38bdf8');
-      h.addPoster(9.76, 3.35, -1.8, -Math.PI / 2, 2.5, 1.4, 'DİNO TEST', 'HP & TORK ÖLÇÜMÜ', '#18181b', '#f8fafc', '#facc15');
+      h.addPoster(-11.76, 3.35, -1.8, Math.PI / 2, 2.5, 1.4, 'PERFORMANS', 'EGZOZ & YAZILIM AYARI', '#0c4a6e', '#e0f2fe', '#38bdf8');
+      h.addPoster(11.76, 3.35, -1.8, -Math.PI / 2, 2.5, 1.4, 'DİNO TEST', 'HP & TORK ÖLÇÜMÜ', '#18181b', '#f8fafc', '#facc15');
     },
   });
 
-  // 6) Moda Tekstil (18 × 15m, h = 4.9m) — bright modern fashion & riding gear boutique
+  // 6) Moda Tekstil (22 × 18m, h = 5.5m) — bright modern fashion & riding gear boutique
   buildWalkInShop({
     id: 'shop_clothes',
     name: 'Moda Tekstil',
     cx: 142,
     cz: -308,
-    w: 18,
-    d: 15,
-    h: 4.9,
+    w: 22,
+    d: 18,
+    h: 5.5,
     exitX: -9.5,
     exitZ: -31.8,
     exitRotY: 0,
@@ -5214,6 +5593,7 @@ export function buildNeighborhoodWorld(
     jobStation: {
       lx: -1.85,
       lz: -1.7,
+      style: 'clothes_rack',
       prompt: {
         id: 'hotspot_job_clothes',
         type: 'shop_job',
@@ -5225,6 +5605,23 @@ export function buildNeighborhoodWorld(
         rewardXp: 42,
       },
     },
+    extraJobStations: [
+      {
+        lx: 2.35,
+        lz: -1.7,
+        style: 'clothes_press',
+        prompt: {
+          id: 'hotspot_job_clothes_press',
+          type: 'shop_job',
+          jobId: 'job_clothes_press',
+          title: 'Ütü & Paketleme İşi',
+          subtitle: 'Yeni ürünleri buharla ütüle ve paketle (+275 ₺, +44 XP)',
+          actionLabel: 'Ütüle',
+          rewardMoney: 275,
+          rewardXp: 44,
+        },
+      },
+    ],
     decorate: (g, h) => {
       const clothCols = [0x1e293b, 0xdc2626, 0x2563eb, 0x16a34a, 0xf59e0b, 0x9333ea];
       // 4 brushed-steel garment racks (2 left, 2 right) with solid colliders
@@ -5284,9 +5681,9 @@ export function buildNeighborhoodWorld(
       });
       const mirrorMat = track(new THREE.MeshStandardMaterial({ color: 0xcbe9ff, metalness: 0.9, roughness: 0.06 }));
       const mirrorFrame = new THREE.Mesh(track(new THREE.BoxGeometry(1.38, 2.4, 0.1)), track(new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.65, roughness: 0.3 })));
-      mirrorFrame.position.set(4.5, 1.35, -7.28);
+      mirrorFrame.position.set(4.5, 1.35, -8.78);
       const mirrorGlass = new THREE.Mesh(track(new THREE.BoxGeometry(1.18, 2.2, 0.12)), mirrorMat);
-      mirrorGlass.position.set(4.5, 1.35, -7.28);
+      mirrorGlass.position.set(4.5, 1.35, -8.78);
       g.add(mirrorFrame, mirrorGlass);
       // Display mannequin beside right clothing table + boutique shoe riser
       const manBase = new THREE.Mesh(track(new THREE.CylinderGeometry(0.28, 0.3, 0.08, 12)), chromeMat);
@@ -5300,8 +5697,8 @@ export function buildNeighborhoodWorld(
       manStand.position.set(4.5, 0.45, 4.1);
       g.add(manBase, manTorso, manStand);
       h.addLocalCollider(4.5, 4.1, 0.4, 0.4, 1.75);
-      h.addPoster(-8.76, 3.35, -1.2, Math.PI / 2, 2.3, 1.25, 'YENİ SEZON', 'DERİ CEKET & HOODIE', '#1e3a8a', '#eff6ff', '#facc15');
-      h.addPoster(8.76, 3.35, -1.2, -Math.PI / 2, 2.3, 1.25, 'KASK KOLEKSİYON', 'GÜVENLİ SÜRÜŞ STİLİ', '#0f172a', '#f8fafc', '#60a5fa');
+      h.addPoster(-10.76, 3.35, -1.2, Math.PI / 2, 2.3, 1.25, 'YENİ SEZON', 'DERİ CEKET & HOODIE', '#1e3a8a', '#eff6ff', '#facc15');
+      h.addPoster(10.76, 3.35, -1.2, -Math.PI / 2, 2.3, 1.25, 'KASK KOLEKSİYON', 'GÜVENLİ SÜRÜŞ STİLİ', '#0f172a', '#f8fafc', '#60a5fa');
       h.addPlant(-7.8, 6.2, 1.15);
       h.addPlant(7.8, 6.2, 1.15);
     },

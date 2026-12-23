@@ -741,9 +741,20 @@ export function validateSaveData(raw: unknown): SaveData {
           ? rawSettings.weatherMode
           : 'auto',
       graphicsQuality:
-        rawSettings.graphicsQuality === 'low' || rawSettings.graphicsQuality === 'high'
+        rawSettings.graphicsQuality === 'low' ||
+        rawSettings.graphicsQuality === 'high' ||
+        rawSettings.graphicsQuality === 'ultra'
           ? rawSettings.graphicsQuality
           : 'medium',
+      shadowQuality:
+        rawSettings.shadowQuality === 'off' || rawSettings.shadowQuality === 'high'
+          ? rawSettings.shadowQuality
+          : 'normal',
+      viewDistance:
+        rawSettings.viewDistance === 'near' || rawSettings.viewDistance === 'far'
+          ? rawSettings.viewDistance
+          : 'normal',
+      targetFps: rawSettings.targetFps === 30 ? 30 : 60,
       steeringSensitivity: clampNumber(rawSettings.steeringSensitivity, 0.5, 1.8, 1.0),
       suspensionMode:
         rawSettings.suspensionMode === 'soft' || rawSettings.suspensionMode === 'sport'

@@ -2743,9 +2743,10 @@ export function buildCharacterModel(
     }
 
     // Subtle sleeve cuff trim on player jacket wrists + rolled short-sleeve cuff for t-shirt
+    let cuffTrim: THREE.Mesh | null = null;
     let tshirtSleeveCuff: THREE.Mesh | null = null;
     if (!isNpc) {
-      const cuffTrim = new THREE.Mesh(new THREE.TorusGeometry(0.034, 0.005, 6, 14), trimMat);
+      cuffTrim = new THREE.Mesh(new THREE.TorusGeometry(0.034, 0.005, 6, 14), trimMat);
       cuffTrim.rotation.x = Math.PI / 2;
       cuffTrim.position.set(0, -wristOffsetLen + 0.01, 0);
       elbow.add(cuffTrim);
@@ -2771,6 +2772,7 @@ export function buildCharacterModel(
       forearmMesh,
       hand,
       handMeshes,
+      cuffTrim,
       tshirtSleeveCuff,
     };
   };
@@ -3293,6 +3295,9 @@ export function buildCharacterModel(
         arm.elbowJoint.material = jacketMat;
         arm.forearmMesh.material = jacketMat;
       }
+      if (arm.cuffTrim) {
+        arm.cuffTrim.visible = jacketStyle !== 'tshirt';
+      }
       if (arm.tshirtSleeveCuff) {
         arm.tshirtSleeveCuff.visible = jacketStyle === 'tshirt';
       }
@@ -3331,6 +3336,9 @@ export function buildCharacterModel(
         : 1.0;
     leftLegRig.hip.scale.set(legWidthScale, 1, legWidthScale);
     rightLegRig.hip.scale.set(legWidthScale, 1, legWidthScale);
+    const invFootScale = 1 / legWidthScale;
+    leftLegRig.footGroup.scale.set(invFootScale, 1, invFootScale);
+    rightLegRig.footGroup.scale.set(invFootScale, 1, invFootScale);
 
     shoeMat.color.set(cfg.shoeColor);
     shoeMat.roughness =
@@ -3812,13 +3820,13 @@ export function buildCharacterModel(
     updateEyelids(dt);
 
     if (state === 'pillion') {
-      // Dedicated rear-seat passenger posture: upright relaxed torso, knees bent on rear pegs, hands resting cleanly on grab rail / hips
+      // Dedicated rear-seat passenger posture: pelvis sits flush on rear passenger pad
       phase += dt * (1.8 + Math.min(2.2, Math.max(0, speedFactor) * 2.0));
       const pBreath = Math.sin(phase) * 0.011;
-      bodyPivot.position.set(0, -0.66, -0.02);
+      bodyPivot.position.set(0, -0.79, 0);
       bodyPivot.rotation.set(0, 0, 0);
       torso.position.y = 0.91 + pBreath;
-      torso.rotation.set(0.11 + Math.min(0.08, Math.max(0, speedFactor) * 0.06) + pBreath * 0.4, 0, leanRad * 0.28);
+      torso.rotation.set(0.14 + Math.min(0.08, Math.max(0, speedFactor) * 0.06) + pBreath * 0.4, 0, leanRad * 0.28);
       head.rotation.set(-0.08 - pBreath * 0.4, -leanRad * 0.35, -leanRad * 0.16);
       // Legs straddling rear saddle naturally, knees bent onto passenger footpegs
       leftLegRig.hip.position.set(-0.155, 0.87, 0.01);
@@ -3838,8 +3846,8 @@ export function buildCharacterModel(
     }
 
     if (state === 'ride') {
-      // Raised seat clearance so Kara Cemil's hips, thighs, jacket & head stay 100% visible above every bike saddle/tank
-      bodyPivot.position.set(0, -0.71, -0.02);
+      // Pelvis bottom sits at y=0.79 inside bodyPivot -> -0.79 lands flush on riderSeatAnchor saddle surface
+      bodyPivot.position.set(0, -0.79, -0.01);
       bodyPivot.rotation.set(0, 0, 0);
       torso.rotation.y = 0;
 
@@ -3874,8 +3882,8 @@ export function buildCharacterModel(
       const wheelieCounter = Math.min(isTuck ? 0.34 : 0.48, wheelieRad * 0.42);
 
       if (isTuck) {
-        // Horizontal aero tuck resting cleanly above tank (zero clipping)
-        bodyPivot.position.set(0, -0.69, -0.04);
+        // Horizontal aero tuck resting flush on saddle & clear above tank
+        bodyPivot.position.set(0, -0.76, -0.04);
         torso.position.y = 0.89 + rideBreath * 0.6;
         torso.rotation.x = Math.min(1.48, torsoLean + 0.04) - wheelieCounter * 0.48;
         torso.rotation.z = leanRad * 0.2;
@@ -4644,7 +4652,7 @@ export function buildCharacterModel(
     const distL = _ikLocal.distanceTo(rightArmRig.shoulder.position);
     const distR = _ikLocalR.distanceTo(leftArmRig.shoulder.position);
     const worstDist = Math.max(distL, distR);
-    const comfortLimit = (ikL1 + ikL2) * 0.96;
+    const comfortLimit = (ikL1 + ikL2) * 0.93;
 
     // Adaptively lean torso forward when wheelieing or on long-reach bars without breaking flat Superman tuck
     if (worstDist > comfortLimit) {
@@ -7033,8 +7041,8 @@ export function buildMotorcycleModel(
       chassisGroup.add(grabRail);
     }
 
-    seatY = wheelR + 0.41;
-    seatZ = -0.18;
+    seatY = wheelR + 0.44;
+    seatZ = -0.22;
   } else if (isMaxiScooter) {
     // 4) HONDA PCX 125 & 5) YAMAHA NMAX 155 — Elongated Maxi-Scooters ending cleanly behind bezelNose (zero Z-fighting)
     const apron = new THREE.Mesh(
@@ -7253,8 +7261,8 @@ export function buildMotorcycleModel(
     grabSpoiler.position.set(0, wheelR + 0.5, -0.64);
     chassisGroup.add(grabSpoiler);
 
-    seatY = wheelR + 0.46;
-    seatZ = -0.18;
+    seatY = wheelR + 0.478;
+    seatZ = -0.22;
   } else if (isMotocross) {
     // 9-13) FULL MOTOCROSS / ENDURO BODYWORK (high tank, sharp radiator shrouds, flat gripper seat, side plates & high rear fender)
     const mxTank = new THREE.Mesh(
@@ -7349,8 +7357,8 @@ export function buildMotorcycleModel(
     mxMudFlap.rotation.x = 0.22;
     chassisGroup.add(mxMudFlap);
 
-    seatY = wheelR + 0.5;
-    seatZ = -0.18;
+    seatY = wheelR + 0.518;
+    seatZ = -0.2;
   } else {
     // 3) YAMAHA YBR 125, 6) YAMAHA R25, 7) KTM DUKE 390, 8) BMW S 1000 RR
     const tankStations: LoftStationZ[] = isDuke
@@ -7720,8 +7728,8 @@ export function buildMotorcycleModel(
       }
     }
 
-    seatY = wheelR + 0.43;
-    seatZ = -0.22;
+    seatY = isYbr ? wheelR + 0.46 : wheelR + 0.452;
+    seatZ = -0.24;
   }
 
   // Racing / Flame Decal Striping fitted cleanly flush outside each model's bodywork

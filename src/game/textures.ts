@@ -39,16 +39,23 @@ export function createAsphaltTexture(maxAnisotropy: number): THREE.CanvasTexture
   canvas.height = S;
   const ctx = canvas.getContext('2d')!;
 
-  ctx.fillStyle = '#292e36';
+  ctx.fillStyle = '#252a32';
   ctx.fillRect(0, 0, S, S);
 
-  // Subtle weathered tonal patches (tile-safe, without distracting dual dark tracks across intersections)
-  for (let i = 0; i < 48; i++) {
+  // Subtle weathered tonal patches & sun-bleached aggregate zones (tile-safe)
+  for (let i = 0; i < 64; i++) {
     const x = hash2(i * 3, 11) * S;
     const y = hash2(i * 3 + 1, 11) * S;
-    const r = 20 + hash2(i * 3 + 2, 11) * 52;
+    const r = 18 + hash2(i * 3 + 2, 11) * 56;
     const g = ctx.createRadialGradient(x, y, 2, x, y, r);
-    g.addColorStop(0, i % 2 === 0 ? 'rgba(18,22,28,0.22)' : 'rgba(68,75,86,0.16)');
+    g.addColorStop(
+      0,
+      i % 3 === 0
+        ? 'rgba(14,17,22,0.28)'
+        : i % 3 === 1
+        ? 'rgba(72,80,92,0.18)'
+        : 'rgba(46,52,60,0.2)'
+    );
     g.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = g;
     ctx.beginPath();
@@ -56,26 +63,47 @@ export function createAsphaltTexture(maxAnisotropy: number): THREE.CanvasTexture
     ctx.fill();
   }
 
-  // Fine mineral aggregate stone flecks
-  for (let i = 0; i < 14000; i++) {
-    const x = hash2(i * 2, 23) * S;
-    const y = hash2(i * 2 + 1, 23) * S;
-    const v = 30 + Math.floor(hash2(i, 47) * 46);
-    ctx.fillStyle = `rgb(${v},${v + 2},${v + 6})`;
-    ctx.fillRect(x, y, i % 6 === 0 ? 2 : 1.4, i % 6 === 0 ? 2 : 1.4);
+  // Subtle darker asphalt patch repair rectangles (authentic Turkish neighborhood street feel)
+  for (let p = 0; p < 3; p++) {
+    const px = 40 + hash2(p * 5, 19) * (S - 140);
+    const py = 40 + hash2(p * 5 + 1, 19) * (S - 140);
+    const pw = 42 + hash2(p * 5 + 2, 19) * 56;
+    const ph = 30 + hash2(p * 5 + 3, 19) * 44;
+    ctx.fillStyle = 'rgba(20, 24, 30, 0.24)';
+    ctx.fillRect(px, py, pw, ph);
+    ctx.strokeStyle = 'rgba(10, 12, 16, 0.38)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(px, py, pw, ph);
   }
 
-  // Hairline tar cracks & bitumen repairs
-  ctx.strokeStyle = 'rgba(10, 13, 18, 0.55)';
-  ctx.lineWidth = 1.5;
-  for (let c = 0; c < 6; c++) {
+  // Fine mineral aggregate stone flecks + quartz sparkles
+  for (let i = 0; i < 16500; i++) {
+    const x = hash2(i * 2, 23) * S;
+    const y = hash2(i * 2 + 1, 23) * S;
+    const roll = hash2(i, 47);
+    const v = 24 + Math.floor(roll * 54);
+    if (roll > 0.965) {
+      ctx.fillStyle = `rgb(${v + 42},${v + 44},${v + 48})`;
+    } else if (roll < 0.14) {
+      ctx.fillStyle = `rgb(${Math.max(12, v - 10)},${Math.max(13, v - 9)},${Math.max(16, v - 6)})`;
+    } else {
+      ctx.fillStyle = `rgb(${v},${v + 2},${v + 6})`;
+    }
+    const sz = i % 7 === 0 ? 2 : 1.3;
+    ctx.fillRect(x, y, sz, sz);
+  }
+
+  // Hairline tar cracks & bitumen seam sealing
+  ctx.strokeStyle = 'rgba(8, 10, 14, 0.62)';
+  ctx.lineWidth = 1.6;
+  for (let c = 0; c < 7; c++) {
     let cx = hash2(c, 81) * S;
     let cy = hash2(c + 10, 81) * S;
     ctx.beginPath();
     ctx.moveTo(cx, cy);
-    for (let s = 0; s < 10; s++) {
-      cx += (hash2(c * 20 + s, 99) - 0.45) * 28;
-      cy += (hash2(c * 20 + s + 100, 99) - 0.45) * 28;
+    for (let s = 0; s < 11; s++) {
+      cx += (hash2(c * 20 + s, 99) - 0.45) * 26;
+      cy += (hash2(c * 20 + s + 100, 99) - 0.45) * 26;
       ctx.lineTo(cx, cy);
     }
     ctx.stroke();
@@ -90,14 +118,14 @@ export function createAsphaltBumpTexture(maxAnisotropy: number): THREE.CanvasTex
   canvas.width = S;
   canvas.height = S;
   const ctx = canvas.getContext('2d')!;
-  ctx.fillStyle = '#808080';
+  ctx.fillStyle = '#7c7c7c';
   ctx.fillRect(0, 0, S, S);
-  for (let i = 0; i < 7500; i++) {
+  for (let i = 0; i < 9200; i++) {
     const x = hash2(i * 2, 23) * S;
     const y = hash2(i * 2 + 1, 23) * S;
-    const v = 90 + Math.floor(hash2(i, 47) * 145);
+    const v = 76 + Math.floor(hash2(i, 47) * 165);
     ctx.fillStyle = `rgb(${v},${v},${v})`;
-    ctx.fillRect(x, y, 2, 2);
+    ctx.fillRect(x, y, i % 4 === 0 ? 2 : 1.5, i % 4 === 0 ? 2 : 1.5);
   }
   return finalizeTexture(canvas, maxAnisotropy, 18, 18, false);
 }
@@ -109,10 +137,11 @@ export function createSidewalkTexture(maxAnisotropy: number): THREE.CanvasTextur
   canvas.height = S;
   const ctx = canvas.getContext('2d')!;
 
-  ctx.fillStyle = '#7b828e';
+  // Dark sandy mortar base between pavers
+  ctx.fillStyle = '#626872';
   ctx.fillRect(0, 0, S, S);
 
-  // Turkish kilit taşı interlocking concrete pavers (staggered brick bond with bevel highlights)
+  // Turkish kilit taşı interlocking concrete pavers (crisp staggered brick bond with realistic wear)
   const w = 64;
   const h = 32;
   for (let row = 0; row < S / h; row++) {
@@ -121,30 +150,39 @@ export function createSidewalkTexture(maxAnisotropy: number): THREE.CanvasTextur
       const x = col * w + offset;
       const y = row * h;
       const idx = row * 32 + col;
-      const warmShift = (hash2(idx, 31) - 0.5) * 24;
-      const isAccent = hash2(idx, 77) > 0.88;
-      const r = isAccent ? 156 + warmShift : 158 + warmShift;
-      const g = isAccent ? 132 + warmShift : 156 + warmShift;
-      const b = isAccent ? 124 + warmShift : 150 + warmShift;
+      const warmShift = (hash2(idx, 31) - 0.5) * 28;
+      const accentRoll = hash2(idx, 77);
+      const isTerracotta = accentRoll > 0.86;
+      const isCharcoal = accentRoll < 0.09;
+      const r = isTerracotta ? 168 + warmShift : isCharcoal ? 118 + warmShift : 162 + warmShift;
+      const g = isTerracotta ? 132 + warmShift : isCharcoal ? 120 + warmShift : 159 + warmShift;
+      const b = isTerracotta ? 122 + warmShift : isCharcoal ? 124 + warmShift : 152 + warmShift;
 
       ctx.fillStyle = `rgb(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)})`;
       ctx.fillRect(x + 2, y + 2, w - 4, h - 4);
 
-      // Top/Left bevel highlight
-      ctx.fillStyle = 'rgba(255,255,255,0.2)';
+      // Subtle inner stone tone wash
+      const wash = ctx.createLinearGradient(x, y, x, y + h);
+      wash.addColorStop(0, 'rgba(255,255,255,0.12)');
+      wash.addColorStop(1, 'rgba(0,0,0,0.12)');
+      ctx.fillStyle = wash;
+      ctx.fillRect(x + 2, y + 2, w - 4, h - 4);
+
+      // Top/Left chamfer bevel highlight
+      ctx.fillStyle = 'rgba(255,255,255,0.24)';
       ctx.fillRect(x + 2, y + 2, w - 4, 2);
       ctx.fillRect(x + 2, y + 2, 2, h - 4);
 
-      // Bottom/Right shadow edge
-      ctx.fillStyle = 'rgba(30,41,59,0.28)';
+      // Bottom/Right chamfer shadow edge
+      ctx.fillStyle = 'rgba(24,32,46,0.34)';
       ctx.fillRect(x + 2, y + h - 4, w - 4, 2);
       ctx.fillRect(x + w - 4, y + 2, 2, h - 4);
     }
   }
 
-  // Fine sand grain
-  for (let i = 0; i < 2500; i++) {
-    ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)';
+  // Subtle grime & fine quartz sand grain
+  for (let i = 0; i < 3800; i++) {
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.075)' : 'rgba(18,22,28,0.075)';
     ctx.fillRect(hash2(i, 55) * S, hash2(i + 5, 55) * S, 2, 2);
   }
 
@@ -157,7 +195,7 @@ export function createSidewalkBumpTexture(maxAnisotropy: number): THREE.CanvasTe
   canvas.width = S;
   canvas.height = S;
   const ctx = canvas.getContext('2d')!;
-  ctx.fillStyle = '#303030';
+  ctx.fillStyle = '#202020';
   ctx.fillRect(0, 0, S, S);
   const w = 32;
   const h = 16;
@@ -166,8 +204,10 @@ export function createSidewalkBumpTexture(maxAnisotropy: number): THREE.CanvasTe
     for (let col = -1; col <= S / w; col++) {
       const x = col * w + offset;
       const y = row * h;
-      ctx.fillStyle = '#d4d4d4';
+      ctx.fillStyle = '#dcdcdc';
       ctx.fillRect(x + 1.5, y + 1.5, w - 3, h - 3);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(x + 2.5, y + 2.5, w - 5, h - 5);
     }
   }
   return finalizeTexture(canvas, maxAnisotropy, 1, 1, false);

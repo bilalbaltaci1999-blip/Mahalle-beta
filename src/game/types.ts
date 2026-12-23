@@ -266,7 +266,9 @@ export interface HouseSpec {
 
 export type TimeOfDayMode = 'auto' | 'day' | 'evening' | 'night';
 export type WeatherMode = 'auto' | 'clear' | 'cloudy' | 'rain';
-export type GraphicsQuality = 'low' | 'medium' | 'high';
+export type GraphicsQuality = 'low' | 'medium' | 'high' | 'ultra';
+export type ShadowQuality = 'off' | 'normal' | 'high';
+export type ViewDistanceMode = 'near' | 'normal' | 'far';
 export type GarageTheme = 'classic' | 'modern' | 'industrial';
 export type SuspensionMode = 'soft' | 'balanced' | 'sport';
 export type SteeringControlStyle = 'buttons' | 'joystick';
@@ -281,6 +283,9 @@ export interface GameSettings {
   timeMode: TimeOfDayMode;
   weatherMode: WeatherMode;
   graphicsQuality: GraphicsQuality;
+  shadowQuality?: ShadowQuality;
+  viewDistance?: ViewDistanceMode;
+  targetFps?: 30 | 60;
   steeringSensitivity: number;
   suspensionMode: SuspensionMode;
   cameraShake: boolean;

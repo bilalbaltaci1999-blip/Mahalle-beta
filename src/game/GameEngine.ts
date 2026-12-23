@@ -274,6 +274,7 @@ export class GameEngine {
   private pillionTaxiRig!: CharacterRig;
   private pillionDefneRig!: CharacterRig;
   private pillionAnchor = new THREE.Group();
+  private lastRenderMs = 0;
   private inTaxi = false;
   private taxiMissionIndex = 0;
   private motoTaxi: MotoTaxiState | null = null;
@@ -450,7 +451,11 @@ export class GameEngine {
     this.lastViewportW = initSize.w;
     this.lastViewportH = initSize.h;
     this.renderer.setSize(initSize.w, initSize.h, false);
-    this.renderer.shadowMap.enabled = !this.isSoftwareGl && initialSave.settings.graphicsQuality !== 'low';
+    const initShadowMode = initialSave.settings.shadowQuality ?? 'normal';
+    this.renderer.shadowMap.enabled =
+      !this.isSoftwareGl &&
+      initialSave.settings.graphicsQuality !== 'low' &&
+      initShadowMode !== 'off';
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
 
     this.renderer.domElement.style.display = 'block';
@@ -475,11 +480,17 @@ export class GameEngine {
       // Fallback safely to directional + hemisphere outdoor lighting
     }
 
+    const initFar =
+      initialSave.settings.viewDistance === 'near'
+        ? 420
+        : initialSave.settings.viewDistance === 'far'
+        ? 860
+        : 640;
     this.camera = new THREE.PerspectiveCamera(
       62,
       initSize.w / Math.max(1, initSize.h),
       0.35,
-      640
+      initFar
     );
 
     // Warm/cool 3-point outdoor lighting rig
@@ -489,7 +500,13 @@ export class GameEngine {
     this.sunLight = new THREE.DirectionalLight(0xfffbeb, 1.52);
     this.sunLight.position.set(48, 72, 34);
     this.sunLight.castShadow = this.renderer.shadowMap.enabled;
-    const shadowRes = !this.isMobile && initialSave.settings.graphicsQuality === 'high' ? 1024 : 768;
+    const shadowRes =
+      !this.isMobile &&
+      (initialSave.settings.graphicsQuality === 'ultra' || initShadowMode === 'high')
+        ? 2048
+        : !this.isMobile && initialSave.settings.graphicsQuality === 'high'
+        ? 1024
+        : 768;
     this.sunLight.shadow.mapSize.set(shadowRes, shadowRes);
     this.sunLight.shadow.camera.near = 8;
     this.sunLight.shadow.camera.far = 155;
@@ -555,8 +572,12 @@ export class GameEngine {
     this.headlightPoolMesh.visible = false;
     this.scene.add(this.headlightPoolMesh);
 
-    // Optional desktop GPU-only selective bloom for high graphics mode (never allocated on low/medium/mobile/software WebGL)
-    this.useBloom = !this.isSoftwareGl && !this.isMobile && initialSave.settings.graphicsQuality === 'high';
+    // Optional desktop GPU-only selective bloom for high/ultra graphics mode (never allocated on low/medium/mobile/software WebGL)
+    this.useBloom =
+      !this.isSoftwareGl &&
+      !this.isMobile &&
+      (initialSave.settings.graphicsQuality === 'high' ||
+        initialSave.settings.graphicsQuality === 'ultra');
     if (this.useBloom) {
       this.ensureBloomComposer();
     }
@@ -636,8 +657,8 @@ export class GameEngine {
     this.bikeRig.riderSeatAnchor.add(this.playerRig.root);
     this.playerRig.root.position.set(0, 0, 0);
 
-    // Pillion passenger anchor seated cleanly behind rider on motorcycle rear seat
-    this.pillionAnchor.position.set(0, 0.04, -0.48);
+    // Pillion passenger anchor seated flush & centered on every motorcycle rear passenger pad
+    this.pillionAnchor.position.set(0, 0.035, -0.3);
     this.pillionTaxiRig = buildCharacterModel(
       {
         jacketStyle: 'hoodie',
@@ -914,9 +935,10 @@ export class GameEngine {
     }
   }
 
-  private getTargetMaxDpr(quality: 'low' | 'medium' | 'high'): number {
+  private getTargetMaxDpr(quality: 'low' | 'medium' | 'high' | 'ultra'): number {
     if (quality === 'low') return 1.0;
     if (quality === 'medium') return this.isMobile ? 1.25 : 1.5;
+    if (quality === 'ultra') return this.isMobile ? 1.75 : 2.0;
     return this.isMobile ? 1.5 : 1.75;
   }
 
@@ -1983,6 +2005,8 @@ export class GameEngine {
   public setSaveData(next: SaveData): void {
     const prevDensity = this.saveData.settings.trafficDensity;
     const prevQuality = this.saveData.settings.graphicsQuality;
+    const prevShadow = this.saveData.settings.shadowQuality ?? 'normal';
+    const prevViewDist = this.saveData.settings.viewDistance ?? 'normal';
     const prevCameraMode = this.saveData.settings.cameraMode;
     const prevBikeId = this.saveData.activeBikeId;
     const prevTheme = this.saveData.garageTheme;
@@ -1999,16 +2023,26 @@ export class GameEngine {
       this.setCameraMode(next.settings.cameraMode, false);
     }
 
-    if (prevQuality !== next.settings.graphicsQuality) {
+    const nextShadow = next.settings.shadowQuality ?? 'normal';
+    const nextViewDist = next.settings.viewDistance ?? 'normal';
+    if (
+      prevQuality !== next.settings.graphicsQuality ||
+      prevShadow !== nextShadow ||
+      prevViewDist !== nextViewDist
+    ) {
       this.fpsAdjustedDown = false;
       this.shadowDisabledByFps = false;
       this.drawDistanceReducedByFps = false;
       this.lowFpsAccum = 0;
-      if (this.camera.far !== 640) {
-        this.camera.far = 640;
+      const targetFar = nextViewDist === 'near' ? 420 : nextViewDist === 'far' ? 860 : 640;
+      if (this.camera.far !== targetFar) {
+        this.camera.far = targetFar;
         this.camera.updateProjectionMatrix();
       }
-      this.useBloom = !this.isSoftwareGl && !this.isMobile && next.settings.graphicsQuality === 'high';
+      this.useBloom =
+        !this.isSoftwareGl &&
+        !this.isMobile &&
+        (next.settings.graphicsQuality === 'high' || next.settings.graphicsQuality === 'ultra');
       if (this.useBloom) {
         this.ensureBloomComposer();
       }
@@ -2018,9 +2052,26 @@ export class GameEngine {
         this.renderer.setPixelRatio(nextDpr);
         this.composer?.setPixelRatio(nextDpr);
       }
-      this.renderer.shadowMap.enabled =
-        !this.isSoftwareGl && next.settings.graphicsQuality !== 'low';
-      this.sunLight.castShadow = this.renderer.shadowMap.enabled;
+      const shadowsOn =
+        !this.isSoftwareGl &&
+        next.settings.graphicsQuality !== 'low' &&
+        nextShadow !== 'off';
+      this.renderer.shadowMap.enabled = shadowsOn;
+      this.sunLight.castShadow = shadowsOn;
+      if (shadowsOn && (prevQuality !== next.settings.graphicsQuality || prevShadow !== nextShadow)) {
+        const nextShadowRes =
+          !this.isMobile &&
+          (next.settings.graphicsQuality === 'ultra' || nextShadow === 'high')
+            ? 2048
+            : !this.isMobile && next.settings.graphicsQuality === 'high'
+            ? 1024
+            : 768;
+        if (this.sunLight.shadow.mapSize.x !== nextShadowRes) {
+          this.sunLight.shadow.mapSize.set(nextShadowRes, nextShadowRes);
+          this.sunLight.shadow.map?.dispose();
+          this.sunLight.shadow.map = null;
+        }
+      }
       this.handleResize();
     }
 
@@ -3760,6 +3811,17 @@ export class GameEngine {
     if (this.disposed) return;
 
     const now = performance.now();
+    // Smooth optional 30 FPS limiter to keep low-end/mobile devices cool & stutter-free
+    if (
+      !this.isSoftwareGl &&
+      this.screen === 'playing' &&
+      this.saveData.settings.targetFps === 30 &&
+      now - this.lastRenderMs < 31.5
+    ) {
+      this.scheduleNextTick();
+      return;
+    }
+    this.lastRenderMs = now;
     const rawDt = (now - this.lastTimeMs) / 1000;
     this.lastTimeMs = now;
     const dt = Math.min(Math.max(rawDt, 0.001), 0.05);
