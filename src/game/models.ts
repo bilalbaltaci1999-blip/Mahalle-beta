@@ -1721,8 +1721,27 @@ export function buildCharacterModel(
     }
   }
 
-  // --- KARA CEMIL SIGNATURE OPEN LEATHER BOMBER JACKET & RETRO PATTERNED SHIRT ---
+  // --- OPEN LEATHER BOMBER (shared by the Reis and Kara Cemil looks) ---
   const karaCemilJacketGroup = new THREE.Group();
+  // Parts that only belong to Kara Cemil's patterned V-neck shirt
+  const kcShirtDetails = new THREE.Group();
+  karaCemilJacketGroup.add(kcShirtDetails);
+  let openShirtMesh: THREE.Mesh | null = null;
+  // Plain black leather for the Reis look (the Kara Cemil leather has a brown texture)
+  const reisLeatherMat = isNpc
+    ? jacketMat
+    : new THREE.MeshPhysicalMaterial({
+        color: 0x1b1b1e,
+        bumpMap: fabricBump,
+        bumpScale: 0.006,
+        roughness: 0.36,
+        metalness: 0.18,
+        clearcoat: 0.35,
+        clearcoatRoughness: 0.4,
+      });
+  const reisRibMat = isNpc
+    ? jacketMat
+    : new THREE.MeshStandardMaterial({ color: 0x101012, bumpMap: fabricBump, bumpScale: 0.012, roughness: 0.9 });
   if (!isNpc) {
     // Dedicated sculpted inner patterned shirt (replaces overlapping chestMesh to eliminate z-fighting)
     const kcShirtLoft = new THREE.Mesh(
@@ -1742,6 +1761,7 @@ export function buildCharacterModel(
     );
     kcShirtLoft.castShadow = true;
     karaCemilJacketGroup.add(kcShirtLoft);
+    openShirtMesh = kcShirtLoft;
 
     // Smooth tanned open V-neck skin inset following upper chest contour
     const kcSkinMat = new THREE.MeshStandardMaterial({
@@ -1764,7 +1784,7 @@ export function buildCharacterModel(
     const chestV = new THREE.Mesh(chestVGeo, kcSkinMat);
     chestV.position.set(0, 0.456, 0.101);
     chestV.rotation.x = -0.22;
-    karaCemilJacketGroup.add(chestV);
+    kcShirtDetails.add(chestV);
 
     // Subtle dark chest hair contour inside open collar
     const chestHairMat = new THREE.MeshStandardMaterial({
@@ -1777,7 +1797,7 @@ export function buildCharacterModel(
     const chestHairPatch = new THREE.Mesh(new THREE.PlaneGeometry(0.056, 0.072), chestHairMat);
     chestHairPatch.position.set(0, 0.448, 0.123);
     chestHairPatch.rotation.x = -0.22;
-    karaCemilJacketGroup.add(chestHairPatch);
+    kcShirtDetails.add(chestHairPatch);
 
     // Open V-neck pointed camp collar flaps on patterned shirt
     [-1, 1].forEach((side) => {
@@ -1798,7 +1818,7 @@ export function buildCharacterModel(
       shirtCollar.position.set(side * 0.014, 0.422, 0.114);
       shirtCollar.rotation.y = side * -0.24;
       shirtCollar.rotation.x = -0.18;
-      karaCemilJacketGroup.add(shirtCollar);
+      kcShirtDetails.add(shirtCollar);
     });
 
     // Small dark shirt buttons down front placket below open V-neck
@@ -1809,7 +1829,7 @@ export function buildCharacterModel(
       );
       btn.rotation.x = Math.PI / 2;
       btn.position.set(0, by, by > 0.2 ? 0.13 : 0.117);
-      karaCemilJacketGroup.add(btn);
+      kcShirtDetails.add(btn);
     });
 
     // Clean full back shell of open dark espresso leather bomber jacket (zero z-fighting)
@@ -3203,6 +3223,8 @@ export function buildCharacterModel(
     const pantsStyle = cfg.pantsStyle ?? 'classic';
     const shoeStyle = cfg.shoeStyle ?? 'sneaker';
     const isKaraCemil = !isNpc && jacketStyle === 'kara_cemil';
+    const isReis = !isNpc && jacketStyle === 'reis';
+    const isOpenJacket = isKaraCemil || isReis;
 
     if (!isNpc) {
       if (karaCemilFaceTex) {
@@ -3213,14 +3235,26 @@ export function buildCharacterModel(
       const defMustache = head.getObjectByName('player_default_mustache');
       const kcMustache = head.getObjectByName('kara_cemil_mustache');
       const chainObj = torso.getObjectByName('player_silver_chain');
-      if (beardObj) beardObj.visible = !isKaraCemil;
+      // Reis keeps only the painted short beard, without the thick 3D shell
+      if (beardObj) beardObj.visible = !isKaraCemil && !isReis;
       if (defMustache) defMustache.visible = !isKaraCemil;
       if (kcMustache) kcMustache.visible = isKaraCemil;
       if (chainObj) chainObj.visible = !isKaraCemil;
 
-      chestMesh.visible = !isKaraCemil;
+      chestMesh.visible = !isOpenJacket;
       chestMesh.material = jacketMat;
-      karaCemilJacketGroup.visible = isKaraCemil;
+      karaCemilJacketGroup.visible = isOpenJacket;
+      kcShirtDetails.visible = isKaraCemil;
+      if (openShirtMesh) openShirtMesh.material = isReis ? innerShirtMat : karaCemilShirtMat;
+      karaCemilJacketGroup.traverse((obj) => {
+        const mesh = obj as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        if (mesh.material === karaCemilLeatherMat || mesh.material === reisLeatherMat) {
+          mesh.material = isReis ? reisLeatherMat : karaCemilLeatherMat;
+        } else if (mesh.material === karaCemilRibMat || mesh.material === reisRibMat) {
+          mesh.material = isReis ? reisRibMat : karaCemilRibMat;
+        }
+      });
     }
 
     jacketMat.color.set(cfg.jacketColor);
@@ -3248,6 +3282,7 @@ export function buildCharacterModel(
       baseLeather.offsetHSL(0, 0.02, 0.06);
       karaCemilLeatherMat.color.copy(baseLeather);
     }
+    if (isReis) reisLeatherMat.color.set(cfg.jacketColor);
     if (!isNpc && innerShirtMat !== jacketMat && cfg.innerShirtColor) {
       innerShirtMat.color.set(cfg.innerShirtColor);
       if (isKaraCemil && karaCemilShirtMat !== jacketMat) {
@@ -3263,7 +3298,8 @@ export function buildCharacterModel(
     denimGroup.visible = jacketStyle === 'denim';
     trenchGroup.visible = jacketStyle === 'trench';
     suitGroup.visible = jacketStyle === 'suit';
-    crewNeck.visible = jacketStyle === 'tshirt';
+    crewNeck.visible = jacketStyle === 'tshirt' || isReis;
+    crewNeck.material = isReis ? innerShirtMat : jacketMat;
     if (innerCollarMesh) {
       innerCollarMesh.visible =
         jacketStyle === 'vest' ||
@@ -3274,11 +3310,12 @@ export function buildCharacterModel(
     }
 
     [leftArmRig, rightArmRig].forEach((arm) => {
-      if (isKaraCemil) {
-        arm.deltoid.material = karaCemilLeatherMat;
-        arm.upperSleeve.material = karaCemilLeatherMat;
-        arm.elbowJoint.material = karaCemilLeatherMat;
-        arm.forearmMesh.material = karaCemilLeatherMat;
+      if (isOpenJacket) {
+        const sleeveMat = isReis ? reisLeatherMat : karaCemilLeatherMat;
+        arm.deltoid.material = sleeveMat;
+        arm.upperSleeve.material = sleeveMat;
+        arm.elbowJoint.material = sleeveMat;
+        arm.forearmMesh.material = sleeveMat;
       } else if (jacketStyle === 'vest') {
         arm.deltoid.material = innerShirtMat;
         arm.upperSleeve.material = innerShirtMat;
@@ -4718,7 +4755,13 @@ export function buildCharacterModel(
       ashFlickEventPending = false;
       return true;
     },
-    dispose: () => disposeRigObject(root, contactTex),
+    dispose: () => {
+      disposeRigObject(root, contactTex);
+      // Whichever jacket set is not currently attached is not reached by the traversal
+      [karaCemilLeatherMat, karaCemilRibMat, reisLeatherMat, reisRibMat].forEach((m) => {
+        if (!m.userData?.shared) m.dispose();
+      });
+    },
   };
 }
 

@@ -943,6 +943,7 @@ export const STORY_CHAPTERS: StoryChapterSpec[] = [
 
 export const CLOTHING_CATALOG = {
   jackets: [
+    { id: 'jacket_reis', style: 'reis' as const, name: 'Mahalle Reisi Ceketi', desc: 'Açık siyah deri ceket, siyah tişört & gümüş zincir', price: 0 },
     { id: 'jacket_kara_cemil', style: 'kara_cemil' as const, name: 'Kara Cemil Ceketi', desc: 'Açık kahverengi deri bomber & desenli gömlek', price: 0 },
     { id: 'jacket_hoodie', style: 'hoodie' as const, name: 'Mahalle Kapüşonlu', desc: 'Kanguru cepli rahat sokak stili', price: 0 },
     { id: 'jacket_tshirt', style: 'tshirt' as const, name: 'Yazlık Tişört', desc: 'Hafif pamuklu günlük kesim', price: 250 },
@@ -1025,6 +1026,25 @@ export const CLOTHING_CATALOG = {
     { name: 'Haki Mat', hex: '#3f6212' },
   ],
   outfitPresets: [
+    {
+      id: 'preset_reis',
+      name: 'Mahalle Reisi (Orijinal)',
+      desc: 'Siyah deri ceket, siyah tişört, koyu kot, beyaz sneaker',
+      config: {
+        jacketStyle: 'reis' as const,
+        jacketColor: '#1b1b1e',
+        innerShirtColor: '#121214',
+        pantsStyle: 'classic' as const,
+        pantsColor: '#2a2b30',
+        shoeStyle: 'sneaker' as const,
+        shoeColor: '#f8fafc',
+        helmetType: 'none' as const,
+        helmetColor: '#18181b',
+        sunglasses: false,
+        hairStyle: 'fade' as const,
+        hairColor: '#17120f',
+      },
+    },
     {
       id: 'preset_kara_cemil',
       name: 'Kara Cemil (Orijinal)',
@@ -1184,18 +1204,18 @@ export const CLOTHING_CATALOG = {
 };
 
 export const DEFAULT_CLOTHING: ClothingConfig = {
-  jacketStyle: 'kara_cemil',
-  jacketColor: '#2d2018',
-  innerShirtColor: '#efe2cb',
+  jacketStyle: 'reis',
+  jacketColor: '#1b1b1e',
+  innerShirtColor: '#121214',
   pantsStyle: 'classic',
-  pantsColor: '#281e18',
-  shoeStyle: 'classic',
-  shoeColor: '#2e1a12',
+  pantsColor: '#2a2b30',
+  shoeStyle: 'sneaker',
+  shoeColor: '#f8fafc',
   helmetType: 'none',
   helmetColor: '#18181b',
   sunglasses: false,
-  hairStyle: 'wavy',
-  hairColor: '#171210',
+  hairStyle: 'fade',
+  hairColor: '#17120f',
 };
 
 export const HOUSE_GROUND_OFFSET = 0.08;

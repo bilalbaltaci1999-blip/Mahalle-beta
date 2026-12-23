@@ -167,6 +167,7 @@ export function createInitialSaveData(): SaveData {
     bikeHealthById,
     clothing: { ...DEFAULT_CLOTHING },
     ownedClothingIds: [
+      'jacket_reis',
       'jacket_kara_cemil',
       'jacket_hoodie',
       'pants_classic',
@@ -225,6 +226,7 @@ export function createInitialSaveData(): SaveData {
     reputation: 25,
     health: 100,
     characterId: 'kara_cemil',
+    reisLook: true,
     motoTaxiCompleted: 0,
     defne: createInitialDefneState(),
     phone: createInitialPhoneState(),
@@ -395,6 +397,14 @@ export function validateSaveData(raw: unknown): SaveData {
     ? obj.settings
     : {}) as Partial<SaveData['settings']>;
 
+  // One-time move: saves still wearing the untouched old default get the Reis look.
+  const wearsOldDefault =
+    obj.reisLook !== true &&
+    rawClothing.jacketStyle === 'kara_cemil' &&
+    rawClothing.jacketColor === '#2d2018' &&
+    rawClothing.pantsColor === '#281e18' &&
+    rawClothing.shoeColor === '#2e1a12';
+
   const today = getTodayKey();
   const thisWeek = getWeekKey();
 
@@ -505,8 +515,10 @@ export function validateSaveData(raw: unknown): SaveData {
     bikeModsById,
     bikeFuelById,
     bikeHealthById,
-    clothing: {
+    reisLook: true,
+    clothing: wearsOldDefault ? { ...DEFAULT_CLOTHING } : {
       jacketStyle:
+        rawClothing.jacketStyle === 'reis' ||
         rawClothing.jacketStyle === 'kara_cemil' ||
         rawClothing.jacketStyle === 'leather' ||
         rawClothing.jacketStyle === 'vest' ||
@@ -515,7 +527,7 @@ export function validateSaveData(raw: unknown): SaveData {
         rawClothing.jacketStyle === 'track' ||
         rawClothing.jacketStyle === 'hoodie'
           ? rawClothing.jacketStyle
-          : 'kara_cemil',
+          : 'reis',
       jacketColor: typeof rawClothing.jacketColor === 'string' ? rawClothing.jacketColor : base.clothing.jacketColor,
       innerShirtColor:
         typeof rawClothing.innerShirtColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(rawClothing.innerShirtColor)

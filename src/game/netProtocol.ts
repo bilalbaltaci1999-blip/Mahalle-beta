@@ -65,6 +65,7 @@ export const ALLOWED_ANIM_STATES = new Set([
 ]);
 
 export const ALLOWED_JACKETS = new Set([
+  'reis',
   'kara_cemil',
   'hoodie',
   'leather',
@@ -106,7 +107,7 @@ export type NetAnimState =
   | 'carry';
 
 export interface NetAppearance {
-  jacketStyle: 'kara_cemil' | 'hoodie' | 'leather' | 'vest' | 'tshirt' | 'bomber' | 'track' | 'denim' | 'trench' | 'suit';
+  jacketStyle: 'reis' | 'kara_cemil' | 'hoodie' | 'leather' | 'vest' | 'tshirt' | 'bomber' | 'track' | 'denim' | 'trench' | 'suit';
   jacketColor: string;
   pantsStyle: 'classic' | 'slim' | 'cargo' | 'jogger' | 'pleated' | 'leather_pants';
   pantsColor: string;

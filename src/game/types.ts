@@ -145,7 +145,7 @@ export interface MotorcycleSpec {
 
 export type HairStyleId = 'fade' | 'buzz' | 'wavy' | 'cap' | 'ponytail';
 
-export type JacketStyleId = 'kara_cemil' | 'hoodie' | 'leather' | 'vest' | 'tshirt' | 'bomber' | 'track' | 'denim' | 'trench' | 'suit';
+export type JacketStyleId = 'reis' | 'kara_cemil' | 'hoodie' | 'leather' | 'vest' | 'tshirt' | 'bomber' | 'track' | 'denim' | 'trench' | 'suit';
 export type PantsStyleId = 'classic' | 'slim' | 'cargo' | 'jogger' | 'pleated' | 'leather_pants';
 export type ShoeStyleId = 'sneaker' | 'boot' | 'classic' | 'loafer' | 'high_top';
 
@@ -413,6 +413,8 @@ export interface SaveData {
   reputation?: number;
   health?: number;
   characterId?: 'kara_cemil' | 'custom';
+  /** Set once the old default outfit has been moved to the Reis look */
+  reisLook?: boolean;
   motoTaxiCompleted?: number;
   defne?: DefneMemoryState;
   phone?: PhoneState;
