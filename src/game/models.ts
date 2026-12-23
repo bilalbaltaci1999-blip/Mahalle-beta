@@ -1219,6 +1219,7 @@ export function buildCharacterModel(
   );
   shadowPlane.rotation.x = -Math.PI / 2;
   shadowPlane.position.y = 0.025;
+  shadowPlane.userData.keepWithModel = true;
   root.add(shadowPlane);
 
   const bodyPivot = new THREE.Group();
@@ -2566,6 +2567,7 @@ export function buildCharacterModel(
 
   // Aerodynamic Motorcycle Helmet (Open 3/4 + Full Race)
   const helmetGroup = new THREE.Group();
+  helmetGroup.userData.keepWithModel = true;
   const fullFaceParts = new THREE.Group();
   let visor: THREE.Mesh | null = null;
   const glassesGroup = new THREE.Group();
@@ -2726,6 +2728,7 @@ export function buildCharacterModel(
     shoulder.add(upperSleeve);
 
     const elbow = new THREE.Group();
+    elbow.name = 'rig_elbow';
     elbow.position.y = -upperArmLen;
     shoulder.add(elbow);
 
@@ -2737,6 +2740,7 @@ export function buildCharacterModel(
     elbow.add(forearmMesh);
 
     const handWrist = new THREE.Group();
+    handWrist.name = 'rig_wrist';
     handWrist.position.set(0, -wristOffsetLen, 0);
     elbow.add(handWrist);
 
@@ -2868,6 +2872,7 @@ export function buildCharacterModel(
   head.add(mouthAnchor);
 
   const cigGroup = new THREE.Group();
+  cigGroup.userData.keepWithModel = true;
   cigGroup.visible = false;
   const cigTipAnchor = new THREE.Object3D();
   let cigPaperMesh: THREE.Mesh | null = null;
@@ -2878,6 +2883,7 @@ export function buildCharacterModel(
   let cigEmberHalo: THREE.Mesh | null = null;
 
   const lighterGroup = new THREE.Group();
+  lighterGroup.userData.keepWithModel = true;
   lighterGroup.visible = false;
   let lighterLid: THREE.Mesh | null = null;
   let flameOuter: THREE.Mesh | null = null;
@@ -3134,6 +3140,7 @@ export function buildCharacterModel(
     }
 
     const knee = new THREE.Group();
+    knee.name = 'rig_knee';
     knee.position.y = -0.39;
     hip.add(knee);
 
@@ -3180,6 +3187,7 @@ export function buildCharacterModel(
     }
 
     const footGroup = new THREE.Group();
+    footGroup.name = 'rig_foot';
     footGroup.position.set(0, -0.4, 0.032);
 
     const shoeUpper = new THREE.Mesh(sneakerUpperGeo, shoeMat);

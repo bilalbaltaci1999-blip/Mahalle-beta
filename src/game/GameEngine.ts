@@ -35,6 +35,7 @@ import {
   MotorcycleRig,
   TaxiRig,
 } from './models';
+import { attachPlayerModel } from './playerModel';
 import {
   BikePhysicsState,
   findNearestSafeRoadPos,
@@ -651,6 +652,15 @@ export class GameEngine {
     this.currentBikeMeshId = spec.id;
 
     this.playerRig = buildCharacterModel(initialSave.clothing, this.contactTex);
+    const playerRig = this.playerRig;
+    // Motor gecisinde kok sahneden bir anligina cikabilir; imha kontrolu icin bayrak kullan
+    let rigDisposed = false;
+    const disposeRig = playerRig.dispose;
+    playerRig.dispose = () => {
+      rigDisposed = true;
+      disposeRig?.();
+    };
+    attachPlayerModel(playerRig, () => rigDisposed);
     this.bikeRig = buildMotorcycleModel(spec.bikeClass, mods, this.contactTex, !this.isSoftwareGl, spec.id);
     this.scene.add(this.bikeRig.root);
     this.bikeRig.headlightBeamAnchor.add(this.headlightBeamMesh);
