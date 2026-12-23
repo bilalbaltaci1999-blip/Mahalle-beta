@@ -1,16 +1,23 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Check,
+  CheckCircle2,
+  Droplets,
+  Gauge,
   RotateCw,
-  Warehouse,
+  Shield,
   Wrench,
-  X,
+  Zap,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
 import { DEFAULT_BIKE_MODS, MOTORCYCLES } from '../game/config';
 import { GarageStageBounds } from '../game/garageShowroom';
 import { BikeMods, GarageCameraPreset, SaveData } from '../game/types';
+import {
+  BikeSilhouetteSvg,
+  WorkshopSkylineBg,
+  WorkshopTopBar,
+} from './garageVisuals';
 
 interface GarageModalProps {
   saveData: SaveData;
@@ -58,18 +65,26 @@ export const GarageModal: React.FC<GarageModalProps> = ({
     [saveData.bikeModsById, selectedSpec.id, selectedSpec.defaultColor]
   );
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
+
   // Start showroom once on mount
   useEffect(() => {
     onStartPreview(selectedSpec.id, selectedMods);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Update preview when browsing another bike
+  // Update live 3D preview when browsing another bike
   useEffect(() => {
     onUpdatePreview(selectedSpec.id, selectedMods);
   }, [selectedSpec.id, selectedMods, onUpdatePreview]);
 
-  // Keep hero bike framed inside the unobstructed 3D viewport
+  // Keep hero bike framed inside the unobstructed right-side 3D viewport window
   useEffect(() => {
     const syncBounds = () => {
       const el = stageRef.current;
@@ -102,7 +117,7 @@ export const GarageModal: React.FC<GarageModalProps> = ({
   const handlePrimaryAction = () => {
     if (selectedOwned) {
       onSelectBike(selectedSpec.id);
-      setMsg({ text: `${selectedSpec.name} aktif motosikletin seçildi!`, tone: 'ok' });
+      setMsg({ text: `${selectedSpec.name} seçildi ve aktif yapıldı!`, tone: 'ok' });
       return;
     }
     const ok = onBuyBike(selectedSpec.id, effectivePrice);
@@ -141,288 +156,329 @@ export const GarageModal: React.FC<GarageModalProps> = ({
     }
   };
 
-  const renderSpecBar = (label: string, value: number, max: number, text: string) => (
-    <div className="space-y-1">
-      <div className="flex items-center justify-between text-[11px] font-semibold">
-        <span className="text-slate-400">{label}</span>
-        <span className="font-mono-num text-white">{text}</span>
-      </div>
-      <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+  const effStats = useMemo(() => {
+    const mods = selectedOwned ? saveData.bikeModsById[selectedSpec.id] : undefined;
+    const engLv = mods?.engineLevel ?? 0;
+    const brkLv = mods?.brakeLevel ?? 0;
+    const tireLv = mods?.tireLevel ?? 0;
+    const suspLv = mods?.suspensionLevel ?? 0;
+    const spLv = mods?.specialModLevel ?? 0;
+    const sp = selectedSpec.specialMod;
+    const exPct =
+      mods?.exhaustType === 'pro_race'
+        ? 12
+        : mods?.exhaustType === 'sc_shorty'
+        ? 9
+        : mods?.exhaustType === 'carbon_gp'
+        ? 8
+        : mods?.exhaustType === 'titanium'
+        ? 6
+        : mods?.exhaustType === 'dual'
+        ? 4
+        : 0;
+    const effMult = (1 + engLv * 0.08) * (1 + Math.min(0.12, exPct / 160));
+    return {
+      speed: Math.round(selectedSpec.maxSpeedKmh * effMult + (sp?.speedBonusKmh ?? 0) * spLv),
+      accel: Number((selectedSpec.acceleration * effMult + (sp?.accelBonus ?? 0) * spLv).toFixed(1)),
+      brake: Math.round((selectedSpec.braking + (sp?.brakeBonus ?? 0) * spLv) * (1 + brkLv * 0.14)),
+      grip: Math.round(
+        (selectedSpec.grip + (sp?.gripBonus ?? 0) * spLv) * (1 + tireLv * 0.1 + suspLv * 0.03) * 100
+      ),
+    };
+  }, [selectedOwned, selectedSpec, saveData.bikeModsById]);
+
+  const renderStatRow = (
+    icon: React.ReactNode,
+    label: string,
+    value: number,
+    max: number,
+    readout?: string
+  ) => (
+    <div className="grid grid-cols-[16px_62px_minmax(0,1fr)_auto] items-center gap-1.5 sm:gap-2">
+      <span className="flex items-center justify-center text-[#D4DEE6]">{icon}</span>
+      <span className="truncate text-[11px] sm:text-xs font-extrabold text-[#DCE5EC]">
+        {label}
+      </span>
+      <div className="h-[10px] sm:h-[11px] overflow-hidden rounded-full border border-[#344959] bg-[#13222E]">
         <div
-          className="h-full rounded-full bg-gradient-to-r from-amber-500 to-yellow-300 transition-all duration-200"
-          style={{ width: `${Math.min(100, Math.round((value / max) * 100))}%` }}
+          className="h-full rounded-full bg-[linear-gradient(90deg,#DFAB1E_0%,#F6D04A_100%)] transition-all duration-200"
+          style={{ width: `${Math.min(100, Math.max(8, Math.round((value / max) * 100)))}%` }}
         />
       </div>
+      <span className="min-w-[44px] text-right font-mono-num text-[10.5px] sm:text-[11px] font-bold text-[#DCE5EC] tabular-nums">
+        {readout ?? ''}
+      </span>
     </div>
   );
 
   return (
-    <div className="fixed inset-0 z-30 flex flex-col md:flex-row landscape:flex-row pointer-events-none safe-top safe-bottom safe-left safe-right">
-      {/* 3D SHOWROOM STAGE */}
-      <div
-        ref={stageRef}
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={releasePointer}
-        onPointerCancel={releasePointer}
-        onLostPointerCapture={() => {
-          dragRef.current = null;
+    <div
+      className="fixed inset-0 z-30 flex flex-col pointer-events-none safe-top safe-bottom safe-left safe-right"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Garaj"
+    >
+      {/* Top Riveted Banner + Back Arrow + Money Plaque */}
+      <WorkshopTopBar
+        title="GARAJ"
+        money={saveData.money}
+        onBack={onClose}
+        secondaryAction={{
+          label: 'Modifiye',
+          icon: <Wrench className="h-3.5 w-3.5 text-[#F2BE36]" />,
+          onClick: () => {
+            if (selectedOwned && !isActive) {
+              onSelectBike(selectedSpec.id);
+            }
+            onOpenModify();
+          },
         }}
-        className="relative flex-1 min-h-[36dvh] md:min-h-0 landscape:min-h-0 touch-none select-none cursor-grab active:cursor-grabbing pointer-events-auto"
-      >
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-slate-950/78 to-transparent" />
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-slate-950/75 to-transparent" />
+      />
 
-        {/* Stage Top Header */}
-        <div className="pointer-events-auto absolute top-2 left-2 right-2 sm:top-3 sm:left-3 sm:right-3 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 rounded-xl border border-white/15 bg-slate-950/90 px-2.5 py-1.5 sm:px-3 sm:py-2 shadow-xl">
-            <Warehouse className="h-4 w-4 text-amber-400 shrink-0" />
-            <div className="min-w-0">
-              <div className="font-display text-base sm:text-lg font-extrabold tracking-wide text-white leading-none">
-                GARAJ & GALERİ
-              </div>
-              <div className="hidden lg:block text-[10px] text-slate-300">
-                {saveData.ownedBikeIds.length}/{MOTORCYCLES.length} motosiklet garajında
-              </div>
-            </div>
-          </div>
+      {/* Main 2-Column Workspace — solid dark frame around left & bottom, transparent right preview window over live 3D showroom */}
+      <div className="flex min-h-0 flex-1 flex-col-reverse sm:flex-row landscape:flex-row">
+        {/* LEFT COLUMN: Solid dark skyline panel holding the bike grid */}
+        <div className="pointer-events-auto relative flex min-h-0 flex-1 flex-col bg-[#0B1B26] p-2 sm:p-3 sm:pr-2">
+          <WorkshopSkylineBg />
 
-          <div className="flex items-center gap-1.5">
-            <div className="rounded-xl border border-emerald-400/35 bg-slate-950/90 px-2.5 py-1.5 sm:px-3 sm:py-2 font-mono-num text-xs font-bold text-emerald-300 shadow-xl">
-              {saveData.money.toLocaleString('tr-TR')} ₺
-            </div>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Kapat"
-              className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl border border-white/15 bg-slate-950/90 text-slate-200 hover:bg-slate-800 hover:text-white shadow-xl"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
-
-        {/* Bottom Camera & Selected Bike Quick Badge */}
-        <div
-          className="pointer-events-auto absolute bottom-2 left-2 right-2 sm:bottom-3 sm:left-3 sm:right-3 flex flex-wrap items-center justify-between gap-1.5"
-          onPointerDown={(e) => e.stopPropagation()}
-        >
-          <div className="flex items-center gap-1 rounded-xl border border-white/15 bg-slate-950/90 p-1 shadow-xl">
-            {(
-              [
-                { id: 'three_quarter', label: '3/4' },
-                { id: 'front', label: 'Ön' },
-                { id: 'side', label: 'Yan' },
-                { id: 'rear', label: 'Arka' },
-              ] as const
-            ).map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => onSetGaragePreset(p.id)}
-                className="min-h-[34px] rounded-lg px-2.5 text-[11px] font-bold text-slate-200 hover:bg-slate-800 hover:text-white"
+          <div className="relative z-10 flex min-h-0 flex-1 flex-col rounded-[14px] border border-[#2C4252] bg-[#0D1A24]/95 p-2 sm:p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
+            {msg && (
+              <div
+                className={`mb-2 shrink-0 rounded-[9px] border px-3 py-1.5 text-xs font-bold ${
+                  msg.tone === 'ok'
+                    ? 'border-[#2B6E4A] bg-[#133223] text-[#8CE3B4]'
+                    : 'border-[#7D2B24] bg-[#361513] text-[#F5A8A1]'
+                }`}
               >
-                {p.label}
-              </button>
-            ))}
-          </div>
-
-          <div className="flex items-center gap-1 rounded-xl border border-white/15 bg-slate-950/90 p-1 shadow-xl">
-            <button
-              type="button"
-              aria-label="Oto döndür"
-              onClick={() => setAutoRotate(onToggleGarageAutoRotate())}
-              className={`flex h-[34px] w-[34px] items-center justify-center rounded-lg ${
-                autoRotate ? 'bg-amber-500 text-slate-950' : 'text-slate-200 hover:bg-slate-800'
-              }`}
-            >
-              <RotateCw className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              aria-label="Yakınlaştır"
-              onClick={() => onZoomGarage(-0.35)}
-              className="flex h-[34px] w-[34px] items-center justify-center rounded-lg text-slate-200 hover:bg-slate-800"
-            >
-              <ZoomIn className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              aria-label="Uzaklaştır"
-              onClick={() => onZoomGarage(0.35)}
-              className="flex h-[34px] w-[34px] items-center justify-center rounded-lg text-slate-200 hover:bg-slate-800"
-            >
-              <ZoomOut className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* CLEAN GARAGE BROWSER DRAWER — Side-by-side on mobile landscape */}
-      <div className="pointer-events-auto flex max-h-[54dvh] md:max-h-full landscape:max-h-full md:h-full landscape:h-full w-full md:w-[310px] landscape:w-[310px] lg:w-[398px] xl:w-[432px] shrink-0 flex-col border-t md:border-t-0 landscape:border-t-0 md:border-l landscape:border-l border-white/15 bg-slate-950 shadow-2xl">
-        {/* Selected Bike Hero Summary */}
-        <div className="shrink-0 border-b border-white/10 p-2.5 lg:p-3.5 space-y-2">
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="rounded-md border border-amber-400/35 bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-bold uppercase text-amber-300">
-                  {selectedSpec.classLabel}
-                </span>
-                <span className="font-mono-num text-[10px] font-bold text-slate-400">
-                  {selectedSpec.displacementLabel}
-                </span>
+                {msg.text}
               </div>
-              <h2 className="mt-0.5 font-display text-lg lg:text-2xl font-extrabold tracking-wide text-white leading-tight truncate">
-                {selectedSpec.name}
-              </h2>
-              <p className="hidden lg:block text-[11px] text-slate-400 leading-snug">{selectedSpec.subtitle}</p>
-            </div>
-            <div className="shrink-0 text-right">
-              <div className="font-mono-num text-xs lg:text-sm font-extrabold text-amber-300">
-                {selectedOwned
-                  ? isActive
-                    ? 'Aktif'
-                    : 'Garajda'
-                  : `${selectedSpec.price.toLocaleString('tr-TR')} ₺`}
-              </div>
-            </div>
-          </div>
+            )}
 
-          <div className="grid grid-cols-2 gap-x-3 gap-y-1">
-            {(() => {
-              const mods = selectedOwned ? saveData.bikeModsById[selectedSpec.id] : undefined;
-              const engLv = mods?.engineLevel ?? 0;
-              const brkLv = mods?.brakeLevel ?? 0;
-              const tireLv = mods?.tireLevel ?? 0;
-              const suspLv = mods?.suspensionLevel ?? 0;
-              const spLv = mods?.specialModLevel ?? 0;
-              const sp = selectedSpec.specialMod;
-              const exPct =
-                mods?.exhaustType === 'pro_race'
-                  ? 12
-                  : mods?.exhaustType === 'sc_shorty'
-                  ? 9
-                  : mods?.exhaustType === 'carbon_gp'
-                  ? 8
-                  : mods?.exhaustType === 'titanium'
-                  ? 6
-                  : mods?.exhaustType === 'dual'
-                  ? 4
-                  : 0;
-              const effMult = (1 + engLv * 0.08) * (1 + Math.min(0.12, exPct / 160));
-              const effSpeed = Math.round(selectedSpec.maxSpeedKmh * effMult + (sp?.speedBonusKmh ?? 0) * spLv);
-              const effAccel = Number((selectedSpec.acceleration * effMult + (sp?.accelBonus ?? 0) * spLv).toFixed(1));
-              const effBrake = Math.round((selectedSpec.braking + (sp?.brakeBonus ?? 0) * spLv) * (1 + brkLv * 0.14));
-              const effGrip = Number(((selectedSpec.grip + (sp?.gripBonus ?? 0) * spLv) * (1 + tireLv * 0.1 + suspLv * 0.03)).toFixed(2));
-              return (
-                <>
-                  {renderSpecBar('Son Hız', effSpeed, 195, `${effSpeed} km/s`)}
-                  {renderSpecBar('İvme', effAccel, 32, `${effAccel}`)}
-                  {renderSpecBar('Frenleme', effBrake, 62, `${effBrake}`)}
-                  {renderSpecBar('Yol Tutuşu', effGrip * 100, 185, `${Math.round(effGrip * 100)}`)}
-                </>
-              );
-            })()}
-          </div>
-        </div>
+            <div className="min-h-0 flex-1 overflow-y-auto touch-pan-y pr-0.5">
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 sm:gap-2.5">
+                {MOTORCYCLES.map((bike) => {
+                  const owned = saveData.ownedBikeIds.includes(bike.id);
+                  const active = saveData.activeBikeId === bike.id;
+                  const selected = bike.id === selectedSpec.id;
+                  const bMods = saveData.bikeModsById[bike.id];
+                  const bikePaint = bMods?.paintColor ?? bike.defaultColor;
+                  const bikeRim = bMods?.rimColor ?? '#cbd5e1';
+                  const bikeSeat = bMods?.seatColor ?? '#1f2937';
 
-        {/* Scrollable Motorcycle Roster */}
-        <div className="flex-1 min-h-0 overflow-y-auto px-2.5 py-2 lg:px-4 lg:py-3 space-y-1.5 lg:space-y-2">
-          {msg && (
-            <div
-              className={`rounded-xl border px-3 py-2 text-xs font-semibold ${
-                msg.tone === 'ok'
-                  ? 'border-emerald-400/40 bg-emerald-950/70 text-emerald-200'
-                  : 'border-rose-400/40 bg-rose-950/70 text-rose-200'
-              }`}
-            >
-              {msg.text}
-            </div>
-          )}
-
-          <div className="grid grid-cols-1 gap-2">
-            {MOTORCYCLES.map((bike) => {
-              const owned = saveData.ownedBikeIds.includes(bike.id);
-              const active = saveData.activeBikeId === bike.id;
-              const selected = bike.id === selectedSpec.id;
-              return (
-                <button
-                  key={bike.id}
-                  type="button"
-                  onClick={() => {
-                    setSelectedBikeId(bike.id);
-                    setMsg(null);
-                  }}
-                  className={`flex items-center justify-between gap-3 rounded-xl border p-3 text-left transition-colors ${
-                    selected
-                      ? 'border-amber-400 bg-amber-500/15'
-                      : 'border-white/10 bg-slate-900/70 hover:border-white/25 hover:bg-slate-900'
-                  }`}
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <span
-                      className="h-9 w-9 shrink-0 rounded-xl border border-white/20 shadow-inner"
-                      style={{ backgroundColor: (saveData.bikeModsById[bike.id]?.paintColor ?? bike.defaultColor) }}
-                    />
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <span className="truncate text-xs sm:text-sm font-bold text-white">
-                          {bike.name}
+                  return (
+                    <button
+                      key={bike.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedBikeId(bike.id);
+                        setMsg(null);
+                      }}
+                      className={`group relative flex flex-col items-center rounded-[12px] p-2 text-center transition-all active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#EAB83A] ${
+                        selected
+                          ? 'border-[2px] border-[#EAB83A] bg-[#142533] shadow-[0_0_0_1px_rgba(234,184,58,0.28)]'
+                          : 'border border-[#2C3F4E] bg-[#101C26] hover:border-[#4B667B] hover:bg-[#142330]'
+                      }`}
+                    >
+                      {/* Upper Bike Art Box with Diagonal Teal Brush Streaks */}
+                      <div className="relative flex h-[64px] sm:h-[78px] lg:h-[86px] w-full items-center justify-center overflow-hidden rounded-[8px] bg-[#0B141B] px-1.5 py-1">
+                        <div
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-0 opacity-50"
+                          style={{
+                            backgroundImage:
+                              'linear-gradient(125deg, transparent 22%, rgba(20,160,152,0.28) 28%, transparent 34%, transparent 50%, rgba(20,160,152,0.22) 56%, transparent 62%)',
+                          }}
+                        />
+                        <BikeSilhouetteSvg
+                          bikeClass={bike.bikeClass}
+                          paintColor={bikePaint}
+                          rimColor={bikeRim}
+                          seatColor={bikeSeat}
+                        />
+                        <span className="pointer-events-none absolute top-1 right-1.5 font-mono-num text-[9px] font-bold text-[#8AA0B0]">
+                          {bike.displacementLabel}
                         </span>
-                        {active && (
-                          <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-emerald-500 text-slate-950">
-                            <Check className="h-2.5 w-2.5" />
+                      </div>
+
+                      {/* Bike Name */}
+                      <div className="mt-1.5 w-full truncate font-display text-[13px] sm:text-sm font-extrabold uppercase tracking-wide text-[#F3EEE3]">
+                        {bike.name}
+                      </div>
+
+                      {/* Price / Ownership Status */}
+                      <div className="mt-0.5 font-display text-[12px] sm:text-[13px] font-extrabold uppercase tracking-wide tabular-nums">
+                        {active ? (
+                          <span className="text-[#34D399]">KULLANIMDA</span>
+                        ) : owned ? (
+                          <span className="text-[#7DD3FC]">SENİN</span>
+                        ) : (
+                          <span className="text-[#F2C13A]">
+                            {bike.price.toLocaleString('tr-TR')} ₺
                           </span>
                         )}
                       </div>
-                      <div className="text-[10px] text-slate-400">
-                        {bike.classLabel} · {bike.maxSpeedKmh} km/s
-                      </div>
-                    </div>
-                  </div>
-                  <div className="shrink-0 text-right font-mono-num text-xs font-bold">
-                    {active ? (
-                      <span className="text-emerald-400">Seçili</span>
-                    ) : owned ? (
-                      <span className="text-sky-300">Garajda</span>
-                    ) : (
-                      <span className="text-amber-400">{bike.price.toLocaleString('tr-TR')} ₺</span>
-                    )}
-                  </div>
-                </button>
-              );
-            })}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="mt-2 flex shrink-0 items-center justify-between border-t border-[#1E3342] pt-1.5 text-[10.5px] font-bold text-[#7F95A5]">
+              <span>
+                {saveData.ownedBikeIds.length}/{MOTORCYCLES.length} araç garajında
+              </span>
+              <span className="hidden sm:inline">Sağdaki modele dokunup 360° çevirebilirsin</span>
+            </div>
           </div>
         </div>
 
-        {/* Sticky Footer: Select/Buy + Jump Directly to Modify Workshop */}
-        <div className="shrink-0 border-t border-white/10 bg-slate-950 p-2 lg:p-3 flex items-center gap-1.5 lg:gap-2">
-          <button
-            type="button"
-            disabled={isActive || (!selectedOwned && saveData.money < effectivePrice)}
-            onClick={handlePrimaryAction}
-            className="flex-1 min-h-[38px] lg:min-h-[44px] rounded-xl bg-amber-500 px-3 text-[11px] lg:text-sm font-extrabold text-slate-950 hover:bg-amber-400 disabled:bg-slate-800 disabled:text-slate-400 truncate"
-          >
-            {isActive
-              ? 'Aktif Motor'
-              : selectedOwned
-              ? 'Bu Motoru Seç'
-              : `Al (${effectivePrice.toLocaleString('tr-TR')} ₺)`}
-          </button>
+        {/* RIGHT COLUMN: Framed Showcase Card — top window is LIVE transparent 3D WebGL stage, bottom is solid dark spec card */}
+        <div className="relative flex w-full sm:w-[264px] landscape:w-[264px] lg:w-[328px] xl:w-[356px] shrink-0 flex-col pointer-events-none">
+          {/* Thin solid dark framing strips around the right column outer edges */}
+          <div className="hidden sm:block pointer-events-none absolute inset-y-0 right-0 w-3 bg-[#0B1B26] z-10" />
+          <div className="hidden sm:block pointer-events-none absolute inset-x-0 top-0 h-3 bg-[#0B1B26] z-10" />
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-2 sm:h-3 bg-[#0B1B26] z-10" />
 
-          <button
-            type="button"
-            onClick={() => {
-              if (selectedOwned && !isActive) {
-                onSelectBike(selectedSpec.id);
-              }
-              onOpenModify();
-            }}
-            className="flex min-h-[38px] lg:min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-amber-400/45 bg-slate-900 px-3 text-[11px] lg:text-xs font-bold text-amber-300 hover:bg-slate-800 hover:text-amber-200 whitespace-nowrap"
-          >
-            <Wrench className="h-3.5 w-3.5" />
-            Modifiye
-          </button>
+          <div className="flex min-h-0 flex-1 flex-col sm:pt-3 sm:pr-3 sm:pb-3">
+            {/* LIVE 3D SHOWROOM WINDOW (Transparent directly over Three.js canvas!) */}
+            <div
+              ref={stageRef}
+              onPointerDown={handlePointerDown}
+              onPointerMove={handlePointerMove}
+              onPointerUp={releasePointer}
+              onPointerCancel={releasePointer}
+              onLostPointerCapture={() => {
+                dragRef.current = null;
+              }}
+              className="pointer-events-auto relative h-[30dvh] sm:h-auto sm:flex-1 landscape:h-auto landscape:flex-1 min-h-[140px] touch-none select-none cursor-grab active:cursor-grabbing rounded-t-[14px] border-x border-t border-[#2C4252] bg-transparent shadow-[inset_0_0_26px_rgba(8,18,26,0.68)] overflow-hidden"
+            >
+              {/* Subtle corner preset controls floating cleanly inside preview frame */}
+              <div
+                className="pointer-events-auto absolute top-1.5 left-1.5 flex items-center gap-0.5 rounded-[7px] bg-[#0B1B26]/82 p-0.5 border border-[#2A3F4E]"
+                onPointerDown={(e) => e.stopPropagation()}
+              >
+                {(
+                  [
+                    { id: 'three_quarter', label: '3/4' },
+                    { id: 'front', label: 'Ön' },
+                    { id: 'side', label: 'Yan' },
+                    { id: 'rear', label: 'Arka' },
+                  ] as const
+                ).map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => onSetGaragePreset(p.id)}
+                    className="rounded-[5px] px-1.5 py-0.5 text-[10px] font-bold text-[#CBD7E0] hover:bg-[#1B3447] hover:text-white"
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+
+              <div
+                className="pointer-events-auto absolute top-1.5 right-1.5 flex items-center gap-0.5 rounded-[7px] bg-[#0B1B26]/82 p-0.5 border border-[#2A3F4E]"
+                onPointerDown={(e) => e.stopPropagation()}
+              >
+                <button
+                  type="button"
+                  aria-label="Oto döndür"
+                  onClick={() => setAutoRotate(onToggleGarageAutoRotate())}
+                  className={`flex h-6 w-6 items-center justify-center rounded-[5px] ${
+                    autoRotate ? 'bg-[#EAB83A] text-[#141008]' : 'text-[#CBD7E0] hover:bg-[#1B3447]'
+                  }`}
+                >
+                  <RotateCw className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Yakınlaştır"
+                  onClick={() => onZoomGarage(-0.35)}
+                  className="flex h-6 w-6 items-center justify-center rounded-[5px] text-[#CBD7E0] hover:bg-[#1B3447]"
+                >
+                  <ZoomIn className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Uzaklaştır"
+                  onClick={() => onZoomGarage(0.35)}
+                  className="flex h-6 w-6 items-center justify-center rounded-[5px] text-[#CBD7E0] hover:bg-[#1B3447]"
+                >
+                  <ZoomOut className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+
+            {/* BOTTOM SOLID SPEC & ACTION PANEL (Matches Screenshot 1 right panel) */}
+            <div className="pointer-events-auto shrink-0 sm:rounded-b-[14px] border-x border-b border-t border-[#2C4252] bg-[#0C1922] px-3 sm:px-3.5 py-2.5 sm:py-3 space-y-2">
+              <div className="text-center">
+                <h2 className="truncate font-display text-lg sm:text-xl lg:text-2xl font-extrabold uppercase tracking-wide text-[#F3EEE3] leading-tight">
+                  {selectedSpec.name}
+                </h2>
+                <p className="truncate text-[11px] italic text-[#93A8B7]">
+                  {selectedSpec.subtitle}
+                </p>
+              </div>
+
+              <div className="space-y-1.5">
+                {renderStatRow(
+                  <Gauge className="h-3.5 w-3.5" />,
+                  'Hız',
+                  effStats.speed,
+                  195,
+                  `${effStats.speed} km/sa`
+                )}
+                {renderStatRow(<Zap className="h-3.5 w-3.5" />, 'İvme', effStats.accel, 32, `${effStats.accel}`)}
+                {renderStatRow(<Shield className="h-3.5 w-3.5" />, 'Fren', effStats.brake, 62, `${effStats.brake}`)}
+                {renderStatRow(
+                  <Droplets className="h-3.5 w-3.5" />,
+                  'Yol tutuş',
+                  effStats.grip,
+                  185,
+                  `${effStats.grip}`
+                )}
+              </div>
+
+              <div className="flex items-center gap-1.5 pt-0.5">
+                <button
+                  type="button"
+                  disabled={isActive || (!selectedOwned && saveData.money < effectivePrice)}
+                  onClick={handlePrimaryAction}
+                  className={`flex flex-1 min-h-[40px] sm:min-h-[44px] items-center justify-center gap-1.5 rounded-[10px] border-[2px] px-3 font-display text-base sm:text-lg font-extrabold uppercase tracking-wider transition-transform active:translate-y-[1px] whitespace-nowrap ${
+                    isActive
+                      ? 'border-[#384D5C] bg-[#16232D] text-[#E6E0D3] cursor-default'
+                      : selectedOwned || saveData.money >= effectivePrice
+                      ? 'border-[#5E4108] bg-[linear-gradient(180deg,#F5BE2E_0%,#C88E12_100%)] text-[#1A1306] shadow-[0_2px_0_#473105] hover:bg-[linear-gradient(180deg,#F8C946_0%,#D49818_100%)]'
+                      : 'border-[#4D302D] bg-[#211A1B] text-[#B8908C] cursor-not-allowed'
+                  }`}
+                >
+                  {isActive && <CheckCircle2 className="h-4 w-4 sm:h-5 sm:w-5 text-[#F3EEE3]" />}
+                  <span>
+                    {isActive
+                      ? 'KULLANIMDA'
+                      : selectedOwned
+                      ? 'BU MOTORU SEÇ'
+                      : `${effectivePrice.toLocaleString('tr-TR')} ₺ · AL`}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  aria-label="Modifiye et"
+                  onClick={() => {
+                    if (selectedOwned && !isActive) {
+                      onSelectBike(selectedSpec.id);
+                    }
+                    onOpenModify();
+                  }}
+                  className="flex min-h-[40px] sm:min-h-[44px] shrink-0 items-center justify-center gap-1 rounded-[10px] border-[2px] border-[#334B5D] bg-[#142634] px-2.5 sm:px-3 font-display text-sm sm:text-base font-extrabold uppercase tracking-wide text-[#F2C13A] hover:bg-[#1B3345]"
+                >
+                  <Wrench className="h-4 w-4" />
+                  <span className="hidden lg:inline">Modifiye</span>
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </div>

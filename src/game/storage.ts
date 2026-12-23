@@ -737,6 +737,7 @@ export function validateSaveData(raw: unknown): SaveData {
       masterVolume: clampNumber(rawSettings.masterVolume, 0, 1, base.settings.masterVolume),
       sfxVolume: clampNumber(rawSettings.sfxVolume, 0, 1, base.settings.sfxVolume),
       engineVolume: clampNumber(rawSettings.engineVolume, 0, 1, base.settings.engineVolume),
+      musicVolume: clampNumber(rawSettings.musicVolume, 0, 1, base.settings.musicVolume ?? 0.55),
       muted: Boolean(rawSettings.muted),
       trafficDensity:
         rawSettings.trafficDensity === 'low' || rawSettings.trafficDensity === 'high'

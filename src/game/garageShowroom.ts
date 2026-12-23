@@ -360,7 +360,7 @@ export class GarageShowroom {
 
     // Illuminated Showroom Back Wall Header Sign
     const bannerTex = createBannerSignTexture(
-      'MAHALLE KRALI GALERİ',
+      'MAHALLE SİMÜLATÖR GALERİ',
       '13 ÖZEL MOTOSİKLET · SERVİS & MODİFİYE'
     );
     this.ownedTextures.push(bannerTex);
@@ -662,10 +662,10 @@ export class GarageShowroom {
 
   public setStageBounds(bounds: GarageStageBounds): void {
     this.stageBounds = {
-      centerXRatio: THREE.MathUtils.clamp(bounds.centerXRatio, 0.15, 0.85),
-      centerYRatio: THREE.MathUtils.clamp(bounds.centerYRatio, 0.15, 0.85),
-      widthRatio: THREE.MathUtils.clamp(bounds.widthRatio, 0.22, 1),
-      heightRatio: THREE.MathUtils.clamp(bounds.heightRatio, 0.22, 1),
+      centerXRatio: THREE.MathUtils.clamp(bounds.centerXRatio, 0.12, 0.9),
+      centerYRatio: THREE.MathUtils.clamp(bounds.centerYRatio, 0.12, 0.88),
+      widthRatio: THREE.MathUtils.clamp(bounds.widthRatio, 0.18, 1),
+      heightRatio: THREE.MathUtils.clamp(bounds.heightRatio, 0.18, 1),
     };
   }
 
@@ -798,7 +798,7 @@ export class GarageShowroom {
     const fitScale = THREE.MathUtils.clamp(
       Math.max(minDistForHeight, minDistForWidth) / 2.95,
       1.0,
-      2.35
+      3.8
     );
     const effDist = this.distance * fitScale;
 

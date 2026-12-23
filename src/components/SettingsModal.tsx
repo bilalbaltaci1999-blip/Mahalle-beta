@@ -1,43 +1,73 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowLeft,
   ArrowUpRight,
+  Banknote,
   Bike,
   Check,
   CheckCircle2,
-  ChevronRight,
+  Cloud,
+  CloudRain,
+  CloudSun,
+  Compass,
   Copy,
   DoorOpen,
+  Download,
   Eye,
+  Flame,
   Gamepad2,
   Gauge,
   Gift,
+  Globe,
+  Headphones,
   LifeBuoy,
   Lock,
   LogIn,
   LogOut,
   Minus,
+  Moon,
   Music,
   Plus,
   RefreshCw,
+  RotateCcw,
   Settings,
   Shield,
   SlidersHorizontal,
+  Smartphone,
+  Sparkles,
   Sun,
+  Sunrise,
   Trash2,
   Volume2,
   VolumeX,
   Wind,
   Wrench,
+  X,
+  Zap,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import { isSupportAdmin, type CloudPlayerGift, type CloudPlayerProfile } from '../firebase';
 import { APP_VERSION } from '../game/changelog';
-import { MARKET_ITEMS, MOTORCYCLES } from '../game/config';
-import type { GameSettings } from '../game/types';
+import { DEFAULT_SETTINGS, MARKET_ITEMS, MOTORCYCLES } from '../game/config';
+import type {
+  CameraMode,
+  GameSettings,
+  GraphicsQuality,
+  ShadowQuality,
+  SteeringControlStyle,
+  SuspensionMode,
+  TimeOfDayMode,
+  ViewDistanceMode,
+  WeatherMode,
+} from '../game/types';
 import { PWAInstallButton } from './PWAInstallBanner';
 
-type SettingsTab = 'game' | 'graphics' | 'other' | 'account' | 'data';
+type SettingsTab = 'game' | 'graphics' | 'audio' | 'world' | 'account' | 'data';
+
+function clampPct(n: number): number {
+  return Math.max(0, Math.min(100, Math.round(n)));
+}
 
 function formatGiftRewardLabel(gift: CloudPlayerGift): string {
   switch (gift.giftType) {
@@ -61,18 +91,13 @@ function formatGiftRewardLabel(gift: CloudPlayerGift): string {
   }
 }
 
-function cycleNext<T extends string>(options: readonly T[], current: T): T {
-  const idx = options.indexOf(current);
-  return options[(idx + 1) % options.length];
-}
-
 const Rivets: React.FC<{ color?: 'dark' | 'cream' | 'brass' }> = ({ color = 'dark' }) => {
   const cls =
     color === 'cream'
-      ? 'bg-[#C8BEAA] border-[#0C2F38]'
+      ? 'bg-[#A69B86] border-[#082026]'
       : color === 'brass'
-      ? 'bg-[#8A671A] border-[#423008]'
-      : 'bg-[#7A6B54] border-[#3B3022]';
+      ? 'bg-[#5E4510] border-[#2B1E04]'
+      : 'bg-[#5A4D3B] border-[#2A2117]';
   return (
     <>
       <span
@@ -95,25 +120,56 @@ const Rivets: React.FC<{ color?: 'dark' | 'cream' | 'brass' }> = ({ color = 'dar
   );
 };
 
+const EnamelSectionTitle: React.FC<{ title: string; hint?: string }> = ({ title, hint }) => (
+  <div className="mb-1.5 flex items-center justify-between gap-2">
+    <h3 className="font-display text-xs sm:text-[13px] font-extrabold uppercase tracking-[0.1em] text-[#342516]">
+      {title}
+    </h3>
+    {hint && (
+      <span className="truncate text-[10.5px] font-semibold text-[#3F3223]">{hint}</span>
+    )}
+  </div>
+);
+
+const EnamelMiniBar: React.FC<{ label: string; value: number; readout: string }> = ({
+  label,
+  value,
+  readout,
+}) => {
+  const pct = clampPct(value);
+  return (
+    <div className="grid grid-cols-[64px_minmax(0,1fr)_48px] items-center gap-2">
+      <span className="truncate text-[10.5px] font-extrabold text-[#2B2116]">{label}</span>
+      <div className="h-[7px] overflow-hidden rounded-full border border-[#62543E] bg-[#7D6F58]">
+        <div
+          className="h-full rounded-full bg-[linear-gradient(90deg,#164552_0%,#226273_100%)] transition-all duration-150"
+          style={{ width: `${pct}%` }}
+        />
+      </div>
+      <span className="text-right font-mono-num text-[10.5px] font-extrabold text-[#1A130D] tabular-nums">
+        {readout}
+      </span>
+    </div>
+  );
+};
+
 const EnamelRow: React.FC<{
   icon: React.ReactNode;
   label: string;
   hint?: string;
   control: React.ReactNode;
 }> = ({ icon, label, hint, control }) => (
-  <div className="flex min-h-[54px] items-center justify-between gap-3 border-b border-[#B4A280]/70 py-2 last:border-b-0">
-    <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[7px] border border-[#AD9A76] bg-[#C8BA9E] text-[#261D15]">
+  <div className="flex min-h-[54px] flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 border-b border-[#72634C]/75 py-2 last:border-b-0">
+    <div className="flex min-w-0 items-center gap-2.5">
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[7px] border border-[#6D5E47] bg-[#8A7B63] text-[#1A130D]">
         {icon}
       </span>
       <div className="min-w-0">
-        <div className="truncate text-sm sm:text-[15px] font-extrabold tracking-tight text-[#231B13]">
+        <div className="truncate text-sm sm:text-[15px] font-extrabold tracking-tight text-[#1A130D]">
           {label}
         </div>
         {hint && (
-          <div className="truncate text-[10.5px] sm:text-[11px] font-semibold text-[#544634]">
-            {hint}
-          </div>
+          <div className="truncate text-[10.5px] font-semibold text-[#362A1D]">{hint}</div>
         )}
       </div>
     </div>
@@ -126,33 +182,44 @@ const EnamelStepper: React.FC<{
   min: number;
   max: number;
   valueText: string;
+  disabled?: boolean;
   onChange: (next: number) => void;
   decLabel: string;
   incLabel: string;
-}> = ({ value, min, max, valueText, onChange, decLabel, incLabel }) => {
-  const pct = Math.max(0, Math.min(100, ((value - min) / Math.max(1, max - min)) * 100));
+}> = ({ value, min, max, valueText, disabled = false, onChange, decLabel, incLabel }) => {
+  const pct = clampPct(((value - min) / Math.max(1, max - min)) * 100);
   return (
-    <div className="flex items-center gap-2 sm:gap-2.5">
+    <div className={`flex items-center gap-2 ${disabled ? 'opacity-50' : ''}`}>
       <button
         type="button"
         onClick={() => onChange(Math.max(min, value - 1))}
         disabled={value <= min}
         aria-label={decLabel}
-        className="relative flex h-[40px] w-[42px] items-center justify-center rounded-[7px] border-[2.5px] border-[#8A2B20] bg-[#DFD3BA] text-[#231B13] shadow-[0_2px_0_#591B14] transition-transform active:translate-y-[1px] hover:bg-[#E7DCC6] disabled:opacity-40 disabled:active:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A5463]"
+        className="flex h-[38px] w-[40px] items-center justify-center rounded-[7px] border-[2.5px] border-[#6B2219] bg-[#AD9E85] text-[#1A130D] shadow-[0_2px_0_#3D120D] transition-transform active:translate-y-[1px] hover:bg-[#B8A990] disabled:opacity-40"
       >
-        <Minus className="h-5 w-5 stroke-[3]" />
+        <Minus className="h-4 w-4 stroke-[3]" />
       </button>
 
-      <div className="flex min-w-[54px] flex-col items-center gap-1">
-        <span className="font-display text-[26px] font-extrabold leading-none text-[#231B13] tabular-nums">
+      <div className="relative flex min-w-[56px] flex-col items-center gap-1">
+        <span className="font-display text-[22px] font-extrabold leading-none text-[#1A130D] tabular-nums">
           {valueText}
         </span>
-        <div className="h-[5px] w-[48px] overflow-hidden rounded-full border border-[#9E8B67] bg-[#C4B597]">
+        <div className="h-[6px] w-[52px] overflow-hidden rounded-full border border-[#62543E] bg-[#7E7059]">
           <div
-            className="h-full bg-[#1A5463] transition-all duration-150"
+            className="h-full bg-[#164552] transition-all duration-150"
             style={{ width: `${pct}%` }}
           />
         </div>
+        <input
+          type="range"
+          min={min}
+          max={max}
+          step={1}
+          value={value}
+          onChange={(e) => onChange(Number(e.target.value))}
+          aria-label={decLabel}
+          className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+        />
       </div>
 
       <button
@@ -160,64 +227,75 @@ const EnamelStepper: React.FC<{
         onClick={() => onChange(Math.min(max, value + 1))}
         disabled={value >= max}
         aria-label={incLabel}
-        className="relative flex h-[40px] w-[42px] items-center justify-center rounded-[7px] border-[2.5px] border-[#8A2B20] bg-[#DFD3BA] text-[#231B13] shadow-[0_2px_0_#591B14] transition-transform active:translate-y-[1px] hover:bg-[#E7DCC6] disabled:opacity-40 disabled:active:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A5463]"
+        className="flex h-[38px] w-[40px] items-center justify-center rounded-[7px] border-[2.5px] border-[#6B2219] bg-[#AD9E85] text-[#1A130D] shadow-[0_2px_0_#3D120D] transition-transform active:translate-y-[1px] hover:bg-[#B8A990] disabled:opacity-40"
       >
-        <Plus className="h-5 w-5 stroke-[3]" />
+        <Plus className="h-4 w-4 stroke-[3]" />
       </button>
     </div>
   );
 };
+
+const EnamelChipButton: React.FC<{
+  selected: boolean;
+  label: string;
+  meta?: string;
+  icon?: React.ReactNode;
+  onClick: () => void;
+}> = ({ selected, label, meta, icon, onClick }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    className={`relative flex min-h-[44px] flex-col items-center justify-center gap-0.5 rounded-[8px] border-[2px] px-2.5 py-1.5 text-center transition-all active:translate-y-[1px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#164552] ${
+      selected
+        ? 'border-[#332406] bg-[linear-gradient(180deg,#B28E36_0%,#8D6D1E_100%)] text-[#17110A] shadow-[0_2px_0_#332406]'
+        : 'border-[#6A5B44] bg-[#AD9E85] text-[#201810] shadow-[0_2px_0_#62543E] hover:bg-[#B8A990]'
+    }`}
+  >
+    <div className="flex items-center justify-center gap-1">
+      {icon && <span className="shrink-0 opacity-90">{icon}</span>}
+      <span className="font-display text-sm sm:text-[15px] font-extrabold uppercase leading-none tracking-wide">
+        {label}
+      </span>
+    </div>
+    {meta && (
+      <span
+        className={`text-[9.5px] font-bold leading-none ${
+          selected ? 'text-[#261A04]' : 'text-[#3C2F20]'
+        }`}
+      >
+        {selected ? 'SEÇİLİ' : meta}
+      </span>
+    )}
+  </button>
+);
 
 const EnamelToggleButton: React.FC<{
   label: string;
   onClick: () => void;
   tone?: 'teal' | 'yellow' | 'crimson';
   minWidthClass?: string;
-  stepCount?: number;
-  activeStep?: number;
-  showCycleHint?: boolean;
 }> = ({
   label,
   onClick,
   tone = 'teal',
-  minWidthClass = 'min-w-[144px] sm:min-w-[186px]',
-  stepCount = 0,
-  activeStep = 0,
-  showCycleHint = false,
+  minWidthClass = 'min-w-[120px] sm:min-w-[144px]',
 }) => {
   const toneClass =
     tone === 'yellow'
-      ? 'border-[#4A360A] bg-[#D9AE3A] text-[#211A10] shadow-[0_3px_0_#4A360A] hover:bg-[#E1B94A]'
+      ? 'border-[#332406] bg-[#A8842E] text-[#17110A] shadow-[0_3px_0_#332406] hover:bg-[#B8943B]'
       : tone === 'crimson'
-      ? 'border-[#4F1711] bg-[#943025] text-[#EFE7D8] shadow-[0_3px_0_#4F1711] hover:bg-[#A6382C]'
-      : 'border-[#0E3640] bg-[linear-gradient(180deg,#1F6172_0%,#144450_100%)] text-[#EFE8DA] shadow-[0_3px_0_#0B2C34] hover:bg-[linear-gradient(180deg,#256F82_0%,#184F5E_100%)]';
+      ? 'border-[#36100C] bg-[#75251D] text-[#DDD3C0] shadow-[0_3px_0_#36100C] hover:bg-[#842B22]'
+      : 'border-[#0A252C] bg-[linear-gradient(180deg,#1A4D5B_0%,#11343E_100%)] text-[#DDD3C0] shadow-[0_3px_0_#071D22] hover:bg-[linear-gradient(180deg,#205969_0%,#143D48_100%)]';
 
   return (
-    <div className="flex flex-col items-center gap-1">
-      <button
-        type="button"
-        onClick={onClick}
-        className={`relative inline-flex min-h-[40px] ${minWidthClass} items-center justify-center gap-1 rounded-[8px] border-[2.5px] px-4 py-1.5 font-display text-base sm:text-lg font-extrabold uppercase tracking-wider transition-transform active:translate-y-[1px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D9AE3A] ${toneClass}`}
-      >
-        <Rivets color={tone === 'yellow' ? 'brass' : 'cream'} />
-        <span className="truncate px-1">{label}</span>
-        {showCycleHint && (
-          <ChevronRight className="h-4 w-4 shrink-0 opacity-75 stroke-[2.8]" />
-        )}
-      </button>
-      {stepCount > 1 && (
-        <div className="flex items-center gap-1" aria-hidden="true">
-          {Array.from({ length: stepCount }, (_, i) => (
-            <span
-              key={i}
-              className={`h-[4px] rounded-full transition-all ${
-                i === activeStep ? 'w-4 bg-[#8A2B20]' : 'w-[5px] bg-[#A79472]'
-              }`}
-            />
-          ))}
-        </div>
-      )}
-    </div>
+    <button
+      type="button"
+      onClick={onClick}
+      className={`relative inline-flex min-h-[38px] ${minWidthClass} items-center justify-center gap-1 rounded-[8px] border-[2.5px] px-4 py-1 font-display text-base font-extrabold uppercase tracking-wider transition-transform active:translate-y-[1px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A8842E] ${toneClass}`}
+    >
+      <Rivets color={tone === 'yellow' ? 'brass' : 'cream'} />
+      <span className="truncate px-1">{label}</span>
+    </button>
   );
 };
 
@@ -273,7 +351,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onResetSave,
 }) => {
   const [tab, setTab] = useState<SettingsTab>('game');
-  const [confirmReset, setConfirmReset] = useState(false);
+  const [confirmResetSave, setConfirmResetSave] = useState(false);
+  const [resetNotice, setResetNotice] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState(false);
 
   useEffect(() => {
@@ -307,6 +386,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     }
   };
 
+  const handleRestoreDefaultSettings = () => {
+    onChange({ ...DEFAULT_SETTINGS });
+    setResetNotice('Tüm ayarlar varsayılan değerlere döndürüldü.');
+    window.setTimeout(() => setResetNotice(null), 2400);
+  };
+
   const displayPlayerId = playerProfile?.playerId ?? playerId;
   const isAdmin = isSupportAdmin(authUser);
 
@@ -314,14 +399,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const engineLevel = Math.round(settings.engineVolume * 10);
   const sfxLevel = Math.round(settings.sfxVolume * 10);
   const musicLevel = Math.round((settings.musicVolume ?? 0.55) * 10);
-  const camSpeedLevel = Math.round(settings.steeringSensitivity * 10);
+  const camSpeedLevel = Math.max(6, Math.min(16, Math.round(settings.steeringSensitivity * 10)));
+  const shadowQuality: ShadowQuality = settings.shadowQuality ?? 'normal';
+  const viewDistance: ViewDistanceMode = settings.viewDistance ?? 'normal';
+  const targetFps: 30 | 60 = settings.targetFps === 30 ? 30 : 60;
 
   const setVolumeLevel = (lvl: number) => {
     const clamped = Math.max(0, Math.min(10, lvl));
     onChange({ ...settings, masterVolume: clamped / 10, muted: clamped === 0 });
   };
 
-  const applyQuickPreset = (preset: 'low' | 'medium' | 'high' | 'ultra') => {
+  const applyGraphicsPreset = (preset: GraphicsQuality) => {
     if (preset === 'low') {
       onChange({
         ...settings,
@@ -357,58 +445,69 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     }
   };
 
-  const graphicsOptions = ['low', 'medium', 'high', 'ultra'] as const;
-  const shadowOptions = ['off', 'normal', 'high'] as const;
-  const viewDistOptions = ['near', 'normal', 'far'] as const;
-  const timeOptions = ['auto', 'day', 'evening', 'night'] as const;
-  const weatherOptions = ['auto', 'clear', 'cloudy', 'rain'] as const;
-  const trafficOptions = ['low', 'medium', 'high'] as const;
-  const suspensionOptions = ['soft', 'balanced', 'sport'] as const;
-
-  const graphicsLabel: Record<GameSettings['graphicsQuality'], string> = {
-    low: 'AKICI',
-    medium: 'DENGELİ',
-    high: 'YÜKSEK',
-    ultra: 'ULTRA',
+  const applyAudioPreset = (preset: 'standard' | 'cinema' | 'night' | 'silent') => {
+    if (preset === 'standard') {
+      onChange({
+        ...settings,
+        muted: false,
+        masterVolume: 0.8,
+        engineVolume: 0.7,
+        sfxVolume: 0.8,
+        musicVolume: 0.6,
+      });
+    } else if (preset === 'cinema') {
+      onChange({
+        ...settings,
+        muted: false,
+        masterVolume: 1.0,
+        engineVolume: 0.9,
+        sfxVolume: 0.9,
+        musicVolume: 0.7,
+      });
+    } else if (preset === 'night') {
+      onChange({
+        ...settings,
+        muted: false,
+        masterVolume: 0.4,
+        engineVolume: 0.5,
+        sfxVolume: 0.5,
+        musicVolume: 0.3,
+      });
+    } else {
+      onChange({ ...settings, muted: true, masterVolume: 0 });
+    }
   };
 
-  const shadowLabel: Record<NonNullable<GameSettings['shadowQuality']>, string> = {
-    off: 'KAPALI',
-    normal: 'ORTA',
-    high: 'KESKİN',
-  };
+  const activeAudioPreset = useMemo(() => {
+    if (settings.muted || volumeLevel === 0) return 'silent';
+    if (volumeLevel === 8 && engineLevel === 7 && sfxLevel === 8 && musicLevel === 6) return 'standard';
+    if (volumeLevel === 10 && engineLevel === 9 && sfxLevel === 9 && musicLevel === 7) return 'cinema';
+    if (volumeLevel === 4 && engineLevel === 5 && sfxLevel === 5 && musicLevel === 3) return 'night';
+    return 'custom';
+  }, [settings.muted, volumeLevel, engineLevel, sfxLevel, musicLevel]);
 
-  const viewDistLabel: Record<NonNullable<GameSettings['viewDistance']>, string> = {
-    near: 'YAKIN',
-    normal: 'ORTA',
-    far: 'UZAK',
-  };
-
-  const timeLabel: Record<GameSettings['timeMode'], string> = {
-    auto: 'OTO',
-    day: 'GÜNDÜZ',
-    evening: 'AKŞAM',
-    night: 'GECE',
-  };
-
-  const weatherLabel: Record<GameSettings['weatherMode'], string> = {
-    auto: 'OTO',
-    clear: 'AÇIK',
-    cloudy: 'BULUTLU',
-    rain: 'YAĞMUR',
-  };
-
-  const trafficLabel: Record<GameSettings['trafficDensity'], string> = {
-    low: 'SAKİN',
-    medium: 'NORMAL',
-    high: 'KALABALIK',
-  };
-
-  const suspensionLabel: Record<GameSettings['suspensionMode'], string> = {
-    soft: 'KONFOR',
-    balanced: 'DENGELİ',
-    sport: 'SPOR',
-  };
+  const perfMetrics = useMemo(() => {
+    const qScore =
+      settings.graphicsQuality === 'ultra'
+        ? 98
+        : settings.graphicsQuality === 'high'
+        ? 78
+        : settings.graphicsQuality === 'medium'
+        ? 56
+        : 32;
+    const sScore = shadowQuality === 'high' ? 96 : shadowQuality === 'normal' ? 60 : 12;
+    const dScore = viewDistance === 'far' ? 96 : viewDistance === 'normal' ? 64 : 30;
+    const fpsHeadroom =
+      100 -
+      (qScore * 0.34 + sScore * 0.24 + dScore * 0.16) +
+      (targetFps === 30 ? 22 : 0);
+    return {
+      fps: clampPct(Math.max(24, fpsHeadroom)),
+      detail: qScore,
+      shadow: sScore,
+      distance: dScore,
+    };
+  }, [settings.graphicsQuality, shadowQuality, viewDistance, targetFps]);
 
   const tabs: Array<{
     id: SettingsTab;
@@ -418,68 +517,95 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   }> = [
     { id: 'game', label: 'OYUN', icon: Gamepad2 },
     { id: 'graphics', label: 'GÖRÜNTÜ', icon: Gauge },
-    { id: 'other', label: 'DİĞER', icon: Settings },
+    { id: 'audio', label: 'SES', icon: Volume2 },
+    { id: 'world', label: 'DÜNYA', icon: Sun },
     { id: 'account', label: 'HESAP', icon: Lock, badge: unclaimedGifts.length },
-    { id: 'data', label: 'VERİ', icon: Shield },
+    { id: 'data', label: 'VERİ', icon: Shield, badge: pendingUpdateVersion ? 1 : 0 },
   ];
 
   return (
     <div
-      className="fixed inset-0 z-30 flex items-center justify-center bg-[#0E0A07]/85 px-3 py-9 sm:p-6"
+      className="fixed inset-0 z-40 flex items-center justify-center bg-[#0E0A07]/84 safe-top safe-bottom safe-left safe-right"
       role="dialog"
       aria-modal="true"
       aria-labelledby="settings-enamel-title"
     >
-      {/* Money readout anchored cleanly near the top-right edge */}
-      {typeof money === 'number' && (
-        <div className="pointer-events-none fixed top-1 right-3 sm:top-1.5 sm:right-4 font-display text-xl sm:text-2xl font-extrabold leading-none tracking-wide text-[#66BD72] hud-outline tabular-nums">
-          ₺{money.toLocaleString('tr-TR')}
-        </div>
-      )}
-
-      {/* Muted Matte Brick-Red Framed Aged-Parchment Enamel Board */}
-      <div className="relative flex w-full max-w-[820px] max-h-[86vh] flex-col rounded-[12px] border-[4px] border-[#8A2B20] bg-[#CFC1A7] shadow-[0_24px_56px_rgba(0,0,0,0.72),0_0_0_2px_#4C1610]">
+      {/* Safe-area aware matte brick-red riveted aged-parchment signboard */}
+      <div className="relative flex h-full max-h-[94%] w-full max-w-[900px] flex-col rounded-[12px] border-[4px] border-[#6B2219] bg-[#8D7F68] shadow-[0_24px_56px_rgba(0,0,0,0.72),0_0_0_2px_#2E0E0A]">
         {/* Outer frame rivets */}
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute top-[6px] left-[6px] z-10 h-[7px] w-[7px] rounded-full border border-[#42130D] bg-[#B7AD9B]"
+          className="pointer-events-none absolute top-[6px] left-[6px] z-10 h-[7px] w-[7px] rounded-full border border-[#2B0C08] bg-[#877C6A]"
         />
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute top-[6px] right-[6px] z-10 h-[7px] w-[7px] rounded-full border border-[#42130D] bg-[#B7AD9B]"
+          className="pointer-events-none absolute top-[6px] right-[6px] z-10 h-[7px] w-[7px] rounded-full border border-[#2B0C08] bg-[#877C6A]"
         />
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute bottom-[6px] left-[6px] z-10 h-[7px] w-[7px] rounded-full border border-[#42130D] bg-[#B7AD9B]"
+          className="pointer-events-none absolute bottom-[6px] left-[6px] z-10 h-[7px] w-[7px] rounded-full border border-[#2B0C08] bg-[#877C6A]"
         />
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute bottom-[6px] right-[6px] z-10 h-[7px] w-[7px] rounded-full border border-[#42130D] bg-[#B7AD9B]"
+          className="pointer-events-none absolute bottom-[6px] right-[6px] z-10 h-[7px] w-[7px] rounded-full border border-[#2B0C08] bg-[#877C6A]"
         />
-
-        {/* Floating Antique Brass-Ochre Header Plaque */}
-        <div className="pointer-events-none absolute -top-[33px] left-1/2 z-20 -translate-x-1/2">
-          <div className="relative flex flex-col items-center rounded-[10px] border-[3px] border-[#4A360A] bg-[linear-gradient(180deg,#DFB84A_0%,#C29628_100%)] px-6 sm:px-9 py-1 shadow-[0_4px_0_#4A360A,0_10px_20px_rgba(0,0,0,0.4)]">
-            <Rivets color="brass" />
-            <span className="font-display text-[10px] sm:text-[11px] font-extrabold uppercase tracking-[0.22em] text-[#453208] leading-tight">
-              Mahalle Simülatör
-            </span>
-            <div className="flex items-center gap-2">
-              <Settings className="h-5 w-5 sm:h-6 sm:w-6 text-[#211A10] stroke-[2.7]" />
-              <h2
-                id="settings-enamel-title"
-                className="font-display text-2xl sm:text-[32px] font-extrabold leading-none tracking-wider text-[#211A10]"
-              >
-                AYARLAR
-              </h2>
-            </div>
-          </div>
-        </div>
 
         {/* Inner Matte Aged-Parchment Panel */}
-        <div className="flex min-h-0 flex-1 flex-col rounded-[8px] border-[2px] border-[#A63D2F] bg-[linear-gradient(180deg,#D8CCB2_0%,#CBBBA0_100%)] px-3.5 sm:px-7 pt-9 sm:pt-11 pb-4 sm:pb-5 shadow-[inset_0_2px_12px_rgba(62,42,16,0.18)]">
-          {/* 5 Riveted Enamel Tabs */}
-          <div className="mb-3.5 grid grid-cols-5 gap-1.5 sm:gap-2.5">
+        <div className="flex min-h-0 flex-1 flex-col rounded-[8px] border-[2px] border-[#7A2B22] bg-[linear-gradient(180deg,#A3957D_0%,#92836B_100%)] px-3 sm:px-5 pt-2.5 sm:pt-3 pb-3 sm:pb-4 shadow-[inset_0_2px_12px_rgba(62,42,16,0.18)]">
+          {/* PINNED TOP BAR: Always-visible ÇIK button + Antique Brass Plaque + Clip-proof Money + Crimson X */}
+          <header className="mb-2.5 flex shrink-0 items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Ayarlardan çık"
+              className="relative inline-flex h-[40px] sm:h-[44px] shrink-0 items-center justify-center gap-1 rounded-[8px] border-[2.5px] border-[#6B2219] bg-[#AD9E85] px-2.5 sm:px-3.5 font-display text-sm sm:text-base font-extrabold uppercase tracking-wide text-[#1A130D] shadow-[0_2px_0_#3D120D] transition-transform active:translate-y-[1px] hover:bg-[#B8A990] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#164552]"
+            >
+              <ArrowLeft className="h-4 w-4 sm:h-5 sm:w-5 stroke-[2.8]" />
+              <span className="hidden min-[420px]:inline">ÇIK</span>
+            </button>
+
+            <div className="relative flex min-h-[42px] sm:min-h-[46px] min-w-0 flex-col items-center justify-center rounded-[10px] border-[3px] border-[#332406] bg-[linear-gradient(180deg,#B28E36_0%,#8D6D1E_100%)] px-4 sm:px-7 py-1 shadow-[0_3px_0_#332406]">
+              <Rivets color="brass" />
+              <span className="hidden min-[380px]:block font-display text-[9px] sm:text-[10px] font-extrabold uppercase tracking-[0.2em] text-[#2B1E04] leading-tight">
+                Mahalle Simülatör
+              </span>
+              <div className="flex items-center gap-1.5">
+                <Settings className="h-4 w-4 sm:h-5 sm:w-5 shrink-0 text-[#17110A] stroke-[2.7]" />
+                <h2
+                  id="settings-enamel-title"
+                  className="truncate font-display text-xl sm:text-[26px] font-extrabold leading-none tracking-wider text-[#17110A]"
+                >
+                  AYARLAR
+                </h2>
+              </div>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+              {typeof money === 'number' && (
+                <div className="flex h-[40px] sm:h-[44px] shrink-0 items-center gap-1.5 rounded-[8px] border-[2.5px] border-[#1F3B27] bg-[#9DA898] px-2.5 sm:px-3.5 shadow-[0_2px_0_#122417]">
+                  <Banknote className="hidden min-[400px]:block h-4 w-4 sm:h-5 sm:w-5 shrink-0 text-[#144A24] stroke-[2.5]" />
+                  <span className="whitespace-nowrap font-display text-base sm:text-xl font-extrabold leading-none tracking-wide text-[#0F381B] tabular-nums">
+                    {money.toLocaleString('tr-TR')} ₺
+                  </span>
+                </div>
+              )}
+
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Kapat"
+                className="relative flex h-[40px] w-[40px] sm:h-[44px] sm:w-[44px] shrink-0 items-center justify-center rounded-[8px] border-[2.5px] border-[#36100C] bg-[#75251D] text-[#DDD3C0] shadow-[0_2px_0_#36100C] transition-transform active:translate-y-[1px] hover:bg-[#842B22] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A8842E]"
+              >
+                <X className="h-5 w-5 stroke-[3]" />
+              </button>
+            </div>
+          </header>
+
+          {/* 6 Riveted Enamel Tabs (matches exact Hrt Simulator signboard tabs) */}
+          <nav
+            aria-label="Ayar kategorileri"
+            className="mb-2.5 grid shrink-0 grid-cols-3 sm:grid-cols-6 gap-1.5 sm:gap-2"
+          >
             {tabs.map((item) => {
               const Icon = item.icon;
               const active = tab === item.id;
@@ -488,384 +614,469 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   key={item.id}
                   type="button"
                   onClick={() => setTab(item.id)}
-                  className={`relative flex min-h-[40px] sm:min-h-[44px] items-center justify-center gap-1 sm:gap-1.5 rounded-[8px] border-[2.5px] px-1 sm:px-3 font-display text-sm sm:text-lg font-extrabold tracking-wide transition-transform active:translate-y-[1px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A5463] ${
+                  className={`relative flex min-h-[38px] sm:min-h-[42px] items-center justify-center gap-1 sm:gap-1.5 rounded-[8px] border-[2.5px] px-1.5 sm:px-2.5 font-display text-sm sm:text-[16px] font-extrabold uppercase tracking-wide transition-transform active:translate-y-[1px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#164552] ${
                     active
-                      ? 'border-[#4A360A] bg-[linear-gradient(180deg,#DFB84A_0%,#C29628_100%)] text-[#211A10] shadow-[0_3px_0_#4A360A]'
-                      : 'border-[#8A2B20] bg-[#DFD3BA] text-[#2B2118] shadow-[0_2px_0_#591B14] hover:bg-[#E7DCC6]'
+                      ? 'border-[#332406] bg-[linear-gradient(180deg,#B28E36_0%,#8D6D1E_100%)] text-[#17110A] shadow-[0_3px_0_#332406]'
+                      : 'border-[#6B2219] bg-[#AD9E85] text-[#1D150E] shadow-[0_2px_0_#3D120D] hover:bg-[#B8A990]'
                   }`}
                 >
                   <Rivets color={active ? 'brass' : 'dark'} />
                   <Icon className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0 stroke-[2.6]" />
                   <span className="truncate">{item.label}</span>
                   {item.badge && item.badge > 0 ? (
-                    <span className="absolute -top-2 -right-1.5 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full border border-[#4F1711] bg-[#943025] px-1 text-[10px] font-bold leading-none text-[#EFE7D8]">
+                    <span className="absolute -top-2 -right-1.5 inline-flex h-[17px] min-w-[17px] items-center justify-center rounded-full border border-[#36100C] bg-[#75251D] px-1 text-[9.5px] font-bold leading-none text-[#DDD3C0]">
                       {item.badge}
                     </span>
                   ) : null}
                 </button>
               );
             })}
-          </div>
+          </nav>
 
-          {/* Framed Inner Content Sheet */}
-          <div className="min-h-[220px] flex-1 overflow-y-auto rounded-[9px] border-[1.5px] border-[#AF9C79] bg-[#D6C9AF] px-3 sm:px-4 py-1 shadow-[inset_0_1px_6px_rgba(62,42,16,0.12)]">
+          {/* Framed Inner Content Sheet (touch-pan-y enables smooth mobile scrolling) */}
+          <div className="min-h-0 flex-1 overflow-y-auto touch-pan-y rounded-[9px] border-[1.5px] border-[#6E5F48] bg-[#988A72] px-3 sm:px-4 py-2.5 shadow-[inset_0_1px_6px_rgba(62,42,16,0.14)]">
             {/* OYUN TAB */}
             {tab === 'game' && (
-              <div>
-                <EnamelRow
-                  icon={
-                    volumeLevel === 0 ? (
-                      <VolumeX className="h-5 w-5 stroke-[2.5]" />
-                    ) : (
-                      <Volume2 className="h-5 w-5 stroke-[2.5]" />
-                    )
-                  }
-                  label="Ses"
-                  hint="Ana oyun ses seviyesi"
-                  control={
-                    <EnamelStepper
-                      value={volumeLevel}
-                      min={0}
-                      max={10}
-                      valueText={String(volumeLevel)}
-                      onChange={setVolumeLevel}
-                      decLabel="Sesi azalt"
-                      incLabel="Sesi artır"
-                    />
-                  }
-                />
+              <div className="space-y-3">
+                <div className="border-b border-[#72634C]/75 pb-3">
+                  <EnamelSectionTitle title="Sürüş Kontrolü" hint="Mobil yön kontrol tipi" />
+                  <div className="grid grid-cols-2 gap-2">
+                    {(
+                      [
+                        {
+                          id: 'buttons' as SteeringControlStyle,
+                          label: 'YÖN TUŞLARI',
+                          meta: 'Klasik tuşlar',
+                          icon: <SlidersHorizontal className="h-4 w-4" />,
+                        },
+                        {
+                          id: 'joystick' as SteeringControlStyle,
+                          label: 'JOYSTICK',
+                          meta: 'Yumuşak dönüş',
+                          icon: <Gamepad2 className="h-4 w-4" />,
+                        },
+                      ] as const
+                    ).map((opt) => (
+                      <EnamelChipButton
+                        key={opt.id}
+                        selected={settings.steeringControlStyle === opt.id}
+                        label={opt.label}
+                        meta={opt.meta}
+                        icon={opt.icon}
+                        onClick={() => onChange({ ...settings, steeringControlStyle: opt.id })}
+                      />
+                    ))}
+                  </div>
+                </div>
 
-                <EnamelRow
-                  icon={<Gamepad2 className="h-5 w-5 stroke-[2.5]" />}
-                  label="Sürüş"
-                  hint="Mobil yön kontrol tipi"
-                  control={
-                    <EnamelToggleButton
-                      label={settings.steeringControlStyle === 'joystick' ? 'JOYSTICK' : 'YÖN TUŞLARI'}
-                      showCycleHint
-                      stepCount={2}
-                      activeStep={settings.steeringControlStyle === 'joystick' ? 0 : 1}
-                      onClick={() =>
-                        onChange({
-                          ...settings,
-                          steeringControlStyle:
-                            settings.steeringControlStyle === 'joystick' ? 'buttons' : 'joystick',
-                        })
-                      }
-                    />
-                  }
-                />
+                <div className="border-b border-[#72634C]/75 pb-3">
+                  <EnamelSectionTitle title="Kamera Modu" hint="Sürüş bakış açısı" />
+                  <div className="grid grid-cols-2 gap-2">
+                    {(
+                      [
+                        {
+                          id: 'third' as CameraMode,
+                          label: '3. ŞAHIS',
+                          meta: 'Geniş takip',
+                          icon: <Bike className="h-4 w-4" />,
+                        },
+                        {
+                          id: 'first' as CameraMode,
+                          label: '1. ŞAHIS',
+                          meta: 'Gidon üstü',
+                          icon: <Eye className="h-4 w-4" />,
+                        },
+                      ] as const
+                    ).map((opt) => (
+                      <EnamelChipButton
+                        key={opt.id}
+                        selected={settings.cameraMode === opt.id}
+                        label={opt.label}
+                        meta={opt.meta}
+                        icon={opt.icon}
+                        onClick={() => onChange({ ...settings, cameraMode: opt.id })}
+                      />
+                    ))}
+                  </div>
+                </div>
 
-                <EnamelRow
-                  icon={<Eye className="h-5 w-5 stroke-[2.5]" />}
-                  label="Kamera"
-                  hint="Bakış açısı seçimi"
-                  control={
-                    <EnamelToggleButton
-                      label={settings.cameraMode === 'third' ? '3. ŞAHIS' : '1. ŞAHIS'}
-                      showCycleHint
-                      stepCount={2}
-                      activeStep={settings.cameraMode === 'third' ? 0 : 1}
-                      onClick={() =>
-                        onChange({
-                          ...settings,
-                          cameraMode: settings.cameraMode === 'third' ? 'first' : 'third',
-                        })
-                      }
-                    />
-                  }
-                />
+                <div className="border-b border-[#72634C]/75 pb-3">
+                  <EnamelSectionTitle title="Süspansiyon Ayarı" hint="Yol tutuş ve esneme" />
+                  <div className="grid grid-cols-3 gap-2">
+                    {(
+                      [
+                        { id: 'soft' as SuspensionMode, label: 'KONFOR', meta: 'Yumuşak', icon: <Wind className="h-3.5 w-3.5" /> },
+                        { id: 'balanced' as SuspensionMode, label: 'DENGELİ', meta: 'Günlük', icon: <Compass className="h-3.5 w-3.5" /> },
+                        { id: 'sport' as SuspensionMode, label: 'SPOR', meta: 'Sert viraj', icon: <Flame className="h-3.5 w-3.5" /> },
+                      ] as const
+                    ).map((opt) => (
+                      <EnamelChipButton
+                        key={opt.id}
+                        selected={settings.suspensionMode === opt.id}
+                        label={opt.label}
+                        meta={opt.meta}
+                        icon={opt.icon}
+                        onClick={() => onChange({ ...settings, suspensionMode: opt.id })}
+                      />
+                    ))}
+                  </div>
+                </div>
 
-                <EnamelRow
-                  icon={<RefreshCw className="h-5 w-5 stroke-[2.5]" />}
-                  label="Kamera hızı"
-                  hint="Direksiyon ve dönüş tepkisi"
-                  control={
-                    <EnamelStepper
-                      value={camSpeedLevel}
-                      min={6}
-                      max={16}
-                      valueText={String(camSpeedLevel)}
-                      onChange={(lvl) =>
-                        onChange({
-                          ...settings,
-                          steeringSensitivity: Number((lvl / 10).toFixed(1)),
-                        })
-                      }
-                      decLabel="Kamera hızını azalt"
-                      incLabel="Kamera hızını artır"
-                    />
-                  }
-                />
+                <div>
+                  <EnamelRow
+                    icon={<RefreshCw className="h-5 w-5 stroke-[2.4]" />}
+                    label="Direksiyon & Kamera Hızı"
+                    hint={`Dönüş hassasiyeti: ${(camSpeedLevel / 10).toFixed(1)}x`}
+                    control={
+                      <EnamelStepper
+                        value={camSpeedLevel}
+                        min={6}
+                        max={16}
+                        valueText={`${(camSpeedLevel / 10).toFixed(1)}`}
+                        onChange={(lvl) =>
+                          onChange({
+                            ...settings,
+                            steeringSensitivity: Number((lvl / 10).toFixed(1)),
+                          })
+                        }
+                        decLabel="Kamera hızını azalt"
+                        incLabel="Kamera hızını artır"
+                      />
+                    }
+                  />
 
-                <EnamelRow
-                  icon={<Bike className="h-5 w-5 stroke-[2.5]" />}
-                  label="Süspansiyon"
-                  hint="Yol tutuş ve esneme sertliği"
-                  control={
-                    <EnamelToggleButton
-                      label={suspensionLabel[settings.suspensionMode]}
-                      showCycleHint
-                      stepCount={suspensionOptions.length}
-                      activeStep={suspensionOptions.indexOf(settings.suspensionMode)}
-                      onClick={() =>
-                        onChange({
-                          ...settings,
-                          suspensionMode: cycleNext(suspensionOptions, settings.suspensionMode),
-                        })
-                      }
-                    />
-                  }
-                />
+                  <EnamelRow
+                    icon={<Smartphone className="h-5 w-5 stroke-[2.4]" />}
+                    label="Kamera Sarsıntısı"
+                    hint="Hız ve tümsek titreşimi"
+                    control={
+                      <EnamelToggleButton
+                        label={settings.cameraShake ? 'AÇIK' : 'KAPALI'}
+                        tone={settings.cameraShake ? 'teal' : 'crimson'}
+                        onClick={() =>
+                          onChange({ ...settings, cameraShake: !settings.cameraShake })
+                        }
+                      />
+                    }
+                  />
+                </div>
               </div>
             )}
 
             {/* GÖRÜNTÜ TAB */}
             {tab === 'graphics' && (
-              <div>
-                <div className="border-b border-[#B4A280]/70 py-2.5 space-y-1.5">
-                  <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#544634]">
-                    Hızlı Görüntü Profili
-                  </div>
-                  <div className="grid grid-cols-4 gap-1.5">
-                    {graphicsOptions.map((preset) => {
-                      const active = settings.graphicsQuality === preset;
-                      return (
-                        <button
-                          key={preset}
-                          type="button"
-                          onClick={() => applyQuickPreset(preset)}
-                          className={`min-h-[36px] rounded-[7px] border-[2px] font-display text-sm sm:text-base font-extrabold tracking-wide transition-transform active:translate-y-[1px] ${
-                            active
-                              ? 'border-[#4A360A] bg-[#D9AE3A] text-[#211A10] shadow-[0_2px_0_#4A360A]'
-                              : 'border-[#A89674] bg-[#C9BBA0] text-[#3B3022] hover:bg-[#DFD3BA]'
-                          }`}
-                        >
-                          {graphicsLabel[preset]}
-                        </button>
-                      );
-                    })}
+              <div className="space-y-3">
+                <div className="border-b border-[#72634C]/75 pb-3">
+                  <EnamelSectionTitle
+                    title="Hazır Görüntü Profilleri"
+                    hint="Tek dokunuşla optimize et"
+                  />
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    {(
+                      [
+                        { id: 'low' as GraphicsQuality, label: 'AKICI', meta: '30 FPS · Hafif', icon: <Zap className="h-3.5 w-3.5" /> },
+                        { id: 'medium' as GraphicsQuality, label: 'DENGELİ', meta: '60 FPS · Önerilen', icon: <Gauge className="h-3.5 w-3.5" /> },
+                        { id: 'high' as GraphicsQuality, label: 'YÜKSEK', meta: 'Keskin gölge', icon: <Sparkles className="h-3.5 w-3.5" /> },
+                        { id: 'ultra' as GraphicsQuality, label: 'ULTRA', meta: 'Uzak görüş', icon: <Flame className="h-3.5 w-3.5" /> },
+                      ] as const
+                    ).map((preset) => (
+                      <EnamelChipButton
+                        key={preset.id}
+                        selected={settings.graphicsQuality === preset.id}
+                        label={preset.label}
+                        meta={preset.meta}
+                        icon={preset.icon}
+                        onClick={() => applyGraphicsPreset(preset.id)}
+                      />
+                    ))}
                   </div>
                 </div>
 
-                <EnamelRow
-                  icon={<Sun className="h-5 w-5 stroke-[2.5]" />}
-                  label="Gölge kalitesi"
-                  hint="Güneş ve nesne gölgeleri"
-                  control={
-                    <EnamelToggleButton
-                      label={shadowLabel[settings.shadowQuality ?? 'normal']}
-                      showCycleHint
-                      stepCount={shadowOptions.length}
-                      activeStep={shadowOptions.indexOf(settings.shadowQuality ?? 'normal')}
-                      onClick={() =>
-                        onChange({
-                          ...settings,
-                          shadowQuality: cycleNext(shadowOptions, settings.shadowQuality ?? 'normal'),
-                        })
-                      }
-                    />
-                  }
-                />
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 border-b border-[#72634C]/75 pb-3">
+                  <div>
+                    <EnamelSectionTitle title="Gölge Kalitesi" />
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {(
+                        [
+                          { id: 'off' as ShadowQuality, label: 'KAPALI' },
+                          { id: 'normal' as ShadowQuality, label: 'ORTA' },
+                          { id: 'high' as ShadowQuality, label: 'KESKİN' },
+                        ] as const
+                      ).map((opt) => (
+                        <EnamelChipButton
+                          key={opt.id}
+                          selected={shadowQuality === opt.id}
+                          label={opt.label}
+                          onClick={() => onChange({ ...settings, shadowQuality: opt.id })}
+                        />
+                      ))}
+                    </div>
+                  </div>
 
-                <EnamelRow
-                  icon={<Eye className="h-5 w-5 stroke-[2.5]" />}
-                  label="Görüş mesafesi"
-                  hint="Uzak bina ve yol çizimi"
-                  control={
-                    <EnamelToggleButton
-                      label={viewDistLabel[settings.viewDistance ?? 'normal']}
-                      showCycleHint
-                      stepCount={viewDistOptions.length}
-                      activeStep={viewDistOptions.indexOf(settings.viewDistance ?? 'normal')}
-                      onClick={() =>
-                        onChange({
-                          ...settings,
-                          viewDistance: cycleNext(viewDistOptions, settings.viewDistance ?? 'normal'),
-                        })
-                      }
-                    />
-                  }
-                />
+                  <div>
+                    <EnamelSectionTitle title="Görüş Mesafesi" />
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {(
+                        [
+                          { id: 'near' as ViewDistanceMode, label: 'YAKIN' },
+                          { id: 'normal' as ViewDistanceMode, label: 'ORTA' },
+                          { id: 'far' as ViewDistanceMode, label: 'UZAK' },
+                        ] as const
+                      ).map((opt) => (
+                        <EnamelChipButton
+                          key={opt.id}
+                          selected={viewDistance === opt.id}
+                          label={opt.label}
+                          onClick={() => onChange({ ...settings, viewDistance: opt.id })}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                </div>
 
-                <EnamelRow
-                  icon={<Gauge className="h-5 w-5 stroke-[2.5]" />}
-                  label="FPS hedefi"
-                  hint="Pil tasarrufu veya akıcı görüntü"
-                  control={
-                    <EnamelToggleButton
-                      label={settings.targetFps === 30 ? '30 FPS' : '60 FPS'}
-                      showCycleHint
-                      stepCount={2}
-                      activeStep={settings.targetFps === 30 ? 0 : 1}
-                      onClick={() =>
-                        onChange({ ...settings, targetFps: settings.targetFps === 30 ? 60 : 30 })
-                      }
-                    />
-                  }
-                />
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 items-center">
+                  <div>
+                    <EnamelSectionTitle title="FPS Hedefi" hint="Pil ömrü veya akıcılık" />
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <EnamelChipButton
+                        selected={targetFps === 30}
+                        label="30 FPS"
+                        meta="Pil dostu"
+                        onClick={() => onChange({ ...settings, targetFps: 30 })}
+                      />
+                      <EnamelChipButton
+                        selected={targetFps === 60}
+                        label="60 FPS"
+                        meta="Akıcı"
+                        onClick={() => onChange({ ...settings, targetFps: 60 })}
+                      />
+                    </div>
+                  </div>
 
-                <EnamelRow
-                  icon={<Sun className="h-5 w-5 stroke-[2.5]" />}
-                  label="Gün / Gece"
-                  hint="Mahalle ışık saati"
-                  control={
-                    <EnamelToggleButton
-                      label={timeLabel[settings.timeMode]}
-                      showCycleHint
-                      stepCount={timeOptions.length}
-                      activeStep={timeOptions.indexOf(settings.timeMode)}
-                      onClick={() =>
-                        onChange({
-                          ...settings,
-                          timeMode: cycleNext(timeOptions, settings.timeMode),
-                        })
-                      }
+                  <div className="rounded-[9px] border border-[#6D5E47] bg-[#AD9E85] p-2.5 space-y-1.5">
+                    <div className="text-[10.5px] font-extrabold uppercase tracking-wider text-[#342516]">
+                      Canlı Performans Tahmini
+                    </div>
+                    <EnamelMiniBar
+                      label="Akıcılık"
+                      value={perfMetrics.fps}
+                      readout={perfMetrics.fps >= 68 ? 'YÜKSEK' : perfMetrics.fps >= 45 ? 'ORTA' : 'AĞIR'}
                     />
-                  }
-                />
-
-                <EnamelRow
-                  icon={<Wind className="h-5 w-5 stroke-[2.5]" />}
-                  label="Hava durumu"
-                  hint="Açık, bulutlu veya yağmur"
-                  control={
-                    <EnamelToggleButton
-                      label={weatherLabel[settings.weatherMode]}
-                      showCycleHint
-                      stepCount={weatherOptions.length}
-                      activeStep={weatherOptions.indexOf(settings.weatherMode)}
-                      onClick={() =>
-                        onChange({
-                          ...settings,
-                          weatherMode: cycleNext(weatherOptions, settings.weatherMode),
-                        })
-                      }
+                    <EnamelMiniBar label="Detay" value={perfMetrics.detail} readout={`${perfMetrics.detail}%`} />
+                    <EnamelMiniBar
+                      label="Gölge"
+                      value={perfMetrics.shadow}
+                      readout={shadowQuality === 'high' ? 'KESKİN' : shadowQuality === 'normal' ? 'ORTA' : 'YOK'}
                     />
-                  }
-                />
-
-                <EnamelRow
-                  icon={<SlidersHorizontal className="h-5 w-5 stroke-[2.5]" />}
-                  label="Mahalle yoğunluğu"
-                  hint="Trafik ve araç sayısı"
-                  control={
-                    <EnamelToggleButton
-                      label={trafficLabel[settings.trafficDensity]}
-                      showCycleHint
-                      stepCount={trafficOptions.length}
-                      activeStep={trafficOptions.indexOf(settings.trafficDensity)}
-                      onClick={() =>
-                        onChange({
-                          ...settings,
-                          trafficDensity: cycleNext(trafficOptions, settings.trafficDensity),
-                        })
-                      }
-                    />
-                  }
-                />
+                  </div>
+                </div>
               </div>
             )}
 
-            {/* DİĞER TAB */}
-            {tab === 'other' && (
-              <div>
-                <EnamelRow
-                  icon={
-                    settings.muted ? (
-                      <VolumeX className="h-5 w-5 stroke-[2.5]" />
-                    ) : (
-                      <Volume2 className="h-5 w-5 stroke-[2.5]" />
-                    )
-                  }
-                  label="Tüm sesler"
-                  hint={settings.muted ? 'Oyun şu an sessizde' : 'Ses kanalları aktif'}
-                  control={
-                    <EnamelToggleButton
-                      label={settings.muted ? 'KAPALI' : 'AÇIK'}
-                      tone={settings.muted ? 'crimson' : 'teal'}
-                      onClick={() => onChange({ ...settings, muted: !settings.muted })}
+            {/* SES TAB */}
+            {tab === 'audio' && (
+              <div className="space-y-3">
+                <div className="border-b border-[#72634C]/75 pb-3">
+                  <EnamelSectionTitle title="Hızlı Ses Profilleri" hint="Tek tıkla denge ayarla" />
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    <EnamelChipButton
+                      selected={activeAudioPreset === 'standard'}
+                      label="STANDART"
+                      meta="Dengeli miks"
+                      icon={<Volume2 className="h-3.5 w-3.5" />}
+                      onClick={() => applyAudioPreset('standard')}
                     />
-                  }
-                />
+                    <EnamelChipButton
+                      selected={activeAudioPreset === 'cinema'}
+                      label="SİNEMA"
+                      meta="Güçlü motor"
+                      icon={<Headphones className="h-3.5 w-3.5" />}
+                      onClick={() => applyAudioPreset('cinema')}
+                    />
+                    <EnamelChipButton
+                      selected={activeAudioPreset === 'night'}
+                      label="GECE"
+                      meta="Düşük ses"
+                      icon={<Moon className="h-3.5 w-3.5" />}
+                      onClick={() => applyAudioPreset('night')}
+                    />
+                    <EnamelChipButton
+                      selected={activeAudioPreset === 'silent'}
+                      label="SESSİZ"
+                      meta="Tümünü sustur"
+                      icon={<VolumeX className="h-3.5 w-3.5" />}
+                      onClick={() => applyAudioPreset('silent')}
+                    />
+                  </div>
+                </div>
 
-                <EnamelRow
-                  icon={<Wrench className="h-5 w-5 stroke-[2.5]" />}
-                  label="Motor & egzoz"
-                  hint="Motor devir ve egzoz sesi"
-                  control={
-                    <EnamelStepper
-                      value={engineLevel}
-                      min={0}
-                      max={10}
-                      valueText={String(engineLevel)}
-                      onChange={(lvl) => onChange({ ...settings, engineVolume: lvl / 10 })}
-                      decLabel="Motor sesini azalt"
-                      incLabel="Motor sesini artır"
-                    />
-                  }
-                />
+                <div>
+                  <EnamelRow
+                    icon={
+                      volumeLevel === 0 ? (
+                        <VolumeX className="h-5 w-5 stroke-[2.4]" />
+                      ) : (
+                        <Volume2 className="h-5 w-5 stroke-[2.4]" />
+                      )
+                    }
+                    label="Ana Ses"
+                    hint={settings.muted ? 'Oyun şu an sessizde' : 'Tüm kanalların genel gücü'}
+                    control={
+                      <EnamelStepper
+                        value={volumeLevel}
+                        min={0}
+                        max={10}
+                        valueText={String(volumeLevel)}
+                        onChange={setVolumeLevel}
+                        decLabel="Ana sesi azalt"
+                        incLabel="Ana sesi artır"
+                      />
+                    }
+                  />
+                  <EnamelRow
+                    icon={<Wrench className="h-5 w-5 stroke-[2.4]" />}
+                    label="Motor & Egzoz"
+                    hint="Devir, vites ve egzoz sesi"
+                    control={
+                      <EnamelStepper
+                        value={engineLevel}
+                        min={0}
+                        max={10}
+                        disabled={settings.muted}
+                        valueText={String(engineLevel)}
+                        onChange={(lvl) => onChange({ ...settings, engineVolume: lvl / 10 })}
+                        decLabel="Motor sesini azalt"
+                        incLabel="Motor sesini artır"
+                      />
+                    }
+                  />
+                  <EnamelRow
+                    icon={<Wind className="h-5 w-5 stroke-[2.4]" />}
+                    label="Efekt & Rüzgar"
+                    hint="Ortam, korna ve yol sesi"
+                    control={
+                      <EnamelStepper
+                        value={sfxLevel}
+                        min={0}
+                        max={10}
+                        disabled={settings.muted}
+                        valueText={String(sfxLevel)}
+                        onChange={(lvl) => onChange({ ...settings, sfxVolume: lvl / 10 })}
+                        decLabel="Efekt sesini azalt"
+                        incLabel="Efekt sesini artır"
+                      />
+                    }
+                  />
+                  <EnamelRow
+                    icon={<Music className="h-5 w-5 stroke-[2.4]" />}
+                    label="Arka Plan Müziği"
+                    hint="Menü ve gezinme müziği"
+                    control={
+                      <EnamelStepper
+                        value={musicLevel}
+                        min={0}
+                        max={10}
+                        disabled={settings.muted}
+                        valueText={String(musicLevel)}
+                        onChange={(lvl) => onChange({ ...settings, musicVolume: lvl / 10 })}
+                        decLabel="Müzik sesini azalt"
+                        incLabel="Müzik sesini artır"
+                      />
+                    }
+                  />
+                </div>
+              </div>
+            )}
 
-                <EnamelRow
-                  icon={<Wind className="h-5 w-5 stroke-[2.5]" />}
-                  label="Efekt & rüzgar"
-                  hint="Ortam, korna ve yol sesi"
-                  control={
-                    <EnamelStepper
-                      value={sfxLevel}
-                      min={0}
-                      max={10}
-                      valueText={String(sfxLevel)}
-                      onChange={(lvl) => onChange({ ...settings, sfxVolume: lvl / 10 })}
-                      decLabel="Efekt sesini azalt"
-                      incLabel="Efekt sesini artır"
-                    />
-                  }
-                />
+            {/* DÜNYA TAB */}
+            {tab === 'world' && (
+              <div className="space-y-3">
+                <div className="border-b border-[#72634C]/75 pb-3">
+                  <EnamelSectionTitle title="Günün Saati" hint="Mahalle ışık ve gökyüzü" />
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    {(
+                      [
+                        { id: 'auto' as TimeOfDayMode, label: 'OTOMATİK', meta: 'Canlı döngü', icon: <RefreshCw className="h-3.5 w-3.5" /> },
+                        { id: 'day' as TimeOfDayMode, label: 'GÜNDÜZ', meta: 'Parlak güneş', icon: <Sun className="h-3.5 w-3.5" /> },
+                        { id: 'evening' as TimeOfDayMode, label: 'AKŞAM', meta: 'Gün batımı', icon: <Sunrise className="h-3.5 w-3.5" /> },
+                        { id: 'night' as TimeOfDayMode, label: 'GECE', meta: 'Sokak lambası', icon: <Moon className="h-3.5 w-3.5" /> },
+                      ] as const
+                    ).map((opt) => (
+                      <EnamelChipButton
+                        key={opt.id}
+                        selected={settings.timeMode === opt.id}
+                        label={opt.label}
+                        meta={opt.meta}
+                        icon={opt.icon}
+                        onClick={() => onChange({ ...settings, timeMode: opt.id })}
+                      />
+                    ))}
+                  </div>
+                </div>
 
-                <EnamelRow
-                  icon={<Music className="h-5 w-5 stroke-[2.5]" />}
-                  label="Arka plan müziği"
-                  hint="Menü ve oyun müziği"
-                  control={
-                    <EnamelStepper
-                      value={musicLevel}
-                      min={0}
-                      max={10}
-                      valueText={String(musicLevel)}
-                      onChange={(lvl) => onChange({ ...settings, musicVolume: lvl / 10 })}
-                      decLabel="Müzik sesini azalt"
-                      incLabel="Müzik sesini artır"
-                    />
-                  }
-                />
+                <div className="border-b border-[#72634C]/75 pb-3">
+                  <EnamelSectionTitle title="Hava Durumu" hint="Atmosfer ve yağış efektleri" />
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    {(
+                      [
+                        { id: 'auto' as WeatherMode, label: 'OTOMATİK', meta: 'Değişken', icon: <RefreshCw className="h-3.5 w-3.5" /> },
+                        { id: 'clear' as WeatherMode, label: 'AÇIK', meta: 'Berrak hava', icon: <CloudSun className="h-3.5 w-3.5" /> },
+                        { id: 'cloudy' as WeatherMode, label: 'BULUTLU', meta: 'Yumuşak ışık', icon: <Cloud className="h-3.5 w-3.5" /> },
+                        { id: 'rain' as WeatherMode, label: 'YAĞMUR', meta: 'Islak asfalt', icon: <CloudRain className="h-3.5 w-3.5" /> },
+                      ] as const
+                    ).map((opt) => (
+                      <EnamelChipButton
+                        key={opt.id}
+                        selected={settings.weatherMode === opt.id}
+                        label={opt.label}
+                        meta={opt.meta}
+                        icon={opt.icon}
+                        onClick={() => onChange({ ...settings, weatherMode: opt.id })}
+                      />
+                    ))}
+                  </div>
+                </div>
 
-                <EnamelRow
-                  icon={<RefreshCw className="h-5 w-5 stroke-[2.5]" />}
-                  label="Kamera sarsıntısı"
-                  hint="Yüksek hız ve tümsek titreşimi"
-                  control={
-                    <EnamelToggleButton
-                      label={settings.cameraShake ? 'AÇIK' : 'KAPALI'}
-                      tone={settings.cameraShake ? 'teal' : 'crimson'}
-                      onClick={() => onChange({ ...settings, cameraShake: !settings.cameraShake })}
+                <div>
+                  <EnamelSectionTitle title="Mahalle Trafik Yoğunluğu" hint="Caddelerdeki araç sayısı" />
+                  <div className="grid grid-cols-3 gap-2">
+                    <EnamelChipButton
+                      selected={settings.trafficDensity === 'low'}
+                      label="SAKİN"
+                      meta="Yüksek FPS"
+                      icon={<Bike className="h-3.5 w-3.5" />}
+                      onClick={() => onChange({ ...settings, trafficDensity: 'low' })}
                     />
-                  }
-                />
+                    <EnamelChipButton
+                      selected={settings.trafficDensity === 'medium'}
+                      label="NORMAL"
+                      meta="Doğal akış"
+                      icon={<Globe className="h-3.5 w-3.5" />}
+                      onClick={() => onChange({ ...settings, trafficDensity: 'medium' })}
+                    />
+                    <EnamelChipButton
+                      selected={settings.trafficDensity === 'high'}
+                      label="KALABALIK"
+                      meta="Yoğun trafik"
+                      icon={<Flame className="h-3.5 w-3.5" />}
+                      onClick={() => onChange({ ...settings, trafficDensity: 'high' })}
+                    />
+                  </div>
+                </div>
               </div>
             )}
 
             {/* HESAP TAB */}
             {tab === 'account' && (
-              <div className="space-y-3 py-2.5">
-                <div className="relative rounded-[9px] border-[2.5px] border-[#8A2B20] bg-[#DFD3BA] p-3.5 shadow-[0_2px_0_#591B14]">
+              <div className="space-y-3">
+                <div className="relative rounded-[9px] border-[2.5px] border-[#6B2219] bg-[#AD9E85] p-3.5 shadow-[0_2px_0_#3D120D]">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-extrabold uppercase tracking-wider text-[#6E2118]">
+                    <span className="text-xs font-extrabold uppercase tracking-wider text-[#4A1510]">
                       Oyuncu Kimlik Plakası
                     </span>
                     <span
                       className={`text-[11px] font-bold ${
-                        authUser ? 'text-[#124F38]' : 'text-[#733D09]'
+                        authUser ? 'text-[#0D3827]' : 'text-[#4A2605]'
                       }`}
                     >
                       {authUser ? 'Buluta Kayıtlı' : 'Yerel · Hediye için Google bağla'}
@@ -873,11 +1084,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </div>
 
                   <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2.5">
-                    <div className="inline-flex h-[48px] overflow-hidden rounded-[7px] border-[2.5px] border-[#261E16] bg-[#DFE3E8] shadow-[0_3px_0_rgba(34,25,18,0.22)]">
-                      <div className="flex w-8 flex-col items-center justify-end bg-[#1E4B94] pb-1.5 text-[10px] font-extrabold tracking-tight text-[#EEF2F7]">
+                    <div className="inline-flex h-[46px] overflow-hidden rounded-[7px] border-[2.5px] border-[#1C150F] bg-[#A9B0B8] shadow-[0_3px_0_rgba(34,25,18,0.22)]">
+                      <div className="flex w-8 flex-col items-center justify-end bg-[#183A73] pb-1.5 text-[10px] font-extrabold tracking-tight text-[#DCE2E8]">
                         TR
                       </div>
-                      <div className="flex items-center px-3.5 font-mono-num text-xl sm:text-2xl font-extrabold tracking-wider text-[#1B1611]">
+                      <div className="flex items-center px-3.5 font-mono-num text-xl sm:text-2xl font-extrabold tracking-wider text-[#14100C]">
                         {displayPlayerId || 'MKP------'}
                       </div>
                     </div>
@@ -885,7 +1096,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <button
                       type="button"
                       onClick={() => void handleCopyPlayerId()}
-                      className="relative inline-flex min-h-[42px] items-center gap-1.5 rounded-[7px] border-[2.5px] border-[#4A360A] bg-[#D9AE3A] px-4 font-display text-base font-extrabold uppercase tracking-wide text-[#211A10] shadow-[0_2px_0_#4A360A] hover:bg-[#E1B94A]"
+                      className="relative inline-flex min-h-[40px] items-center gap-1.5 rounded-[7px] border-[2.5px] border-[#332406] bg-[#A8842E] px-4 font-display text-base font-extrabold uppercase tracking-wide text-[#17110A] shadow-[0_2px_0_#332406] hover:bg-[#B8943B]"
                     >
                       <Rivets color="brass" />
                       {copiedId ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
@@ -893,7 +1104,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     </button>
                   </div>
 
-                  <p className="mt-2 text-[11px] font-medium text-[#473A2B]">
+                  <p className="mt-2 text-[11px] font-medium text-[#2B2218]">
                     {authUser
                       ? 'Bu ID buluta kayıtlıdır; yönetici sana hediye, para, motosiklet veya mesaj gönderebilir.'
                       : 'Yöneticinin bu ID’yi bulup hediye gönderebilmesi için aşağıdan "Google ile Bağla" düğmesine bas.'}
@@ -901,8 +1112,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
 
                 {playerProfile?.status === 'warned' && (
-                  <div className="flex items-start gap-2.5 rounded-[9px] border-[2.5px] border-[#7D5810] bg-[#D9BF73] p-3 text-xs text-[#332406]">
-                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#6B4506]" />
+                  <div className="flex items-start gap-2.5 rounded-[9px] border-[2.5px] border-[#5A3F0B] bg-[#A68F50] p-3 text-xs text-[#332406]">
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#422A03]" />
                     <div>
                       <div className="font-extrabold">Hesap Uyarısı</div>
                       <p className="font-medium">
@@ -912,13 +1123,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </div>
                 )}
 
-                <div className="rounded-[9px] border-[2px] border-[#A89674] bg-[#DFD3BA] p-3.5 space-y-2.5">
+                <div className="rounded-[9px] border-[2px] border-[#6C5D46] bg-[#AD9E85] p-3 space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="min-w-0">
-                      <div className="text-xs font-extrabold text-[#231B13]">
+                      <div className="text-xs font-extrabold text-[#1A130D]">
                         Google Hesap Bağlantısı
                       </div>
-                      <div className="truncate text-[11px] font-medium text-[#4D3E2E]">
+                      <div className="truncate text-[11px] font-medium text-[#2F251A]">
                         {authUser
                           ? authUser.email || 'Doğrulanmış hesap'
                           : 'ID numaranı korumak ve hediye almak için Google hesabını bağla.'}
@@ -930,7 +1141,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           type="button"
                           disabled={authBusy}
                           onClick={onSignOutGoogle}
-                          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-[7px] border-[2px] border-[#8A2B20] bg-[#CFC1A7] px-3 text-xs font-extrabold text-[#6E2118] hover:bg-[#D8CCB2] disabled:opacity-60"
+                          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-[7px] border-[2px] border-[#6B2219] bg-[#8D7F68] px-3 text-xs font-extrabold text-[#4A1510] hover:bg-[#A3957D] disabled:opacity-60"
                         >
                           <LogOut className="h-3.5 w-3.5" />
                           Çıkış Yap
@@ -942,7 +1153,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           type="button"
                           disabled={authBusy}
                           onClick={onSignInGoogle}
-                          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-[7px] border-[2px] border-[#0E3640] bg-[#1A5463] px-3.5 text-xs font-extrabold text-[#EFE8DA] shadow-[0_2px_0_#0B2C34] hover:bg-[#216678] disabled:opacity-60"
+                          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-[7px] border-[2px] border-[#0A252C] bg-[#164552] px-3.5 text-xs font-extrabold text-[#DDD3C0] shadow-[0_2px_0_#071D22] hover:bg-[#1C5362] disabled:opacity-60"
                         >
                           <LogIn className="h-3.5 w-3.5" />
                           {authBusy ? 'Bağlanıyor...' : 'Google ile Bağla'}
@@ -956,26 +1167,26 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       type="button"
                       disabled={authBusy}
                       onClick={onSignInGoogleRedirect}
-                      className="min-h-[36px] w-full rounded-[7px] border-[2px] border-[#0E3640] bg-[#C5D6D8] px-3 text-[11px] font-bold text-[#0E3640] hover:bg-[#B8CDD0]"
+                      className="min-h-[36px] w-full rounded-[7px] border-[2px] border-[#0A252C] bg-[#8D9EA1] px-3 text-[11px] font-bold text-[#0A252C] hover:bg-[#9AAAB0]"
                     >
                       Yönlendirmeyle Giriş Yap
                     </button>
                   )}
 
                   {authError && (
-                    <div className="rounded-[7px] border-[2px] border-[#8A2B20] bg-[#DEC0BA] px-3 py-2 text-[11px] font-semibold text-[#5E1A13]">
+                    <div className="rounded-[7px] border-[2px] border-[#6B2219] bg-[#A4817A] px-3 py-2 text-[11px] font-semibold text-[#3A0F0A]">
                       {authError}
                     </div>
                   )}
                 </div>
 
-                <div className="rounded-[9px] border-[2px] border-[#A89674] bg-[#DFD3BA] p-3.5 space-y-2.5">
+                <div className="rounded-[9px] border-[2px] border-[#6C5D46] bg-[#AD9E85] p-3 space-y-2">
                   <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 text-xs font-extrabold text-[#231B13]">
-                      <Gift className="h-4 w-4 text-[#8A2B20]" />
+                    <div className="flex items-center gap-2 text-xs font-extrabold text-[#1A130D]">
+                      <Gift className="h-4 w-4 text-[#6B2219]" />
                       <span>Gelen Hediyeler & Mesajlar</span>
                       {unclaimedGifts.length > 0 && (
-                        <span className="font-mono-num text-[11px] font-extrabold text-[#8A2B20]">
+                        <span className="font-mono-num text-[11px] font-extrabold text-[#6B2219]">
                           · {unclaimedGifts.length}
                         </span>
                       )}
@@ -985,7 +1196,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         type="button"
                         disabled={claimingGiftId !== null}
                         onClick={onClaimAllGifts}
-                        className="min-h-[32px] rounded-[6px] border-[2px] border-[#4A360A] bg-[#D9AE3A] px-2.5 text-[11px] font-extrabold text-[#211A10] hover:bg-[#E1B94A] disabled:opacity-60"
+                        className="min-h-[32px] rounded-[6px] border-[2px] border-[#332406] bg-[#A8842E] px-2.5 text-[11px] font-extrabold text-[#17110A] hover:bg-[#B8943B] disabled:opacity-60"
                       >
                         Tümünü Al
                       </button>
@@ -993,11 +1204,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </div>
 
                   {!authUser ? (
-                    <p className="text-[11px] font-medium text-[#4D3E2E]">
+                    <p className="text-[11px] font-medium text-[#2F251A]">
                       Gelen hediye ve mesajları görmek için Google hesabını bağla.
                     </p>
                   ) : unclaimedGifts.length === 0 ? (
-                    <p className="text-[11px] font-medium text-[#4D3E2E]">
+                    <p className="text-[11px] font-medium text-[#2F251A]">
                       Şu anda alınmayı bekleyen bir hediye veya mesaj yok.
                     </p>
                   ) : (
@@ -1005,18 +1216,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       {unclaimedGifts.map((gift) => (
                         <div
                           key={gift.id}
-                          className="flex flex-wrap items-center justify-between gap-2 rounded-[7px] border-[2px] border-[#B4A280] bg-[#D2C4A8] p-2.5"
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-[7px] border-[2px] border-[#72634C] bg-[#94856D] p-2.5"
                         >
                           <div className="min-w-0 space-y-0.5">
                             <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                              <span className="font-extrabold text-[#211A10]">{gift.title}</span>
-                              <span aria-hidden="true" className="text-[#78684D]">·</span>
-                              <span className="font-bold text-[#114A59]">
+                              <span className="font-extrabold text-[#17110A]">{gift.title}</span>
+                              <span aria-hidden="true" className="text-[#4A3E2D]">·</span>
+                              <span className="font-bold text-[#0D3742]">
                                 {formatGiftRewardLabel(gift)}
                               </span>
                             </div>
                             {gift.message && (
-                              <p className="text-[11px] font-medium text-[#423526]">
+                              <p className="text-[11px] font-medium text-[#281F15]">
                                 {gift.message}
                               </p>
                             )}
@@ -1026,7 +1237,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                               type="button"
                               disabled={claimingGiftId !== null}
                               onClick={() => onClaimGift(gift)}
-                              className="min-h-[34px] shrink-0 rounded-[6px] border-[2px] border-[#0E3640] bg-[#1A5463] px-3 text-xs font-extrabold text-[#EFE8DA] hover:bg-[#216678] disabled:opacity-60"
+                              className="min-h-[34px] shrink-0 rounded-[6px] border-[2px] border-[#0A252C] bg-[#164552] px-3 text-xs font-extrabold text-[#DDD3C0] hover:bg-[#1C5362] disabled:opacity-60"
                             >
                               {claimingGiftId === gift.id
                                 ? 'Alınıyor...'
@@ -1045,7 +1256,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <button
                     type="button"
                     onClick={onOpenAdminPanel}
-                    className="relative flex min-h-[46px] w-full items-center justify-between rounded-[8px] border-[2.5px] border-[#4A360A] bg-[linear-gradient(180deg,#DFB84A_0%,#C29628_100%)] px-4 font-display text-lg font-extrabold tracking-wide text-[#211A10] shadow-[0_3px_0_#4A360A] hover:bg-[#E1B94A]"
+                    className="relative flex min-h-[44px] w-full items-center justify-between rounded-[8px] border-[2.5px] border-[#332406] bg-[linear-gradient(180deg,#B28E36_0%,#8D6D1E_100%)] px-4 font-display text-lg font-extrabold tracking-wide text-[#17110A] shadow-[0_3px_0_#332406] hover:bg-[#B8943B]"
                   >
                     <Rivets color="brass" />
                     <span className="flex items-center gap-2">
@@ -1060,10 +1271,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
             {/* VERİ TAB */}
             {tab === 'data' && (
-              <div>
+              <div className="space-y-2">
+                {resetNotice && (
+                  <div className="flex items-center gap-2 rounded-[8px] border-[2px] border-[#1F3B27] bg-[#9DA898] px-3 py-2 text-xs font-extrabold text-[#0F381B]">
+                    <CheckCircle2 className="h-4 w-4 shrink-0" />
+                    <span>{resetNotice}</span>
+                  </div>
+                )}
+
                 {onOpenUpdateCenter && (
                   <EnamelRow
-                    icon={<RefreshCw className="h-5 w-5 stroke-[2.5]" />}
+                    icon={<RefreshCw className="h-5 w-5 stroke-[2.4]" />}
                     label="Sürüm & güncelleme"
                     hint={`Mevcut sürüm: v${APP_VERSION}`}
                     control={
@@ -1077,7 +1295,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 )}
 
                 <EnamelRow
-                  icon={<Shield className="h-5 w-5 stroke-[2.5]" />}
+                  icon={<Download className="h-5 w-5 stroke-[2.4]" />}
                   label="Uygulamayı yükle"
                   hint="Ana ekrana kısayol ekle"
                   control={<PWAInstallButton />}
@@ -1085,7 +1303,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
                 {onOpenSupport && (
                   <EnamelRow
-                    icon={<LifeBuoy className="h-5 w-5 stroke-[2.5]" />}
+                    icon={<LifeBuoy className="h-5 w-5 stroke-[2.4]" />}
                     label="Destek & hata bildir"
                     hint="Sorun bildir veya talepleri gör"
                     control={<EnamelToggleButton label="DESTEK AÇ" onClick={onOpenSupport} />}
@@ -1093,27 +1311,40 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 )}
 
                 <EnamelRow
-                  icon={<Trash2 className="h-5 w-5 stroke-[2.5] text-[#8A2B20]" />}
+                  icon={<RotateCcw className="h-5 w-5 stroke-[2.4] text-[#422A03]" />}
+                  label="Ayarları varsayılana döndür"
+                  hint="Paran ve motorların silinmez"
+                  control={
+                    <EnamelToggleButton
+                      tone="yellow"
+                      label="VARSAYILAN"
+                      onClick={handleRestoreDefaultSettings}
+                    />
+                  }
+                />
+
+                <EnamelRow
+                  icon={<Trash2 className="h-5 w-5 stroke-[2.4] text-[#6B2219]" />}
                   label="Kaydı sıfırla"
                   hint="Tüm ilerlemeyi başlangıca döndürür"
                   control={
-                    confirmReset ? (
+                    confirmResetSave ? (
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
                           onClick={() => {
                             onResetSave();
-                            setConfirmReset(false);
+                            setConfirmResetSave(false);
                             onClose();
                           }}
-                          className="min-h-[40px] rounded-[7px] border-[2.5px] border-[#4F1711] bg-[#943025] px-3.5 font-display text-base font-extrabold uppercase tracking-wide text-[#EFE7D8] shadow-[0_2px_0_#4F1711] hover:bg-[#A6382C]"
+                          className="min-h-[38px] rounded-[7px] border-[2.5px] border-[#36100C] bg-[#75251D] px-3.5 font-display text-sm font-extrabold uppercase tracking-wide text-[#DDD3C0] shadow-[0_2px_0_#36100C] hover:bg-[#842B22]"
                         >
                           ONAYLA
                         </button>
                         <button
                           type="button"
-                          onClick={() => setConfirmReset(false)}
-                          className="min-h-[40px] rounded-[7px] border-[2.5px] border-[#8A2B20] bg-[#DFD3BA] px-3 font-display text-base font-extrabold uppercase tracking-wide text-[#231B13] hover:bg-[#E7DCC6]"
+                          onClick={() => setConfirmResetSave(false)}
+                          className="min-h-[38px] rounded-[7px] border-[2.5px] border-[#6B2219] bg-[#AD9E85] px-3 font-display text-sm font-extrabold uppercase tracking-wide text-[#1A130D] hover:bg-[#B8A990]"
                         >
                           İPTAL
                         </button>
@@ -1122,7 +1353,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       <EnamelToggleButton
                         tone="crimson"
                         label="SIFIRLA"
-                        onClick={() => setConfirmReset(true)}
+                        onClick={() => setConfirmResetSave(true)}
                       />
                     )
                   }
@@ -1132,11 +1363,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </div>
 
           {/* Bottom 3-Button Enamel Action Bar */}
-          <div className="mt-3.5 flex flex-wrap items-center justify-center gap-2.5 sm:gap-4 border-t border-[#B4A280]/80 pt-3.5">
+          <div className="mt-2.5 flex shrink-0 flex-wrap items-center justify-center gap-2 sm:gap-3.5 border-t border-[#72634C]/80 pt-2.5">
             <button
               type="button"
               onClick={onClose}
-              className="relative inline-flex min-h-[44px] min-w-[132px] sm:min-w-[158px] items-center justify-center gap-2 rounded-[8px] border-[2.5px] border-[#4A360A] bg-[linear-gradient(180deg,#DFB84A_0%,#C29628_100%)] px-5 font-display text-xl font-extrabold uppercase tracking-wider text-[#211A10] shadow-[0_3px_0_#4A360A] transition-transform active:translate-y-[1px] hover:bg-[#E1B94A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A5463]"
+              className="relative inline-flex min-h-[42px] min-w-[120px] sm:min-w-[152px] items-center justify-center gap-2 rounded-[8px] border-[2.5px] border-[#332406] bg-[linear-gradient(180deg,#B28E36_0%,#8D6D1E_100%)] px-4 font-display text-lg sm:text-xl font-extrabold uppercase tracking-wider text-[#17110A] shadow-[0_3px_0_#332406] transition-transform active:translate-y-[1px] hover:bg-[#B8943B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#164552]"
             >
               <Rivets color="brass" />
               <CheckCircle2 className="h-5 w-5 stroke-[2.7]" />
@@ -1147,7 +1378,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <button
                 type="button"
                 onClick={onOpenSupport}
-                className="relative inline-flex min-h-[44px] min-w-[122px] sm:min-w-[146px] items-center justify-center gap-2 rounded-[8px] border-[2.5px] border-[#8A2B20] bg-[#DFD3BA] px-5 font-display text-xl font-extrabold uppercase tracking-wider text-[#231B13] shadow-[0_3px_0_#591B14] transition-transform active:translate-y-[1px] hover:bg-[#E7DCC6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A5463]"
+                className="relative inline-flex min-h-[42px] min-w-[114px] sm:min-w-[140px] items-center justify-center gap-2 rounded-[8px] border-[2.5px] border-[#6B2219] bg-[#AD9E85] px-4 font-display text-lg sm:text-xl font-extrabold uppercase tracking-wider text-[#1A130D] shadow-[0_3px_0_#3D120D] transition-transform active:translate-y-[1px] hover:bg-[#B8A990] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#164552]"
               >
                 <Rivets color="dark" />
                 <LifeBuoy className="h-5 w-5 stroke-[2.5]" />
@@ -1159,7 +1390,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <button
                 type="button"
                 onClick={onReturnToMenu}
-                className="relative inline-flex min-h-[44px] min-w-[138px] sm:min-w-[164px] items-center justify-center gap-2 rounded-[8px] border-[2.5px] border-[#0E3640] bg-[linear-gradient(180deg,#1F6172_0%,#144450_100%)] px-5 font-display text-xl font-extrabold uppercase tracking-wider text-[#EFE8DA] shadow-[0_3px_0_#0B2C34] transition-transform active:translate-y-[1px] hover:bg-[linear-gradient(180deg,#256F82_0%,#184F5E_100%)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D9AE3A]"
+                className="relative inline-flex min-h-[42px] min-w-[128px] sm:min-w-[158px] items-center justify-center gap-2 rounded-[8px] border-[2.5px] border-[#0A252C] bg-[linear-gradient(180deg,#1A4D5B_0%,#11343E_100%)] px-4 font-display text-lg sm:text-xl font-extrabold uppercase tracking-wider text-[#DDD3C0] shadow-[0_3px_0_#071D22] transition-transform active:translate-y-[1px] hover:bg-[linear-gradient(180deg,#205969_0%,#143D48_100%)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A8842E]"
               >
                 <Rivets color="cream" />
                 <DoorOpen className="h-5 w-5 stroke-[2.5]" />

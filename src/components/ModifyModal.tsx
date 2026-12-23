@@ -1,15 +1,15 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
+  CheckCircle2,
+  Droplets,
   Flame,
   Gauge,
-  Lightbulb,
-  Palette,
   RotateCcw,
   RotateCw,
+  Shield,
   Warehouse,
-  Wrench,
-  X,
+  Zap,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
@@ -44,8 +44,19 @@ import {
   RimType,
   SaveData,
 } from '../game/types';
+import { WorkshopSkylineBg, WorkshopTopBar } from './garageVisuals';
 
-type ModTab = 'paint' | 'performance' | 'exhaust' | 'chassis' | 'lights_plate';
+type ModTab =
+  | 'paint'
+  | 'seat'
+  | 'wrap'
+  | 'rim'
+  | 'engine'
+  | 'exhaust'
+  | 'smoke'
+  | 'flame'
+  | 'lights'
+  | 'plate';
 
 interface ModifyModalProps {
   saveData: SaveData;
@@ -64,13 +75,34 @@ interface ModifyModalProps {
 
 const TAB_PRESET: Record<ModTab, GarageCameraPreset> = {
   paint: 'three_quarter',
-  performance: 'three_quarter',
+  seat: 'side',
+  wrap: 'three_quarter',
+  rim: 'side',
+  engine: 'three_quarter',
   exhaust: 'rear',
-  chassis: 'side',
-  lights_plate: 'rear',
+  smoke: 'rear',
+  flame: 'rear',
+  lights: 'front',
+  plate: 'rear',
 };
 
-function computeModCost(saved: BikeMods, draft: BikeMods): { total: number; items: Array<{ label: string; cost: number }> } {
+const MOD_TABS: Array<{ id: ModTab; label: string }> = [
+  { id: 'paint', label: 'BOYA' },
+  { id: 'seat', label: 'SELE' },
+  { id: 'wrap', label: 'KAPLAMA' },
+  { id: 'rim', label: 'JANT' },
+  { id: 'engine', label: 'MOTOR' },
+  { id: 'exhaust', label: 'EGZOZ' },
+  { id: 'smoke', label: 'DUMAN' },
+  { id: 'flame', label: 'ALEV' },
+  { id: 'lights', label: 'FAR' },
+  { id: 'plate', label: 'PLAKA' },
+];
+
+function computeModCost(
+  saved: BikeMods,
+  draft: BikeMods
+): { total: number; items: Array<{ label: string; cost: number }> } {
   const items: Array<{ label: string; cost: number }> = [];
   if (draft.paintColor !== saved.paintColor) {
     const cost = PAINT_PALETTE.find((p) => p.hex === draft.paintColor)?.price ?? 250;
@@ -122,7 +154,9 @@ function computeModCost(saved: BikeMods, draft: BikeMods): { total: number; item
   }
   if ((draft.specialModLevel ?? 0) > (saved.specialModLevel ?? 0)) {
     let cost = 0;
-    for (let l = (saved.specialModLevel ?? 0) + 1; l <= (draft.specialModLevel ?? 0); l++) cost += l * 700;
+    for (let l = (saved.specialModLevel ?? 0) + 1; l <= (draft.specialModLevel ?? 0); l++) {
+      cost += l * 700;
+    }
     items.push({ label: `Özel Parça Sv.${draft.specialModLevel}`, cost });
   }
   if ((draft.exhaustSmokeColor ?? '#d1d5db') !== (saved.exhaustSmokeColor ?? '#d1d5db')) {
@@ -163,6 +197,61 @@ function computeModCost(saved: BikeMods, draft: BikeMods): { total: number; item
   };
 }
 
+/** Warm matte cream tile matching the Modifiye screenshot swatch grid */
+const CreamSwatchTile: React.FC<{
+  selected: boolean;
+  swatchHex?: string;
+  label: string;
+  statusText: string;
+  isSaved?: boolean;
+  onClick: () => void;
+  disabled?: boolean;
+}> = ({ selected, swatchHex, label, statusText, isSaved = false, onClick, disabled = false }) => (
+  <button
+    type="button"
+    disabled={disabled}
+    onClick={onClick}
+    className={`relative flex min-h-[68px] sm:min-h-[76px] flex-col items-center justify-center gap-1 rounded-[10px] px-1.5 py-2 text-center transition-all active:scale-[0.97] disabled:opacity-45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#EAB83A] ${
+      selected
+        ? 'border-[2.5px] border-[#EAB83A] bg-[#F1E6D2] shadow-[0_0_0_2px_rgba(234,184,58,0.45),0_2px_0_#9E7413]'
+        : 'border-[2px] border-[#A89677] bg-[#E5D7BE] shadow-[0_2px_0_#75664E] hover:bg-[#EDE0C9]'
+    }`}
+  >
+    {swatchHex ? (
+      <span
+        className="flex h-7 w-7 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-full border-[2px] border-[#3B2E1E]/35 shadow-inner"
+        style={{ backgroundColor: swatchHex }}
+      >
+        {selected && (
+          <Check className="h-3.5 w-3.5 text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)] stroke-[3]" />
+        )}
+      </span>
+    ) : (
+      <span className="font-display text-sm sm:text-[15px] font-extrabold leading-tight text-[#1E160D]">
+        {label}
+      </span>
+    )}
+
+    {swatchHex && (
+      <span className="w-full truncate text-[9.5px] font-extrabold text-[#362B1E] leading-none">
+        {label}
+      </span>
+    )}
+
+    <span
+      className={`font-display text-[11px] sm:text-xs font-extrabold uppercase leading-none tabular-nums ${
+        selected
+          ? 'text-[#15753C]'
+          : isSaved
+          ? 'text-[#1B6B3A]'
+          : 'text-[#211910]'
+      }`}
+    >
+      {statusText}
+    </span>
+  </button>
+);
+
 export const ModifyModal: React.FC<ModifyModalProps> = ({
   saveData,
   onClose,
@@ -192,6 +281,14 @@ export const ModifyModal: React.FC<ModifyModalProps> = ({
 
   const stageRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef<{ id: number; lastX: number; lastY: number } | null>(null);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
 
   useEffect(() => {
     setDraft({ ...savedMods });
@@ -247,7 +344,6 @@ export const ModifyModal: React.FC<ModifyModalProps> = ({
   const effectiveCost = breakdown.total;
   const hasChanges = breakdown.items.length > 0 || JSON.stringify(draft) !== JSON.stringify(savedMods);
 
-  // Live stat delta preview
   const exhaustBonus = (t: BikeMods['exhaustType']) =>
     EXHAUST_OPTIONS.find((e) => e.value === t)?.powerBonusPct ?? 0;
 
@@ -265,7 +361,9 @@ export const ModifyModal: React.FC<ModifyModalProps> = ({
         speed: Math.round(activeSpec.maxSpeedKmh * effMult + spSpeed),
         accel: Math.round((activeSpec.acceleration * effMult + spAccel) * 10) / 10,
         brake: Math.round((activeSpec.braking + spBrake) * (1 + m.brakeLevel * 0.14)),
-        grip: Math.round((activeSpec.grip + spGrip) * (1 + m.tireLevel * 0.1 + m.suspensionLevel * 0.03) * 100),
+        grip: Math.round(
+          (activeSpec.grip + spGrip) * (1 + m.tireLevel * 0.1 + m.suspensionLevel * 0.03) * 100
+        ),
       };
     };
     return { before: calc(savedMods), after: calc(draft) };
@@ -279,7 +377,7 @@ export const ModifyModal: React.FC<ModifyModalProps> = ({
     const ok = onApplyModsPurchase(activeSpec.id, normalized, effectiveCost);
     if (ok) {
       setMsg({
-        text: 'Parçalar takıldı ve motosikletine kaydedildi!',
+        text: 'Modifiyeler uygulandı ve motosikletine kaydedildi!',
         tone: 'ok',
       });
     } else {
@@ -319,15 +417,41 @@ export const ModifyModal: React.FC<ModifyModalProps> = ({
     }
   };
 
-  const tabs: Array<{ id: ModTab; label: string; icon: React.ReactNode }> = [
-    { id: 'paint', label: 'Boya', icon: <Palette className="h-3.5 w-3.5" /> },
-    { id: 'performance', label: 'Motor', icon: <Gauge className="h-3.5 w-3.5" /> },
-    { id: 'exhaust', label: 'Egzoz', icon: <Flame className="h-3.5 w-3.5" /> },
-    { id: 'chassis', label: 'Jant', icon: <Wrench className="h-3.5 w-3.5" /> },
-    { id: 'lights_plate', label: 'Far/Plaka', icon: <Lightbulb className="h-3.5 w-3.5" /> },
-  ];
+  const renderStatRow = (
+    icon: React.ReactNode,
+    label: string,
+    before: number,
+    after: number,
+    max: number,
+    unit = ''
+  ) => {
+    const pctBefore = Math.min(100, (before / max) * 100);
+    const pctAfter = Math.min(100, (after / max) * 100);
+    const diff = after - before;
+    return (
+      <div className="grid grid-cols-[14px_56px_minmax(0,1fr)_auto] items-center gap-1.5">
+        <span className="flex items-center justify-center text-[#C8D6E0]">{icon}</span>
+        <span className="truncate text-[10.5px] font-extrabold text-[#DCE5EC]">{label}</span>
+        <div className="relative h-[8px] overflow-hidden rounded-full border border-[#344959] bg-[#13222E]">
+          <div
+            className="absolute inset-y-0 left-0 rounded-full bg-[#34D399]"
+            style={{ width: `${Math.max(pctBefore, pctAfter)}%` }}
+          />
+          <div
+            className="absolute inset-y-0 left-0 rounded-full bg-[linear-gradient(90deg,#DFAB1E_0%,#F6D04A_100%)]"
+            style={{ width: `${pctBefore}%` }}
+          />
+        </div>
+        <span className="min-w-[44px] text-right font-mono-num text-[10px] font-bold text-[#DCE5EC] tabular-nums">
+          {after}
+          {unit}
+          {diff > 0 ? <span className="ml-0.5 text-[#34D399]">+{diff}</span> : null}
+        </span>
+      </div>
+    );
+  };
 
-  const renderLevelCard = (
+  const renderUpgradeRow = (
     title: string,
     hint: string,
     savedLv: number,
@@ -335,917 +459,851 @@ export const ModifyModal: React.FC<ModifyModalProps> = ({
     unitPrice: number,
     onChange: (lv: number) => void
   ) => (
-    <div className="rounded-xl border border-white/10 bg-slate-900/75 p-3 space-y-2">
-      <div className="flex items-center justify-between gap-2">
-        <div>
-          <div className="text-xs font-bold text-white">{title}</div>
-          <div className="text-[10px] text-slate-400">{hint}</div>
-        </div>
-        <span className="font-mono-num text-[11px] font-bold text-amber-300">
-          Sv.{draftLv}/3
+    <div className="space-y-1.5">
+      <div className="flex items-center justify-between gap-2 px-0.5">
+        <span className="font-display text-sm font-extrabold uppercase tracking-wide text-[#F3EEE3]">
+          {title}
         </span>
+        <span className="text-[10.5px] font-semibold text-[#8CA2B2]">{hint}</span>
       </div>
-      <div className="grid grid-cols-4 gap-1.5">
+      <div className="grid grid-cols-4 gap-2">
         {[0, 1, 2, 3].map((lv) => {
           const lockedLower = lv < savedLv;
           const active = draftLv === lv;
-          const cost = lv > savedLv ? ((lv * (lv + 1)) / 2 - (savedLv * (savedLv + 1)) / 2) * unitPrice : 0;
+          const cost =
+            lv > savedLv
+              ? ((lv * (lv + 1)) / 2 - (savedLv * (savedLv + 1)) / 2) * unitPrice
+              : 0;
           return (
-            <button
+            <CreamSwatchTile
               key={lv}
-              type="button"
+              selected={active}
               disabled={lockedLower}
-              onClick={() => onChange(lv)}
-              className={`min-h-[42px] flex flex-col items-center justify-center rounded-lg border text-[11px] font-bold transition-colors ${
+              isSaved={lv > 0 && lv <= savedLv}
+              label={lv === 0 ? 'Standart' : `Seviye ${lv}`}
+              statusText={
                 active
-                  ? 'border-amber-400 bg-amber-500 text-slate-950'
-                  : lockedLower
-                  ? 'border-emerald-500/30 bg-emerald-950/35 text-emerald-300/70 cursor-not-allowed'
-                  : 'border-white/10 bg-slate-800/80 text-slate-200 hover:border-white/30'
-              }`}
-            >
-              <span>{lv === 0 ? 'Std' : `Sv.${lv}`}</span>
-              {lv > savedLv && (
-                <span className={`font-mono-num text-[9px] ${active ? 'text-slate-900' : 'text-amber-300'}`}>
-                  {`${cost}₺`}
-                </span>
-              )}
-              {lv <= savedLv && lv > 0 && (
-                <span className="text-[9px] text-emerald-400">Takılı</span>
-              )}
-            </button>
+                  ? 'SEÇİLİ'
+                  : lv <= savedLv && lv > 0
+                  ? 'TAKILI'
+                  : cost === 0
+                  ? '0 ₺'
+                  : `${cost.toLocaleString('tr-TR')} ₺`
+              }
+              onClick={() => onChange(lv)}
+            />
           );
         })}
       </div>
     </div>
   );
 
-  const renderStatBar = (label: string, before: number, after: number, max: number, unit = '') => {
-    const pctBefore = Math.min(100, (before / max) * 100);
-    const pctAfter = Math.min(100, (after / max) * 100);
-    const diff = after - before;
-    return (
-      <div className="space-y-1">
-        <div className="flex items-center justify-between text-[10px] font-semibold">
-          <span className="text-slate-300">{label}</span>
-          <span className="font-mono-num text-white">
-            {after}
-            {unit}
-            {diff > 0 && <span className="ml-1 text-emerald-400">(+{diff}{unit})</span>}
-          </span>
-        </div>
-        <div className="relative h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
-          <div
-            className="absolute inset-y-0 left-0 rounded-full bg-emerald-400"
-            style={{ width: `${Math.max(pctBefore, pctAfter)}%` }}
-          />
-          <div
-            className="absolute inset-y-0 left-0 rounded-full bg-amber-400"
-            style={{ width: `${pctBefore}%` }}
-          />
-        </div>
-      </div>
-    );
-  };
+  const rightPreviewLabel = useMemo(() => {
+    switch (tab) {
+      case 'paint':
+        return PAINT_PALETTE.find((p) => p.hex === draft.paintColor)?.name ?? 'Özel Boya';
+      case 'seat':
+        return SEAT_COLORS.find((s) => s.hex === draft.seatColor)?.name ?? 'Özel Sele';
+      case 'wrap':
+        return LIVERY_OPTIONS.find((l) => l.value === (draft.liveryType ?? 'factory'))?.label ?? 'Kaplama';
+      case 'rim':
+        return RIM_COLORS.find((r) => r.hex === draft.rimColor)?.name ?? 'Jant';
+      case 'engine':
+        return `Motor Sv.${draft.engineLevel} · Fren Sv.${draft.brakeLevel}`;
+      case 'exhaust':
+        return EXHAUST_OPTIONS.find((e) => e.value === draft.exhaustType)?.label ?? 'Egzoz';
+      case 'smoke':
+        return EXHAUST_SMOKE_COLORS.find((c) => c.hex === (draft.exhaustSmokeColor ?? '#e2e8f0'))?.name ?? 'Duman';
+      case 'flame':
+        return EXHAUST_FLAME_COLORS.find((c) => c.hex === (draft.exhaustFlameColor ?? '#f97316'))?.name ?? 'Alev';
+      case 'lights':
+        return draft.headlightType === 'xenon' ? 'Xenon LED Far' : 'Standart Halojen';
+      case 'plate':
+        return normalizePlateText(draft.plateText);
+    }
+  }, [tab, draft]);
 
   return (
-    <div className="fixed inset-0 z-30 flex flex-col md:flex-row landscape:flex-row pointer-events-none safe-top safe-bottom safe-left safe-right">
-      {/* 3D SHOWROOM STAGE */}
-      <div
-        ref={stageRef}
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={releasePointer}
-        onPointerCancel={releasePointer}
-        onLostPointerCapture={() => {
-          dragRef.current = null;
+    <div
+      className="fixed inset-0 z-30 flex flex-col pointer-events-none safe-top safe-bottom safe-left safe-right"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Modifiye"
+    >
+      {/* Top Riveted Banner + Back Arrow + Money Plaque */}
+      <WorkshopTopBar
+        title="MODİFİYE"
+        money={saveData.money}
+        onBack={onClose}
+        secondaryAction={{
+          label: 'Garaj',
+          icon: <Warehouse className="h-3.5 w-3.5 text-[#F2BE36]" />,
+          onClick: onOpenGarage,
         }}
-        className="relative flex-1 min-h-[36dvh] md:min-h-0 landscape:min-h-0 touch-none select-none cursor-grab active:cursor-grabbing pointer-events-auto"
-      >
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-slate-950/78 to-transparent" />
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-slate-950/70 to-transparent" />
+      />
 
-        {/* Top Bar */}
-        <div className="pointer-events-auto absolute top-2 left-2 right-2 sm:top-3 sm:left-3 sm:right-3 flex items-center justify-between gap-1.5">
-          <div className="flex items-center gap-2 rounded-xl border border-amber-400/35 bg-slate-950/90 px-3 py-2 shadow-xl">
-            <Wrench className="h-4 w-4 text-amber-400 shrink-0" />
-            <div className="min-w-0">
-              <div className="font-display text-lg font-extrabold tracking-wide text-white leading-none">
-                MODİFİYE ATÖLYESİ
-              </div>
-              <div className="truncate text-[10px] font-semibold text-amber-300">
-                {activeSpec.name}
-              </div>
-            </div>
-          </div>
+      {/* Main 2-Column Layout — Matches Screenshot 2 exactly */}
+      <div className="flex min-h-0 flex-1 flex-col-reverse sm:flex-row landscape:flex-row">
+        {/* LEFT COLUMN: 2-row Tab Strip + Rounded Dark Box with Cream Option Tiles */}
+        <div className="pointer-events-auto relative flex min-h-0 flex-1 flex-col bg-[#0B1B26] p-2 sm:p-3 sm:pr-2">
+          <WorkshopSkylineBg />
 
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={onOpenGarage}
-              className="hidden sm:inline-flex min-h-[36px] lg:min-h-[40px] items-center gap-1.5 rounded-xl border border-white/15 bg-slate-950/90 px-2.5 text-[11px] lg:text-xs font-bold text-slate-200 hover:bg-slate-800 hover:text-white shadow-xl"
-            >
-              <Warehouse className="h-3.5 w-3.5 text-amber-300" />
-              <span className="hidden md:inline">Garaj</span>
-            </button>
-            <div className="rounded-xl border border-emerald-400/35 bg-slate-950/90 px-2.5 py-1.5 lg:px-3 lg:py-2 font-mono-num text-xs font-bold text-emerald-300 shadow-xl">
-              {saveData.money.toLocaleString('tr-TR')} ₺
-            </div>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Kapat"
-              className="flex h-9 w-9 lg:h-10 lg:w-10 items-center justify-center rounded-xl border border-white/15 bg-slate-950/90 text-slate-200 hover:bg-slate-800 hover:text-white shadow-xl"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
-
-        {/* Bottom Camera Controls */}
-        <div
-          className="pointer-events-auto absolute bottom-2 left-2 right-2 sm:bottom-3 sm:left-3 sm:right-3 flex flex-wrap items-center justify-between gap-1.5"
-          onPointerDown={(e) => e.stopPropagation()}
-        >
-          <div className="flex items-center gap-1 rounded-xl border border-white/15 bg-slate-950/90 p-1 shadow-xl">
-            {(
-              [
-                { id: 'three_quarter', label: '3/4' },
-                { id: 'front', label: 'Ön' },
-                { id: 'side', label: 'Yan' },
-                { id: 'rear', label: 'Arka' },
-                { id: 'cockpit', label: 'Kokpit' },
-              ] as const
-            ).map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => onSetGaragePreset(p.id)}
-                className="min-h-[34px] rounded-lg px-2.5 text-[11px] font-bold text-slate-200 hover:bg-slate-800 hover:text-white"
-              >
-                {p.label}
-              </button>
-            ))}
-          </div>
-
-          <div className="flex items-center gap-1 rounded-xl border border-white/15 bg-slate-950/90 p-1 shadow-xl">
-            <button
-              type="button"
-              aria-label="Oto döndür"
-              onClick={() => setAutoRotate(onToggleGarageAutoRotate())}
-              className={`flex h-[34px] w-[34px] items-center justify-center rounded-lg ${
-                autoRotate ? 'bg-amber-500 text-slate-950' : 'text-slate-200 hover:bg-slate-800'
-              }`}
-            >
-              <RotateCw className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              aria-label="Yakınlaştır"
-              onClick={() => onZoomGarage(-0.35)}
-              className="flex h-[34px] w-[34px] items-center justify-center rounded-lg text-slate-200 hover:bg-slate-800"
-            >
-              <ZoomIn className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              aria-label="Uzaklaştır"
-              onClick={() => onZoomGarage(0.35)}
-              className="flex h-[34px] w-[34px] items-center justify-center rounded-lg text-slate-200 hover:bg-slate-800"
-            >
-              <ZoomOut className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* DEDICATED MODIFICATION PANEL — Side-by-side on mobile landscape */}
-      <div className="pointer-events-auto flex max-h-[56dvh] md:max-h-full landscape:max-h-full md:h-full landscape:h-full w-full md:w-[320px] landscape:w-[320px] lg:w-[412px] xl:w-[448px] shrink-0 flex-col border-t md:border-t-0 landscape:border-t-0 md:border-l landscape:border-l border-white/15 bg-slate-950 shadow-2xl">
-        {/* Category Tabs */}
-        <div className="shrink-0 border-b border-white/10 p-2 lg:p-3">
-          <div className="grid grid-cols-5 gap-1 rounded-xl border border-white/10 bg-slate-900 p-1">
-            {tabs.map((item) => {
+          {/* 2-Row Horizontal Pill Tabs (Matches Screenshot 2 exact golden active tab) */}
+          <nav
+            aria-label="Modifiye kategorileri"
+            className="relative z-10 mb-2 grid shrink-0 grid-cols-5 gap-1.5"
+          >
+            {MOD_TABS.map((item) => {
               const active = tab === item.id;
               return (
                 <button
                   key={item.id}
                   type="button"
                   onClick={() => handleTabChange(item.id)}
-                  className={`flex min-h-[36px] lg:min-h-[40px] flex-col items-center justify-center gap-0.5 rounded-lg px-0.5 py-1 text-[9px] lg:text-[11px] font-bold transition-colors ${
+                  className={`flex min-h-[30px] sm:min-h-[34px] items-center justify-center rounded-full border px-1.5 font-display text-[11px] sm:text-[13px] font-extrabold uppercase tracking-wider transition-all active:scale-[0.97] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#EAB83A] ${
                     active
-                      ? 'bg-amber-500 text-slate-950 shadow'
-                      : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                      ? 'border-[#F7D76B] bg-[linear-gradient(180deg,#F5BE2E_0%,#C88E12_100%)] text-[#1A1306] shadow-[0_2px_0_#5E4108]'
+                      : 'border-[#2D4252] bg-[#0F1F2B] text-[#E6E0D3] hover:border-[#4B667B] hover:bg-[#142938]'
                   }`}
                 >
-                  {item.icon}
-                  <span className="truncate max-w-full">{item.label}</span>
+                  <span className="truncate">{item.label}</span>
                 </button>
               );
             })}
-          </div>
-        </div>
+          </nav>
 
-        {/* Scrollable Content */}
-        <div className="flex-1 min-h-0 overflow-y-auto px-2.5 py-2.5 lg:px-4 lg:py-3.5 space-y-3 lg:space-y-4">
-          {msg && (
-            <div
-              className={`rounded-xl border px-3 py-2 text-xs font-semibold ${
-                msg.tone === 'ok'
-                  ? 'border-emerald-400/40 bg-emerald-950/70 text-emerald-200'
-                  : 'border-rose-400/40 bg-rose-950/70 text-rose-200'
-              }`}
-            >
-              {msg.text}
-            </div>
-          )}
+          {/* Rounded Dark Content Container with Cream Tiles */}
+          <div className="relative z-10 flex min-h-0 flex-1 flex-col rounded-[14px] border border-[#2C4252] bg-[#0D1A24]/95 p-2.5 sm:p-3">
+            {msg && (
+              <div
+                className={`mb-2 shrink-0 rounded-[9px] border px-3 py-1.5 text-xs font-bold ${
+                  msg.tone === 'ok'
+                    ? 'border-[#2B6E4A] bg-[#133223] text-[#8CE3B4]'
+                    : 'border-[#7D2B24] bg-[#361513] text-[#F5A8A1]'
+                }`}
+              >
+                {msg.text}
+              </div>
+            )}
 
-          {/* Compact Live Stat Preview */}
-          <div className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-xl border border-white/10 bg-slate-900/65 p-3">
-            {renderStatBar('Son Hız', statCompare.before.speed, statCompare.after.speed, 195, ' km/s')}
-            {renderStatBar('İvme', statCompare.before.accel, statCompare.after.accel, 32)}
-            {renderStatBar('Frenleme', statCompare.before.brake, statCompare.after.brake, 62)}
-            {renderStatBar('Yol Tutuşu', statCompare.before.grip, statCompare.after.grip, 185)}
-          </div>
-
-          {/* TAB: BOYA & GÖRÜNÜM */}
-          {tab === 'paint' && (
-            <div className="space-y-4">
-              <div>
-                <div className="mb-2 flex items-center justify-between">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-300">
-                    Gövde Boyası
-                  </span>
-                  <span className="text-[11px] font-semibold text-amber-300">
-                    {PAINT_PALETTE.find((p) => p.hex === draft.paintColor)?.name ?? 'Özel'}
-                  </span>
-                </div>
-                <div className="grid grid-cols-4 gap-2">
+            <div className="min-h-0 flex-1 overflow-y-auto touch-pan-y pr-0.5 space-y-3">
+              {/* BOYA */}
+              {tab === 'paint' && (
+                <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 sm:gap-2.5">
                   {PAINT_PALETTE.map((c) => {
                     const active = draft.paintColor === c.hex;
                     const isSaved = savedMods.paintColor === c.hex;
                     return (
-                      <button
+                      <CreamSwatchTile
                         key={c.hex}
-                        type="button"
+                        selected={active}
+                        isSaved={isSaved}
+                        swatchHex={c.hex}
+                        label={c.name}
+                        statusText={active ? 'SEÇİLİ' : isSaved ? 'MEVCUT' : `${c.price} ₺`}
                         onClick={() => updateDraft({ paintColor: c.hex })}
-                        className={`flex flex-col items-center gap-1 rounded-xl border p-2 transition-colors ${
-                          active ? 'border-amber-400 bg-amber-500/15' : 'border-white/10 bg-slate-900/75 hover:border-white/30'
-                        }`}
-                      >
-                        <span
-                          className="flex h-7 w-full items-center justify-center rounded-lg border border-white/20"
-                          style={{ backgroundColor: c.hex }}
-                        >
-                          {active && (
-                            <Check className="h-3.5 w-3.5 text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]" />
-                          )}
-                        </span>
-                        <span className="text-[10px] font-semibold text-slate-200 truncate max-w-full">
-                          {c.name}
-                        </span>
-                        <span className="font-mono-num text-[9px] text-emerald-400">
-                          {isSaved ? 'Mevcut' : `${c.price} ₺`}
-                        </span>
-                      </button>
+                      />
                     );
                   })}
                 </div>
-              </div>
+              )}
 
-              <div>
-                <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-300">
-                  Sele Kaplaması
-                </div>
-                <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5">
+              {/* SELE */}
+              {tab === 'seat' && (
+                <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-5 gap-2 sm:gap-2.5">
                   {SEAT_COLORS.map((s) => {
                     const active = draft.seatColor === s.hex;
+                    const isSaved = savedMods.seatColor === s.hex;
                     return (
-                      <button
+                      <CreamSwatchTile
                         key={s.hex}
-                        type="button"
+                        selected={active}
+                        isSaved={isSaved}
+                        swatchHex={s.hex}
+                        label={s.name}
+                        statusText={
+                          active ? 'SEÇİLİ' : isSaved ? 'MEVCUT' : s.price === 0 ? '0 ₺' : `${s.price} ₺`
+                        }
                         onClick={() => updateDraft({ seatColor: s.hex })}
-                        className={`flex flex-col items-center gap-1 rounded-xl border p-2 text-[10px] ${
-                          active ? 'border-amber-400 bg-amber-500/15' : 'border-white/10 bg-slate-900/75'
-                        }`}
-                      >
-                        <span
-                          className="h-5 w-full rounded-md border border-white/20"
-                          style={{ backgroundColor: s.hex }}
-                        />
-                        <span className="truncate max-w-full font-semibold text-slate-200">
-                          {s.name.split(' ')[0]}
-                        </span>
-                      </button>
+                      />
                     );
                   })}
                 </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-300">
-                    Kaplama Deseni
-                  </div>
-                  <div className="space-y-1.5">
-                    {(
-                      [
-                        { value: 'none', label: 'Sade', price: 0 },
-                        { value: 'racing', label: 'Yarış Şeritleri', price: 350 },
-                        { value: 'flame', label: 'Alev Deseni', price: 450 },
-                      ] as Array<{ value: DecalType; label: string; price: number }>
-                    ).map((d) => (
-                      <button
-                        key={d.value}
-                        type="button"
-                        onClick={() => updateDraft({ decalType: d.value })}
-                        className={`flex w-full min-h-[38px] items-center justify-between rounded-lg border px-2.5 text-[11px] font-semibold ${
-                          draft.decalType === d.value
-                            ? 'border-amber-400 bg-amber-500/15 text-white'
-                            : 'border-white/10 bg-slate-900/75 text-slate-300'
-                        }`}
-                      >
-                        <span>{d.label}</span>
-                        <span className="font-mono-num text-[10px] text-amber-300">
-                          {d.price === 0 ? '0 ₺' : `${d.price}₺`}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div>
-                  <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-300">
-                    Ayna Seti
-                  </div>
-                  <div className="space-y-1.5">
-                    {(
-                      [
-                        { value: 'round', label: 'Klasik Yuvarlak', price: 0 },
-                        { value: 'sport', label: 'Spor Köşeli', price: 220 },
-                        { value: 'none', label: 'Aynasız', price: 120 },
-                      ] as Array<{ value: MirrorType; label: string; price: number }>
-                    ).map((m) => (
-                      <button
-                        key={m.value}
-                        type="button"
-                        onClick={() => updateDraft({ mirrorType: m.value })}
-                        className={`flex w-full min-h-[38px] items-center justify-between rounded-lg border px-2.5 text-[11px] font-semibold ${
-                          draft.mirrorType === m.value
-                            ? 'border-amber-400 bg-amber-500/15 text-white'
-                            : 'border-white/10 bg-slate-900/75 text-slate-300'
-                        }`}
-                      >
-                        <span>{m.label}</span>
-                        <span className="font-mono-num text-[10px] text-amber-300">
-                          {m.price === 0 ? '0 ₺' : `${m.price}₺`}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              <div>
-                <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-300">
-                  Özel Livery / Kaplama Serisi
-                </div>
-                <div className="grid grid-cols-1 gap-1.5">
-                  {LIVERY_OPTIONS.map((lv) => {
-                    const active = (draft.liveryType ?? 'factory') === lv.value;
-                    return (
-                      <button
-                        key={lv.value}
-                        type="button"
-                        onClick={() => updateDraft({ liveryType: lv.value as LiveryType })}
-                        className={`flex items-center justify-between rounded-xl border px-3 py-2 text-left text-xs ${
-                          active ? 'border-amber-400 bg-amber-500/15 text-white' : 'border-white/10 bg-slate-900/75 text-slate-300'
-                        }`}
-                      >
-                        <div>
-                          <div className="font-bold">{lv.label}</div>
-                          <div className="text-[10px] text-slate-400">{lv.desc}</div>
-                        </div>
-                        <span className="font-mono-num text-[10px] font-bold text-amber-300">
-                          {(savedMods.liveryType ?? 'factory') === lv.value
-                            ? 'Mevcut'
-                            : lv.price === 0
-                            ? '0 ₺'
-                            : `${lv.price} ₺`}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div>
-                <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-300">
-                  Koruma Aksesuarı
-                </div>
-                <div className="grid grid-cols-2 gap-1.5">
-                  {ACCESSORY_OPTIONS.map((acc) => {
-                    const active = (draft.guardAccessory ?? 'none') === acc.value;
-                    return (
-                      <button
-                        key={acc.value}
-                        type="button"
-                        onClick={() => updateDraft({ guardAccessory: acc.value as GuardAccessoryType })}
-                        className={`flex flex-col items-start rounded-xl border p-2.5 text-left text-xs ${
-                          active ? 'border-amber-400 bg-amber-500/15 text-white' : 'border-white/10 bg-slate-900/75 text-slate-300'
-                        }`}
-                      >
-                        <span className="font-bold">{acc.label}</span>
-                        <span className="text-[10px] text-slate-400 leading-tight">{acc.desc}</span>
-                        <span className="mt-1 font-mono-num text-[10px] font-bold text-amber-300">
-                          {(savedMods.guardAccessory ?? 'none') === acc.value
-                            ? 'Takılı'
-                            : acc.price === 0
-                            ? '0 ₺'
-                            : `${acc.price} ₺`}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* TAB: MOTOR & PERFORMANS */}
-          {tab === 'performance' && (
-            <div className="space-y-3">
-              {renderLevelCard(
-                'Motor Yükseltmesi',
-                'Son hızı ve gaz tepkisini artırır',
-                savedMods.engineLevel,
-                draft.engineLevel,
-                600,
-                (engineLevel) => updateDraft({ engineLevel })
               )}
-              {renderLevelCard(
-                'Fren Sistemi',
-                'Daha kısa duruş mesafesi ve güvenli viraj',
-                savedMods.brakeLevel,
-                draft.brakeLevel,
-                400,
-                (brakeLevel) => updateDraft({ brakeLevel })
+
+              {/* KAPLAMA, DESEN, AYNA, KORUMA */}
+              {tab === 'wrap' && (
+                <div className="space-y-3">
+                  <div>
+                    <div className="mb-1.5 font-display text-sm font-extrabold uppercase tracking-wide text-[#F3EEE3]">
+                      Özel Livery Serisi
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                      {LIVERY_OPTIONS.map((lv) => {
+                        const active = (draft.liveryType ?? 'factory') === lv.value;
+                        const isSaved = (savedMods.liveryType ?? 'factory') === lv.value;
+                        return (
+                          <CreamSwatchTile
+                            key={lv.value}
+                            selected={active}
+                            isSaved={isSaved}
+                            label={lv.label}
+                            statusText={
+                              active ? 'SEÇİLİ' : isSaved ? 'MEVCUT' : lv.price === 0 ? '0 ₺' : `${lv.price} ₺`
+                            }
+                            onClick={() => updateDraft({ liveryType: lv.value as LiveryType })}
+                          />
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className="mb-1.5 font-display text-sm font-extrabold uppercase tracking-wide text-[#F3EEE3]">
+                      Kaplama Deseni
+                    </div>
+                    <div className="grid grid-cols-3 gap-2">
+                      {(
+                        [
+                          { value: 'none', label: 'Sade', price: 0 },
+                          { value: 'racing', label: 'Yarış Şeritleri', price: 350 },
+                          { value: 'flame', label: 'Alev Deseni', price: 450 },
+                        ] as Array<{ value: DecalType; label: string; price: number }>
+                      ).map((d) => {
+                        const active = draft.decalType === d.value;
+                        const isSaved = savedMods.decalType === d.value;
+                        return (
+                          <CreamSwatchTile
+                            key={d.value}
+                            selected={active}
+                            isSaved={isSaved}
+                            label={d.label}
+                            statusText={active ? 'SEÇİLİ' : d.price === 0 ? '0 ₺' : `${d.price} ₺`}
+                            onClick={() => updateDraft({ decalType: d.value })}
+                          />
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                    <div>
+                      <div className="mb-1.5 font-display text-sm font-extrabold uppercase tracking-wide text-[#F3EEE3]">
+                        Koruma Aksesuarı
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        {ACCESSORY_OPTIONS.map((acc) => {
+                          const active = (draft.guardAccessory ?? 'none') === acc.value;
+                          const isSaved = (savedMods.guardAccessory ?? 'none') === acc.value;
+                          return (
+                            <CreamSwatchTile
+                              key={acc.value}
+                              selected={active}
+                              isSaved={isSaved}
+                              label={acc.label}
+                              statusText={
+                                active ? 'SEÇİLİ' : isSaved ? 'TAKILI' : acc.price === 0 ? '0 ₺' : `${acc.price} ₺`
+                              }
+                              onClick={() =>
+                                updateDraft({ guardAccessory: acc.value as GuardAccessoryType })
+                              }
+                            />
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="mb-1.5 font-display text-sm font-extrabold uppercase tracking-wide text-[#F3EEE3]">
+                        Ayna Seti
+                      </div>
+                      <div className="grid grid-cols-3 gap-2">
+                        {(
+                          [
+                            { value: 'round', label: 'Yuvarlak', price: 0 },
+                            { value: 'sport', label: 'Spor', price: 220 },
+                            { value: 'none', label: 'Aynasız', price: 120 },
+                          ] as Array<{ value: MirrorType; label: string; price: number }>
+                        ).map((m) => {
+                          const active = draft.mirrorType === m.value;
+                          const isSaved = savedMods.mirrorType === m.value;
+                          return (
+                            <CreamSwatchTile
+                              key={m.value}
+                              selected={active}
+                              isSaved={isSaved}
+                              label={m.label}
+                              statusText={active ? 'SEÇİLİ' : m.price === 0 ? '0 ₺' : `${m.price} ₺`}
+                              onClick={() => updateDraft({ mirrorType: m.value })}
+                            />
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                </div>
               )}
-              {renderLevelCard(
-                'Lastik Hamuru',
-                'Asfaltta daha yüksek yol tutuşu ve denge',
-                savedMods.tireLevel,
-                draft.tireLevel,
-                450,
-                (tireLevel) => updateDraft({ tireLevel })
-              )}
-              {activeSpec.specialMod && (
-                <div className="rounded-xl border border-cyan-400/35 bg-cyan-950/25 p-1">
-                  {renderLevelCard(
-                    `★ ${activeSpec.specialMod.name}`,
-                    activeSpec.specialMod.desc,
-                    savedMods.specialModLevel ?? 0,
-                    draft.specialModLevel ?? 0,
-                    activeSpec.specialMod.basePrice || 700,
-                    (specialModLevel) => updateDraft({ specialModLevel })
+
+              {/* JANT & SÜSPANSİYON */}
+              {tab === 'rim' && (
+                <div className="space-y-3">
+                  <div>
+                    <div className="mb-1.5 font-display text-sm font-extrabold uppercase tracking-wide text-[#F3EEE3]">
+                      Jant Modeli
+                    </div>
+                    <div className="grid grid-cols-3 gap-2">
+                      {(
+                        [
+                          { value: 'classic', label: 'Klasik', price: 0 },
+                          { value: 'sport', label: 'Spor 5 Kol', price: 550 },
+                          { value: 'gold', label: 'Yarış Serisi', price: 750 },
+                        ] as Array<{ value: RimType; label: string; price: number }>
+                      ).map((rim) => {
+                        const active = draft.rimType === rim.value;
+                        const isSaved = savedMods.rimType === rim.value;
+                        return (
+                          <CreamSwatchTile
+                            key={rim.value}
+                            selected={active}
+                            isSaved={isSaved}
+                            label={rim.label}
+                            statusText={
+                              active ? 'SEÇİLİ' : isSaved ? 'TAKILI' : rim.price === 0 ? '0 ₺' : `${rim.price} ₺`
+                            }
+                            onClick={() => updateDraft({ rimType: rim.value })}
+                          />
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className="mb-1.5 font-display text-sm font-extrabold uppercase tracking-wide text-[#F3EEE3]">
+                      Jant Rengi
+                    </div>
+                    <div className="grid grid-cols-4 gap-2">
+                      {RIM_COLORS.map((rc) => {
+                        const active = draft.rimColor === rc.hex;
+                        const isSaved = savedMods.rimColor === rc.hex;
+                        return (
+                          <CreamSwatchTile
+                            key={rc.hex}
+                            selected={active}
+                            isSaved={isSaved}
+                            swatchHex={rc.hex}
+                            label={rc.name}
+                            statusText={active ? 'SEÇİLİ' : isSaved ? 'MEVCUT' : `${rc.price} ₺`}
+                            onClick={() => updateDraft({ rimColor: rc.hex })}
+                          />
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {renderUpgradeRow(
+                    'Süspansiyon Kiti',
+                    'Yol dengesi & esneme',
+                    savedMods.suspensionLevel,
+                    draft.suspensionLevel,
+                    420,
+                    (suspensionLevel) => updateDraft({ suspensionLevel })
                   )}
                 </div>
               )}
-            </div>
-          )}
 
-          {/* TAB: EGZOZ, SES & DUMAN */}
-          {tab === 'exhaust' && (
-            <div className="space-y-4">
-              {onRevPreview && (
-                <button
-                  type="button"
-                  onClick={() => onRevPreview(draft)}
-                  className="flex w-full min-h-[40px] items-center justify-center gap-2 rounded-xl border border-amber-400/50 bg-amber-500/20 text-xs font-extrabold text-amber-200 hover:bg-amber-500/30 active:scale-[0.99] transition-all"
-                >
-                  <Flame className="h-4 w-4 text-amber-400" />
-                  Gaz Ver · Ses &amp; Duman Testi
-                </button>
+              {/* MOTOR & PERFORMANS */}
+              {tab === 'engine' && (
+                <div className="space-y-3">
+                  {renderUpgradeRow(
+                    'Motor Yükseltmesi',
+                    'Son hız & gaz tepkisi',
+                    savedMods.engineLevel,
+                    draft.engineLevel,
+                    600,
+                    (engineLevel) => updateDraft({ engineLevel })
+                  )}
+                  {renderUpgradeRow(
+                    'Fren Sistemi',
+                    'Kısa duruş mesafesi',
+                    savedMods.brakeLevel,
+                    draft.brakeLevel,
+                    400,
+                    (brakeLevel) => updateDraft({ brakeLevel })
+                  )}
+                  {renderUpgradeRow(
+                    'Lastik Hamuru',
+                    'Yüksek yol tutuşu',
+                    savedMods.tireLevel,
+                    draft.tireLevel,
+                    450,
+                    (tireLevel) => updateDraft({ tireLevel })
+                  )}
+                  {activeSpec.specialMod &&
+                    renderUpgradeRow(
+                      `★ ${activeSpec.specialMod.name}`,
+                      activeSpec.specialMod.desc,
+                      savedMods.specialModLevel ?? 0,
+                      draft.specialModLevel ?? 0,
+                      activeSpec.specialMod.basePrice || 700,
+                      (specialModLevel) => updateDraft({ specialModLevel })
+                    )}
+                </div>
               )}
 
-              <div className="grid grid-cols-1 gap-2">
-                {EXHAUST_OPTIONS.map((ex) => {
-                  const active = draft.exhaustType === ex.value;
-                  const isSaved = savedMods.exhaustType === ex.value;
-                  return (
+              {/* EGZOZ */}
+              {tab === 'exhaust' && (
+                <div className="space-y-2.5">
+                  {onRevPreview && (
                     <button
-                      key={ex.value}
                       type="button"
-                      onClick={() => {
-                        const next = { ...draft, exhaustType: ex.value };
-                        updateDraft({ exhaustType: ex.value });
-                        onRevPreview?.(next);
-                      }}
-                      className={`flex items-center justify-between gap-3 rounded-xl border p-3 text-left transition-colors ${
-                        active
-                          ? 'border-amber-400 bg-amber-500/15'
-                          : 'border-white/10 bg-slate-900/75 hover:border-white/30'
-                      }`}
+                      onClick={() => onRevPreview(draft)}
+                      className="flex w-full min-h-[38px] items-center justify-center gap-2 rounded-[10px] border-[2px] border-[#5E4108] bg-[linear-gradient(180deg,#F5BE2E_0%,#C88E12_100%)] font-display text-sm font-extrabold uppercase tracking-wider text-[#1A1306] shadow-[0_2px_0_#473105] active:translate-y-[1px]"
                     >
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs font-bold text-white">{ex.label}</span>
-                          {ex.badge && (
-                            <span className="rounded-md bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300">
-                              {ex.badge}
-                            </span>
-                          )}
-                        </div>
-                        <div className="mt-0.5 text-[10px] text-slate-400">
-                          {ex.value === 'stock'
-                            ? 'Fabrika çıkışı özgün ton'
-                            : 'Bu modele özel tok devir ve patlama sesi'}
-                        </div>
-                      </div>
-                      <span className="shrink-0 font-mono-num text-xs font-bold text-amber-300">
-                        {isSaved ? 'Takılı' : ex.price === 0 ? '0 ₺' : `${ex.price} ₺`}
-                      </span>
+                      <Flame className="h-4 w-4" />
+                      Gaz Ver · Egzoz Ses Testi
                     </button>
-                  );
-                })}
-              </div>
+                  )}
 
-              {/* Exhaust Smoke Color */}
-              <div>
-                <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-300">
-                  Egzoz Dumanı Rengi
-                </div>
-                <div className="grid grid-cols-4 gap-1.5">
-                  {EXHAUST_SMOKE_COLORS.map((sc) => {
-                    const active = (draft.exhaustSmokeColor ?? '#d1d5db') === sc.hex;
-                    const isSaved = (savedMods.exhaustSmokeColor ?? '#d1d5db') === sc.hex;
-                    return (
-                      <button
-                        key={sc.hex}
-                        type="button"
-                        onClick={() => {
-                          const next = { ...draft, exhaustSmokeColor: sc.hex };
-                          updateDraft({ exhaustSmokeColor: sc.hex });
-                          onRevPreview?.(next);
-                        }}
-                        className={`flex flex-col items-center gap-1 rounded-xl border p-2 ${
-                          active ? 'border-amber-400 bg-amber-500/15' : 'border-white/10 bg-slate-900/75'
-                        }`}
-                      >
-                        <span
-                          className="h-5 w-full rounded-md border border-white/25"
-                          style={{ backgroundColor: sc.hex }}
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    {EXHAUST_OPTIONS.map((ex) => {
+                      const active = draft.exhaustType === ex.value;
+                      const isSaved = savedMods.exhaustType === ex.value;
+                      return (
+                        <CreamSwatchTile
+                          key={ex.value}
+                          selected={active}
+                          isSaved={isSaved}
+                          label={ex.badge ? `${ex.label} (${ex.badge})` : ex.label}
+                          statusText={
+                            active ? 'SEÇİLİ' : isSaved ? 'TAKILI' : ex.price === 0 ? '0 ₺' : `${ex.price} ₺`
+                          }
+                          onClick={() => {
+                            const next = { ...draft, exhaustType: ex.value };
+                            updateDraft({ exhaustType: ex.value });
+                            onRevPreview?.(next);
+                          }}
                         />
-                        <span className="text-[9px] font-bold text-slate-200 truncate max-w-full">{sc.name}</span>
-                        <span className="font-mono-num text-[9px] text-amber-300">
-                          {isSaved ? 'Seçili' : sc.price === 0 ? '0 ₺' : `${sc.price} ₺`}
-                        </span>
-                      </button>
-                    );
-                  })}
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
-
-              {/* Exhaust Smoke Style */}
-              <div>
-                <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-300">
-                  Egzoz Dumanı Stili
-                </div>
-                <div className="grid grid-cols-1 gap-1.5">
-                  {EXHAUST_SMOKE_STYLES.map((st) => {
-                    const active = (draft.exhaustSmokeStyle ?? 'normal') === st.value;
-                    const isSaved = (savedMods.exhaustSmokeStyle ?? 'normal') === st.value;
-                    return (
-                      <button
-                        key={st.value}
-                        type="button"
-                        onClick={() => {
-                          const next = { ...draft, exhaustSmokeStyle: st.value as ExhaustSmokeStyle };
-                          updateDraft({ exhaustSmokeStyle: st.value as ExhaustSmokeStyle });
-                          onRevPreview?.(next);
-                        }}
-                        className={`flex items-center justify-between rounded-xl border px-3 py-2 text-left text-xs ${
-                          active ? 'border-amber-400 bg-amber-500/15 text-white' : 'border-white/10 bg-slate-900/75 text-slate-300'
-                        }`}
-                      >
-                        <div>
-                          <div className="font-bold">{st.label}</div>
-                          <div className="text-[10px] text-slate-400">{st.desc}</div>
-                        </div>
-                        <span className="font-mono-num text-[10px] font-bold text-amber-300 shrink-0">
-                          {isSaved ? 'Seçili' : st.price === 0 ? '0 ₺' : `${st.price} ₺`}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Exhaust Flame Color */}
-              <div>
-                <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-300">
-                  Egzoz Alevi Rengi
-                </div>
-                <div className="grid grid-cols-5 gap-1.5">
-                  {EXHAUST_FLAME_COLORS.map((fc) => {
-                    const active = (draft.exhaustFlameColor ?? '#fb923c') === fc.hex;
-                    const isSaved = (savedMods.exhaustFlameColor ?? '#fb923c') === fc.hex;
-                    return (
-                      <button
-                        key={fc.hex}
-                        type="button"
-                        onClick={() => {
-                          const next = { ...draft, exhaustFlameColor: fc.hex };
-                          updateDraft({ exhaustFlameColor: fc.hex });
-                          onRevPreview?.(next);
-                        }}
-                        className={`flex flex-col items-center gap-1 rounded-xl border p-1.5 ${
-                          active ? 'border-amber-400 bg-amber-500/15' : 'border-white/10 bg-slate-900/75'
-                        }`}
-                      >
-                        <span
-                          className="h-4 w-full rounded border border-white/25"
-                          style={{ backgroundColor: fc.hex }}
-                        />
-                        <span className="text-[9px] font-bold text-slate-200 truncate max-w-full">{fc.name}</span>
-                        <span className="font-mono-num text-[8px] text-amber-300">
-                          {isSaved ? '✓' : fc.price === 0 ? '0₺' : `${fc.price}₺`}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* TAB: SÜSPANSİYON & JANT */}
-          {tab === 'chassis' && (
-            <div className="space-y-4">
-              {renderLevelCard(
-                'Süspansiyon Kiti',
-                'Tümsek ve sert inişlerde daha iyi sönümleme',
-                savedMods.suspensionLevel,
-                draft.suspensionLevel,
-                420,
-                (suspensionLevel) => updateDraft({ suspensionLevel })
               )}
 
-              <div>
-                <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-300">
-                  Jant Modeli
-                </div>
-                <div className="grid grid-cols-3 gap-2">
-                  {(
-                    [
-                      { value: 'classic', label: 'Klasik', price: 0 },
-                      { value: 'sport', label: 'Spor 5 Kol', price: 550 },
-                      { value: 'gold', label: 'Yarış Serisi', price: 750 },
-                    ] as Array<{ value: RimType; label: string; price: number }>
-                  ).map((rim) => (
+              {/* DUMAN */}
+              {tab === 'smoke' && (
+                <div className="space-y-3">
+                  {onRevPreview && (
                     <button
-                      key={rim.value}
                       type="button"
-                      onClick={() => updateDraft({ rimType: rim.value })}
-                      className={`min-h-[48px] flex flex-col items-center justify-center rounded-xl border p-2 text-xs ${
-                        draft.rimType === rim.value
-                          ? 'border-amber-400 bg-amber-500/15 text-white'
-                          : 'border-white/10 bg-slate-900/75 text-slate-300'
-                      }`}
+                      onClick={() => onRevPreview(draft)}
+                      className="flex w-full min-h-[38px] items-center justify-center gap-2 rounded-[10px] border-[2px] border-[#5E4108] bg-[linear-gradient(180deg,#F5BE2E_0%,#C88E12_100%)] font-display text-sm font-extrabold uppercase tracking-wider text-[#1A1306] shadow-[0_2px_0_#473105] active:translate-y-[1px]"
                     >
-                      <span className="font-bold">{rim.label}</span>
-                      <span className="font-mono-num text-[10px] text-amber-300">
-                        {savedMods.rimType === rim.value
-                          ? 'Takılı'
-                          : rim.price === 0
-                          ? '0 ₺'
-                          : `${rim.price} ₺`}
-                      </span>
+                      <Flame className="h-4 w-4" />
+                      Dumanı Canlı Test Et
                     </button>
-                  ))}
-                </div>
-              </div>
+                  )}
 
-              <div>
-                <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-300">
-                  Jant Rengi
+                  <div>
+                    <div className="mb-1.5 font-display text-sm font-extrabold uppercase tracking-wide text-[#F3EEE3]">
+                      Duman Rengi
+                    </div>
+                    <div className="grid grid-cols-4 gap-2">
+                      {EXHAUST_SMOKE_COLORS.map((sc) => {
+                        const active = (draft.exhaustSmokeColor ?? '#d1d5db') === sc.hex;
+                        const isSaved = (savedMods.exhaustSmokeColor ?? '#d1d5db') === sc.hex;
+                        return (
+                          <CreamSwatchTile
+                            key={sc.hex}
+                            selected={active}
+                            isSaved={isSaved}
+                            swatchHex={sc.hex}
+                            label={sc.name}
+                            statusText={
+                              active ? 'SEÇİLİ' : isSaved ? 'MEVCUT' : sc.price === 0 ? '0 ₺' : `${sc.price} ₺`
+                            }
+                            onClick={() => {
+                              const next = { ...draft, exhaustSmokeColor: sc.hex };
+                              updateDraft({ exhaustSmokeColor: sc.hex });
+                              onRevPreview?.(next);
+                            }}
+                          />
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className="mb-1.5 font-display text-sm font-extrabold uppercase tracking-wide text-[#F3EEE3]">
+                      Duman Stili
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
+                      {EXHAUST_SMOKE_STYLES.map((st) => {
+                        const active = (draft.exhaustSmokeStyle ?? 'normal') === st.value;
+                        const isSaved = (savedMods.exhaustSmokeStyle ?? 'normal') === st.value;
+                        return (
+                          <CreamSwatchTile
+                            key={st.value}
+                            selected={active}
+                            isSaved={isSaved}
+                            label={st.label}
+                            statusText={
+                              active ? 'SEÇİLİ' : isSaved ? 'MEVCUT' : st.price === 0 ? '0 ₺' : `${st.price} ₺`
+                            }
+                            onClick={() => {
+                              const next = { ...draft, exhaustSmokeStyle: st.value as ExhaustSmokeStyle };
+                              updateDraft({ exhaustSmokeStyle: st.value as ExhaustSmokeStyle });
+                              onRevPreview?.(next);
+                            }}
+                          />
+                        );
+                      })}
+                    </div>
+                  </div>
                 </div>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  {RIM_COLORS.map((rc) => {
-                    const active = draft.rimColor === rc.hex;
-                    return (
-                      <button
-                        key={rc.hex}
-                        type="button"
-                        onClick={() => updateDraft({ rimColor: rc.hex })}
-                        className={`flex flex-col items-center gap-1 rounded-xl border p-2 ${
-                          active ? 'border-amber-400 bg-amber-500/15' : 'border-white/10 bg-slate-900/75'
-                        }`}
-                      >
-                        <span
-                          className="h-6 w-full rounded-md border border-white/25"
-                          style={{ backgroundColor: rc.hex }}
+              )}
+
+              {/* ALEV */}
+              {tab === 'flame' && (
+                <div className="space-y-3">
+                  {onRevPreview && (
+                    <button
+                      type="button"
+                      onClick={() => onRevPreview(draft)}
+                      className="flex w-full min-h-[38px] items-center justify-center gap-2 rounded-[10px] border-[2px] border-[#5E4108] bg-[linear-gradient(180deg,#F5BE2E_0%,#C88E12_100%)] font-display text-sm font-extrabold uppercase tracking-wider text-[#1A1306] shadow-[0_2px_0_#473105] active:translate-y-[1px]"
+                    >
+                      <Flame className="h-4 w-4" />
+                      Patlama &amp; Alev Testi
+                    </button>
+                  )}
+
+                  <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
+                    {EXHAUST_FLAME_COLORS.map((fc) => {
+                      const active = (draft.exhaustFlameColor ?? '#fb923c') === fc.hex;
+                      const isSaved = (savedMods.exhaustFlameColor ?? '#fb923c') === fc.hex;
+                      return (
+                        <CreamSwatchTile
+                          key={fc.hex}
+                          selected={active}
+                          isSaved={isSaved}
+                          swatchHex={fc.hex}
+                          label={fc.name}
+                          statusText={
+                            active ? 'SEÇİLİ' : isSaved ? 'MEVCUT' : fc.price === 0 ? '0 ₺' : `${fc.price} ₺`
+                          }
+                          onClick={() => {
+                            const next = { ...draft, exhaustFlameColor: fc.hex };
+                            updateDraft({ exhaustFlameColor: fc.hex });
+                            onRevPreview?.(next);
+                          }}
                         />
-                        <span className="text-[10px] font-bold text-slate-200">{rc.name}</span>
-                        <span className="font-mono-num text-[9px] text-amber-300">
-                          {savedMods.rimColor === rc.hex ? 'Mevcut' : `${rc.price} ₺`}
-                        </span>
-                      </button>
-                    );
-                  })}
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
-            </div>
-          )}
+              )}
 
-          {/* TAB: AYDINLATMA & PLAKA */}
-          {tab === 'lights_plate' && (
-            <div className="space-y-4">
-              <div>
-                <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-300">
-                  Far Tipi
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  {(
-                    [
-                      { value: 'halogen', label: 'Standart Halojen', desc: 'Sıcak sarı far ışığı', price: 0 },
-                      { value: 'xenon', label: 'Xenon LED Beyaz', desc: 'Gece yüksek görüş gücü', price: 420 },
-                    ] as Array<{ value: HeadlightType; label: string; desc: string; price: number }>
-                  ).map((hl) => (
-                    <button
-                      key={hl.value}
-                      type="button"
-                      onClick={() => {
-                        updateDraft({ headlightType: hl.value });
-                        onSetGaragePreset('front');
-                      }}
-                      className={`flex flex-col rounded-xl border p-3 text-left ${
-                        draft.headlightType === hl.value
-                          ? 'border-amber-400 bg-amber-500/15'
-                          : 'border-white/10 bg-slate-900/75'
-                      }`}
-                    >
-                      <span className="text-xs font-bold text-white">{hl.label}</span>
-                      <span className="mt-0.5 text-[10px] text-slate-400">{hl.desc}</span>
-                      <span className="mt-1.5 font-mono-num text-[11px] font-bold text-amber-300">
-                        {savedMods.headlightType === hl.value
-                          ? 'Takılı'
-                          : hl.price === 0
-                          ? '0 ₺'
-                          : `${hl.price} ₺`}
+              {/* FAR & NEON */}
+              {tab === 'lights' && (
+                <div className="space-y-3">
+                  <div>
+                    <div className="mb-1.5 font-display text-sm font-extrabold uppercase tracking-wide text-[#F3EEE3]">
+                      Ön Far Tipi
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      {(
+                        [
+                          { value: 'halogen', label: 'Standart Halojen', price: 0 },
+                          { value: 'xenon', label: 'Xenon LED Beyaz', price: 420 },
+                        ] as Array<{ value: HeadlightType; label: string; price: number }>
+                      ).map((hl) => {
+                        const active = draft.headlightType === hl.value;
+                        const isSaved = savedMods.headlightType === hl.value;
+                        return (
+                          <CreamSwatchTile
+                            key={hl.value}
+                            selected={active}
+                            isSaved={isSaved}
+                            label={hl.label}
+                            statusText={
+                              active ? 'SEÇİLİ' : isSaved ? 'TAKILI' : hl.price === 0 ? '0 ₺' : `${hl.price} ₺`
+                            }
+                            onClick={() => {
+                              updateDraft({ headlightType: hl.value });
+                              onSetGaragePreset('front');
+                            }}
+                          />
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className="mb-1.5 flex items-center justify-between">
+                      <span className="font-display text-sm font-extrabold uppercase tracking-wide text-[#F3EEE3]">
+                        Alt Neon Aydınlatma
                       </span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="rounded-xl border border-white/10 bg-slate-900/75 p-3 space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-300">
-                    Alt Neon Aydınlatma
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const nextEnabled = !(draft.underglowEnabled ?? false);
-                      updateDraft({
-                        underglowEnabled: nextEnabled,
-                        neonColor:
-                          nextEnabled && (!draft.neonColor || draft.neonColor === 'none')
-                            ? '#38bdf8'
-                            : draft.neonColor,
-                      });
-                    }}
-                    className={`rounded-lg px-2.5 py-1 text-[10px] font-extrabold ${
-                      draft.underglowEnabled
-                        ? 'bg-sky-500 text-slate-950'
-                        : 'bg-slate-800 text-slate-300'
-                    }`}
-                  >
-                    {draft.underglowEnabled ? 'Açık' : 'Kapalı'}
-                  </button>
-                </div>
-                <div className="grid grid-cols-3 gap-1.5">
-                  {NEON_COLORS.map((nc) => {
-                    const active =
-                      nc.hex === 'none'
-                        ? !draft.underglowEnabled || draft.neonColor === 'none'
-                        : Boolean(draft.underglowEnabled && draft.neonColor === nc.hex);
-                    return (
                       <button
-                        key={nc.hex}
                         type="button"
-                        onClick={() =>
+                        onClick={() => {
+                          const nextEnabled = !(draft.underglowEnabled ?? false);
                           updateDraft({
-                            underglowEnabled: nc.hex !== 'none',
-                            neonColor: nc.hex,
-                          })
-                        }
-                        className={`flex items-center gap-1.5 rounded-lg border px-2 py-1.5 text-[10px] font-bold ${
-                          active ? 'border-amber-400 bg-amber-500/15 text-white' : 'border-white/10 bg-slate-950 text-slate-300'
+                            underglowEnabled: nextEnabled,
+                            neonColor:
+                              nextEnabled && (!draft.neonColor || draft.neonColor === 'none')
+                                ? '#38bdf8'
+                                : draft.neonColor,
+                          });
+                        }}
+                        className={`rounded-full border px-3 py-0.5 text-[10.5px] font-extrabold uppercase ${
+                          draft.underglowEnabled
+                            ? 'border-[#F7D76B] bg-[#EAB83A] text-[#1A1306]'
+                            : 'border-[#3B5263] bg-[#162733] text-[#C8D6E0]'
                         }`}
                       >
-                        <span
-                          className="h-3 w-3 shrink-0 rounded-full border border-white/30"
-                          style={{ backgroundColor: nc.hex === 'none' ? '#334155' : nc.hex }}
-                        />
-                        <span className="truncate">{nc.name}</span>
+                        {draft.underglowEnabled ? 'AÇIK' : 'KAPALI'}
                       </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className="rounded-xl border border-white/10 bg-slate-900/75 p-3 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-300">
-                    Özel TR Plaka
-                  </span>
-                  <span className="font-mono-num text-[11px] font-bold text-amber-300">
-                    {normalizePlateText(draft.plateText) === normalizePlateText(savedMods.plateText)
-                      ? 'Mevcut'
-                      : `${PLATE_PRICE} ₺`}
-                  </span>
-                </div>
-
-                {/* Live Turkish License Plate Preview */}
-                <div className="mx-auto flex h-12 max-w-[230px] overflow-hidden rounded-lg border-2 border-slate-900 bg-white shadow-lg">
-                  <div className="flex w-8 shrink-0 flex-col items-center justify-end bg-blue-700 pb-1 text-[10px] font-black text-white">
-                    TR
+                    </div>
+                    <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                      {NEON_COLORS.map((nc) => {
+                        const active =
+                          nc.hex === 'none'
+                            ? !draft.underglowEnabled || draft.neonColor === 'none'
+                            : Boolean(draft.underglowEnabled && draft.neonColor === nc.hex);
+                        return (
+                          <CreamSwatchTile
+                            key={nc.hex}
+                            selected={active}
+                            swatchHex={nc.hex === 'none' ? '#334155' : nc.hex}
+                            label={nc.name}
+                            statusText={active ? 'SEÇİLİ' : nc.price === 0 ? '0 ₺' : `${nc.price} ₺`}
+                            onClick={() =>
+                              updateDraft({
+                                underglowEnabled: nc.hex !== 'none',
+                                neonColor: nc.hex,
+                              })
+                            }
+                          />
+                        );
+                      })}
+                    </div>
                   </div>
-                  <div className="flex flex-1 items-center justify-center font-mono-num text-lg font-black tracking-widest text-slate-950">
-                    {normalizePlateText(draft.plateText)}
+                </div>
+              )}
+
+              {/* PLAKA */}
+              {tab === 'plate' && (
+                <div className="space-y-3 rounded-[10px] border border-[#2C4252] bg-[#10202C] p-3">
+                  <div className="flex items-center justify-between">
+                    <span className="font-display text-base font-extrabold uppercase tracking-wide text-[#F3EEE3]">
+                      Özel TR Plaka
+                    </span>
+                    <span className="font-mono-num text-xs font-extrabold text-[#F2C13A]">
+                      {normalizePlateText(draft.plateText) === normalizePlateText(savedMods.plateText)
+                        ? 'MEVCUT'
+                        : `${PLATE_PRICE} ₺`}
+                    </span>
+                  </div>
+
+                  {/* Matte Brushed TR License Plate Preview */}
+                  <div className="mx-auto flex h-12 max-w-[240px] overflow-hidden rounded-[8px] border-[2.5px] border-[#1A202C] bg-[#D6DCE2] shadow-lg">
+                    <div className="flex w-9 shrink-0 flex-col items-center justify-end bg-[#18438A] pb-1 text-[10px] font-black text-[#E8EEF5]">
+                      TR
+                    </div>
+                    <div className="flex flex-1 items-center justify-center font-mono-num text-xl font-black tracking-widest text-[#12161C]">
+                      {normalizePlateText(draft.plateText)}
+                    </div>
+                  </div>
+
+                  <input
+                    type="text"
+                    maxLength={10}
+                    value={plateInput}
+                    onFocus={() => onSetGaragePreset('rear')}
+                    onChange={(e) => {
+                      setPlateInput(e.target.value);
+                      updateDraft({ plateText: normalizePlateText(e.target.value) });
+                    }}
+                    placeholder="34 MK 01"
+                    className="w-full min-h-[42px] rounded-[9px] border-[2px] border-[#354E61] bg-[#0B161F] px-3 text-center font-mono-num text-base font-extrabold uppercase tracking-widest text-[#F3EEE3] focus:border-[#EAB83A] focus:outline-none"
+                  />
+
+                  <div className="flex flex-wrap justify-center gap-1.5">
+                    {PLATE_PRESETS.map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => {
+                          setPlateInput(preset);
+                          updateDraft({ plateText: preset });
+                          onSetGaragePreset('rear');
+                        }}
+                        className="rounded-[8px] border-[1.5px] border-[#A89677] bg-[#E5D7BE] px-2.5 py-1 font-mono-num text-[11px] font-extrabold text-[#1E160D] hover:bg-[#EDE0C9]"
+                      >
+                        {preset}
+                      </button>
+                    ))}
                   </div>
                 </div>
-
-                <input
-                  type="text"
-                  maxLength={10}
-                  value={plateInput}
-                  onFocus={() => onSetGaragePreset('rear')}
-                  onChange={(e) => {
-                    setPlateInput(e.target.value);
-                    updateDraft({ plateText: normalizePlateText(e.target.value) });
-                  }}
-                  placeholder="34 MK 01"
-                  className="w-full min-h-[40px] rounded-lg border border-white/15 bg-slate-950 px-3 text-center font-mono-num text-sm font-bold uppercase tracking-widest text-white focus:border-amber-400 focus:outline-none"
-                />
-
-                <div className="flex flex-wrap gap-1.5">
-                  {PLATE_PRESETS.map((preset) => (
-                    <button
-                      key={preset}
-                      type="button"
-                      onClick={() => {
-                        setPlateInput(preset);
-                        updateDraft({ plateText: preset });
-                        onSetGaragePreset('rear');
-                      }}
-                      className="rounded-lg border border-white/12 bg-slate-800 px-2 py-1 font-mono-num text-[10px] font-bold text-slate-200 hover:border-amber-400 hover:text-white"
-                    >
-                      {preset}
-                    </button>
-                  ))}
-                </div>
-              </div>
+              )}
             </div>
-          )}
+          </div>
         </div>
 
-        {/* Sticky Footer: Cost Breakdown & Apply */}
-        <div className="shrink-0 border-t border-white/10 bg-slate-950 p-2 lg:p-3.5 space-y-1.5 lg:space-y-2.5">
-          {breakdown.items.length > 0 && (
-            <div className="flex items-center justify-between text-[10px] lg:text-[11px] text-slate-300">
-              <span className="truncate pr-2">
-                {breakdown.items.length} parça: {breakdown.items.map((i) => i.label).join(', ')}
-              </span>
-              <span className="shrink-0 font-mono-num font-bold text-amber-300">
-                {effectiveCost === 0 ? '0 ₺' : `${effectiveCost.toLocaleString('tr-TR')} ₺`}
-              </span>
-            </div>
-          )}
+        {/* RIGHT COLUMN: Transparent Live 3D Stage + Solid Dark Summary & Primary Action Button */}
+        <div className="relative flex w-full sm:w-[264px] landscape:w-[264px] lg:w-[328px] xl:w-[356px] shrink-0 flex-col pointer-events-none">
+          <div className="hidden sm:block pointer-events-none absolute inset-y-0 right-0 w-3 bg-[#0B1B26] z-10" />
+          <div className="hidden sm:block pointer-events-none absolute inset-x-0 top-0 h-3 bg-[#0B1B26] z-10" />
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-2 sm:h-3 bg-[#0B1B26] z-10" />
 
-          <div className="flex items-center gap-1.5 lg:gap-2">
-            <button
-              type="button"
-              disabled={!hasChanges}
-              onClick={handleReset}
-              className="flex min-h-[38px] lg:min-h-[44px] items-center justify-center gap-1 rounded-xl border border-white/15 bg-slate-900 px-3 text-[11px] lg:text-xs font-bold text-slate-200 hover:bg-slate-800 disabled:opacity-40 whitespace-nowrap"
+          <div className="flex min-h-0 flex-1 flex-col sm:pt-3 sm:pr-3 sm:pb-3">
+            {/* LIVE 3D SHOWROOM WINDOW (Transparent directly over Three.js canvas!) */}
+            <div
+              ref={stageRef}
+              onPointerDown={handlePointerDown}
+              onPointerMove={handlePointerMove}
+              onPointerUp={releasePointer}
+              onPointerCancel={releasePointer}
+              onLostPointerCapture={() => {
+                dragRef.current = null;
+              }}
+              className="pointer-events-auto relative h-[28dvh] sm:h-auto sm:flex-1 landscape:h-auto landscape:flex-1 min-h-[135px] touch-none select-none cursor-grab active:cursor-grabbing rounded-t-[14px] border-x border-t border-[#2C4252] bg-transparent shadow-[inset_0_0_26px_rgba(8,18,26,0.68)] overflow-hidden"
             >
-              <RotateCcw className="h-3.5 w-3.5" />
-              Geri Al
-            </button>
-            <button
-              type="button"
-              disabled={!hasChanges || saveData.money < effectiveCost}
-              onClick={handleApply}
-              className="flex-1 min-h-[38px] lg:min-h-[44px] rounded-xl bg-amber-500 px-3 text-[11px] lg:text-sm font-extrabold text-slate-950 hover:bg-amber-400 disabled:bg-slate-800 disabled:text-slate-500 truncate"
-            >
-              {!hasChanges
-                ? 'Değişiklik Yok'
-                : effectiveCost === 0
-                ? 'Uygula'
-                : `Uygula (${effectiveCost.toLocaleString('tr-TR')} ₺)`}
-            </button>
+              <div
+                className="pointer-events-auto absolute top-1.5 left-1.5 flex items-center gap-0.5 rounded-[7px] bg-[#0B1B26]/82 p-0.5 border border-[#2A3F4E]"
+                onPointerDown={(e) => e.stopPropagation()}
+              >
+                {(
+                  [
+                    { id: 'three_quarter', label: '3/4' },
+                    { id: 'front', label: 'Ön' },
+                    { id: 'side', label: 'Yan' },
+                    { id: 'rear', label: 'Arka' },
+                  ] as const
+                ).map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => onSetGaragePreset(p.id)}
+                    className="rounded-[5px] px-1.5 py-0.5 text-[10px] font-bold text-[#CBD7E0] hover:bg-[#1B3447] hover:text-white"
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+
+              <div
+                className="pointer-events-auto absolute top-1.5 right-1.5 flex items-center gap-0.5 rounded-[7px] bg-[#0B1B26]/82 p-0.5 border border-[#2A3F4E]"
+                onPointerDown={(e) => e.stopPropagation()}
+              >
+                <button
+                  type="button"
+                  aria-label="Oto döndür"
+                  onClick={() => setAutoRotate(onToggleGarageAutoRotate())}
+                  className={`flex h-6 w-6 items-center justify-center rounded-[5px] ${
+                    autoRotate ? 'bg-[#EAB83A] text-[#141008]' : 'text-[#CBD7E0] hover:bg-[#1B3447]'
+                  }`}
+                >
+                  <RotateCw className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Yakınlaştır"
+                  onClick={() => onZoomGarage(-0.35)}
+                  className="flex h-6 w-6 items-center justify-center rounded-[5px] text-[#CBD7E0] hover:bg-[#1B3447]"
+                >
+                  <ZoomIn className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Uzaklaştır"
+                  onClick={() => onZoomGarage(0.35)}
+                  className="flex h-6 w-6 items-center justify-center rounded-[5px] text-[#CBD7E0] hover:bg-[#1B3447]"
+                >
+                  <ZoomOut className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+
+            {/* BOTTOM SOLID SUMMARY & APPLY BUTTON (Matches Screenshot 2 right panel) */}
+            <div className="pointer-events-auto shrink-0 sm:rounded-b-[14px] border-x border-b border-t border-[#2C4252] bg-[#0C1922] px-3 sm:px-3.5 py-2.5 sm:py-3 space-y-2">
+              <div className="text-center">
+                <h2 className="truncate font-display text-lg sm:text-xl font-extrabold tracking-wide text-[#F3EEE3] leading-tight">
+                  {rightPreviewLabel}
+                </h2>
+                <p className="truncate text-[10.5px] font-semibold text-[#8CA2B2]">
+                  {activeSpec.name}
+                  {breakdown.items.length > 0 && ` · ${breakdown.items.length} değişiklik`}
+                </p>
+              </div>
+
+              <div className="space-y-1">
+                {renderStatRow(
+                  <Gauge className="h-3 w-3" />,
+                  'Hız',
+                  statCompare.before.speed,
+                  statCompare.after.speed,
+                  195
+                )}
+                {renderStatRow(
+                  <Zap className="h-3 w-3" />,
+                  'İvme',
+                  statCompare.before.accel,
+                  statCompare.after.accel,
+                  32
+                )}
+                {renderStatRow(
+                  <Shield className="h-3 w-3" />,
+                  'Fren',
+                  statCompare.before.brake,
+                  statCompare.after.brake,
+                  62
+                )}
+                {renderStatRow(
+                  <Droplets className="h-3 w-3" />,
+                  'Tutuş',
+                  statCompare.before.grip,
+                  statCompare.after.grip,
+                  185
+                )}
+              </div>
+
+              <div className="flex items-center gap-1.5 pt-0.5">
+                {hasChanges && (
+                  <button
+                    type="button"
+                    onClick={handleReset}
+                    aria-label="Değişiklikleri geri al"
+                    className="flex min-h-[40px] sm:min-h-[44px] shrink-0 items-center justify-center rounded-[10px] border-[2px] border-[#334B5D] bg-[#142634] px-2.5 text-[#DCE5EC] hover:bg-[#1B3345]"
+                  >
+                    <RotateCcw className="h-4 w-4" />
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  disabled={!hasChanges || saveData.money < effectiveCost}
+                  onClick={handleApply}
+                  className={`flex flex-1 min-h-[40px] sm:min-h-[44px] items-center justify-center gap-1.5 rounded-[10px] border-[2px] px-3 font-display text-base sm:text-lg font-extrabold uppercase tracking-wider transition-transform active:translate-y-[1px] whitespace-nowrap ${
+                    !hasChanges
+                      ? 'border-[#384D5C] bg-[#16232D] text-[#E6E0D3] cursor-default'
+                      : saveData.money >= effectiveCost
+                      ? 'border-[#5E4108] bg-[linear-gradient(180deg,#F5BE2E_0%,#C88E12_100%)] text-[#1A1306] shadow-[0_2px_0_#473105] hover:bg-[linear-gradient(180deg,#F8C946_0%,#D49818_100%)]'
+                      : 'border-[#4D302D] bg-[#211A1B] text-[#B8908C] cursor-not-allowed'
+                  }`}
+                >
+                  {!hasChanges && <CheckCircle2 className="h-4 w-4 sm:h-5 sm:w-5 text-[#F3EEE3]" />}
+                  <span>
+                    {!hasChanges
+                      ? 'SEÇİLİ'
+                      : saveData.money < effectiveCost
+                      ? 'YETERSİZ BAKİYE'
+                      : effectiveCost === 0
+                      ? 'UYGULA'
+                      : `UYGULA · ${effectiveCost.toLocaleString('tr-TR')} ₺`}
+                  </span>
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       </div>

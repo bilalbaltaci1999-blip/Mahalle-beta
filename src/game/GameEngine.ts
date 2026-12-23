@@ -1937,10 +1937,10 @@ export class GameEngine {
 
   public setClothingStageBounds(bounds: GarageStageBounds): void {
     this.clothingStageBounds = {
-      centerXRatio: THREE.MathUtils.clamp(bounds.centerXRatio, 0.15, 0.85),
-      centerYRatio: THREE.MathUtils.clamp(bounds.centerYRatio, 0.15, 0.85),
-      widthRatio: THREE.MathUtils.clamp(bounds.widthRatio, 0.22, 1),
-      heightRatio: THREE.MathUtils.clamp(bounds.heightRatio, 0.22, 1),
+      centerXRatio: THREE.MathUtils.clamp(bounds.centerXRatio, 0.12, 0.9),
+      centerYRatio: THREE.MathUtils.clamp(bounds.centerYRatio, 0.12, 0.88),
+      widthRatio: THREE.MathUtils.clamp(bounds.widthRatio, 0.18, 1),
+      heightRatio: THREE.MathUtils.clamp(bounds.heightRatio, 0.18, 1),
     };
   }
 
@@ -2819,6 +2819,7 @@ export class GameEngine {
     this.playerState.vx = 0;
     this.playerState.vy = 0;
     this.playerState.vz = 0;
+    this.playerState.grounded = true;
     this.isSitting = false;
     this.standUpAnimTimer = 0.45;
     this.audio.playUiClick();
@@ -2915,10 +2916,12 @@ export class GameEngine {
 
   private getPlayerFootSurface(): 'asphalt' | 'dirt' | 'offroad' | 'tile' | 'wood' {
     const px = this.playerState.x;
+    const py = this.playerState.y;
     const pz = this.playerState.z;
     for (let i = 0; i < this.world.houseZones.length; i++) {
       const z = this.world.houseZones[i];
       if (px >= z.minX && px <= z.maxX && pz >= z.minZ && pz <= z.maxZ) {
+        if (py >= z.ceilingY) return 'tile';
         return z.id.startsWith('shop_') ? 'tile' : 'wood';
       }
     }
@@ -3996,8 +3999,8 @@ export class GameEngine {
 
       const stageHeightScale =
         this.clothingPreviewFocus === 'full'
-          ? THREE.MathUtils.clamp(0.76 / Math.max(0.32, this.clothingStageBounds.heightRatio), 1.0, 2.0)
-          : 1.0;
+          ? THREE.MathUtils.clamp(0.76 / Math.max(0.28, this.clothingStageBounds.heightRatio), 1.0, 2.55)
+          : THREE.MathUtils.clamp(0.58 / Math.max(0.28, this.clothingStageBounds.heightRatio), 1.0, 1.85);
       const effDist = this.clothingPreviewDist * stageHeightScale;
       const targetY = pyBase + targetYOff;
       this.camera.position.set(
@@ -4216,6 +4219,8 @@ export class GameEngine {
           this.playerState.x = h.position.x + 2.8;
           this.playerState.y = 0.1;
           this.playerState.z = h.position.z - interiorFrontSign * 0.25;
+          this.playerState.vy = 0;
+          this.playerState.grounded = true;
         }
       }
       if (this.sleepTimer <= 0) {

@@ -2445,10 +2445,10 @@ export function buildNeighborhoodWorld(
     const foliage = new THREE.Mesh(track(new THREE.DodecahedronGeometry(0.34, 1)), foliageMat);
     foliage.position.set(-4.95, 1.15, frontSign * 3.65);
     const kilimFrame = new THREE.Mesh(track(new THREE.BoxGeometry(1.55, 1.05, 0.05)), interiorTrimMat);
-    kilimFrame.position.set(2.15, 2.02, frontSign * 4.55);
+    kilimFrame.position.set(2.15, 2.02, frontSign * 4.455);
     const kilimMat = track(new THREE.MeshStandardMaterial({ color: 0x8b2635, roughness: 0.92 }));
     const kilimInner = new THREE.Mesh(track(new THREE.BoxGeometry(1.38, 0.88, 0.03)), kilimMat);
-    kilimInner.position.set(2.15, 2.02, frontSign * 4.52);
+    kilimInner.position.set(2.15, 2.02, frontSign * 4.425);
 
     // Side window curtains flanking interior wall art
     const curtainMat = track(new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.95 }));
@@ -3269,11 +3269,12 @@ export function buildNeighborhoodWorld(
     mesh.receiveShadow = true;
     group.add(mesh);
   };
-  addRowApron(-64, -26, 16.4, 39.2);
+  // Trimmed aprons hug kept apartments cleanly without encroaching on ev_kose, ev_bahce, or ev_teras yards
+  addRowApron(-64, -20, 16.4, 27.2);
   addRowApron(-64, 26, 16.4, 39.2);
-  addRowApron(64, -26, 16.4, 39.2);
-  addRowApron(64, 26, 16.4, 39.2);
-  addRowApron(-27, -64, 42.4, 14.2);
+  addRowApron(64, -20, 16.4, 27.2);
+  addRowApron(64, 20, 16.4, 27.2);
+  addRowApron(-20.5, -64, 29.2, 14.2);
   addRowApron(27, -64, 42.4, 14.2);
   addRowApron(-27, 64, 42.4, 14.2);
   addRowApron(27, 64, 42.4, 14.2);
@@ -3311,6 +3312,35 @@ export function buildNeighborhoodWorld(
     return ewHit || nsHit || centralHit;
   };
 
+  // Safety guard so NO outer apartment, courtyard pad, garden wall, or tree ever overlaps any purchasable house lot
+  const isOverlappingAnyHouseLot = (bx: number, bz: number, bw: number, bd: number): boolean => {
+    const padX = bw * 0.5 + 2.2;
+    const padZ = bd * 0.5 + 2.1;
+    const bMinX = bx - padX;
+    const bMaxX = bx + padX;
+    const bMinZ = bz - padZ;
+    const bMaxZ = bz + padZ;
+    return HOUSES.some((h) => {
+      // Protect cantilevered roof/porch footprint, spawn yard, and motorcycle garage pad
+      const bodyHit =
+        h.position.x - 9.8 < bMaxX &&
+        h.position.x + 9.8 > bMinX &&
+        h.position.z - 8.8 < bMaxZ &&
+        h.position.z + 8.8 > bMinZ;
+      const spawnHit =
+        h.spawnPos.x - 3.2 < bMaxX &&
+        h.spawnPos.x + 3.2 > bMinX &&
+        h.spawnPos.z - 3.2 < bMaxZ &&
+        h.spawnPos.z + 3.2 > bMinZ;
+      const garageHit =
+        h.garagePos.x - 3.2 < bMaxX &&
+        h.garagePos.x + 3.2 > bMinX &&
+        h.garagePos.z - 3.2 < bMaxZ &&
+        h.garagePos.z + 3.2 > bMinZ;
+      return bodyHit || spawnHit || garageHit;
+    });
+  };
+
   // North neighborhood blocks (moved -250 -> -266 so north boulevard -248 stays 100% clear!)
   const northXs = [-206, -148, -84, -56, -28, 28, 56, 84, 148, 206];
   pushRow(northXs, [-140, -196, -266], 16, 13, 13, 21);
@@ -3345,7 +3375,7 @@ export function buildNeighborhoodWorld(
   const nTreeSpots: Array<{ x: number; z: number; s: number }> = [];
 
   outerApartments.forEach(([ax, az, aw, ad, ah, acol], idx) => {
-    if (isOnAnyRoad(ax, az, aw, ad)) return;
+    if (isOnAnyRoad(ax, az, aw, ad) || isOverlappingAnyHouseLot(ax, az, aw, ad)) return;
     const isAttachedRow = idx < 24;
     const faceDir: 'south' | 'north' | 'east' | 'west' =
       isAttachedRow && idx < 6
@@ -3399,10 +3429,14 @@ export function buildNeighborhoodWorld(
         );
       }
 
-      // Courtyard Mediterranean street trees tucked safely beside outer apartments (zero overlap with roads/plaza)
+      // Courtyard Mediterranean street trees tucked safely beside outer apartments (zero overlap with roads/plaza/houses)
       const tx = ax + (idx % 2 === 0 ? aw * 0.5 + 1.6 : -aw * 0.5 - 1.6);
       const tz = az + (faceDir === 'south' ? ad * 0.5 + 1.2 : -ad * 0.5 - 1.2);
-      if (!isOnAnyRoad(tx, tz, 1.4, 1.4) && (Math.abs(tx) > 52 || Math.abs(tz) > 52)) {
+      if (
+        !isOnAnyRoad(tx, tz, 1.4, 1.4) &&
+        !isOverlappingAnyHouseLot(tx, tz, 1.4, 1.4) &&
+        (Math.abs(tx) > 52 || Math.abs(tz) > 52)
+      ) {
         nTreeSpots.push({ x: tx, z: tz, s: 0.85 + (idx % 4) * 0.12 });
       }
     }
@@ -6551,7 +6585,7 @@ export function buildNeighborhoodWorld(
       track(new THREE.BoxGeometry(0.42, 0.14, 0.16)),
       track(new THREE.MeshStandardMaterial({ color: 0xfef3c7, emissive: 0xfbbf24, emissiveIntensity: 1.5 }))
     );
-    porchGlow.position.set(h.position.x + 1.05, 2.72, h.position.z + interiorFrontSign * 4.78);
+    porchGlow.position.set(h.position.x + 1.05, 2.72, h.position.z + interiorFrontSign * 5.06);
     group.add(walkway, porchGlow);
 
     addHotspot(
