@@ -1074,6 +1074,19 @@ export function buildNeighborhoodWorld(
       metalness: 0.5,
     })
   );
+  const chromeMat = track(new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85, roughness: 0.16 }));
+  const warmWoodMat = track(new THREE.MeshStandardMaterial({ map: woodPlankTex, color: 0x9a6b41, roughness: 0.72 }));
+  const darkWoodMat = track(new THREE.MeshStandardMaterial({ map: woodPlankTex, color: 0x4b301c, roughness: 0.7 }));
+  const glassTintMat = track(
+    new THREE.MeshStandardMaterial({
+      color: 0xe0f2fe,
+      transparent: true,
+      opacity: 0.3,
+      roughness: 0.08,
+      metalness: 0.25,
+      depthWrite: false,
+    })
+  );
 
   const addBuilding = (opts: {
     x: number;
@@ -4212,19 +4225,6 @@ export function buildNeighborhoodWorld(
 
   const shopPlantPotMat = track(new THREE.MeshStandardMaterial({ color: 0x9a3412, roughness: 0.8 }));
   const shopLeafMat = track(new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.82 }));
-  const chromeMat = track(new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85, roughness: 0.16 }));
-  const warmWoodMat = track(new THREE.MeshStandardMaterial({ map: woodPlankTex, color: 0x9a6b41, roughness: 0.72 }));
-  const darkWoodMat = track(new THREE.MeshStandardMaterial({ map: woodPlankTex, color: 0x4b301c, roughness: 0.7 }));
-  const glassTintMat = track(
-    new THREE.MeshStandardMaterial({
-      color: 0xe0f2fe,
-      transparent: true,
-      opacity: 0.3,
-      roughness: 0.08,
-      metalness: 0.25,
-      depthWrite: false,
-    })
-  );
   const exitGlowMat = track(new THREE.MeshBasicMaterial({ color: 0x22c55e }));
   const ledStripMat = track(new THREE.MeshBasicMaterial({ color: 0xfffdf7 }));
   const lowCeilMat = track(
