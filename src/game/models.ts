@@ -9,6 +9,8 @@ import {
   getSharedKaraCemilLeatherTexture,
   getSharedKaraCemilShirtTexture,
   getSharedNpcFaceTexture,
+  getSharedReisFaceTexture,
+  getSharedReisFadeTexture,
   getSharedTireBumpTexture,
 } from './textures';
 import { normalizePlateText } from './config';
@@ -1235,6 +1237,7 @@ export function buildCharacterModel(
   const karaCemilShirtTex = isNpc ? null : getSharedKaraCemilShirtTexture();
   const karaCemilLeatherTex = isNpc ? null : getSharedKaraCemilLeatherTexture();
   const hairTex = isNpc ? null : getSharedHairTexture();
+  const reisFaceTex = isNpc ? null : getSharedReisFaceTexture();
 
   const skinMat =
     npcRes && !npcAppearance?.skinColor
@@ -2128,6 +2131,7 @@ export function buildCharacterModel(
       new THREE.Vector3(0.058, 0.209, 0.091),
     ]);
     const browRidge = new THREE.Mesh(new THREE.TubeGeometry(browCurve, 14, 0.0075, 6, false), skinMat);
+    browRidge.name = 'player_brow_ridge';
     head.add(browRidge);
 
     // Front-and-side boxed Turkish beard shell hugging jaw & chin (leaves nape clean)
@@ -2236,6 +2240,7 @@ export function buildCharacterModel(
     skinMat
   );
   head.add(noseBridge);
+  const noseParts: THREE.Mesh[] = [noseBridge];
 
   if (!isNpc) {
     // Refined nostril wings & subtle nose tip dome raised cleanly above mustache
@@ -2243,12 +2248,35 @@ export function buildCharacterModel(
     noseTip.scale.set(1.0, 0.8, 0.94);
     noseTip.position.set(0, 0.164, 0.118);
     head.add(noseTip);
+    noseParts.push(noseTip);
     [-0.0105, 0.0105].forEach((nx) => {
       const wing = new THREE.Mesh(new THREE.SphereGeometry(0.008, 6, 5), skinMat);
       wing.scale.set(0.95, 0.7, 0.8);
       wing.position.set(nx, 0.159, 0.112);
       head.add(wing);
+      noseParts.push(wing);
     });
+  }
+
+  // Give the nose the same unwrap as the head loft, so the photo face runs across it unbroken
+  let reisNoseMat: THREE.MeshStandardMaterial | null = null;
+  if (!isNpc) {
+    reisNoseMat = new THREE.MeshStandardMaterial({ map: reisFaceTex, roughness: 0.56, metalness: 0.01 });
+    const v = new THREE.Vector3();
+    for (const part of noseParts) {
+      part.updateMatrix();
+      const pos = part.geometry.getAttribute('position');
+      const uv = new Float32Array(pos.count * 2);
+      for (let i = 0; i < pos.count; i++) {
+        v.fromBufferAttribute(pos, i).applyMatrix4(part.matrix);
+        // Half-width of the head loft around nose height, and its superellipse power
+        const s = THREE.MathUtils.clamp(v.x / 0.103, -1, 1);
+        const theta = Math.asin(Math.sign(s) * Math.pow(Math.abs(s), 2.05 / 2));
+        uv[i * 2] = theta / (Math.PI * 2) + 0.5;
+        uv[i * 2 + 1] = (v.y - 0.062) / (0.298 - 0.062);
+      }
+      part.geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    }
   }
 
   [-0.098, 0.098].forEach((xOff) => {
@@ -2268,12 +2296,14 @@ export function buildCharacterModel(
 
   // Autonomous blinking 3D upper eyelids (player only, zero-cost for NPCs)
   const eyelidPivots: THREE.Group[] = [];
+  let eyelidMat: THREE.MeshStandardMaterial | null = null;
   if (!isNpc) {
     const lidMat = new THREE.MeshStandardMaterial({
       color: skinMat.color.clone().multiplyScalar(0.92),
       roughness: 0.72,
       metalness: 0.02,
     });
+    eyelidMat = lidMat;
     const lidGeo = new THREE.BoxGeometry(0.032, 0.019, 0.006);
     lidGeo.translate(0, -0.0095, 0); // Hinge cleanly at upper eye crease
     [-1, 1].forEach((side) => {
@@ -2315,6 +2345,7 @@ export function buildCharacterModel(
   );
   hairGroup.add(hairCap);
 
+  const sideHair: THREE.Mesh[] = [];
   // Tapered sideburns & nape contour connecting hair cleanly toward ears (player only)
   if (!isNpc) {
     [-1, 1].forEach((side) => {
@@ -2322,14 +2353,20 @@ export function buildCharacterModel(
       sideburn.position.set(side * 0.094, 0.19, 0.016);
       sideburn.rotation.y = side * 0.16;
       hairGroup.add(sideburn);
+      sideHair.push(sideburn);
     });
     const napeFade = new THREE.Mesh(new THREE.SphereGeometry(0.082, 12, 8), hairMat);
     napeFade.scale.set(1.06, 0.62, 0.58);
     napeFade.position.set(0, 0.156, -0.072);
     hairGroup.add(napeFade);
+    sideHair.push(napeFade);
   }
 
   let playerFadeGroup: THREE.Group | null = null;
+  let reisHairGroup: THREE.Group | null = null;
+  const reisFadeMat = isNpc
+    ? null
+    : new THREE.MeshStandardMaterial({ map: getSharedReisFadeTexture(), roughness: 0.75 });
   let playerWavyGroup: THREE.Group | null = null;
   let playerPonyGroup: THREE.Group | null = null;
   let playerCapGroup: THREE.Group | null = null;
@@ -2360,6 +2397,30 @@ export function buildCharacterModel(
       playerFadeGroup!.add(tuft);
     });
     hairGroup.add(playerFadeGroup);
+
+    // Reis: short textured crop, thin locks lying forward over a flat core
+    reisHairGroup = new THREE.Group();
+    const lockGeo = new THREE.SphereGeometry(1, 8, 6);
+    const core = new THREE.Mesh(lockGeo, hairMat);
+    core.scale.set(0.084, 0.028, 0.092);
+    core.position.set(0, 0.28, 0.004);
+    reisHairGroup.add(core);
+    const jitter = (n: number) => (((Math.sin(n * 12.9898) * 43758.5453) % 1) + 1) % 1 - 0.5;
+    for (let ix = 0; ix < 9; ix++) {
+      for (let iz = 0; iz < 5; iz++) {
+        const n = ix * 5 + iz + 1;
+        const x = (ix - 4) * 0.0185 + jitter(n) * 0.008;
+        const z = -0.05 + iz * 0.032 + jitter(n + 50) * 0.012;
+        const y = 0.303 - (x / 0.1) ** 2 * 0.03 - Math.max(0, z - 0.04) * 0.2 + jitter(n + 100) * 0.004;
+        const lock = new THREE.Mesh(lockGeo, hairMat);
+        lock.scale.set(0.0075, 0.0068, 0.027);
+        lock.position.set(x, y, z);
+        lock.rotation.order = 'YXZ';
+        lock.rotation.set(0.18, 0.35 + jitter(n + 150) * 0.24, 0);
+        reisHairGroup.add(lock);
+      }
+    }
+    hairGroup.add(reisHairGroup);
 
     playerWavyGroup = new THREE.Group();
     const wavyTop = new THREE.Mesh(fadeCore.geometry, hairMat);
@@ -3228,16 +3289,22 @@ export function buildCharacterModel(
 
     if (!isNpc) {
       if (karaCemilFaceTex) {
-        faceMat.map = isKaraCemil ? karaCemilFaceTex : faceTex;
+        faceMat.map = isReis ? reisFaceTex : isKaraCemil ? karaCemilFaceTex : faceTex;
         faceMat.needsUpdate = true;
       }
+      // Match neck, hands and eyelids to the skin tone of the photo face
+      skinMat.color.set(isReis ? '#e3a891' : 0xcf9270);
+      eyelidMat?.color.copy(skinMat.color).multiplyScalar(0.92);
+      const browObj = head.getObjectByName('player_brow_ridge');
+      if (browObj) browObj.visible = !isReis;
+      if (reisNoseMat) noseParts.forEach((m) => (m.material = isReis ? reisNoseMat! : skinMat));
       const beardObj = head.getObjectByName('player_beard_volume');
       const defMustache = head.getObjectByName('player_default_mustache');
       const kcMustache = head.getObjectByName('kara_cemil_mustache');
       const chainObj = torso.getObjectByName('player_silver_chain');
       // Reis keeps only the painted short beard, without the thick 3D shell
       if (beardObj) beardObj.visible = !isKaraCemil && !isReis;
-      if (defMustache) defMustache.visible = !isKaraCemil;
+      if (defMustache) defMustache.visible = !isKaraCemil && !isReis;
       if (kcMustache) kcMustache.visible = isKaraCemil;
       if (chainObj) chainObj.visible = !isKaraCemil;
 
@@ -3416,7 +3483,11 @@ export function buildCharacterModel(
       }
       glassesGroup.visible = cfg.sunglasses && cfg.helmetType !== 'full';
       const activeHair = cfg.hairStyle ?? 'fade';
-      if (playerFadeGroup) playerFadeGroup.visible = activeHair === 'fade';
+      const reisCrop = isReis && activeHair === 'fade';
+      if (playerFadeGroup) playerFadeGroup.visible = activeHair === 'fade' && !isReis;
+      if (reisHairGroup) reisHairGroup.visible = reisCrop;
+      if (reisFadeMat) hairCap.material = reisCrop ? reisFadeMat : hairMat;
+      sideHair.forEach((m) => (m.visible = !isReis));
       if (playerWavyGroup) playerWavyGroup.visible = activeHair === 'wavy';
       if (playerPonyGroup) playerPonyGroup.visible = activeHair === 'ponytail';
       if (playerCapGroup) playerCapGroup.visible = activeHair === 'cap';
@@ -4758,8 +4829,8 @@ export function buildCharacterModel(
     dispose: () => {
       disposeRigObject(root, contactTex);
       // Whichever jacket set is not currently attached is not reached by the traversal
-      [karaCemilLeatherMat, karaCemilRibMat, reisLeatherMat, reisRibMat].forEach((m) => {
-        if (!m.userData?.shared) m.dispose();
+      [karaCemilLeatherMat, karaCemilRibMat, reisLeatherMat, reisRibMat, reisNoseMat, reisFadeMat].forEach((m) => {
+        if (m && !m.userData?.shared) m.dispose();
       });
     },
   };

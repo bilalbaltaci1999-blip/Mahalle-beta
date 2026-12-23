@@ -1136,6 +1136,36 @@ export function getSharedNpcFaceTexture(variantIdx: number): THREE.CanvasTexture
 }
 
 let _hairTex: THREE.CanvasTexture | null = null;
+let _reisFaceTex: THREE.Texture | null = null;
+/** Face taken from the Reis character render, already unwrapped for the player head loft. */
+export function getSharedReisFaceTexture(): THREE.Texture {
+  if (_reisFaceTex) return _reisFaceTex;
+  const tex = new THREE.TextureLoader().load('/assets/reis-face.jpg');
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  tex.userData.shared = true;
+  _reisFaceTex = tex;
+  return tex;
+}
+
+let _reisFadeTex: THREE.CanvasTexture | null = null;
+/** Skin fade: skin-toned at the bottom of the hair cap, solid hair above. */
+export function getSharedReisFadeTexture(): THREE.CanvasTexture {
+  if (_reisFadeTex) return _reisFadeTex;
+  const canvas = document.createElement('canvas');
+  canvas.width = 8;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d')!;
+  const grad = ctx.createLinearGradient(0, 128, 0, 0);
+  grad.addColorStop(0, '#8d685a');
+  grad.addColorStop(0.72, '#1e1713');
+  grad.addColorStop(1, '#1e1713');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 8, 128);
+  _reisFadeTex = finalizeTexture(canvas, 4, 1, 1, true, true);
+  return _reisFadeTex;
+}
+
 export function getSharedHairTexture(): THREE.CanvasTexture {
   if (_hairTex) return _hairTex;
   const S = 256;
