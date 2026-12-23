@@ -191,7 +191,7 @@ export const PhoneModal: React.FC<PhoneModalProps> = ({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-3 sm:p-4">
       {/* Smartphone Frame — compositor-friendly surface, zero backdrop-blur over WebGL */}
-      <div className="relative flex h-[min(680px,92vh)] w-full max-w-[360px] flex-col overflow-hidden rounded-[36px] border-[6px] border-slate-800 bg-slate-950 text-slate-100 shadow-2xl">
+      <div className="relative flex h-[min(680px,92vh)] w-full max-w-[360px] flex-col overflow-hidden rounded-[36px] border-[6px] border-slate-800 bg-slate-950 text-slate-100 shadow-2xl transition-transform duration-200 ease-out scale-100">
         {/* Status Bar */}
         <div className="flex items-center justify-between bg-slate-950 px-5 pt-2.5 pb-1.5 text-[11px] font-bold text-slate-300">
           <span className="tabular-nums">{timeLabel}</span>
@@ -784,9 +784,17 @@ export const PhoneModal: React.FC<PhoneModalProps> = ({
                 <div className="py-10 text-center text-xs text-slate-500">Bildirim yok.</div>
               ) : (
                 phone.notifications.map((n) => (
-                  <div
+                  <button
                     key={n.id}
-                    className={`rounded-2xl border p-3 text-xs ${
+                    type="button"
+                    onClick={() => {
+                      if (n.kind === 'bank') setApp('bank');
+                      else if (n.kind === 'taxi') setApp('map');
+                      else if (n.kind === 'defne' && defne.hasPhoneNumber) handleOpenThread('defne');
+                      else if (n.kind === 'message') setApp('messages');
+                      else setApp('home');
+                    }}
+                    className={`w-full rounded-2xl border p-3 text-left text-xs transition hover:brightness-110 active:scale-[0.99] cursor-pointer ${
                       n.read
                         ? 'border-white/10 bg-slate-900/70 text-slate-300'
                         : 'border-sky-400/40 bg-sky-950/40 text-white'
@@ -797,7 +805,7 @@ export const PhoneModal: React.FC<PhoneModalProps> = ({
                       <span className="text-[10px] text-slate-400">{n.timeLabel}</span>
                     </div>
                     <p className="mt-1 text-slate-300">{n.body}</p>
-                  </div>
+                  </button>
                 ))
               )}
             </div>

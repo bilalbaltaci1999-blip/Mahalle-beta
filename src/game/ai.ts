@@ -766,11 +766,13 @@ export class MahalleAIManager {
         let diff = desiredYaw - p.rotY;
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
-        p.rotY += diff * Math.min(1, dt * (p.state === 'flee' ? 8.5 : 6));
+        p.rotY += diff * Math.min(1, dt * (p.state === 'flee' ? 8.5 : 5.4));
 
+        // Naturally ease walking speed while executing sharper corner turns
+        const turnSlow = p.state === 'flee' ? 1.0 : Math.max(0.58, 1 - Math.abs(diff) * 0.28);
         const prevX = p.x;
         const prevZ = p.z;
-        const moveSpeed = p.state === 'flee' ? p.speed * 2.25 : p.speed;
+        const moveSpeed = (p.state === 'flee' ? p.speed * 2.25 : p.speed) * turnSlow;
         p.x += Math.sin(p.rotY) * moveSpeed * dt;
         p.z += Math.cos(p.rotY) * moveSpeed * dt;
 
@@ -805,8 +807,18 @@ export class MahalleAIManager {
           p.z = pCol.z;
         }
 
-        if (Math.hypot(p.x - bike.x, p.z - bike.z) < 68) {
-          p.rig.animate(dt, p.state === 'flee' ? 'run' : 'walk', p.state === 'flee' ? 1.0 : 0.9, 0, 0);
+        const distFocus = Math.hypot(p.x - focusX, p.z - focusZ);
+        if (distFocus < 58) {
+          p.rig.animate(dt, p.state === 'flee' ? 'run' : 'walk', p.state === 'flee' ? 1.0 : 0.88 * turnSlow, 0, 0);
+          // Subtle glance toward player when passing nearby
+          if (p.state === 'walk' && distFocus < 5.5) {
+            const toPlayer = Math.atan2(focusX - p.x, focusZ - p.z);
+            let headDelta = toPlayer - p.rotY;
+            while (headDelta > Math.PI) headDelta -= Math.PI * 2;
+            while (headDelta < -Math.PI) headDelta += Math.PI * 2;
+            const clampedYaw = Math.max(-0.55, Math.min(0.55, headDelta));
+            p.rig.head.rotation.y += (clampedYaw - p.rig.head.rotation.y) * Math.min(1, dt * 6);
+          }
         }
       }
 

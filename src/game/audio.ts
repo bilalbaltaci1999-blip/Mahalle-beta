@@ -602,44 +602,109 @@ export class GameAudioEngine {
     }
   }
 
-  public playStarter(): void {
+  public stopEngineImmediately(): void {
+    if (!this.ctx || !this.engineGain) return;
+    const now = this.ctx.currentTime;
+    this.engineActive = false;
+    this.engineGain.gain.cancelScheduledValues(now);
+    this.engineGain.gain.setTargetAtTime(0, now, 0.025);
+    if (this.whineGainNode) {
+      this.whineGainNode.gain.cancelScheduledValues(now);
+      this.whineGainNode.gain.setTargetAtTime(0, now, 0.025);
+    }
+    this.currentArchetype = '';
+  }
+
+  public playStarter(bikeClass: MotorcycleClass = 'city', soundProfile?: BikeSoundProfile): void {
     if (!this.ctx || !this.sfxGain || this.ctx.state === 'closed') return;
     try {
       const now = this.ctx.currentTime;
+      const isSmall = bikeClass === 'starter' || bikeClass === 'scooter';
+      const isSport = bikeClass === 'sport' || bikeClass === 'naked';
+      const isMx = bikeClass === 'motocross';
+      const crankStart = soundProfile ? Math.max(95, soundProfile.idleRpmHz * 3.1) : isSmall ? 190 : isSport ? 165 : 145;
+      const revStart = soundProfile ? soundProfile.idleRpmHz * 1.15 : isSmall ? 78 : isSport ? 88 : 62;
+      const revPeak = soundProfile ? Math.min(280, soundProfile.peakRpmHz * 0.52) : isSmall ? 132 : isSport ? 195 : 124;
 
-      [0, 0.14].forEach((offset) => {
+      const cranks = isMx ? [0, 0.12] : isSport ? [0, 0.09] : [0, 0.14];
+      cranks.forEach((offset) => {
         if (!this.ctx || !this.sfxGain) return;
         const osc = this.ctx.createOscillator();
         const g = this.ctx.createGain();
-        osc.type = 'sawtooth';
-        osc.frequency.setValueAtTime(155, now + offset);
-        osc.frequency.exponentialRampToValueAtTime(220, now + offset + 0.08);
+        osc.type = isMx ? 'square' : 'sawtooth';
+        osc.frequency.setValueAtTime(crankStart, now + offset);
+        osc.frequency.exponentialRampToValueAtTime(crankStart * 1.38, now + offset + 0.075);
         g.gain.setValueAtTime(0.001, now + offset);
-        g.gain.linearRampToValueAtTime(0.045, now + offset + 0.02);
-        g.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.11);
+        g.gain.linearRampToValueAtTime(isSmall ? 0.032 : 0.044, now + offset + 0.018);
+        g.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.1);
         osc.connect(g);
         g.connect(this.sfxGain);
         osc.start(now + offset);
-        osc.stop(now + offset + 0.12);
+        osc.stop(now + offset + 0.11);
       });
 
       const rev = this.ctx.createOscillator();
       const rf = this.ctx.createBiquadFilter();
       const rg = this.ctx.createGain();
-      rev.type = 'sawtooth';
-      rev.frequency.setValueAtTime(62, now + 0.27);
-      rev.frequency.exponentialRampToValueAtTime(118, now + 0.38);
-      rev.frequency.exponentialRampToValueAtTime(58, now + 0.62);
+      rev.type = soundProfile?.fundamentalWave ?? 'sawtooth';
+      rev.frequency.setValueAtTime(revStart, now + 0.25);
+      rev.frequency.exponentialRampToValueAtTime(revPeak, now + (isSport ? 0.36 : 0.39));
+      rev.frequency.exponentialRampToValueAtTime(revStart * 1.05, now + 0.62);
       rf.type = 'lowpass';
-      rf.frequency.value = 420;
-      rg.gain.setValueAtTime(0.001, now + 0.27);
-      rg.gain.linearRampToValueAtTime(0.07, now + 0.33);
+      rf.frequency.value = isSport ? 680 : isMx ? 540 : 400;
+      rg.gain.setValueAtTime(0.001, now + 0.25);
+      rg.gain.linearRampToValueAtTime(isSmall ? 0.052 : 0.074, now + 0.31);
       rg.gain.exponentialRampToValueAtTime(0.001, now + 0.64);
       rev.connect(rf);
       rf.connect(rg);
       rg.connect(this.sfxGain);
-      rev.start(now + 0.27);
-      rev.stop(now + 0.65);
+      rev.start(now + 0.25);
+      rev.stop(now + 0.66);
+    } catch {
+      // Ignore WebAudio scheduling errors
+    }
+  }
+
+  public playCustomerChime(kind: 'pickup' | 'dropoff' = 'pickup'): void {
+    if (!this.ctx || !this.sfxGain || this.ctx.state !== 'running') return;
+    try {
+      const now = this.ctx.currentTime;
+      const notes = kind === 'dropoff' ? [523.25, 659.25, 783.99] : [440, 587.33];
+      notes.forEach((freq, i) => {
+        if (!this.ctx || !this.sfxGain) return;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, now + i * 0.075);
+        g.gain.setValueAtTime(0.001, now + i * 0.075);
+        g.gain.linearRampToValueAtTime(0.055, now + i * 0.075 + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.075 + 0.24);
+        osc.connect(g);
+        g.connect(this.sfxGain);
+        osc.start(now + i * 0.075);
+        osc.stop(now + i * 0.075 + 0.25);
+      });
+    } catch {
+      // Ignore WebAudio scheduling errors
+    }
+  }
+
+  public playMessagePing(): void {
+    if (!this.ctx || !this.sfxGain || this.ctx.state !== 'running') return;
+    try {
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(880, now);
+      osc.frequency.exponentialRampToValueAtTime(1174.66, now + 0.09);
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.042, now + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+      osc.connect(g);
+      g.connect(this.sfxGain);
+      osc.start(now);
+      osc.stop(now + 0.24);
     } catch {
       // Ignore WebAudio scheduling errors
     }

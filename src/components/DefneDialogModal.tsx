@@ -23,14 +23,24 @@ export const DefneDialogModal: React.FC<DefneDialogModalProps> = ({
   onClose,
 }) => {
   const [reply, setReply] = useState<string>(() => {
+    const lastSpot = defne.activeDateSpotId
+      ? DEFNE_PROFILE.dateSpots.find((s) => s.id === defne.activeDateSpotId)?.label
+      : null;
     if (!defne.met) {
       return 'Merhaba, bu mahallede yeni sayılmam ama motorunun sesini buralarda hep duyuyorum. Ben Defne, köşedeki küçük sahaf ve çiçekçinin sahibiyim.';
     }
     if (defne.stage === 'sevgili') {
-      return 'Geldiğine çok sevindim Cemil. Bugün bütün gürültüden uzaklaşıp biraz nefes alalım mı?';
+      return lastSpot
+        ? `Geldiğine çok sevindim Cemil! ${lastSpot} buluşmamız hâlâ aklımda. Bugün nereye gidelim?`
+        : 'Geldiğine çok sevindim Cemil. Bugün bütün gürültüden uzaklaşıp biraz nefes alalım mı?';
     }
     if (defne.stage === 'bulusma' || defne.stage === 'ozel_sohbet') {
-      return 'Seni görünce günümün havası değişiyor. Nasıl geçti buralarda?';
+      return lastSpot
+        ? `Seni görünce günümün havası değişiyor. Geçen seferki ${lastSpot} çok güzeldi.`
+        : 'Seni görünce günümün havası değişiyor. Nasıl geçti buralarda?';
+    }
+    if (defne.ridesCompleted > 0) {
+      return 'Selam Cemil! Geçen motor turumuz çok keyifliydi, bugün işler nasıl?';
     }
     return 'Selam Cemil! Tekrar uğradığına sevindim, bugün işler nasıl?';
   });

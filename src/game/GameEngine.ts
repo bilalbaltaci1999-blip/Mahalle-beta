@@ -2147,6 +2147,8 @@ export class GameEngine {
       this.headlightBeamMesh.removeFromParent();
       this.scene.remove(this.bikeRig.root);
       this.bikeRig.dispose();
+      // Silence previous motorcycle engine cleanly before building the next model
+      this.audio.stopEngineImmediately();
 
       this.bikeRig = buildMotorcycleModel(spec.bikeClass, mods, this.contactTex, !this.isSoftwareGl, spec.id);
       this.bikeRig.root.visible = !this.inTaxi;
@@ -2156,7 +2158,13 @@ export class GameEngine {
       if (wasOnBike) {
         this.bikeRig.riderSeatAnchor.add(this.playerRig.root);
         this.playerRig.root.position.set(0, 0, 0);
-        this.audio.playStarter();
+        this.audio.playStarter(spec.bikeClass, spec.soundProfile);
+      }
+      // Preserve active taxi/Defne pillion passenger safely across bike switches
+      if (this.motoTaxi && this.motoTaxi.phase === 'dropoff') {
+        this.pillionTaxiRig.root.visible = true;
+      } else if (this.defneOnBike) {
+        this.pillionDefneRig.root.visible = true;
       }
       this.currentBikeMeshId = spec.id;
     } else {
@@ -2288,13 +2296,21 @@ export class GameEngine {
     this.pillionTaxiRig.root.visible = true;
     this.world.setTaxiDynamicHotspot('dropoff', offer.destPos.x, offer.destPos.z, offer.customerName, offer.destLabel, offer.fare);
     this.audio.playMountFoley('mount_step');
+    this.audio.playCustomerChime('pickup');
     this.notify(`${offer.customerName} arkaya bindi! Hedef: ${offer.destLabel}`, 'success');
   }
 
   private completeTaxiDropoff(): void {
     if (!this.motoTaxi || this.motoTaxi.phase !== 'dropoff' || this.motoTaxi.paid) return;
-    this.motoTaxi.paid = true;
     const { offer } = this.motoTaxi;
+    const activeX = this.playerState.onBike ? this.bikeState.x : this.playerState.x;
+    const activeZ = this.playerState.onBike ? this.bikeState.z : this.playerState.z;
+    const distToDest = Math.hypot(offer.destPos.x - activeX, offer.destPos.z - activeZ);
+    if (distToDest > 9.0) {
+      this.notify(`Henüz varış noktasına ulaşmadın (${Math.round(distToDest)} m kaldı).`, 'warn');
+      return;
+    }
+    this.motoTaxi.paid = true;
     this.pillionTaxiRig.root.visible = false;
     this.world.setTaxiDynamicHotspot('hidden');
     // Drop customer briefly beside bike facing player
@@ -2310,6 +2326,7 @@ export class GameEngine {
     const fare = offer.fare;
     this.motoTaxi = null;
     this.addReputation(6);
+    this.audio.playCustomerChime('dropoff');
     this.audio.playCashRegister();
     this.notify(`YOLCULUK TAMAMLANDI! Müşteri sana ${fare} TL ödedi.`, 'success');
     this.onMotoTaxiCompleteCb?.(fare, offer.customerName, offer.destLabel);
@@ -2834,7 +2851,12 @@ export class GameEngine {
     this.mountFoleyStage = 0;
     this.bikeState.suspensionVel += 0.28;
     // Immediately silence motorcycle engine tone on dismount
-    this.audio.updateEngine(false, 0, false, 1, 'stock', 0, 'starter');
+    this.audio.stopEngineImmediately();
+    if (this.motoTaxi && this.motoTaxi.phase === 'dropoff') {
+      this.notify('Müşteri motorun arkasında bekliyor — devam etmek için motoruna bin.', 'info');
+    } else if (this.defneOnBike) {
+      this.notify('Defne motorun üzerinde bekliyor — sürüşe devam etmek için bin.', 'info');
+    }
     this.freeCamYaw = this.cameraYaw;
     this.cameraManualOffset = 0;
     this.audio.playMountFoley('dismount_kick');
@@ -5218,12 +5240,13 @@ export class GameEngine {
     // Update Camera
     this.updateCamera(dt);
 
-    // Animate seated pillion passenger cleanly in sync with bike lean/speed
+    // Animate seated pillion passenger cleanly in sync with bike lean/speed using dedicated pillion pose
+    const pillionSpeedRatio = Math.min(1, Math.abs(this.bikeState.speed) / 28);
     if (this.pillionTaxiRig.root.visible) {
-      this.pillionTaxiRig.animate(dt, 'ride', 0, this.bikeState.leanAngle * 0.85, 0);
+      this.pillionTaxiRig.animate(dt, 'pillion', pillionSpeedRatio, this.bikeState.leanAngle * 0.85, 0);
     }
     if (this.pillionDefneRig.root.visible) {
-      this.pillionDefneRig.animate(dt, 'ride', 0, this.bikeState.leanAngle * 0.9, 0);
+      this.pillionDefneRig.animate(dt, 'pillion', pillionSpeedRatio, this.bikeState.leanAngle * 0.9, 0);
     }
 
     // Clear edge-triggered flags

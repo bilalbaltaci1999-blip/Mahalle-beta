@@ -414,6 +414,7 @@ export default function App() {
           },
         };
       });
+      engineRef.current?.audio.playMessagePing();
     }, 95000);
     return () => window.clearInterval(timer);
   }, [screen, saveData.defne?.hasPhoneNumber, saveData.defne?.proactiveMsgCount, phoneOpen, defneOpen, incomingCall, hud.timeLabel]);
@@ -1927,11 +1928,24 @@ export default function App() {
               let nextDefne = s.defne!;
               if (contactId === 'defne') {
                 const lower = text.toLowerCase();
-                let replyText = 'Mesajını aldım Cemil, çok teşekkür ederim. Müsait olunca görüşelim!';
+                const lastSpotLabel = nextDefne.activeDateSpotId
+                  ? DEFNE_PROFILE.dateSpots.find((sp) => sp.id === nextDefne.activeDateSpotId)?.label
+                  : null;
+                let replyText =
+                  nextDefne.stage === 'sevgili'
+                    ? 'Senden mesaj gelince hemen yüzüm gülüyor Cemil. Birazdan buluşalım mı?'
+                    : 'Mesajını aldım Cemil, çok teşekkür ederim. Müsait olunca görüşelim!';
                 if (lower.includes('sahil') || lower.includes('motor')) {
-                  replyText = 'Motorla sahile inme fikri harika! Hazırlanınca haber ver.';
+                  replyText =
+                    nextDefne.ridesCompleted > 0
+                      ? 'Geçen motor gezimiz çok güzeldi! Yine sahile inelim, ben hazırım.'
+                      : 'Motorla sahile inme fikri harika! Hazırlanınca haber ver.';
                 } else if (lower.includes('kitap') || lower.includes('çiçek')) {
-                  replyText = 'Bugün yeni papatyalar ve klasik romanlar geldi, uğrarsan gösteririm.';
+                  replyText = 'Bugün yeni papatyalar ve klasik romanlar geldi, uğrarsan sana da ayırdım.';
+                } else if (lower.includes('buluş') || lower.includes('kahve') || lower.includes('çay')) {
+                  replyText = lastSpotLabel
+                    ? `${lastSpotLabel} geçen sefer harikaydı, istersen yine orada oturalım!`
+                    : 'Park yakınındaki çay bahçesi sakin oluyor, orada buluşabiliriz.';
                 } else if (lower.includes('nasıl') || lower.includes('düşün')) {
                   replyText = 'Ben iyiyim, senin yazman daha da iyi etti. Sen nasılsın?';
                 }

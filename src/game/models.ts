@@ -268,6 +268,7 @@ export interface CharacterRig {
       | 'run'
       | 'jump'
       | 'ride'
+      | 'pillion'
       | 'fall'
       | 'stagger'
       | 'getup'
@@ -3805,10 +3806,36 @@ export function buildCharacterModel(
     attackProgress = 0,
     attackVariant = 0
   ) => {
-    shadowPlane.visible = state !== 'ride';
+    shadowPlane.visible = state !== 'ride' && state !== 'pillion';
     leftArmRig.shoulder.position.y = 0.435;
     rightArmRig.shoulder.position.y = 0.435;
     updateEyelids(dt);
+
+    if (state === 'pillion') {
+      // Dedicated rear-seat passenger posture: upright relaxed torso, knees bent on rear pegs, hands resting cleanly on grab rail / hips
+      phase += dt * (1.8 + Math.min(2.2, Math.max(0, speedFactor) * 2.0));
+      const pBreath = Math.sin(phase) * 0.011;
+      bodyPivot.position.set(0, -0.66, -0.02);
+      bodyPivot.rotation.set(0, 0, 0);
+      torso.position.y = 0.91 + pBreath;
+      torso.rotation.set(0.11 + Math.min(0.08, Math.max(0, speedFactor) * 0.06) + pBreath * 0.4, 0, leanRad * 0.28);
+      head.rotation.set(-0.08 - pBreath * 0.4, -leanRad * 0.35, -leanRad * 0.16);
+      // Legs straddling rear saddle naturally, knees bent onto passenger footpegs
+      leftLegRig.hip.position.set(-0.155, 0.87, 0.01);
+      rightLegRig.hip.position.set(0.155, 0.87, 0.01);
+      leftLegRig.hip.rotation.set(-1.06, 0.24, -0.16);
+      rightLegRig.hip.rotation.set(-1.06, -0.24, 0.16);
+      leftLegRig.knee.rotation.set(1.42, 0, 0);
+      rightLegRig.knee.rotation.set(1.42, 0, 0);
+      leftLegRig.footGroup.rotation.x = -0.18;
+      rightLegRig.footGroup.rotation.x = -0.18;
+      // Arms gently curved downward beside thighs holding rear grab rail/rider waist (zero clipping)
+      leftArmRig.shoulder.rotation.set(-0.26, 0.18, 0.28);
+      rightArmRig.shoulder.rotation.set(-0.26, -0.18, -0.28);
+      leftArmRig.elbow.rotation.set(-0.88, 0.12, 0);
+      rightArmRig.elbow.rotation.set(-0.88, -0.12, 0);
+      return;
+    }
 
     if (state === 'ride') {
       // Raised seat clearance so Kara Cemil's hips, thighs, jacket & head stay 100% visible above every bike saddle/tank
