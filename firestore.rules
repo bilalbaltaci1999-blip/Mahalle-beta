@@ -21,7 +21,11 @@ service cloud.firestore {
     }
 
     function isValidId(id) {
-      return id is string && id.size() >= 6 && id.size() <= 64 && id.matches('^[a-zA-Z0-9_-]+$');
+      return id is string && id.size() >= 6 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function isValidPlayerId(id) {
+      return id is string && id.size() == 10 && id.matches('^MKP-[0-9]{6}$');
     }
 
     function incoming() {
@@ -104,6 +108,105 @@ service cloud.firestore {
         || (prevStatus == 'resolved' && nextStatus == 'resolved');
     }
 
+    function isValidPlayerUidLink(data) {
+      return data.keys().hasAll(['uid', 'playerId', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'playerId', 'createdAt'])
+        && data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128
+        && isValidPlayerId(data.playerId)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPlayerProfile(data) {
+      return data.keys().hasAll([
+          'playerId',
+          'ownerUid',
+          'playerName',
+          'level',
+          'money',
+          'bankBalance',
+          'activeBikeId',
+          'ownedBikeCount',
+          'status',
+          'banReason',
+          'adminNote',
+          'lastSeenAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'playerId',
+          'ownerUid',
+          'playerName',
+          'level',
+          'money',
+          'bankBalance',
+          'activeBikeId',
+          'ownedBikeCount',
+          'status',
+          'banReason',
+          'adminNote',
+          'lastSeenAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidPlayerId(data.playerId)
+        && data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128
+        && data.playerName is string && data.playerName.size() >= 1 && data.playerName.size() <= 32
+        && data.level is int && data.level >= 1 && data.level <= 500
+        && data.money is int && data.money >= 0 && data.money <= 999999999
+        && data.bankBalance is int && data.bankBalance >= 0 && data.bankBalance <= 999999999
+        && data.activeBikeId is string && data.activeBikeId.size() >= 1 && data.activeBikeId.size() <= 48
+        && data.ownedBikeCount is int && data.ownedBikeCount >= 0 && data.ownedBikeCount <= 100
+        && data.status is string && data.status in ['active', 'warned', 'banned']
+        && data.banReason is string && data.banReason.size() <= 240
+        && data.adminNote is string && data.adminNote.size() <= 400
+        && data.lastSeenAt is timestamp
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPlayerGift(data) {
+      return data.keys().hasAll([
+          'recipientPlayerId',
+          'recipientUid',
+          'senderEmail',
+          'giftType',
+          'itemId',
+          'amount',
+          'title',
+          'message',
+          'claimed',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'recipientPlayerId',
+          'recipientUid',
+          'senderEmail',
+          'giftType',
+          'itemId',
+          'amount',
+          'title',
+          'message',
+          'claimed',
+          'claimedAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidPlayerId(data.recipientPlayerId)
+        && data.recipientUid is string && data.recipientUid.size() >= 1 && data.recipientUid.size() <= 128
+        && data.senderEmail is string && data.senderEmail.size() >= 3 && data.senderEmail.size() <= 160
+        && data.giftType is string && data.giftType in ['money', 'xp', 'bike', 'market_item', 'bird_feed', 'message']
+        && data.itemId is string && data.itemId.size() <= 48
+        && data.amount is int && data.amount >= 0 && data.amount <= 10000000
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 80
+        && data.message is string && data.message.size() <= 400
+        && data.claimed is bool
+        && (!('claimedAt' in data) || data.claimedAt is timestamp)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     match /supportReports/{reportId} {
       allow get: if isValidId(reportId)
         && isSignedIn()
@@ -136,6 +239,129 @@ service cloud.firestore {
         && isValidStatusTransition(resource.data.status, incoming().status);
 
       allow delete: if isValidId(reportId)
+        && isAdmin()
+        && resource != null;
+    }
+
+    match /playerUidLinks/{uid} {
+      allow get: if isValidId(uid)
+        && isSignedIn()
+        && (uid == request.auth.uid || isAdmin());
+
+      allow list: if isAdmin();
+
+      allow create: if isValidId(uid)
+        && isVerified()
+        && isValidPlayerUidLink(incoming())
+        && uid == request.auth.uid
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+
+      allow delete: if isValidId(uid)
+        && isAdmin()
+        && resource != null;
+    }
+
+    match /players/{playerId} {
+      allow get: if isValidPlayerId(playerId)
+        && isSignedIn()
+        && resource != null
+        && (resource.data.ownerUid == request.auth.uid || isAdmin());
+
+      allow list: if isAdmin();
+
+      allow create: if isValidPlayerId(playerId)
+        && isVerified()
+        && isValidPlayerProfile(incoming())
+        && incoming().playerId == playerId
+        && incoming().ownerUid == request.auth.uid
+        && incoming().status == 'active'
+        && incoming().banReason == ''
+        && incoming().adminNote == ''
+        && incoming().lastSeenAt == request.time
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidPlayerId(playerId)
+        && isVerified()
+        && resource != null
+        && isValidPlayerProfile(incoming())
+        && incoming().playerId == resource.data.playerId
+        && incoming().ownerUid == resource.data.ownerUid
+        && incoming().createdAt == resource.data.createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            resource.data.ownerUid == request.auth.uid
+            && incoming().lastSeenAt == request.time
+            && affected().hasOnly([
+              'playerName',
+              'level',
+              'money',
+              'bankBalance',
+              'activeBikeId',
+              'ownedBikeCount',
+              'lastSeenAt',
+              'updatedAt'
+            ])
+          )
+          || (
+            isAdmin()
+            && affected().hasOnly(['status', 'banReason', 'adminNote', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isValidPlayerId(playerId)
+        && isAdmin()
+        && resource != null;
+    }
+
+    match /playerGifts/{giftId} {
+      allow get: if isValidId(giftId)
+        && isSignedIn()
+        && resource != null
+        && (resource.data.recipientUid == request.auth.uid || isAdmin());
+
+      allow list: if isSignedIn()
+        && (resource.data.recipientUid == request.auth.uid || isAdmin());
+
+      allow create: if isValidId(giftId)
+        && isAdmin()
+        && isValidPlayerGift(incoming())
+        && incoming().senderEmail == request.auth.token.email
+        && incoming().claimed == false
+        && !('claimedAt' in incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/players/$(incoming().recipientPlayerId))
+        && incoming().recipientUid == get(/databases/$(database)/documents/players/$(incoming().recipientPlayerId)).data.ownerUid;
+
+      allow update: if isValidId(giftId)
+        && isVerified()
+        && resource != null
+        && isValidPlayerGift(incoming())
+        && incoming().recipientPlayerId == resource.data.recipientPlayerId
+        && incoming().recipientUid == resource.data.recipientUid
+        && incoming().senderEmail == resource.data.senderEmail
+        && incoming().createdAt == resource.data.createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            resource.data.recipientUid == request.auth.uid
+            && resource.data.claimed == false
+            && incoming().claimed == true
+            && incoming().claimedAt == request.time
+            && affected().hasOnly(['claimed', 'claimedAt', 'updatedAt'])
+          )
+          || (
+            isAdmin()
+            && affected().hasOnly(['giftType', 'itemId', 'amount', 'title', 'message', 'claimed', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isValidId(giftId)
         && isAdmin()
         && resource != null;
     }

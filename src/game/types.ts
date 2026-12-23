@@ -362,6 +362,7 @@ export interface PlayerStats {
 
 export interface SaveData {
   version: number;
+  playerId?: string;
   playerName: string;
   money: number;
   xp: number;

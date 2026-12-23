@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   Activity,
+  Ban,
   Bike,
   Bird,
   ClipboardList,
   Compass,
+  Gift,
   Home,
   LifeBuoy,
   LogOut,
@@ -18,8 +20,24 @@ import {
   Users,
   Wrench,
 } from 'lucide-react';
+import type { User } from 'firebase/auth';
+import {
+  claimPlayerGiftInCloud,
+  consumeGoogleRedirectResult,
+  formatGoogleAuthError,
+  isSupportAdmin,
+  resolveOrCreatePlayerProfile,
+  signInWithGoogleForSupport,
+  signInWithGoogleRedirectForSupport,
+  signOutSupportAuth,
+  subscribeMyUnclaimedGifts,
+  subscribeSupportAuth,
+  syncPlayerProfileToCloud,
+  type CloudPlayerGift,
+  type CloudPlayerProfile,
+} from './firebase';
 import { CityMapModal } from './components/CityMapModal';
-import { DEFNE_PROFILE } from './game/config';
+import { DEFNE_PROFILE, DEFAULT_BIKE_MODS, MARKET_ITEMS } from './game/config';
 import { DailyRewardsModal } from './components/DailyRewardsModal';
 import { DefneDialogModal } from './components/DefneDialogModal';
 import { ErrorAnalyzerModal } from './components/ErrorAnalyzerModal';
@@ -31,6 +49,7 @@ import { ModifyModal } from './components/ModifyModal';
 import { MotoTaxiModal } from './components/MotoTaxiModal';
 import { OnlinePanel } from './components/OnlinePanel';
 import { PhoneModal } from './components/PhoneModal';
+import { PlayerAdminModal } from './components/PlayerAdminModal';
 import {
   AtmModal,
   BarberModal,
@@ -172,6 +191,17 @@ export default function App() {
   const [customWaypoint, setCustomWaypoint] = useState<CityWaypoint | null>(null);
   const [dailyRewardsOpen, setDailyRewardsOpen] = useState<boolean>(false);
   const [supportOpen, setSupportOpen] = useState<boolean>(false);
+  const [adminPanelOpen, setAdminPanelOpen] = useState<boolean>(false);
+  const [authUser, setAuthUser] = useState<User | null>(null);
+  const [authBusy, setAuthBusy] = useState<boolean>(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [canTryRedirect, setCanTryRedirect] = useState<boolean>(false);
+  const [playerProfile, setPlayerProfile] = useState<CloudPlayerProfile | null>(null);
+  const [unclaimedGifts, setUnclaimedGifts] = useState<CloudPlayerGift[]>([]);
+  const [claimingGiftId, setClaimingGiftId] = useState<string | null>(null);
+  const [giftToast, setGiftToast] = useState<string | null>(null);
+  const lastSyncRef = useRef<{ sig: string; atMs: number }>({ sig: '', atMs: 0 });
+  const prevGiftCountRef = useRef<number>(0);
   const [supportPrefill, setSupportPrefill] = useState<{ message: string; category: string }>({
     message: '',
     category: 'Donma / Kasma',
@@ -225,6 +255,7 @@ export default function App() {
     },
   });
   const isMaintenanceActive = Boolean(maintenance?.enabled);
+  const isAccountBanned = playerProfile?.status === 'banned';
   const autoResumePendingRef = useRef<boolean>(false);
 
   // If the app reloaded right after an automatic update while player was in active play,
@@ -243,6 +274,130 @@ export default function App() {
       }
     }
   }, [justUpdated]);
+
+  // Subscribe to Google Auth & resolve persistent cloud Player ID + gift inbox
+  useEffect(() => {
+    void consumeGoogleRedirectResult().catch((err) => {
+      const details = formatGoogleAuthError(err);
+      if (!details.silent) {
+        setAuthError(details.message);
+        setCanTryRedirect(details.canTryRedirect);
+      }
+    });
+    return subscribeSupportAuth((user) => {
+      setAuthUser(user);
+      if (!user) {
+        setPlayerProfile(null);
+        setUnclaimedGifts([]);
+        setAdminPanelOpen(false);
+        prevGiftCountRef.current = 0;
+        lastSyncRef.current = { sig: '', atMs: 0 };
+      }
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!authUser || !authUser.emailVerified) return;
+    let cancelled = false;
+
+    const latest = saveDataRef.current;
+    void resolveOrCreatePlayerProfile(latest.playerId, {
+      playerName: latest.playerName,
+      level: latest.level,
+      money: latest.money,
+      bankBalance: latest.bankBalance,
+      activeBikeId: latest.activeBikeId,
+      ownedBikeCount: latest.ownedBikeIds.length,
+    })
+      .then((res) => {
+        if (cancelled) return;
+        setPlayerProfile(res.profile);
+        setAuthError(null);
+        if (saveDataRef.current.playerId !== res.playerId) {
+          const updated = { ...saveDataRef.current, playerId: res.playerId };
+          saveDataRef.current = updated;
+          setSaveData(updated);
+          writeSaveData(updated);
+          engineRef.current?.setSaveData(updated);
+        }
+        const sig = [
+          res.profile.playerName,
+          res.profile.level,
+          res.profile.money,
+          res.profile.bankBalance,
+          res.profile.activeBikeId,
+          res.profile.ownedBikeCount,
+        ].join('|');
+        lastSyncRef.current = { sig, atMs: Date.now() };
+      })
+      .catch((err) => {
+        console.warn('[PlayerID] Bulut senkronizasyonu başarısız:', err);
+      });
+
+    const unsubGifts = subscribeMyUnclaimedGifts(authUser.uid, (gifts) => {
+      if (cancelled) return;
+      if (gifts.length > prevGiftCountRef.current && gifts.length > 0) {
+        setGiftToast(`Yeni hediye/mesaj var (${gifts.length})! Ayarlar → Hesap & ID bölümünden alabilirsin.`);
+      }
+      prevGiftCountRef.current = gifts.length;
+      setUnclaimedGifts(gifts);
+    });
+
+    return () => {
+      cancelled = true;
+      unsubGifts();
+    };
+  }, [authUser]);
+
+  // Auto-hide gift toast after a few seconds
+  useEffect(() => {
+    if (!giftToast) return;
+    const t = window.setTimeout(() => setGiftToast(null), 5500);
+    return () => window.clearTimeout(t);
+  }, [giftToast]);
+
+  // Throttled cloud profile sync when key stats change (min 15s between writes)
+  useEffect(() => {
+    if (!authUser || !authUser.emailVerified || !playerProfile) return;
+    const activeId = playerProfile.playerId;
+    const sig = [
+      saveData.playerName,
+      saveData.level,
+      Math.round(saveData.money),
+      Math.round(saveData.bankBalance),
+      saveData.activeBikeId,
+      saveData.ownedBikeIds.length,
+    ].join('|');
+    if (sig === lastSyncRef.current.sig) return;
+
+    const elapsed = Date.now() - lastSyncRef.current.atMs;
+    const delayMs = elapsed >= 15000 ? 1200 : 15000 - elapsed;
+
+    const timer = window.setTimeout(() => {
+      lastSyncRef.current = { sig, atMs: Date.now() };
+      void syncPlayerProfileToCloud(activeId, {
+        playerName: saveDataRef.current.playerName,
+        level: saveDataRef.current.level,
+        money: saveDataRef.current.money,
+        bankBalance: saveDataRef.current.bankBalance,
+        activeBikeId: saveDataRef.current.activeBikeId,
+        ownedBikeCount: saveDataRef.current.ownedBikeIds.length,
+      }).catch((err) => {
+        console.warn('[PlayerID] Profil güncelleme başarısız:', err);
+      });
+    }, delayMs);
+
+    return () => window.clearTimeout(timer);
+  }, [
+    authUser,
+    playerProfile,
+    saveData.playerName,
+    saveData.level,
+    saveData.money,
+    saveData.bankBalance,
+    saveData.activeBikeId,
+    saveData.ownedBikeIds.length,
+  ]);
 
   const handleCloseChangelog = () => {
     dismissChangelog();
@@ -294,12 +449,14 @@ export default function App() {
     };
   }, [initialLoad.data]);
 
-  // Sync screen changes to GameEngine (safely pause gameplay during maintenance or update panel)
+  // Sync screen changes to GameEngine (safely pause gameplay during maintenance, update panel, or account ban)
   useEffect(() => {
     const pauseForOverlay =
-      isMaintenanceActive || (changelogOpen && !showSplash && screen === 'playing');
+      isMaintenanceActive ||
+      isAccountBanned ||
+      (changelogOpen && !showSplash && screen === 'playing');
     engineRef.current?.setScreen(pauseForOverlay ? 'paused' : screen);
-  }, [screen, changelogOpen, showSplash, isMaintenanceActive]);
+  }, [screen, changelogOpen, showSplash, isMaintenanceActive, isAccountBanned]);
 
   // Freeze/unlock driving & walking inputs when Phone / Taxi / Defne modals are open
   useEffect(() => {
@@ -560,6 +717,156 @@ export default function App() {
     setSaveData(next);
     writeSaveData(next);
     engineRef.current?.setSaveData(next);
+  };
+
+  const applyGiftRewardLocally = (gift: CloudPlayerGift): string => {
+    let summary = gift.title;
+    commitSave((s) => {
+      let next: SaveData = { ...s };
+      if (gift.giftType === 'money') {
+        const amt = Math.max(0, Math.round(gift.amount));
+        next.money = Math.min(999999999, next.money + amt);
+        summary = `+${amt.toLocaleString('tr-TR')} ₺`;
+      } else if (gift.giftType === 'xp') {
+        const amt = Math.max(0, Math.round(gift.amount));
+        next = applyXpGain(next, amt).next;
+        summary = `+${amt.toLocaleString('tr-TR')} XP`;
+      } else if (gift.giftType === 'bird_feed') {
+        const amt = Math.max(0, Math.round(gift.amount));
+        next.birdFeedCount = (next.birdFeedCount ?? 0) + amt;
+        summary = `+${amt} Kuş Yemi`;
+      } else if (gift.giftType === 'bike') {
+        const bike = MOTORCYCLES.find((b) => b.id === gift.itemId);
+        if (bike) {
+          if (!next.ownedBikeIds.includes(bike.id)) {
+            next.ownedBikeIds = [...next.ownedBikeIds, bike.id];
+            next.bikeModsById = {
+              ...next.bikeModsById,
+              [bike.id]: next.bikeModsById[bike.id] ?? DEFAULT_BIKE_MODS(bike.defaultColor),
+            };
+            next.bikeFuelById = { ...next.bikeFuelById, [bike.id]: 100 };
+            next.bikeHealthById = { ...next.bikeHealthById, [bike.id]: 100 };
+            summary = `${bike.name} garajına eklendi!`;
+          } else {
+            const bonus = Math.round(bike.price * 0.5);
+            next.money = Math.min(999999999, next.money + bonus);
+            summary = `${bike.name} zaten sende vardı (+${bonus.toLocaleString('tr-TR')} ₺)!`;
+          }
+        }
+      } else if (gift.giftType === 'market_item') {
+        const item = MARKET_ITEMS.find((i) => i.id === gift.itemId);
+        const qty = Math.max(1, Math.round(gift.amount));
+        if (item) {
+          next.inventory = {
+            ...next.inventory,
+            [item.id]: (next.inventory[item.id] ?? 0) + qty,
+          };
+          summary = `+${qty}x ${item.name}`;
+        }
+      } else {
+        summary = gift.title;
+      }
+
+      if (next.phone) {
+        next.phone = {
+          ...next.phone,
+          notifications: [
+            {
+              id: `gift_${gift.id}`,
+              title: gift.title,
+              body: gift.message || summary,
+              kind: gift.giftType === 'message' ? ('message' as const) : ('system' as const),
+              timeLabel: hud.timeLabel || '12:00',
+              read: false,
+            },
+            ...next.phone.notifications,
+          ].slice(0, 30),
+        };
+      }
+      return next;
+    });
+    return summary;
+  };
+
+  const handleSignInGoogleAccount = async () => {
+    setAuthBusy(true);
+    setAuthError(null);
+    setCanTryRedirect(false);
+    try {
+      await signInWithGoogleForSupport();
+    } catch (err) {
+      const details = formatGoogleAuthError(err);
+      if (!details.silent) {
+        setAuthError(details.message);
+        setCanTryRedirect(details.canTryRedirect);
+      }
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleSignInGoogleRedirectAccount = async () => {
+    setAuthBusy(true);
+    setAuthError(null);
+    try {
+      await signInWithGoogleRedirectForSupport();
+    } catch (err) {
+      const details = formatGoogleAuthError(err);
+      setAuthError(details.message);
+      setAuthBusy(false);
+    }
+  };
+
+  const handleSignOutGoogleAccount = async () => {
+    setAuthBusy(true);
+    setAuthError(null);
+    try {
+      await signOutSupportAuth();
+    } catch {
+      setAuthError('Çıkış yapılırken bir sorun oluştu.');
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleClaimGift = async (gift: CloudPlayerGift) => {
+    if (claimingGiftId) return;
+    setClaimingGiftId(gift.id);
+    try {
+      // Mark claimed in Firestore FIRST to prevent double-claiming
+      await claimPlayerGiftInCloud(gift.id);
+      const summary = applyGiftRewardLocally(gift);
+      setUnclaimedGifts((prev) => prev.filter((g) => g.id !== gift.id));
+      engineRef.current?.audio.playUiClick();
+      setGiftToast(`Alındı: ${summary}`);
+    } catch {
+      setGiftToast('Hediye alınamadı. İnternet bağlantını kontrol edip tekrar dene.');
+    } finally {
+      setClaimingGiftId(null);
+    }
+  };
+
+  const handleClaimAllGifts = async () => {
+    if (claimingGiftId || unclaimedGifts.length === 0) return;
+    let claimedCount = 0;
+    for (const gift of [...unclaimedGifts]) {
+      setClaimingGiftId(gift.id);
+      try {
+        await claimPlayerGiftInCloud(gift.id);
+        applyGiftRewardLocally(gift);
+        setUnclaimedGifts((prev) => prev.filter((g) => g.id !== gift.id));
+        claimedCount += 1;
+      } catch {
+        break;
+      }
+    }
+    setClaimingGiftId(null);
+    if (claimedCount > 0) {
+      engineRef.current?.audio.playUiClick();
+      setGiftToast(`${claimedCount} hediye/mesaj hesabına aktarıldı!`);
+    } else {
+      setGiftToast('Hediyeler alınamadı. Bağlantını kontrol et.');
+    }
   };
 
   const tryEnterAndroidFullscreen = () => {
@@ -1634,12 +1941,30 @@ export default function App() {
         <SettingsModal
           settings={saveData.settings}
           pendingUpdateVersion={pendingUpdate?.version ?? null}
+          playerId={saveData.playerId ?? ''}
+          authUser={authUser}
+          playerProfile={playerProfile}
+          unclaimedGifts={unclaimedGifts}
+          authBusy={authBusy}
+          authError={authError}
+          canTryRedirect={canTryRedirect}
+          claimingGiftId={claimingGiftId}
+          onSignInGoogle={() => void handleSignInGoogleAccount()}
+          onSignInGoogleRedirect={() => void handleSignInGoogleRedirectAccount()}
+          onSignOutGoogle={() => void handleSignOutGoogleAccount()}
+          onClaimGift={(gift) => void handleClaimGift(gift)}
+          onClaimAllGifts={() => void handleClaimAllGifts()}
+          onOpenAdminPanel={() => setAdminPanelOpen(true)}
           onOpenUpdateCenter={openChangelog}
           onOpenSupport={() => setSupportOpen(true)}
           onClose={() => setScreen(modalOrigin)}
           onChange={handleSettingsChange}
           onResetSave={handleResetSave}
         />
+      )}
+
+      {adminPanelOpen && isSupportAdmin(authUser) && (
+        <PlayerAdminModal authUser={authUser} onClose={() => setAdminPanelOpen(false)} />
       )}
 
       {analyzerOpen && (
@@ -2029,6 +2354,50 @@ export default function App() {
           }}
           onClearIncomingCall={() => setIncomingCall(null)}
         />
+      )}
+
+      {/* Live gift notification toast */}
+      {giftToast && !isAccountBanned && (
+        <div className="fixed top-4 left-1/2 z-40 -translate-x-1/2 flex items-center gap-2 rounded-xl border border-amber-400/50 bg-slate-950 px-4 py-2.5 text-xs font-bold text-amber-200 shadow-2xl">
+          <Gift className="h-4 w-4 shrink-0 text-amber-400" />
+          <span>{giftToast}</span>
+          <button
+            type="button"
+            onClick={() => setGiftToast(null)}
+            className="ml-1 text-[10px] font-semibold text-slate-400 hover:text-white"
+          >
+            Kapat
+          </button>
+        </div>
+      )}
+
+      {/* Full-screen account suspension overlay */}
+      {isAccountBanned && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/95 p-4">
+          <div className="w-full max-w-md space-y-4 rounded-2xl border border-rose-500/50 bg-slate-900 p-6 text-center shadow-2xl">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-rose-500/40 bg-rose-950/70 text-rose-400">
+              <Ban className="h-6 w-6" />
+            </div>
+            <div className="space-y-1">
+              <h2 className="font-display text-2xl font-bold text-white">Hesap Askıya Alındı</h2>
+              <p className="font-mono-num text-xs font-bold text-amber-300">
+                {playerProfile?.playerId ?? saveData.playerId}
+              </p>
+            </div>
+            <p className="rounded-xl border border-rose-500/30 bg-slate-950 px-4 py-3 text-xs text-rose-100">
+              {playerProfile?.banReason || 'Hesabın yönetici tarafından geçici olarak askıya alındı.'}
+            </p>
+            <button
+              type="button"
+              disabled={authBusy}
+              onClick={() => void handleSignOutGoogleAccount()}
+              className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl bg-slate-800 px-4 text-xs font-bold text-white hover:bg-slate-700 disabled:opacity-60"
+            >
+              <LogOut className="h-4 w-4" />
+              Çıkış Yap
+            </button>
+          </div>
+        </div>
       )}
 
       <OfflineIndicator />

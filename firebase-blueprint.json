@@ -115,6 +115,211 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "PlayerUidLink": {
+      "title": "PlayerUidLink",
+      "description": "Immutable mapping from a verified Firebase Auth UID to a persistent player ID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID.",
+          "maxLength": 128
+        },
+        "playerId": {
+          "type": "string",
+          "description": "Assigned human-readable Player ID (MKP-XXXXXX).",
+          "pattern": "^MKP-[0-9]{6}$",
+          "maxLength": 16
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the link was created."
+        }
+      },
+      "required": ["uid", "playerId", "createdAt"]
+    },
+    "PlayerProfile": {
+      "title": "PlayerProfile",
+      "description": "Cloud profile keyed by Player ID (no email/PII stored) used for player lookup, moderation, and gift targeting.",
+      "type": "object",
+      "properties": {
+        "playerId": {
+          "type": "string",
+          "description": "Human-readable Player ID (MKP-XXXXXX).",
+          "pattern": "^MKP-[0-9]{6}$",
+          "maxLength": 16
+        },
+        "ownerUid": {
+          "type": "string",
+          "description": "Firebase Auth UID that owns this Player ID.",
+          "maxLength": 128
+        },
+        "playerName": {
+          "type": "string",
+          "description": "In-game display name.",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "level": {
+          "type": "integer",
+          "description": "Current player level.",
+          "minimum": 1,
+          "maximum": 500
+        },
+        "money": {
+          "type": "integer",
+          "description": "Snapshot of player cash balance.",
+          "minimum": 0,
+          "maximum": 999999999
+        },
+        "bankBalance": {
+          "type": "integer",
+          "description": "Snapshot of player bank balance.",
+          "minimum": 0,
+          "maximum": 999999999
+        },
+        "activeBikeId": {
+          "type": "string",
+          "description": "Currently selected motorcycle ID.",
+          "maxLength": 48
+        },
+        "ownedBikeCount": {
+          "type": "integer",
+          "description": "Count of motorcycles owned.",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "status": {
+          "type": "string",
+          "description": "Moderation status controlled only by the admin.",
+          "enum": ["active", "warned", "banned"]
+        },
+        "banReason": {
+          "type": "string",
+          "description": "Optional reason shown when warned or banned.",
+          "maxLength": 240
+        },
+        "adminNote": {
+          "type": "string",
+          "description": "Private admin note about this player.",
+          "maxLength": 400
+        },
+        "lastSeenAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last cloud sync."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was last updated."
+        }
+      },
+      "required": [
+        "playerId",
+        "ownerUid",
+        "playerName",
+        "level",
+        "money",
+        "bankBalance",
+        "activeBikeId",
+        "ownedBikeCount",
+        "status",
+        "banReason",
+        "adminNote",
+        "lastSeenAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PlayerGift": {
+      "title": "PlayerGift",
+      "description": "Admin-sent gift, item, currency, motorcycle, or message addressed to a Player ID.",
+      "type": "object",
+      "properties": {
+        "recipientPlayerId": {
+          "type": "string",
+          "description": "Target Player ID (MKP-XXXXXX).",
+          "pattern": "^MKP-[0-9]{6}$",
+          "maxLength": 16
+        },
+        "recipientUid": {
+          "type": "string",
+          "description": "Verified owner UID matching recipientPlayerId profile.",
+          "maxLength": 128
+        },
+        "senderEmail": {
+          "type": "string",
+          "description": "Verified admin email that issued the gift.",
+          "maxLength": 160
+        },
+        "giftType": {
+          "type": "string",
+          "description": "Kind of reward delivered.",
+          "enum": ["money", "xp", "bike", "market_item", "bird_feed", "message"]
+        },
+        "itemId": {
+          "type": "string",
+          "description": "Optional bike or market item identifier.",
+          "maxLength": 48
+        },
+        "amount": {
+          "type": "integer",
+          "description": "Numeric amount or quantity.",
+          "minimum": 0,
+          "maximum": 10000000
+        },
+        "title": {
+          "type": "string",
+          "description": "Short gift or message title.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "message": {
+          "type": "string",
+          "description": "Personal note from the admin.",
+          "maxLength": 400
+        },
+        "claimed": {
+          "type": "boolean",
+          "description": "Whether the recipient has already claimed the gift."
+        },
+        "claimedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when claimed (null/absent before claim)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when last updated."
+        }
+      },
+      "required": [
+        "recipientPlayerId",
+        "recipientUid",
+        "senderEmail",
+        "giftType",
+        "itemId",
+        "amount",
+        "title",
+        "message",
+        "claimed",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "auth": {
@@ -124,6 +329,18 @@
     "/supportReports/{reportId}": {
       "schema": { "$ref": "#/entities/SupportReport" },
       "description": "Player-submitted support tickets and live error logs. Owners can create and read their own reports; the verified admin can list, review, update status, and delete."
+    },
+    "/playerUidLinks/{uid}": {
+      "schema": { "$ref": "#/entities/PlayerUidLink" },
+      "description": "Immutable mapping from Firebase Auth UID to assigned Player ID so players retain the same ID across devices."
+    },
+    "/players/{playerId}": {
+      "schema": { "$ref": "#/entities/PlayerProfile" },
+      "description": "Player profile keyed by MKP-XXXXXX (no email/PII). Owners can create and sync stats; verified admin can list, inspect, warn, ban/unban, and add notes."
+    },
+    "/playerGifts/{giftId}": {
+      "schema": { "$ref": "#/entities/PlayerGift" },
+      "description": "Admin-sent gifts and messages addressed by Player ID. Only the verified admin can create or delete; recipients can read and mark their own gifts claimed."
     }
   }
 }

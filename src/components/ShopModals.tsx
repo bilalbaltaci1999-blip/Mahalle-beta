@@ -1,5 +1,23 @@
 import React, { useState } from 'react';
-import { X, Check, Home, MapPin, Bird, ArrowUpRight, Wheat, RefreshCw, LifeBuoy } from 'lucide-react';
+import {
+  AlertTriangle,
+  Check,
+  Copy,
+  Gift,
+  Home,
+  LifeBuoy,
+  LogIn,
+  LogOut,
+  MapPin,
+  Bird,
+  ArrowUpRight,
+  RefreshCw,
+  Shield,
+  Wheat,
+  X,
+} from 'lucide-react';
+import type { User } from 'firebase/auth';
+import { isSupportAdmin, type CloudPlayerGift, type CloudPlayerProfile } from '../firebase';
 import { APP_VERSION } from '../game/changelog';
 import {
   BIRD_FEED_PACK_COUNT,
@@ -9,8 +27,10 @@ import {
   DEFAULT_HOUSE_DECOR,
   HOUSES,
   HOUSE_WALL_TINTS,
+  MARKET_ITEMS,
   MAX_BIRDS_PER_COOP,
   MISSIONS,
+  MOTORCYCLES,
   PET_BIRDS,
 } from '../game/config';
 import { ClothingConfig, GameSettings, HouseDecor, SaveData } from '../game/types';
@@ -775,11 +795,47 @@ export const MissionsModal: React.FC<{
   );
 };
 
-type SettingsTab = 'general' | 'ride' | 'audio';
+type SettingsTab = 'general' | 'ride' | 'audio' | 'account';
+
+function formatGiftRewardLabel(gift: CloudPlayerGift): string {
+  switch (gift.giftType) {
+    case 'money':
+      return `${gift.amount.toLocaleString('tr-TR')} ₺`;
+    case 'xp':
+      return `${gift.amount.toLocaleString('tr-TR')} XP`;
+    case 'bird_feed':
+      return `${gift.amount} Kuş Yemi`;
+    case 'bike': {
+      const bike = MOTORCYCLES.find((b) => b.id === gift.itemId);
+      return bike ? bike.name : 'Motosiklet';
+    }
+    case 'market_item': {
+      const item = MARKET_ITEMS.find((i) => i.id === gift.itemId);
+      return `${gift.amount}x ${item ? item.name : 'Market Ürünü'}`;
+    }
+    case 'message':
+    default:
+      return 'Mesaj';
+  }
+}
 
 export const SettingsModal: React.FC<{
   settings: GameSettings;
   pendingUpdateVersion?: string | null;
+  playerId?: string;
+  authUser?: User | null;
+  playerProfile?: CloudPlayerProfile | null;
+  unclaimedGifts?: CloudPlayerGift[];
+  authBusy?: boolean;
+  authError?: string | null;
+  canTryRedirect?: boolean;
+  claimingGiftId?: string | null;
+  onSignInGoogle?: () => void;
+  onSignInGoogleRedirect?: () => void;
+  onSignOutGoogle?: () => void;
+  onClaimGift?: (gift: CloudPlayerGift) => void;
+  onClaimAllGifts?: () => void;
+  onOpenAdminPanel?: () => void;
   onOpenUpdateCenter?: () => void;
   onOpenSupport?: () => void;
   onClose: () => void;
@@ -788,6 +844,20 @@ export const SettingsModal: React.FC<{
 }> = ({
   settings,
   pendingUpdateVersion = null,
+  playerId = '',
+  authUser = null,
+  playerProfile = null,
+  unclaimedGifts = [],
+  authBusy = false,
+  authError = null,
+  canTryRedirect = false,
+  claimingGiftId = null,
+  onSignInGoogle,
+  onSignInGoogleRedirect,
+  onSignOutGoogle,
+  onClaimGift,
+  onClaimAllGifts,
+  onOpenAdminPanel,
   onOpenUpdateCenter,
   onOpenSupport,
   onClose,
@@ -796,6 +866,33 @@ export const SettingsModal: React.FC<{
 }) => {
   const [tab, setTab] = useState<SettingsTab>('general');
   const [confirmReset, setConfirmReset] = useState(false);
+  const [copiedId, setCopiedId] = useState(false);
+
+  const handleCopyPlayerId = async () => {
+    const idToCopy = playerProfile?.playerId ?? playerId;
+    if (!idToCopy) return;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(idToCopy);
+      } else {
+        const el = document.createElement('textarea');
+        el.value = idToCopy;
+        el.style.position = 'fixed';
+        el.style.opacity = '0';
+        document.body.appendChild(el);
+        el.select();
+        document.execCommand('copy');
+        document.body.removeChild(el);
+      }
+      setCopiedId(true);
+      window.setTimeout(() => setCopiedId(false), 1800);
+    } catch {
+      setCopiedId(false);
+    }
+  };
+
+  const displayPlayerId = playerProfile?.playerId ?? playerId;
+  const isAdmin = isSupportAdmin(authUser);
 
   const renderSegmented = <T extends string>(
     label: string,
@@ -892,24 +989,36 @@ export const SettingsModal: React.FC<{
   return (
     <ModalFrame title="AYARLAR" onClose={onClose}>
       <div className="space-y-4">
-        {/* Clean 3-tab Switcher */}
-        <div className="grid grid-cols-3 gap-1.5 rounded-xl border border-white/10 bg-slate-900 p-1">
+        {/* Clean 4-tab Switcher */}
+        <div className="grid grid-cols-4 gap-1.5 rounded-xl border border-white/10 bg-slate-900 p-1">
           {[
-            { id: 'general' as const, label: 'Genel' },
-            { id: 'ride' as const, label: 'Sürüş' },
-            { id: 'audio' as const, label: 'Ses' },
+            { id: 'general' as const, label: 'Genel', badge: 0 },
+            { id: 'ride' as const, label: 'Sürüş', badge: 0 },
+            { id: 'audio' as const, label: 'Ses', badge: 0 },
+            { id: 'account' as const, label: 'Hesap & ID', badge: unclaimedGifts.length },
           ].map((item) => (
             <button
               key={item.id}
               type="button"
               onClick={() => setTab(item.id)}
-              className={`min-h-[36px] rounded-lg px-2 text-xs font-bold transition-colors ${
+              className={`relative flex min-h-[36px] items-center justify-center gap-1 rounded-lg px-1.5 text-[11px] sm:text-xs font-bold transition-colors ${
                 tab === item.id
                   ? 'bg-amber-500 text-slate-950'
                   : 'text-slate-300 hover:bg-slate-800 hover:text-white'
               }`}
             >
-              {item.label}
+              <span className="truncate">{item.label}</span>
+              {item.badge > 0 && (
+                <span
+                  className={`inline-flex h-4 min-w-[16px] items-center justify-center rounded-full px-1 text-[10px] font-bold ${
+                    tab === item.id
+                      ? 'bg-slate-950 text-amber-300'
+                      : 'bg-amber-500 text-slate-950'
+                  }`}
+                >
+                  {item.badge}
+                </span>
+              )}
             </button>
           ))}
         </div>
@@ -1163,6 +1272,187 @@ export const SettingsModal: React.FC<{
               1,
               0.05,
               (musicVolume) => onChange({ ...settings, musicVolume })
+            )}
+          </div>
+        )}
+
+        {/* ACCOUNT & PLAYER ID TAB */}
+        {tab === 'account' && (
+          <div className="space-y-3.5">
+            {/* Player ID card */}
+            <div className="rounded-xl border border-amber-500/35 bg-slate-900/80 p-4 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-amber-300">
+                  Oyuncu ID
+                </span>
+                <span className="text-[10px] font-semibold text-slate-400">
+                  {authUser ? 'Buluta Bağlı' : 'Yerel Kayıt'}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="font-mono-num text-xl sm:text-2xl font-bold tracking-wider text-white">
+                  {displayPlayerId || 'MKP------'}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void handleCopyPlayerId()}
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-amber-400/50 bg-amber-500 px-3.5 text-xs font-bold text-slate-950 hover:bg-amber-400"
+                >
+                  {copiedId ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                  {copiedId ? 'Kopyalandı' : 'Kopyala'}
+                </button>
+              </div>
+              <p className="text-[11px] text-slate-400">
+                Bu ID ile yönetici sana hediye, para, motosiklet veya mesaj gönderebilir.
+              </p>
+            </div>
+
+            {/* Active Warning Banner */}
+            {playerProfile?.status === 'warned' && (
+              <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/50 bg-amber-950/60 p-3.5 text-xs text-amber-100">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+                <div className="space-y-0.5">
+                  <div className="font-bold text-amber-300">Hesap Uyarısı</div>
+                  <p>{playerProfile.banReason || 'Yönetici tarafından hesabına uyarı verildi.'}</p>
+                </div>
+              </div>
+            )}
+
+            {/* Google Account Sync Card */}
+            <div className="rounded-xl border border-white/10 bg-slate-900/70 p-3.5 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="text-xs font-bold text-white">Google Hesap Bağlantısı</div>
+                  <div className="truncate text-[11px] text-slate-400">
+                    {authUser
+                      ? authUser.email || 'Doğrulanmış hesap'
+                      : 'ID numaranı korumak ve hediye almak için Google hesabını bağla.'}
+                  </div>
+                </div>
+                {authUser ? (
+                  onSignOutGoogle && (
+                    <button
+                      type="button"
+                      disabled={authBusy}
+                      onClick={onSignOutGoogle}
+                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-white/15 bg-slate-800 px-3 text-xs font-semibold text-slate-200 hover:bg-slate-700 disabled:opacity-60"
+                    >
+                      <LogOut className="h-3.5 w-3.5" />
+                      Çıkış Yap
+                    </button>
+                  )
+                ) : (
+                  onSignInGoogle && (
+                    <button
+                      type="button"
+                      disabled={authBusy}
+                      onClick={onSignInGoogle}
+                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-emerald-500 px-3.5 text-xs font-bold text-slate-950 hover:bg-emerald-400 disabled:opacity-60"
+                    >
+                      <LogIn className="h-3.5 w-3.5" />
+                      {authBusy ? 'Bağlanıyor...' : 'Google ile Bağla'}
+                    </button>
+                  )
+                )}
+              </div>
+
+              {!authUser && canTryRedirect && onSignInGoogleRedirect && (
+                <button
+                  type="button"
+                  disabled={authBusy}
+                  onClick={onSignInGoogleRedirect}
+                  className="w-full min-h-[34px] rounded-lg border border-emerald-500/35 bg-emerald-950/50 px-3 text-[11px] font-semibold text-emerald-200 hover:bg-emerald-900/60"
+                >
+                  Yönlendirmeyle Giriş Yap
+                </button>
+              )}
+
+              {authError && (
+                <div className="rounded-lg border border-rose-500/40 bg-rose-950/50 px-3 py-2 text-[11px] text-rose-200">
+                  {authError}
+                </div>
+              )}
+            </div>
+
+            {/* Incoming Gifts & Messages Inbox */}
+            <div className="rounded-xl border border-white/10 bg-slate-900/70 p-3.5 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-xs font-bold text-white">
+                  <Gift className="h-4 w-4 text-amber-400" />
+                  Gelen Hediyeler & Mesajlar
+                  {unclaimedGifts.length > 0 && (
+                    <span className="rounded bg-amber-500 px-1.5 py-0.5 text-[10px] font-bold text-slate-950">
+                      {unclaimedGifts.length}
+                    </span>
+                  )}
+                </div>
+                {unclaimedGifts.length > 1 && onClaimAllGifts && (
+                  <button
+                    type="button"
+                    disabled={claimingGiftId !== null}
+                    onClick={onClaimAllGifts}
+                    className="min-h-[30px] rounded-lg bg-amber-500 px-2.5 text-[11px] font-bold text-slate-950 hover:bg-amber-400 disabled:opacity-60"
+                  >
+                    Tümünü Al
+                  </button>
+                )}
+              </div>
+
+              {!authUser ? (
+                <p className="text-[11px] text-slate-400">
+                  Gelen hediye ve mesajları görmek için Google hesabını bağla.
+                </p>
+              ) : unclaimedGifts.length === 0 ? (
+                <p className="text-[11px] text-slate-400">
+                  Şu anda alınmayı bekleyen bir hediye veya mesaj yok.
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {unclaimedGifts.map((gift) => (
+                    <div
+                      key={gift.id}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/25 bg-slate-950 p-3"
+                    >
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-xs font-bold text-white">{gift.title}</span>
+                          <span className="rounded border border-amber-500/35 bg-amber-950/60 px-1.5 py-0.5 text-[10px] font-bold text-amber-300">
+                            {formatGiftRewardLabel(gift)}
+                          </span>
+                        </div>
+                        {gift.message && (
+                          <p className="text-[11px] text-slate-300">{gift.message}</p>
+                        )}
+                      </div>
+                      {onClaimGift && (
+                        <button
+                          type="button"
+                          disabled={claimingGiftId !== null}
+                          onClick={() => onClaimGift(gift)}
+                          className="min-h-[34px] shrink-0 rounded-lg bg-emerald-500 px-3.5 text-xs font-bold text-slate-950 hover:bg-emerald-400 disabled:opacity-60"
+                        >
+                          {claimingGiftId === gift.id ? 'Alınıyor...' : gift.giftType === 'message' ? 'Okudum' : 'Al'}
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Admin Panel Shortcut (verified admin only) */}
+            {isAdmin && onOpenAdminPanel && (
+              <button
+                type="button"
+                onClick={onOpenAdminPanel}
+                className="flex min-h-[44px] w-full items-center justify-between rounded-xl border border-amber-400/50 bg-amber-950/50 px-4 text-xs font-bold text-amber-200 hover:bg-amber-900/60"
+              >
+                <span className="flex items-center gap-2">
+                  <Shield className="h-4 w-4 text-amber-400" />
+                  Yönetici Paneli (Oyuncular & Hediye Gönder)
+                </span>
+                <ArrowUpRight className="h-4 w-4 text-amber-300" />
+              </button>
             )}
           </div>
         )}

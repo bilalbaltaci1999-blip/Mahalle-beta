@@ -129,6 +129,18 @@ export function applyXpGain(save: SaveData, gainXp: number): { next: SaveData; l
   };
 }
 
+export function generatePlayerId(): string {
+  return `MKP-${Math.floor(100000 + Math.random() * 900000)}`;
+}
+
+export function normalizePlayerId(raw?: string | null): string | null {
+  if (typeof raw !== 'string') return null;
+  const cleaned = raw.trim().toUpperCase().replace(/\s+/g, '');
+  if (/^MKP-[0-9]{6}$/.test(cleaned)) return cleaned;
+  if (/^[0-9]{6}$/.test(cleaned)) return `MKP-${cleaned}`;
+  return null;
+}
+
 export function createInitialSaveData(): SaveData {
   const starterBike = MOTORCYCLES[0];
   const bikeModsById: Record<string, BikeMods> = {};
@@ -143,6 +155,7 @@ export function createInitialSaveData(): SaveData {
 
   return {
     version: SAVE_VERSION,
+    playerId: generatePlayerId(),
     playerName: 'Kara Cemil',
     money: 1500,
     xp: 0,
@@ -479,6 +492,7 @@ export function validateSaveData(raw: unknown): SaveData {
 
   return {
     version: SAVE_VERSION,
+    playerId: normalizePlayerId(typeof obj.playerId === 'string' ? obj.playerId : null) ?? base.playerId,
     playerName:
       typeof obj.playerName === 'string' && obj.playerName.trim().length > 0
         ? obj.playerName.trim().slice(0, 18)

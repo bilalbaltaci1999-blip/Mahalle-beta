@@ -18,10 +18,12 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDoc,
   getDocFromServer,
   getDocs,
   getFirestore,
   limit,
+  onSnapshot,
   orderBy,
   query,
   serverTimestamp,
@@ -33,6 +35,7 @@ import {
 } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
 import type { SupportReport } from './game/errorReporter';
+import { generatePlayerId, normalizePlayerId } from './game/storage';
 
 export const ADMIN_EMAIL = 'bilallalalala734@gmail.com';
 
@@ -46,6 +49,73 @@ export const ALLOWED_REPORT_CATEGORIES = [
 ] as const;
 
 export type ReportStatus = 'open' | 'reviewing' | 'resolved';
+
+export type PlayerAccountStatus = 'active' | 'warned' | 'banned';
+
+export type PlayerGiftType =
+  | 'money'
+  | 'xp'
+  | 'bike'
+  | 'market_item'
+  | 'bird_feed'
+  | 'message';
+
+export interface CloudPlayerProfile {
+  playerId: string;
+  ownerUid: string;
+  playerName: string;
+  level: number;
+  money: number;
+  bankBalance: number;
+  activeBikeId: string;
+  ownedBikeCount: number;
+  status: PlayerAccountStatus;
+  banReason: string;
+  adminNote: string;
+  lastSeenAtMs: number;
+  createdAtMs: number;
+  updatedAtMs: number;
+}
+
+export interface CloudPlayerGift {
+  id: string;
+  recipientPlayerId: string;
+  recipientUid: string;
+  senderEmail: string;
+  giftType: PlayerGiftType;
+  itemId: string;
+  amount: number;
+  title: string;
+  message: string;
+  claimed: boolean;
+  claimedAtMs: number | null;
+  createdAtMs: number;
+  updatedAtMs: number;
+}
+
+export interface PlayerSyncInput {
+  playerName: string;
+  level: number;
+  money: number;
+  bankBalance: number;
+  activeBikeId: string;
+  ownedBikeCount: number;
+}
+
+export interface ResolvedPlayerResult {
+  playerId: string;
+  profile: CloudPlayerProfile;
+  restoredFromCloud: boolean;
+}
+
+export interface AdminSendGiftInput {
+  recipientPlayerId: string;
+  giftType: PlayerGiftType;
+  itemId: string;
+  amount: number;
+  title: string;
+  message: string;
+}
 
 export enum OperationType {
   CREATE = 'create',
@@ -498,6 +568,413 @@ export async function deleteSupportReportAsAdmin(reportId: string): Promise<void
   const path = `supportReports/${reportId}`;
   try {
     await deleteDoc(doc(db, 'supportReports', reportId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+function clampInt(val: number, min: number, max: number, fallback: number): number {
+  if (!Number.isFinite(val)) return fallback;
+  return Math.max(min, Math.min(max, Math.round(val)));
+}
+
+function sanitizePlayerSyncInput(input: PlayerSyncInput): PlayerSyncInput {
+  const cleanName = (input.playerName || 'Kara Cemil').trim().slice(0, 32) || 'Kara Cemil';
+  const cleanBike = (input.activeBikeId || 'default').trim().slice(0, 48) || 'default';
+  return {
+    playerName: cleanName,
+    level: clampInt(input.level, 1, 500, 1),
+    money: clampInt(input.money, 0, 999999999, 0),
+    bankBalance: clampInt(input.bankBalance, 0, 999999999, 0),
+    activeBikeId: cleanBike,
+    ownedBikeCount: clampInt(input.ownedBikeCount, 0, 100, 1),
+  };
+}
+
+function parseOptionalTimestampMs(val: unknown): number | null {
+  if (val && typeof val === 'object' && 'toMillis' in val && typeof (val as Timestamp).toMillis === 'function') {
+    return (val as Timestamp).toMillis();
+  }
+  return null;
+}
+
+function parsePlayerStatus(val: unknown): PlayerAccountStatus {
+  if (val === 'warned' || val === 'banned') return val;
+  return 'active';
+}
+
+function parseGiftType(val: unknown): PlayerGiftType {
+  if (
+    val === 'money' ||
+    val === 'xp' ||
+    val === 'bike' ||
+    val === 'market_item' ||
+    val === 'bird_feed' ||
+    val === 'message'
+  ) {
+    return val;
+  }
+  return 'message';
+}
+
+function mapPlayerProfileDoc(id: string, data: Record<string, unknown>): CloudPlayerProfile {
+  return {
+    playerId: normalizePlayerId(String(data.playerId ?? id)) ?? id,
+    ownerUid: String(data.ownerUid ?? ''),
+    playerName: String(data.playerName ?? 'Oyuncu'),
+    level: typeof data.level === 'number' ? data.level : 1,
+    money: typeof data.money === 'number' ? data.money : 0,
+    bankBalance: typeof data.bankBalance === 'number' ? data.bankBalance : 0,
+    activeBikeId: String(data.activeBikeId ?? ''),
+    ownedBikeCount: typeof data.ownedBikeCount === 'number' ? data.ownedBikeCount : 0,
+    status: parsePlayerStatus(data.status),
+    banReason: String(data.banReason ?? ''),
+    adminNote: String(data.adminNote ?? ''),
+    lastSeenAtMs: parseTimestampMs(data.lastSeenAt),
+    createdAtMs: parseTimestampMs(data.createdAt),
+    updatedAtMs: parseTimestampMs(data.updatedAt),
+  };
+}
+
+function mapPlayerGiftDoc(id: string, data: Record<string, unknown>): CloudPlayerGift {
+  return {
+    id,
+    recipientPlayerId: String(data.recipientPlayerId ?? ''),
+    recipientUid: String(data.recipientUid ?? ''),
+    senderEmail: String(data.senderEmail ?? ''),
+    giftType: parseGiftType(data.giftType),
+    itemId: String(data.itemId ?? ''),
+    amount: typeof data.amount === 'number' ? data.amount : 0,
+    title: String(data.title ?? 'Hediye'),
+    message: String(data.message ?? ''),
+    claimed: data.claimed === true,
+    claimedAtMs: parseOptionalTimestampMs(data.claimedAt),
+    createdAtMs: parseTimestampMs(data.createdAt),
+    updatedAtMs: parseTimestampMs(data.updatedAt),
+  };
+}
+
+function isPermissionDeniedError(error: unknown): boolean {
+  if (typeof error === 'object' && error !== null && 'code' in error) {
+    return String((error as { code?: unknown }).code) === 'permission-denied';
+  }
+  const msg = error instanceof Error ? error.message.toLowerCase() : '';
+  return msg.includes('permission-denied') || msg.includes('missing or insufficient permissions');
+}
+
+export async function resolveOrCreatePlayerProfile(
+  localPlayerId: string | undefined,
+  input: PlayerSyncInput
+): Promise<ResolvedPlayerResult> {
+  const user = auth.currentUser;
+  if (!user || !user.emailVerified) {
+    throw new Error('Bulut oyuncu ID bağlantısı için doğrulanmış bir Google hesabı gerekli.');
+  }
+
+  const safeInput = sanitizePlayerSyncInput(input);
+  const linkRef = doc(db, 'playerUidLinks', user.uid);
+  const linkPath = `playerUidLinks/${user.uid}`;
+
+  let existingPlayerId: string | null = null;
+  try {
+    const linkSnap = await getDoc(linkRef);
+    if (linkSnap.exists()) {
+      const linkData = linkSnap.data() as Record<string, unknown>;
+      existingPlayerId = normalizePlayerId(String(linkData.playerId ?? ''));
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, linkPath);
+  }
+
+  if (existingPlayerId) {
+    const playerRef = doc(db, 'players', existingPlayerId);
+    const playerPath = `players/${existingPlayerId}`;
+    try {
+      const playerSnap = await getDoc(playerRef);
+      if (playerSnap.exists()) {
+        await updateDoc(playerRef, {
+          ...safeInput,
+          lastSeenAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        const refreshed = mapPlayerProfileDoc(
+          existingPlayerId,
+          playerSnap.data() as Record<string, unknown>
+        );
+        return {
+          playerId: existingPlayerId,
+          profile: { ...refreshed, ...safeInput, lastSeenAtMs: Date.now(), updatedAtMs: Date.now() },
+          restoredFromCloud: existingPlayerId !== normalizePlayerId(localPlayerId),
+        };
+      }
+      // Link exists but player document was removed; recreate under the same immutable ID.
+      await setDoc(playerRef, {
+        playerId: existingPlayerId,
+        ownerUid: user.uid,
+        ...safeInput,
+        status: 'active',
+        banReason: '',
+        adminNote: '',
+        lastSeenAt: serverTimestamp(),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      const now = Date.now();
+      return {
+        playerId: existingPlayerId,
+        profile: {
+          playerId: existingPlayerId,
+          ownerUid: user.uid,
+          ...safeInput,
+          status: 'active',
+          banReason: '',
+          adminNote: '',
+          lastSeenAtMs: now,
+          createdAtMs: now,
+          updatedAtMs: now,
+        },
+        restoredFromCloud: existingPlayerId !== normalizePlayerId(localPlayerId),
+      };
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, playerPath);
+    }
+  }
+
+  let candidate = normalizePlayerId(localPlayerId) ?? generatePlayerId();
+  let createdPlayerId: string | null = null;
+  let lastError: unknown = null;
+
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const playerRef = doc(db, 'players', candidate);
+    try {
+      await setDoc(playerRef, {
+        playerId: candidate,
+        ownerUid: user.uid,
+        ...safeInput,
+        status: 'active',
+        banReason: '',
+        adminNote: '',
+        lastSeenAt: serverTimestamp(),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      createdPlayerId = candidate;
+      break;
+    } catch (error) {
+      lastError = error;
+      if (isPermissionDeniedError(error)) {
+        candidate = generatePlayerId();
+        continue;
+      }
+      handleFirestoreError(error, OperationType.CREATE, `players/${candidate}`);
+    }
+  }
+
+  if (!createdPlayerId) {
+    handleFirestoreError(lastError ?? new Error('Oyuncu ID oluşturulamadı'), OperationType.CREATE, 'players');
+  }
+
+  try {
+    await setDoc(linkRef, {
+      uid: user.uid,
+      playerId: createdPlayerId,
+      createdAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, linkPath);
+  }
+
+  const now = Date.now();
+  return {
+    playerId: createdPlayerId,
+    profile: {
+      playerId: createdPlayerId,
+      ownerUid: user.uid,
+      ...safeInput,
+      status: 'active',
+      banReason: '',
+      adminNote: '',
+      lastSeenAtMs: now,
+      createdAtMs: now,
+      updatedAtMs: now,
+    },
+    restoredFromCloud: createdPlayerId !== normalizePlayerId(localPlayerId),
+  };
+}
+
+export async function syncPlayerProfileToCloud(
+  playerId: string,
+  input: PlayerSyncInput
+): Promise<void> {
+  const user = auth.currentUser;
+  const normalized = normalizePlayerId(playerId);
+  if (!user || !user.emailVerified || !normalized) return;
+
+  const safeInput = sanitizePlayerSyncInput(input);
+  const path = `players/${normalized}`;
+  try {
+    await updateDoc(doc(db, 'players', normalized), {
+      ...safeInput,
+      lastSeenAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function fetchMyPlayerProfile(playerId: string): Promise<CloudPlayerProfile | null> {
+  const normalized = normalizePlayerId(playerId);
+  if (!normalized || !auth.currentUser) return null;
+  const path = `players/${normalized}`;
+  try {
+    const snap = await getDoc(doc(db, 'players', normalized));
+    if (!snap.exists()) return null;
+    return mapPlayerProfileDoc(snap.id, snap.data() as Record<string, unknown>);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, path);
+  }
+}
+
+export function subscribeMyUnclaimedGifts(
+  uid: string,
+  onGifts: (gifts: CloudPlayerGift[]) => void,
+  onError?: (err: unknown) => void
+): () => void {
+  const path = 'playerGifts';
+  const q = query(collection(db, path), where('recipientUid', '==', uid), limit(30));
+  return onSnapshot(
+    q,
+    (snap) => {
+      const unclaimed = snap.docs
+        .map((d) => mapPlayerGiftDoc(d.id, d.data() as Record<string, unknown>))
+        .filter((g) => !g.claimed)
+        .sort((a, b) => b.createdAtMs - a.createdAtMs);
+      onGifts(unclaimed);
+    },
+    (error) => {
+      console.error('Gift listener error:', error);
+      onError?.(error);
+    }
+  );
+}
+
+export async function claimPlayerGiftInCloud(giftId: string): Promise<void> {
+  const path = `playerGifts/${giftId}`;
+  try {
+    await updateDoc(doc(db, 'playerGifts', giftId), {
+      claimed: true,
+      claimedAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function lookupPlayerByIdForAdmin(rawPlayerId: string): Promise<CloudPlayerProfile | null> {
+  const normalized = normalizePlayerId(rawPlayerId);
+  if (!normalized) return null;
+  const path = `players/${normalized}`;
+  try {
+    const snap = await getDoc(doc(db, 'players', normalized));
+    if (!snap.exists()) return null;
+    return mapPlayerProfileDoc(snap.id, snap.data() as Record<string, unknown>);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, path);
+  }
+}
+
+export async function fetchAllPlayersForAdmin(): Promise<CloudPlayerProfile[]> {
+  const path = 'players';
+  try {
+    const q = query(collection(db, path), orderBy('updatedAt', 'desc'), limit(50));
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => mapPlayerProfileDoc(d.id, d.data() as Record<string, unknown>));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function updatePlayerAdminState(
+  playerId: string,
+  updates: {
+    status: PlayerAccountStatus;
+    banReason: string;
+    adminNote: string;
+  }
+): Promise<void> {
+  const normalized = normalizePlayerId(playerId);
+  if (!normalized) throw new Error('Geçersiz oyuncu ID formatı.');
+  const path = `players/${normalized}`;
+  try {
+    await updateDoc(doc(db, 'players', normalized), {
+      status: updates.status,
+      banReason: updates.banReason.trim().slice(0, 240),
+      adminNote: updates.adminNote.trim().slice(0, 400),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function sendGiftToPlayerAsAdmin(input: AdminSendGiftInput): Promise<string> {
+  const user = auth.currentUser;
+  if (!user || !isSupportAdmin(user) || !user.email) {
+    throw new Error('Bu işlem için doğrulanmış yönetici hesabı gerekli.');
+  }
+  const normalized = normalizePlayerId(input.recipientPlayerId);
+  if (!normalized) {
+    throw new Error('Oyuncu ID formatı MKP-XXXXXX şeklinde olmalıdır.');
+  }
+  const player = await lookupPlayerByIdForAdmin(normalized);
+  if (!player) {
+    throw new Error(`${normalized} ID'li kayıtlı oyuncu bulunamadı.`);
+  }
+
+  const ref = doc(collection(db, 'playerGifts'));
+  const path = `playerGifts/${ref.id}`;
+  const cleanTitle = input.title.trim().slice(0, 80) || 'Yönetici Hediyesi';
+  const cleanMessage = input.message.trim().slice(0, 400);
+  const cleanItemId = input.itemId.trim().slice(0, 48);
+  const cleanAmount = clampInt(input.amount, 0, 10000000, 0);
+
+  try {
+    await setDoc(ref, {
+      recipientPlayerId: player.playerId,
+      recipientUid: player.ownerUid,
+      senderEmail: user.email.slice(0, 160),
+      giftType: input.giftType,
+      itemId: cleanItemId,
+      amount: cleanAmount,
+      title: cleanTitle,
+      message: cleanMessage,
+      claimed: false,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return ref.id;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function fetchSentGiftsForAdmin(): Promise<CloudPlayerGift[]> {
+  const path = 'playerGifts';
+  try {
+    const q = query(collection(db, path), orderBy('createdAt', 'desc'), limit(50));
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => mapPlayerGiftDoc(d.id, d.data() as Record<string, unknown>));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function deleteGiftAsAdmin(giftId: string): Promise<void> {
+  const path = `playerGifts/${giftId}`;
+  try {
+    await deleteDoc(doc(db, 'playerGifts', giftId));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }

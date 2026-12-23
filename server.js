@@ -73,10 +73,13 @@ var ALLOWED_JACKETS = /* @__PURE__ */ new Set([
   "vest",
   "tshirt",
   "bomber",
-  "track"
+  "track",
+  "denim",
+  "trench",
+  "suit"
 ]);
-var ALLOWED_PANTS = /* @__PURE__ */ new Set(["classic", "slim", "cargo", "jogger"]);
-var ALLOWED_SHOES = /* @__PURE__ */ new Set(["sneaker", "boot", "classic"]);
+var ALLOWED_PANTS = /* @__PURE__ */ new Set(["classic", "slim", "cargo", "jogger", "pleated", "leather_pants"]);
+var ALLOWED_SHOES = /* @__PURE__ */ new Set(["sneaker", "boot", "classic", "loafer", "high_top"]);
 var ALLOWED_HELMETS = /* @__PURE__ */ new Set(["none", "open", "full"]);
 var ALLOWED_HAIR_STYLES = /* @__PURE__ */ new Set(["fade", "buzz", "wavy", "cap", "ponytail"]);
 var ALLOWED_TURN_SIGNALS = /* @__PURE__ */ new Set(["off", "left", "right"]);
