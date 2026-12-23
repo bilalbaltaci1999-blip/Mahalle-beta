@@ -332,6 +332,9 @@ export default function App() {
       })
       .catch((err) => {
         console.warn('[PlayerID] Bulut senkronizasyonu başarısız:', err);
+        if (!cancelled) {
+          setAuthError('Oyuncu ID buluta kaydedilemedi. İnternet bağlantını kontrol edip tekrar dene.');
+        }
       });
 
     const unsubGifts = subscribeMyUnclaimedGifts(authUser.uid, (gifts) => {
@@ -576,7 +579,8 @@ export default function App() {
     return () => window.clearInterval(timer);
   }, [screen, saveData.defne?.hasPhoneNumber, saveData.defne?.proactiveMsgCount, phoneOpen, defneOpen, incomingCall, hud.timeLabel]);
 
-  // Auto-playing intro/title music (crash-safe procedural Turkish ambient loop, no mute toggle)
+  // Auto-playing intro/menu music across splash, title screen, and pre-game menus.
+  // Stops once the player starts the game (and stays off during in-game modals).
   useEffect(() => {
     if (!introMusicRef.current) {
       introMusicRef.current = new IntroMusicPlayer();
@@ -584,13 +588,23 @@ export default function App() {
     introMusicRef.current.setVolume(
       saveData.settings.muted ? 0 : (saveData.settings.musicVolume ?? 0.55)
     );
-    const shouldPlay = !isMaintenanceActive && (showSplash || screen === 'title');
+    const inPreGameMenus =
+      screen === 'title' ||
+      (modalOrigin === 'title' && screen !== 'playing' && screen !== 'paused');
+    const shouldPlay = !isMaintenanceActive && (showSplash || inPreGameMenus);
     if (shouldPlay) {
       introMusicRef.current.start();
     } else {
       introMusicRef.current.stop();
     }
-  }, [showSplash, screen, isMaintenanceActive, saveData.settings.muted, saveData.settings.musicVolume]);
+  }, [
+    showSplash,
+    screen,
+    modalOrigin,
+    isMaintenanceActive,
+    saveData.settings.muted,
+    saveData.settings.musicVolume,
+  ]);
 
   useEffect(() => {
     return () => {
@@ -1940,6 +1954,7 @@ export default function App() {
       {screen === 'settings' && (
         <SettingsModal
           settings={saveData.settings}
+          money={saveData.money}
           pendingUpdateVersion={pendingUpdate?.version ?? null}
           playerId={saveData.playerId ?? ''}
           authUser={authUser}
@@ -1957,6 +1972,7 @@ export default function App() {
           onOpenAdminPanel={() => setAdminPanelOpen(true)}
           onOpenUpdateCenter={openChangelog}
           onOpenSupport={() => setSupportOpen(true)}
+          onReturnToMenu={() => setScreen('title')}
           onClose={() => setScreen(modalOrigin)}
           onChange={handleSettingsChange}
           onResetSave={handleResetSave}

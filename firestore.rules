@@ -267,8 +267,7 @@ service cloud.firestore {
     match /players/{playerId} {
       allow get: if isValidPlayerId(playerId)
         && isSignedIn()
-        && resource != null
-        && (resource.data.ownerUid == request.auth.uid || isAdmin());
+        && (isAdmin() || (resource != null && resource.data.ownerUid == request.auth.uid));
 
       allow list: if isAdmin();
 

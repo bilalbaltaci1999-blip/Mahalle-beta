@@ -183,7 +183,9 @@ export const PlayerAdminModal: React.FC<{
     try {
       const found = await lookupPlayerByIdForAdmin(normalized);
       if (!found) {
-        setErrorMsg(`${normalized} ID'li kayıtlı oyuncu bulunamadı.`);
+        setErrorMsg(
+          `${normalized} ID'li buluta kayıtlı oyuncu bulunamadı. Oyuncunun Ayarlar → Hesap & ID bölümünden "Google ile Bağla" demesi gerekir.`
+        );
         return;
       }
       setPlayers((prev) => [found, ...prev.filter((p) => p.playerId !== found.playerId)]);

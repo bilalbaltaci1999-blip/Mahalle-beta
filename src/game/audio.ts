@@ -1762,7 +1762,9 @@ export class IntroMusicPlayer {
   public setVolume(vol: number): void {
     this.volume = Math.max(0, Math.min(1, Number.isFinite(vol) ? vol : 0.55));
     if (this.ctx && this.masterGain && this.playing) {
-      this.masterGain.gain.setTargetAtTime(0.18 * this.volume, this.ctx.currentTime, 0.08);
+      const now = this.ctx.currentTime;
+      this.masterGain.gain.cancelScheduledValues(now);
+      this.masterGain.gain.setTargetAtTime(0.18 * this.volume, now, 0.08);
     }
   }
 
@@ -1819,7 +1821,9 @@ export class IntroMusicPlayer {
         void this.ctx.resume().catch(() => {});
       }
       if (this.masterGain && this.playing) {
-        this.masterGain.gain.setTargetAtTime(0.18 * this.volume, this.ctx.currentTime, 0.25);
+        const now = this.ctx.currentTime;
+        this.masterGain.gain.cancelScheduledValues(now);
+        this.masterGain.gain.setTargetAtTime(0.18 * this.volume, now, 0.2);
       }
       if (!this.stepTimer) {
         this.stepIdx = 0;
@@ -1983,7 +1987,9 @@ export class IntroMusicPlayer {
     }
     try {
       if (this.ctx && this.masterGain) {
-        this.masterGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.25);
+        const now = this.ctx.currentTime;
+        this.masterGain.gain.cancelScheduledValues(now);
+        this.masterGain.gain.setTargetAtTime(0.0001, now, 0.12);
       }
     } catch {
       // Ignore cleanup errors
