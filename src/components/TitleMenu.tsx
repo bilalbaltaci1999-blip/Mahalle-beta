@@ -5,7 +5,6 @@ import {
   Bike,
   CheckCircle2,
   ChevronRight,
-  Crown,
   Flag,
   Home,
   Settings,
@@ -363,11 +362,6 @@ export const TitleMenu: React.FC<TitleMenuProps> = ({
               <div className="mt-0.5 max-w-[210px] mx-auto truncate text-[11px] font-medium text-slate-300">
                 {saveData.playerName} · {activeBike.name}
               </div>
-              {saveData.founderMode && (
-                <div className="mt-2 inline-flex items-center gap-1 rounded-md border border-amber-400/50 bg-amber-500/15 px-2 py-0.5 text-[10px] font-extrabold text-amber-300">
-                  <Crown className="h-3 w-3" /> KURUCU MODU
-                </div>
-              )}
             </div>
 
             {/* Automatic Error Analyzer Button (Right Side) */}

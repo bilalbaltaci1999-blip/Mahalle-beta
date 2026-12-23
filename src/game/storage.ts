@@ -203,7 +203,6 @@ export function createInitialSaveData(): SaveData {
     },
     totalMissionsCompleted: 0,
     totalDistanceKm: 0,
-    founderMode: false,
     bankBalance: 500,
     inventory: { water: 1, simit: 1 },
     acceptedNpcQuestIds: [],
@@ -595,7 +594,6 @@ export function validateSaveData(raw: unknown): SaveData {
     },
     totalMissionsCompleted: Math.round(clampNumber(obj.totalMissionsCompleted, 0, 99999, 0)),
     totalDistanceKm: clampNumber(obj.totalDistanceKm, 0, 999999, 0),
-    founderMode: Boolean(obj.founderMode),
     bankBalance: Math.round(clampNumber(obj.bankBalance, 0, 999999999, base.bankBalance)),
     inventory: (() => {
       const validItemIds = new Set(MARKET_ITEMS.map((i) => i.id));

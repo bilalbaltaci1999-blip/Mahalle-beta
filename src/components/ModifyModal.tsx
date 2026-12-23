@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
-  Crown,
   Flame,
   Gauge,
   Lightbulb,
@@ -193,7 +192,6 @@ export const ModifyModal: React.FC<ModifyModalProps> = ({
 
   const stageRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef<{ id: number; lastX: number; lastY: number } | null>(null);
-  const isFounder = Boolean(saveData.founderMode);
 
   useEffect(() => {
     setDraft({ ...savedMods });
@@ -246,7 +244,7 @@ export const ModifyModal: React.FC<ModifyModalProps> = ({
   };
 
   const breakdown = useMemo(() => computeModCost(savedMods, draft), [savedMods, draft]);
-  const effectiveCost = isFounder ? 0 : breakdown.total;
+  const effectiveCost = breakdown.total;
   const hasChanges = breakdown.items.length > 0 || JSON.stringify(draft) !== JSON.stringify(savedMods);
 
   // Live stat delta preview
@@ -281,10 +279,7 @@ export const ModifyModal: React.FC<ModifyModalProps> = ({
     const ok = onApplyModsPurchase(activeSpec.id, normalized, effectiveCost);
     if (ok) {
       setMsg({
-        text:
-          isFounder && breakdown.total > 0
-            ? 'Modifiye Kurucu Modu ile ücretsiz uygulandı!'
-            : 'Parçalar takıldı ve motosikletine kaydedildi!',
+        text: 'Parçalar takıldı ve motosikletine kaydedildi!',
         tone: 'ok',
       });
     } else {
@@ -372,7 +367,7 @@ export const ModifyModal: React.FC<ModifyModalProps> = ({
               <span>{lv === 0 ? 'Std' : `Sv.${lv}`}</span>
               {lv > savedLv && (
                 <span className={`font-mono-num text-[9px] ${active ? 'text-slate-900' : 'text-amber-300'}`}>
-                  {isFounder ? '0 ₺' : `${cost}₺`}
+                  {`${cost}₺`}
                 </span>
               )}
               {lv <= savedLv && lv > 0 && (
@@ -552,13 +547,6 @@ export const ModifyModal: React.FC<ModifyModalProps> = ({
 
         {/* Scrollable Content */}
         <div className="flex-1 min-h-0 overflow-y-auto px-2.5 py-2.5 lg:px-4 lg:py-3.5 space-y-3 lg:space-y-4">
-          {isFounder && (
-            <div className="flex items-center gap-2 rounded-xl border border-amber-400/40 bg-amber-950/55 px-3 py-2 text-[11px] font-semibold text-amber-200">
-              <Crown className="h-4 w-4 text-amber-300 shrink-0" />
-              <span>Kurucu Modu aktif — tüm modifiye parçaları 0 ₺.</span>
-            </div>
-          )}
-
           {msg && (
             <div
               className={`rounded-xl border px-3 py-2 text-xs font-semibold ${
@@ -616,7 +604,7 @@ export const ModifyModal: React.FC<ModifyModalProps> = ({
                           {c.name}
                         </span>
                         <span className="font-mono-num text-[9px] text-emerald-400">
-                          {isSaved ? 'Mevcut' : isFounder ? '0 ₺' : `${c.price} ₺`}
+                          {isSaved ? 'Mevcut' : `${c.price} ₺`}
                         </span>
                       </button>
                     );
@@ -678,7 +666,7 @@ export const ModifyModal: React.FC<ModifyModalProps> = ({
                       >
                         <span>{d.label}</span>
                         <span className="font-mono-num text-[10px] text-amber-300">
-                          {d.price === 0 || isFounder ? '0 ₺' : `${d.price}₺`}
+                          {d.price === 0 ? '0 ₺' : `${d.price}₺`}
                         </span>
                       </button>
                     ))}
@@ -709,7 +697,7 @@ export const ModifyModal: React.FC<ModifyModalProps> = ({
                       >
                         <span>{m.label}</span>
                         <span className="font-mono-num text-[10px] text-amber-300">
-                          {m.price === 0 || isFounder ? '0 ₺' : `${m.price}₺`}
+                          {m.price === 0 ? '0 ₺' : `${m.price}₺`}
                         </span>
                       </button>
                     ))}
@@ -740,7 +728,7 @@ export const ModifyModal: React.FC<ModifyModalProps> = ({
                         <span className="font-mono-num text-[10px] font-bold text-amber-300">
                           {(savedMods.liveryType ?? 'factory') === lv.value
                             ? 'Mevcut'
-                            : lv.price === 0 || isFounder
+                            : lv.price === 0
                             ? '0 ₺'
                             : `${lv.price} ₺`}
                         </span>
@@ -771,7 +759,7 @@ export const ModifyModal: React.FC<ModifyModalProps> = ({
                         <span className="mt-1 font-mono-num text-[10px] font-bold text-amber-300">
                           {(savedMods.guardAccessory ?? 'none') === acc.value
                             ? 'Takılı'
-                            : acc.price === 0 || isFounder
+                            : acc.price === 0
                             ? '0 ₺'
                             : `${acc.price} ₺`}
                         </span>
@@ -874,7 +862,7 @@ export const ModifyModal: React.FC<ModifyModalProps> = ({
                         </div>
                       </div>
                       <span className="shrink-0 font-mono-num text-xs font-bold text-amber-300">
-                        {isSaved ? 'Takılı' : ex.price === 0 || isFounder ? '0 ₺' : `${ex.price} ₺`}
+                        {isSaved ? 'Takılı' : ex.price === 0 ? '0 ₺' : `${ex.price} ₺`}
                       </span>
                     </button>
                   );
@@ -909,7 +897,7 @@ export const ModifyModal: React.FC<ModifyModalProps> = ({
                         />
                         <span className="text-[9px] font-bold text-slate-200 truncate max-w-full">{sc.name}</span>
                         <span className="font-mono-num text-[9px] text-amber-300">
-                          {isSaved ? 'Seçili' : sc.price === 0 || isFounder ? '0 ₺' : `${sc.price} ₺`}
+                          {isSaved ? 'Seçili' : sc.price === 0 ? '0 ₺' : `${sc.price} ₺`}
                         </span>
                       </button>
                     );
@@ -944,7 +932,7 @@ export const ModifyModal: React.FC<ModifyModalProps> = ({
                           <div className="text-[10px] text-slate-400">{st.desc}</div>
                         </div>
                         <span className="font-mono-num text-[10px] font-bold text-amber-300 shrink-0">
-                          {isSaved ? 'Seçili' : st.price === 0 || isFounder ? '0 ₺' : `${st.price} ₺`}
+                          {isSaved ? 'Seçili' : st.price === 0 ? '0 ₺' : `${st.price} ₺`}
                         </span>
                       </button>
                     );
@@ -980,7 +968,7 @@ export const ModifyModal: React.FC<ModifyModalProps> = ({
                         />
                         <span className="text-[9px] font-bold text-slate-200 truncate max-w-full">{fc.name}</span>
                         <span className="font-mono-num text-[8px] text-amber-300">
-                          {isSaved ? '✓' : fc.price === 0 || isFounder ? '0₺' : `${fc.price}₺`}
+                          {isSaved ? '✓' : fc.price === 0 ? '0₺' : `${fc.price}₺`}
                         </span>
                       </button>
                     );
@@ -1028,7 +1016,7 @@ export const ModifyModal: React.FC<ModifyModalProps> = ({
                       <span className="font-mono-num text-[10px] text-amber-300">
                         {savedMods.rimType === rim.value
                           ? 'Takılı'
-                          : rim.price === 0 || isFounder
+                          : rim.price === 0
                           ? '0 ₺'
                           : `${rim.price} ₺`}
                       </span>
@@ -1059,7 +1047,7 @@ export const ModifyModal: React.FC<ModifyModalProps> = ({
                         />
                         <span className="text-[10px] font-bold text-slate-200">{rc.name}</span>
                         <span className="font-mono-num text-[9px] text-amber-300">
-                          {savedMods.rimColor === rc.hex ? 'Mevcut' : isFounder ? '0 ₺' : `${rc.price} ₺`}
+                          {savedMods.rimColor === rc.hex ? 'Mevcut' : `${rc.price} ₺`}
                         </span>
                       </button>
                     );
@@ -1101,7 +1089,7 @@ export const ModifyModal: React.FC<ModifyModalProps> = ({
                       <span className="mt-1.5 font-mono-num text-[11px] font-bold text-amber-300">
                         {savedMods.headlightType === hl.value
                           ? 'Takılı'
-                          : hl.price === 0 || isFounder
+                          : hl.price === 0
                           ? '0 ₺'
                           : `${hl.price} ₺`}
                       </span>
@@ -1175,8 +1163,6 @@ export const ModifyModal: React.FC<ModifyModalProps> = ({
                   <span className="font-mono-num text-[11px] font-bold text-amber-300">
                     {normalizePlateText(draft.plateText) === normalizePlateText(savedMods.plateText)
                       ? 'Mevcut'
-                      : isFounder
-                      ? '0 ₺'
                       : `${PLATE_PRICE} ₺`}
                   </span>
                 </div>
@@ -1250,16 +1236,14 @@ export const ModifyModal: React.FC<ModifyModalProps> = ({
             </button>
             <button
               type="button"
-              disabled={!hasChanges || (!isFounder && saveData.money < effectiveCost)}
+              disabled={!hasChanges || saveData.money < effectiveCost}
               onClick={handleApply}
               className="flex-1 min-h-[38px] lg:min-h-[44px] rounded-xl bg-amber-500 px-3 text-[11px] lg:text-sm font-extrabold text-slate-950 hover:bg-amber-400 disabled:bg-slate-800 disabled:text-slate-500 truncate"
             >
               {!hasChanges
                 ? 'Değişiklik Yok'
                 : effectiveCost === 0
-                ? isFounder && breakdown.total > 0
-                  ? 'Ücretsiz Uygula'
-                  : 'Uygula'
+                ? 'Uygula'
                 : `Uygula (${effectiveCost.toLocaleString('tr-TR')} ₺)`}
             </button>
           </div>

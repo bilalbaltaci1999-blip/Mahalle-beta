@@ -1,9 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
-  Crown,
   RotateCw,
-  Sparkles,
   Warehouse,
   Wrench,
   X,
@@ -27,8 +25,6 @@ interface GarageModalProps {
   onSetGaragePreset: (preset: GarageCameraPreset) => void;
   onToggleGarageAutoRotate: () => boolean;
   onSetGarageStageBounds: (bounds: GarageStageBounds) => void;
-  onToggleFounderMode: () => void;
-  onUnlockAllFounderBikes: () => void;
 }
 
 export const GarageModal: React.FC<GarageModalProps> = ({
@@ -44,8 +40,6 @@ export const GarageModal: React.FC<GarageModalProps> = ({
   onSetGaragePreset,
   onToggleGarageAutoRotate,
   onSetGarageStageBounds,
-  onToggleFounderMode,
-  onUnlockAllFounderBikes,
 }) => {
   const [selectedBikeId, setSelectedBikeId] = useState<string>(saveData.activeBikeId);
   const [autoRotate, setAutoRotate] = useState(false);
@@ -53,12 +47,11 @@ export const GarageModal: React.FC<GarageModalProps> = ({
   const stageRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef<{ id: number; lastX: number; lastY: number } | null>(null);
 
-  const isFounder = Boolean(saveData.founderMode);
   const selectedSpec =
     MOTORCYCLES.find((b) => b.id === selectedBikeId) ?? MOTORCYCLES[0];
   const selectedOwned = saveData.ownedBikeIds.includes(selectedSpec.id);
   const isActive = saveData.activeBikeId === selectedSpec.id;
-  const effectivePrice = isFounder ? 0 : selectedSpec.price;
+  const effectivePrice = selectedSpec.price;
 
   const selectedMods = useMemo(
     () => saveData.bikeModsById[selectedSpec.id] ?? DEFAULT_BIKE_MODS(selectedSpec.defaultColor),
@@ -115,9 +108,7 @@ export const GarageModal: React.FC<GarageModalProps> = ({
     const ok = onBuyBike(selectedSpec.id, effectivePrice);
     if (ok) {
       setMsg({
-        text: isFounder
-          ? `${selectedSpec.name} Kurucu Modu ile garajına eklendi!`
-          : `${selectedSpec.name} satın alındı ve garajına eklendi!`,
+        text: `${selectedSpec.name} satın alındı ve garajına eklendi!`,
         tone: 'ok',
       });
     } else {
@@ -292,13 +283,8 @@ export const GarageModal: React.FC<GarageModalProps> = ({
                   ? isActive
                     ? 'Aktif'
                     : 'Garajda'
-                  : isFounder
-                  ? '0 ₺'
                   : `${selectedSpec.price.toLocaleString('tr-TR')} ₺`}
               </div>
-              {isFounder && !selectedOwned && (
-                <div className="text-[9px] text-amber-400/80">Kurucu</div>
-              )}
             </div>
           </div>
 
@@ -354,28 +340,6 @@ export const GarageModal: React.FC<GarageModalProps> = ({
             </div>
           )}
 
-          {/* Founder Mode Quick Strip */}
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-400/25 bg-slate-900/75 px-3 py-2">
-            <button
-              type="button"
-              onClick={onToggleFounderMode}
-              className="flex items-center gap-2 text-[11px] font-bold text-amber-300 hover:text-amber-200"
-            >
-              <Crown className="h-3.5 w-3.5" />
-              <span>{isFounder ? 'Kurucu Modu: Açık (0 ₺)' : 'Kurucu Modu: Kapalı'}</span>
-            </button>
-            {isFounder && saveData.ownedBikeIds.length < MOTORCYCLES.length && (
-              <button
-                type="button"
-                onClick={onUnlockAllFounderBikes}
-                className="inline-flex items-center gap-1 rounded-lg bg-amber-500 px-2.5 py-1 text-[10px] font-extrabold text-slate-950 hover:bg-amber-400"
-              >
-                <Sparkles className="h-3 w-3" />
-                Tümünü Aç
-              </button>
-            )}
-          </div>
-
           <div className="grid grid-cols-1 gap-2">
             {MOTORCYCLES.map((bike) => {
               const owned = saveData.ownedBikeIds.includes(bike.id);
@@ -421,8 +385,6 @@ export const GarageModal: React.FC<GarageModalProps> = ({
                       <span className="text-emerald-400">Seçili</span>
                     ) : owned ? (
                       <span className="text-sky-300">Garajda</span>
-                    ) : isFounder ? (
-                      <span className="text-amber-300">0 ₺</span>
                     ) : (
                       <span className="text-amber-400">{bike.price.toLocaleString('tr-TR')} ₺</span>
                     )}
@@ -437,7 +399,7 @@ export const GarageModal: React.FC<GarageModalProps> = ({
         <div className="shrink-0 border-t border-white/10 bg-slate-950 p-2 lg:p-3 flex items-center gap-1.5 lg:gap-2">
           <button
             type="button"
-            disabled={isActive || (!selectedOwned && !isFounder && saveData.money < effectivePrice)}
+            disabled={isActive || (!selectedOwned && saveData.money < effectivePrice)}
             onClick={handlePrimaryAction}
             className="flex-1 min-h-[38px] lg:min-h-[44px] rounded-xl bg-amber-500 px-3 text-[11px] lg:text-sm font-extrabold text-slate-950 hover:bg-amber-400 disabled:bg-slate-800 disabled:text-slate-400 truncate"
           >
@@ -445,8 +407,6 @@ export const GarageModal: React.FC<GarageModalProps> = ({
               ? 'Aktif Motor'
               : selectedOwned
               ? 'Bu Motoru Seç'
-              : isFounder
-              ? 'Ücretsiz Al'
               : `Al (${effectivePrice.toLocaleString('tr-TR')} ₺)`}
           </button>
 

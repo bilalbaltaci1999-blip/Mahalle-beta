@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Check, Home, MapPin, Bird, Crown, ArrowUpRight, Wheat, RefreshCw, LifeBuoy } from 'lucide-react';
+import { X, Check, Home, MapPin, Bird, ArrowUpRight, Wheat, RefreshCw, LifeBuoy } from 'lucide-react';
 import { APP_VERSION } from '../game/changelog';
 import {
   BIRD_FEED_PACK_COUNT,
@@ -74,10 +74,9 @@ export const ClothesModal: React.FC<{
   const jacketOwned = saveData.ownedClothingIds.includes(selectedJacket.id);
   const helmetOwned = saveData.ownedClothingIds.includes(selectedHelmet.id);
 
-  const isFounder = Boolean(saveData.founderMode);
   const rawCost =
     (jacketOwned ? 0 : selectedJacket.price) + (helmetOwned ? 0 : selectedHelmet.price);
-  const totalCost = isFounder ? 0 : rawCost;
+  const totalCost = rawCost;
 
   return (
     <ModalFrame title="MODA TEKSTİL · KIYAFET & KASK" money={saveData.money} onClose={onClose}>
@@ -220,18 +219,14 @@ export const ClothesModal: React.FC<{
         <div className="flex justify-end border-t border-white/10 pt-3">
           <button
             type="button"
-            disabled={!isFounder && saveData.money < totalCost}
+            disabled={saveData.money < totalCost}
             onClick={() => {
               const unlockedIds: string[] = [];
               if (!jacketOwned) unlockedIds.push(selectedJacket.id);
               if (!helmetOwned) unlockedIds.push(selectedHelmet.id);
               const ok = onSaveClothing(draft, totalCost, unlockedIds);
               if (ok) {
-                setMsg(
-                  isFounder && rawCost > 0
-                    ? 'Görünümün Kurucu Modu ile ücretsiz kaydedildi!'
-                    : 'Görünümün kaydedildi ve karakterine uygulandı!'
-                );
+                setMsg('Görünümün kaydedildi ve karakterine uygulandı!');
               } else {
                 setMsg('Yetersiz bakiye!');
               }
@@ -239,9 +234,7 @@ export const ClothesModal: React.FC<{
             className="min-h-[42px] rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-800 disabled:text-slate-500 px-5 py-2 text-xs font-bold text-white"
           >
             {totalCost === 0
-              ? isFounder && rawCost > 0
-                ? 'Ücretsiz Al ve Giy (Kurucu)'
-                : 'Kıyafeti Giy ve Kaydet'
+              ? 'Kıyafeti Giy ve Kaydet'
               : `Satın Al ve Giy (${totalCost} ₺)`}
           </button>
         </div>
@@ -260,8 +253,6 @@ export const HousesModal: React.FC<{
 }> = ({ saveData, onClose, onBuyHouse, onGoToHouse, onGoToRoof, onUpdateHouseDecor }) => {
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
-  const isFounder = Boolean(saveData.founderMode);
-
   return (
     <ModalFrame title="MAHALLE EMLAK · EVLER & ÇATILAR" money={saveData.money} onClose={onClose}>
       <div className="space-y-3">
@@ -272,13 +263,13 @@ export const HousesModal: React.FC<{
         )}
         {HOUSES.map((house) => {
           const owned = saveData.ownedHouseIds.includes(house.id);
-          const levelLocked = !isFounder && saveData.level < house.requiredLevel;
+          const levelLocked = saveData.level < house.requiredLevel;
           const decor = saveData.houseDecorById[house.id] ?? DEFAULT_HOUSE_DECOR;
           const coop = saveData.houseCoopById[house.id];
-          const housePrice = isFounder ? 0 : house.price;
-          const tintCost = isFounder ? 0 : 150;
-          const lightsCost = isFounder ? 0 : 250;
-          const standCost = isFounder ? 0 : 200;
+          const housePrice = house.price;
+          const tintCost = 150;
+          const lightsCost = 250;
+          const standCost = 200;
 
           return (
             <div
@@ -302,11 +293,7 @@ export const HousesModal: React.FC<{
                   </div>
                   <p className="mt-1 text-xs text-slate-400">{house.description}</p>
                   <div className="mt-1.5 font-mono-num text-xs font-semibold text-amber-400">
-                    {owned
-                      ? 'Tapusu Sende'
-                      : isFounder
-                      ? '0 ₺ · Kurucu Modu'
-                      : `${house.price.toLocaleString('tr-TR')} ₺`}
+                    {owned ? 'Tapusu Sende' : `${house.price.toLocaleString('tr-TR')} ₺`}
                   </div>
                 </div>
 
@@ -366,18 +353,11 @@ export const HousesModal: React.FC<{
                   ) : (
                     <button
                       type="button"
-                      disabled={!isFounder && saveData.money < housePrice}
-                      onClick={() => {
-                        if (isFounder) {
-                          const ok = onBuyHouse(house.id, 0);
-                          if (ok) setMsg(`${house.name} Kurucu Modu ile tapuna geçti!`);
-                          return;
-                        }
-                        setConfirmId(house.id);
-                      }}
+                      disabled={saveData.money < housePrice}
+                      onClick={() => setConfirmId(house.id)}
                       className="min-h-[40px] rounded-xl bg-amber-500 hover:bg-amber-400 disabled:bg-slate-800 disabled:text-slate-500 px-4 py-2 text-xs font-bold text-slate-950 whitespace-nowrap"
                     >
-                      {isFounder ? 'Ücretsiz Al (Kurucu)' : 'Evi Satın Al'}
+                      Evi Satın Al
                     </button>
                   )}
                 </div>
@@ -387,7 +367,7 @@ export const HousesModal: React.FC<{
                 <div className="border-t border-white/10 pt-3 flex flex-wrap items-center justify-between gap-3 text-xs">
                   <div className="flex items-center gap-2">
                     <span className="text-slate-400">
-                      Dış Cephe ({tintCost === 0 ? '0 ₺' : '150 ₺'}):
+                      Dış Cephe ({tintCost} ₺):
                     </span>
                     {HOUSE_WALL_TINTS.map((tint) => (
                       <button
@@ -475,9 +455,8 @@ export const PetShopModal: React.FC<{
     ownedHouses.find((h) => h.id === saveData.activeHouseId)?.id ?? ownedHouses[0]?.id ?? ''
   );
   const [msg, setMsg] = useState<string | null>(null);
-  const isFounder = Boolean(saveData.founderMode);
-  const feedPrice = isFounder ? 0 : BIRD_FEED_PACK_PRICE;
-  const coopPrice = isFounder ? 0 : COOP_PRICE;
+  const feedPrice = BIRD_FEED_PACK_PRICE;
+  const coopPrice = COOP_PRICE;
 
   const activeHouse = ownedHouses.find((h) => h.id === selectedHouseId) ?? ownedHouses[0] ?? null;
   const activeCoop = activeHouse ? saveData.houseCoopById[activeHouse.id] : undefined;
@@ -511,7 +490,7 @@ export const PetShopModal: React.FC<{
 
           <button
             type="button"
-            disabled={!isFounder && saveData.money < feedPrice}
+            disabled={saveData.money < feedPrice}
             onClick={() => {
               const ok = onBuyFeedPack(feedPrice);
               setMsg(
@@ -522,7 +501,7 @@ export const PetShopModal: React.FC<{
             }}
             className="min-h-[40px] shrink-0 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-800 disabled:text-slate-500 px-4 py-2 text-xs font-bold text-white whitespace-nowrap"
           >
-            +{BIRD_FEED_PACK_COUNT} Yem Al ({feedPrice === 0 ? '0 ₺' : `${feedPrice} ₺`})
+            +{BIRD_FEED_PACK_COUNT} Yem Al ({feedPrice} ₺)
           </button>
         </div>
 
@@ -579,7 +558,7 @@ export const PetShopModal: React.FC<{
                 </div>
                 <button
                   type="button"
-                  disabled={!isFounder && saveData.money < coopPrice}
+                  disabled={saveData.money < coopPrice}
                   onClick={() => {
                     const ok = onBuildCoop(activeHouse.id, coopPrice);
                     setMsg(
@@ -590,7 +569,7 @@ export const PetShopModal: React.FC<{
                   }}
                   className="min-h-[42px] shrink-0 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:bg-slate-800 disabled:text-slate-500 px-4 py-2 text-xs font-bold text-slate-950 whitespace-nowrap"
                 >
-                  Kümes Kur ({coopPrice === 0 ? '0 ₺' : `${coopPrice.toLocaleString('tr-TR')} ₺`})
+                  Kümes Kur ({coopPrice.toLocaleString('tr-TR')} ₺)
                 </button>
               </div>
             )}
@@ -619,7 +598,7 @@ export const PetShopModal: React.FC<{
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   {PET_BIRDS.map((bird) => {
                     const countInCoop = birds.filter((b) => b === bird.id).length;
-                    const price = isFounder ? 0 : bird.price;
+                    const price = bird.price;
                     const coopFull = birds.length >= MAX_BIRDS_PER_COOP;
                     return (
                       <div
@@ -652,11 +631,11 @@ export const PetShopModal: React.FC<{
 
                         <div className="flex items-center justify-between pt-1 border-t border-white/10">
                           <span className="font-mono-num text-xs font-bold text-amber-400">
-                            {price === 0 ? '0 ₺ · Kurucu' : `${price.toLocaleString('tr-TR')} ₺`}
+                            {`${price.toLocaleString('tr-TR')} ₺`}
                           </span>
                           <button
                             type="button"
-                            disabled={coopFull || (!isFounder && saveData.money < price)}
+                            disabled={coopFull || saveData.money < price}
                             onClick={() => {
                               const ok = onBuyBird(activeHouse.id, bird.id, price);
                               setMsg(
@@ -800,38 +779,23 @@ type SettingsTab = 'general' | 'ride' | 'audio';
 
 export const SettingsModal: React.FC<{
   settings: GameSettings;
-  founderMode: boolean;
-  playerName?: string;
-  money?: number;
-  bankBalance?: number;
-  onVaultUpdate?: (nextMoney: number, nextBank: number) => void;
   pendingUpdateVersion?: string | null;
   onOpenUpdateCenter?: () => void;
   onOpenSupport?: () => void;
-  onToggleFounderMode: () => void;
   onClose: () => void;
   onChange: (next: GameSettings) => void;
   onResetSave: () => void;
 }> = ({
   settings,
-  founderMode,
-  playerName = '',
-  money = 0,
-  bankBalance = 0,
-  onVaultUpdate,
   pendingUpdateVersion = null,
   onOpenUpdateCenter,
   onOpenSupport,
-  onToggleFounderMode,
   onClose,
   onChange,
   onResetSave,
 }) => {
   const [tab, setTab] = useState<SettingsTab>('general');
   const [confirmReset, setConfirmReset] = useState(false);
-  const [vaultAmount, setVaultAmount] = useState('500000');
-  const isStorexFounder = founderMode || playerName.toLowerCase().includes('storex');
-  const parsedVaultAmount = Math.max(0, Math.min(999_999_999, Math.round(Number(vaultAmount) || 0)));
 
   const renderSegmented = <T extends string>(
     label: string,
@@ -1009,114 +973,6 @@ export const SettingsModal: React.FC<{
                 { value: 'high', title: 'Kalabalık' },
               ],
               (trafficDensity) => onChange({ ...settings, trafficDensity })
-            )}
-
-            {renderToggle(
-              'Kurucu Modu (StorexDev · 0 ₺)',
-              founderMode,
-              onToggleFounderMode,
-              'bg-amber-400'
-            )}
-
-            {isStorexFounder && onVaultUpdate && (
-              <div className="rounded-xl border border-amber-400/40 bg-amber-500/10 p-3.5 space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <Crown className="h-4 w-4 text-amber-300 shrink-0" />
-                    <span className="text-xs font-extrabold uppercase tracking-wider text-amber-200">
-                      Storex Kurucu / Dev Kasa Paneli
-                    </span>
-                  </div>
-                  <span className="font-mono-num text-[10px] font-bold text-amber-300">
-                    Maks 999.999.999 ₺
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2">
-                  <div className="rounded-lg border border-white/10 bg-slate-950/80 px-3 py-2">
-                    <div className="text-[10px] font-semibold uppercase text-slate-400">Nakit</div>
-                    <div className="font-mono-num text-sm font-bold text-emerald-400">
-                      {money.toLocaleString('tr-TR')} ₺
-                    </div>
-                  </div>
-                  <div className="rounded-lg border border-white/10 bg-slate-950/80 px-3 py-2">
-                    <div className="text-[10px] font-semibold uppercase text-slate-400">Banka</div>
-                    <div className="font-mono-num text-sm font-bold text-sky-300">
-                      {bankBalance.toLocaleString('tr-TR')} ₺
-                    </div>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onVaultUpdate(Math.min(999_999_999, money + 10_000_000), bankBalance)
-                    }
-                    className="min-h-[36px] rounded-lg border border-emerald-400/40 bg-emerald-500/20 px-2.5 text-xs font-bold text-emerald-200 hover:bg-emerald-500/30 transition-colors"
-                  >
-                    +10M Nakit
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onVaultUpdate(money, Math.min(999_999_999, bankBalance + 100_000_000))
-                    }
-                    className="min-h-[36px] rounded-lg border border-sky-400/40 bg-sky-500/20 px-2.5 text-xs font-bold text-sky-200 hover:bg-sky-500/30 transition-colors"
-                  >
-                    +100M Banka
-                  </button>
-                </div>
-
-                <div className="flex flex-col sm:flex-row gap-2">
-                  <input
-                    type="number"
-                    min={0}
-                    max={999999999}
-                    step={10000}
-                    value={vaultAmount}
-                    onChange={(e) => setVaultAmount(e.target.value)}
-                    placeholder="Özel tutar"
-                    className="min-h-[36px] flex-1 rounded-lg border border-white/15 bg-slate-950 px-3 font-mono-num text-xs text-white focus:border-amber-400 focus:outline-none"
-                  />
-                  <div className="grid grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      disabled={parsedVaultAmount <= 0}
-                      onClick={() =>
-                        onVaultUpdate(
-                          Math.min(999_999_999, money + parsedVaultAmount),
-                          bankBalance
-                        )
-                      }
-                      className="min-h-[36px] rounded-lg border border-white/15 bg-slate-900 px-3 text-xs font-bold text-emerald-300 hover:bg-slate-800 disabled:opacity-40"
-                    >
-                      Nakit Ekle
-                    </button>
-                    <button
-                      type="button"
-                      disabled={parsedVaultAmount <= 0}
-                      onClick={() =>
-                        onVaultUpdate(
-                          money,
-                          Math.min(999_999_999, bankBalance + parsedVaultAmount)
-                        )
-                      }
-                      className="min-h-[36px] rounded-lg border border-white/15 bg-slate-900 px-3 text-xs font-bold text-sky-300 hover:bg-slate-800 disabled:opacity-40"
-                    >
-                      Bankaya Ekle
-                    </button>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => onVaultUpdate(999_999_999, 999_999_999)}
-                  className="w-full min-h-[38px] rounded-lg bg-amber-400 px-3 text-xs font-extrabold text-slate-950 hover:bg-amber-300 transition-colors"
-                >
-                  Sınırsız Bakiye Doldur (999.999.999 ₺)
-                </button>
-              </div>
             )}
 
             {/* Subtle Utility Strip */}

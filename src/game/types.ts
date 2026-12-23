@@ -397,7 +397,6 @@ export interface SaveData {
   stats: PlayerStats;
   totalMissionsCompleted: number;
   totalDistanceKm: number;
-  founderMode: boolean;
   bankBalance: number;
   inventory: Record<string, number>;
   acceptedNpcQuestIds: string[];

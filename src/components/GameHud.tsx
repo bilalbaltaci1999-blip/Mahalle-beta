@@ -3,7 +3,6 @@ import {
   ArrowUp,
   CornerUpLeft,
   CornerUpRight,
-  Crown,
   Droplets,
   Feather,
   Flag,
@@ -34,7 +33,6 @@ import { GameScreen, HudSnapshot } from '../game/types';
 interface GameHudProps {
   hud: HudSnapshot;
   ownedHouseIds?: string[];
-  founderMode?: boolean;
   pendingUpdateVersion?: string | null;
   customWaypoint?: CityWaypoint | null;
   onClearWaypoint?: () => void;
@@ -218,7 +216,6 @@ const NotebookMenuIcon: React.FC = () => (
 export const GameHud: React.FC<GameHudProps> = ({
   hud,
   ownedHouseIds = [],
-  founderMode = false,
   pendingUpdateVersion = null,
   customWaypoint = null,
   onClearWaypoint,
@@ -676,14 +673,8 @@ export const GameHud: React.FC<GameHudProps> = ({
             </div>
           </div>
 
-          {(founderMode || hud.wantedStars > 0 || hud.zabitaAlert) && (
+          {(hud.wantedStars > 0 || hud.zabitaAlert) && (
             <div className="flex items-center gap-1.5 text-[10px] font-extrabold">
-              {founderMode && (
-                <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/40 bg-slate-950/82 px-2 py-0.5 text-amber-300">
-                  <Crown className="h-3 w-3" />
-                  KURUCU
-                </span>
-              )}
               {hud.wantedStars > 0 && (
                 <span className="inline-flex items-center gap-0.5 rounded-full border border-rose-400/45 bg-slate-950/82 px-2 py-0.5 text-rose-400">
                   <ShieldAlert className="h-3 w-3" />

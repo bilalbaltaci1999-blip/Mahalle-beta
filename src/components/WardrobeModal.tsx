@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
-  Crown,
   Footprints,
   Glasses,
   RotateCcw,
@@ -66,8 +65,6 @@ export const WardrobeModal: React.FC<WardrobeModalProps> = ({
   const [msg, setMsg] = useState<{ text: string; tone: 'ok' | 'err' } | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef<{ id: number; lastX: number } | null>(null);
-
-  const isFounder = Boolean(saveData.founderMode);
 
   // Sync stage bounds so the 3D character stays centered in the unobstructed viewport
   useEffect(() => {
@@ -139,7 +136,7 @@ export const WardrobeModal: React.FC<WardrobeModalProps> = ({
     (pantsOwned ? 0 : selectedPants.price) +
     (shoeOwned ? 0 : selectedShoe.price) +
     (helmetOwned ? 0 : selectedHelmet.price);
-  const totalCost = isFounder ? 0 : rawCost;
+  const totalCost = rawCost;
 
   const hasChanges = useMemo(() => {
     const saved = normalizeDraft(saveData.clothing);
@@ -183,10 +180,7 @@ export const WardrobeModal: React.FC<WardrobeModalProps> = ({
     const ok = onSaveClothing(draft, totalCost, unlockedIds);
     if (ok) {
       setMsg({
-        text:
-          isFounder && rawCost > 0
-            ? 'Kombin Kurucu Modu ile ücretsiz uygulandı!'
-            : 'Yeni görünüm kaydedildi ve karakterine uygulandı!',
+        text: 'Yeni görünüm kaydedildi ve karakterine uygulandı!',
         tone: 'ok',
       });
     } else {
@@ -392,13 +386,6 @@ export const WardrobeModal: React.FC<WardrobeModalProps> = ({
 
         {/* Scrollable Content */}
         <div className="flex-1 overflow-y-auto px-3.5 py-3.5 sm:px-4 space-y-4">
-          {isFounder && (
-            <div className="flex items-center gap-2 rounded-xl border border-amber-400/40 bg-amber-950/55 px-3 py-2 text-[11px] font-semibold text-amber-200">
-              <Crown className="h-4 w-4 text-amber-300 shrink-0" />
-              <span>Kurucu Modu aktif — tüm kıyafet ve kombinler 0 ₺.</span>
-            </div>
-          )}
-
           {msg && (
             <div
               className={`rounded-xl border px-3 py-2 text-xs font-semibold ${
@@ -440,10 +427,10 @@ export const WardrobeModal: React.FC<WardrobeModalProps> = ({
                         <span className="mt-0.5 text-[10px] text-slate-400 leading-snug">{item.desc}</span>
                         <span
                           className={`mt-1.5 font-mono-num text-[11px] font-bold ${
-                            owned ? 'text-emerald-400' : isFounder ? 'text-amber-300' : 'text-amber-400'
+                            owned ? 'text-emerald-400' : 'text-amber-400'
                           }`}
                         >
-                          {owned ? 'Dolabında' : isFounder ? '0 ₺ · Kurucu' : `${item.price} ₺`}
+                          {owned ? 'Dolabında' : `${item.price} ₺`}
                         </span>
                       </button>
                     );
@@ -497,10 +484,10 @@ export const WardrobeModal: React.FC<WardrobeModalProps> = ({
                         <span className="mt-0.5 text-[10px] text-slate-400 leading-snug">{item.desc}</span>
                         <span
                           className={`mt-1.5 font-mono-num text-[11px] font-bold ${
-                            owned ? 'text-emerald-400' : isFounder ? 'text-amber-300' : 'text-amber-400'
+                            owned ? 'text-emerald-400' : 'text-amber-400'
                           }`}
                         >
-                          {owned ? 'Dolabında' : isFounder ? '0 ₺ · Kurucu' : `${item.price} ₺`}
+                          {owned ? 'Dolabında' : `${item.price} ₺`}
                         </span>
                       </button>
                     );
@@ -545,10 +532,10 @@ export const WardrobeModal: React.FC<WardrobeModalProps> = ({
                         </div>
                         <span
                           className={`shrink-0 font-mono-num text-xs font-bold ${
-                            owned ? 'text-emerald-400' : isFounder ? 'text-amber-300' : 'text-amber-400'
+                            owned ? 'text-emerald-400' : 'text-amber-400'
                           }`}
                         >
-                          {owned ? 'Dolabında' : isFounder ? '0 ₺' : `${item.price} ₺`}
+                          {owned ? 'Dolabında' : `${item.price} ₺`}
                         </span>
                       </button>
                     );
@@ -636,10 +623,10 @@ export const WardrobeModal: React.FC<WardrobeModalProps> = ({
                         </div>
                         <span
                           className={`shrink-0 font-mono-num text-xs font-bold ${
-                            owned ? 'text-emerald-400' : isFounder ? 'text-amber-300' : 'text-amber-400'
+                            owned ? 'text-emerald-400' : 'text-amber-400'
                           }`}
                         >
-                          {owned ? 'Dolabında' : isFounder ? '0 ₺' : `${item.price} ₺`}
+                          {owned ? 'Dolabında' : `${item.price} ₺`}
                         </span>
                       </button>
                     );
@@ -696,12 +683,11 @@ export const WardrobeModal: React.FC<WardrobeModalProps> = ({
                 const p = CLOTHING_CATALOG.pants.find((x) => x.style === preset.config.pantsStyle);
                 const s = CLOTHING_CATALOG.shoes.find((x) => x.style === preset.config.shoeStyle);
                 const h = CLOTHING_CATALOG.helmets.find((x) => x.type === preset.config.helmetType);
-                const presetCost = isFounder
-                  ? 0
-                  : (j && !saveData.ownedClothingIds.includes(j.id) ? j.price : 0) +
-                    (p && !saveData.ownedClothingIds.includes(p.id) ? p.price : 0) +
-                    (s && !saveData.ownedClothingIds.includes(s.id) ? s.price : 0) +
-                    (h && !saveData.ownedClothingIds.includes(h.id) ? h.price : 0);
+                const presetCost =
+                  (j && !saveData.ownedClothingIds.includes(j.id) ? j.price : 0) +
+                  (p && !saveData.ownedClothingIds.includes(p.id) ? p.price : 0) +
+                  (s && !saveData.ownedClothingIds.includes(s.id) ? s.price : 0) +
+                  (h && !saveData.ownedClothingIds.includes(h.id) ? h.price : 0);
 
                 return (
                   <button
@@ -750,7 +736,7 @@ export const WardrobeModal: React.FC<WardrobeModalProps> = ({
               {selectedJacket.name} · {selectedPants.name} · {selectedShoe.name}
             </span>
             <span className="shrink-0 font-mono-num font-bold text-amber-300">
-              {totalCost === 0 ? (isFounder && rawCost > 0 ? '0 ₺ (Kurucu)' : 'Ücretsiz') : `${totalCost} ₺`}
+              {totalCost === 0 ? 'Ücretsiz' : `${totalCost} ₺`}
             </span>
           </div>
 
@@ -766,14 +752,12 @@ export const WardrobeModal: React.FC<WardrobeModalProps> = ({
             </button>
             <button
               type="button"
-              disabled={!isFounder && saveData.money < totalCost}
+              disabled={saveData.money < totalCost}
               onClick={handleSave}
               className="flex-1 min-h-[44px] rounded-xl bg-emerald-600 px-4 text-xs sm:text-sm font-bold text-white hover:bg-emerald-500 disabled:bg-slate-800 disabled:text-slate-500"
             >
               {totalCost === 0
-                ? isFounder && rawCost > 0
-                  ? 'Ücretsiz Al ve Giy'
-                  : hasChanges
+                ? hasChanges
                   ? 'Kıyafeti Giy ve Kaydet'
                   : 'Kaydedildi'
                 : `Satın Al ve Giy (${totalCost} ₺)`}

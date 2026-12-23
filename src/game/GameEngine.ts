@@ -3421,8 +3421,7 @@ export class GameEngine {
       this.audio.playDoorbell();
       this.markNpcQuestFlag('visited_apartment');
       const isOwned =
-        prompt.houseId &&
-        (this.saveData.ownedHouseIds.includes(prompt.houseId) || this.saveData.founderMode);
+        prompt.houseId && this.saveData.ownedHouseIds.includes(prompt.houseId);
       if (isOwned) {
         this.notify(`${bell?.ownerLabel ?? 'Ev'} ziline basıldı (Kendi evin).`, 'info');
       } else {
@@ -3470,7 +3469,7 @@ export class GameEngine {
     } else if (prompt.type === 'roof_exit') {
       this.exitHouseRoof(prompt.houseId);
     } else if (prompt.type === 'roof_enter' && prompt.houseId) {
-      if (this.saveData.ownedHouseIds.includes(prompt.houseId) || this.saveData.founderMode) {
+      if (this.saveData.ownedHouseIds.includes(prompt.houseId)) {
         this.goToHouseRoof(prompt.houseId);
       } else {
         this.notify("Bu evin çatısına çıkmak için Emlak'tan tapusunu alabilirsin!", 'warn');
@@ -3489,11 +3488,11 @@ export class GameEngine {
       }
       const now = Date.now();
       const waitSec = Math.ceil((coop.lastFedAt + 45000 - now) / 1000);
-      if (waitSec > 0 && !this.saveData.founderMode) {
+      if (waitSec > 0) {
         this.notify(`Kuşlar tok! ${waitSec} sn sonra tekrar yem verebilirsin.`, 'info');
         return;
       }
-      if (!this.saveData.founderMode && this.saveData.birdFeedCount <= 0) {
+      if (this.saveData.birdFeedCount <= 0) {
         this.notify('Kuş yemin bitti! Mahalle Pet Shop’tan yem paketi almalısın.', 'error');
         return;
       }
@@ -3508,9 +3507,7 @@ export class GameEngine {
         {
           ...this.saveData,
           money: this.saveData.money + moneyBonus,
-          birdFeedCount: this.saveData.founderMode
-            ? this.saveData.birdFeedCount
-            : Math.max(0, this.saveData.birdFeedCount - 1),
+          birdFeedCount: Math.max(0, this.saveData.birdFeedCount - 1),
           houseCoopById: {
             ...this.saveData.houseCoopById,
             [houseId]: updatedCoop,
@@ -3544,7 +3541,7 @@ export class GameEngine {
         this.notify('Depon zaten dolu!', 'info');
         return;
       }
-      const fuelPrice = this.saveData.founderMode ? 0 : 120;
+      const fuelPrice = 120;
       if (this.saveData.money < fuelPrice) {
         this.notify('Yetersiz bakiye! Yakıt için 120 ₺ gerekli.', 'error');
         return;
@@ -3557,7 +3554,7 @@ export class GameEngine {
       this.onSaveChange(this.saveData);
       this.persistSave(this.saveData);
       this.audio.playCashRegister();
-      this.notify(fuelPrice === 0 ? 'Depo Kurucu Modu ile dolduruldu!' : 'Depo tamamen dolduruldu! (-120 ₺)', 'success');
+      this.notify('Depo tamamen dolduruldu! (-120 ₺)', 'success');
     } else if (prompt.type === 'repair') {
       const bikeId = this.saveData.activeBikeId;
       const hp = this.saveData.bikeHealthById[bikeId] ?? 100;
@@ -3565,7 +3562,7 @@ export class GameEngine {
         this.notify('Motosikletin durumu zaten mükemmel!', 'info');
         return;
       }
-      const repairPrice = this.saveData.founderMode ? 0 : 150;
+      const repairPrice = 150;
       if (this.saveData.money < repairPrice) {
         this.notify('Yetersiz bakiye! Tamir için 150 ₺ gerekli.', 'error');
         return;
@@ -3579,12 +3576,9 @@ export class GameEngine {
       this.onSaveChange(this.saveData);
       this.persistSave(this.saveData);
       this.audio.playCashRegister();
-      this.notify(
-        repairPrice === 0 ? 'Usta motoru Kurucu Modu ile tamir etti!' : 'Usta motoru sıfır gibi tamir etti! (-150 ₺)',
-        'success'
-      );
+      this.notify('Usta motoru sıfır gibi tamir etti! (-150 ₺)', 'success');
     } else if (prompt.type === 'tea_garden') {
-      const teaPrice = this.saveData.founderMode ? 0 : 40;
+      const teaPrice = 40;
       if (this.saveData.money < teaPrice) {
         this.notify('Yetersiz bakiye! Çay & Simit için 40 ₺ gerekli.', 'error');
         return;

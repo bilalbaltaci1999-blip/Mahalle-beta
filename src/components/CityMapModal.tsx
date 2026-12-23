@@ -32,7 +32,6 @@ import { HudSnapshot } from '../game/types';
 interface CityMapModalProps {
   hud: HudSnapshot;
   ownedHouseIds: string[];
-  founderMode: boolean;
   customWaypoint: CityWaypoint | null;
   onSetWaypoint: (wp: CityWaypoint | null) => void;
   onSummonBike: () => void;
@@ -124,7 +123,6 @@ const MAP_TREES: Array<{ x: number; z: number; r: number }> = [];
 export const CityMapModal: React.FC<CityMapModalProps> = ({
   hud,
   ownedHouseIds,
-  founderMode,
   customWaypoint,
   onSetWaypoint,
   onSummonBike,
@@ -586,8 +584,8 @@ export const CityMapModal: React.FC<CityMapModalProps> = ({
     });
   };
 
-  const summonCost = founderMode ? 0 : SUMMON_PRICE;
-  const canSummon = !hud.onBike && (founderMode || hud.money >= summonCost);
+  const summonCost = SUMMON_PRICE;
+  const canSummon = !hud.onBike && hud.money >= summonCost;
 
   return (
     <div className="fixed inset-0 z-40 flex flex-col sm:flex-row bg-slate-950/92">
@@ -753,7 +751,7 @@ export const CityMapModal: React.FC<CityMapModalProps> = ({
               }`}
             >
               <Bike className="h-4 w-4" />
-              <span>MOTOR GETİR · {summonCost === 0 ? '0 ₺' : `${summonCost} ₺`}</span>
+              <span>MOTOR GETİR · {`${summonCost} ₺`}</span>
             </button>
           )}
           <button

@@ -602,29 +602,6 @@ export default function App() {
     setScreen(next);
   };
 
-  const handleToggleFounderMode = () => {
-    const latest = getLatestSave();
-    const nextVal = !latest.founderMode;
-    engineRef.current?.audio.playCashRegister();
-    commitSave((s) => ({ ...s, founderMode: nextVal }));
-    engineRef.current?.notify(
-      nextVal
-        ? 'Kurucu Modu açıldı! Tüm motosikletler, modifiye, evler ve kuşlar 0 ₺.'
-        : 'Kurucu Modu kapatıldı.',
-      nextVal ? 'success' : 'info'
-    );
-  };
-
-  const handleUnlockAllFounderBikes = () => {
-    const latest = getLatestSave();
-    if (!latest.founderMode) return;
-    engineRef.current?.audio.playCashRegister();
-    commitSave((s) => ({
-      ...s,
-      ownedBikeIds: MOTORCYCLES.map((b) => b.id),
-    }));
-  };
-
   const handleSelectBike = (bikeId: string) => {
     const latest = getLatestSave();
     if (!latest.ownedBikeIds.includes(bikeId)) return;
@@ -633,7 +610,7 @@ export default function App() {
 
   const handleBuyBike = (bikeId: string, price: number): boolean => {
     const latest = getLatestSave();
-    const cost = latest.founderMode ? 0 : price;
+    const cost = price;
     if (latest.money < cost || latest.ownedBikeIds.includes(bikeId)) return false;
     engineRef.current?.audio.playCashRegister();
     commitSave((s) => ({
@@ -647,7 +624,7 @@ export default function App() {
 
   const handleApplyMods = (bikeId: string, newMods: BikeMods, cost: number): boolean => {
     const latest = getLatestSave();
-    const effectiveCost = latest.founderMode ? 0 : cost;
+    const effectiveCost = cost;
     if (latest.money < effectiveCost) return false;
     engineRef.current?.audio.playCashRegister();
     commitSave((s) => ({
@@ -664,7 +641,7 @@ export default function App() {
     unlockedIds?: string[]
   ): boolean => {
     const latest = getLatestSave();
-    const effectiveCost = latest.founderMode ? 0 : cost;
+    const effectiveCost = cost;
     if (latest.money < effectiveCost) return false;
     engineRef.current?.audio.playCashRegister();
     commitSave((s) => {
@@ -688,8 +665,8 @@ export default function App() {
     const latest = getLatestSave();
     const house = HOUSES.find((h) => h.id === houseId);
     if (!house) return false;
-    if (!latest.founderMode && latest.level < house.requiredLevel) return false;
-    const effectiveCost = latest.founderMode ? 0 : price;
+    if (latest.level < house.requiredLevel) return false;
+    const effectiveCost = price;
     if (latest.money < effectiveCost || latest.ownedHouseIds.includes(houseId)) return false;
     engineRef.current?.audio.playCashRegister();
     commitSave((s) => ({
@@ -720,7 +697,7 @@ export default function App() {
   const handleSummonBike = () => {
     if (hud.onBike) return;
     const latest = getLatestSave();
-    const cost = latest.founderMode ? 0 : 100;
+    const cost = 100;
     if (latest.money < cost) {
       engineRef.current?.notify('Motor getirmek için 100 ₺ gerekiyor.', 'error');
       return;
@@ -739,7 +716,7 @@ export default function App() {
     cost: number
   ): boolean => {
     const latest = getLatestSave();
-    const effectiveCost = latest.founderMode ? 0 : cost;
+    const effectiveCost = cost;
     if (latest.money < effectiveCost) return false;
     engineRef.current?.audio.playCashRegister();
     commitSave((s) => ({
@@ -755,7 +732,7 @@ export default function App() {
 
   const handleBuyBirdFeed = (price: number): boolean => {
     const latest = getLatestSave();
-    const effectiveCost = latest.founderMode ? 0 : price;
+    const effectiveCost = price;
     if (latest.money < effectiveCost) return false;
     engineRef.current?.audio.playCashRegister();
     commitSave((s) => ({
@@ -771,7 +748,7 @@ export default function App() {
     if (!latest.ownedHouseIds.includes(houseId)) return false;
     const existing = latest.houseCoopById[houseId];
     if (existing?.built) return false;
-    const effectiveCost = latest.founderMode ? 0 : price;
+    const effectiveCost = price;
     if (latest.money < effectiveCost) return false;
     engineRef.current?.audio.playCashRegister();
     commitSave((s) => ({
@@ -794,7 +771,7 @@ export default function App() {
     const latest = getLatestSave();
     const coop = latest.houseCoopById[houseId];
     if (!coop?.built || coop.birds.length >= MAX_BIRDS_PER_COOP) return false;
-    const effectiveCost = latest.founderMode ? 0 : price;
+    const effectiveCost = price;
     if (latest.money < effectiveCost) return false;
     engineRef.current?.audio.playBirdChirp();
     engineRef.current?.audio.playCashRegister();
@@ -907,7 +884,7 @@ export default function App() {
       commitSave((s) => ({ ...s, garageTheme: themeId }));
       return true;
     }
-    const effectiveCost = latest.founderMode ? 0 : price;
+    const effectiveCost = price;
     if (latest.money < effectiveCost) return false;
     engineRef.current?.audio.playCashRegister();
     commitSave((s) => ({
@@ -935,7 +912,7 @@ export default function App() {
   // --- NEIGHBORHOOD INTERACTION HANDLERS ---
   const handleMarketBuy = (item: MarketItemSpec): { ok: boolean; msg: string } => {
     const latest = getLatestSave();
-    const price = latest.founderMode ? 0 : item.price;
+    const price = item.price;
     if (latest.money < price) {
       engineRef.current?.audio.playAtmBeep(false);
       return {
@@ -1082,7 +1059,7 @@ export default function App() {
   ): { ok: boolean; msg: string } => {
     const latest = getLatestSave();
     const owned = (latest.ownedHairStyles ?? ['fade']).includes(style);
-    const charge = latest.founderMode || owned ? 0 : cost;
+    const charge = owned ? 0 : cost;
     if (latest.money < charge) {
       engineRef.current?.audio.playAtmBeep(false);
       return { ok: false, msg: `Yetersiz nakit! Bu saç modeli için ${charge} ₺ gerekli.` };
@@ -1222,7 +1199,6 @@ export default function App() {
         <>
           <GameHud
             hud={hud}
-            founderMode={saveData.founderMode}
             ownedHouseIds={saveData.ownedHouseIds}
             customWaypoint={customWaypoint}
             pendingUpdateVersion={pendingUpdate?.version ?? null}
@@ -1499,8 +1475,6 @@ export default function App() {
           onSetGaragePreset={(preset) => engineRef.current?.setGaragePreset(preset)}
           onToggleGarageAutoRotate={() => engineRef.current?.toggleGarageAutoRotate() ?? false}
           onSetGarageStageBounds={(bounds) => engineRef.current?.setGarageStageBounds(bounds)}
-          onToggleFounderMode={handleToggleFounderMode}
-          onUnlockAllFounderBikes={handleUnlockAllFounderBikes}
         />
       )}
 
@@ -1644,7 +1618,6 @@ export default function App() {
         <CityMapModal
           hud={hud}
           ownedHouseIds={saveData.ownedHouseIds}
-          founderMode={saveData.founderMode}
           customWaypoint={customWaypoint}
           onSetWaypoint={(wp) => setCustomWaypoint(wp)}
           onSummonBike={handleSummonBike}
@@ -1660,21 +1633,9 @@ export default function App() {
       {screen === 'settings' && (
         <SettingsModal
           settings={saveData.settings}
-          founderMode={saveData.founderMode}
-          playerName={saveData.playerName}
-          money={saveData.money}
-          bankBalance={saveData.bankBalance ?? 0}
-          onVaultUpdate={(nextMoney, nextBank) =>
-            commitSave((s) => ({
-              ...s,
-              money: Math.max(0, Math.min(999_999_999, Math.round(nextMoney))),
-              bankBalance: Math.max(0, Math.min(999_999_999, Math.round(nextBank))),
-            }))
-          }
           pendingUpdateVersion={pendingUpdate?.version ?? null}
           onOpenUpdateCenter={openChangelog}
           onOpenSupport={() => setSupportOpen(true)}
-          onToggleFounderMode={handleToggleFounderMode}
           onClose={() => setScreen(modalOrigin)}
           onChange={handleSettingsChange}
           onResetSave={handleResetSave}

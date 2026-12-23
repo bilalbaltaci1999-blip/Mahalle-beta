@@ -98,7 +98,6 @@ export const MarketModal: React.FC<{
   const [feedback, setFeedback] = useState<{ text: string; tone: 'ok' | 'err' } | null>(null);
   const [tab, setTab] = useState<'shop' | 'bag'>('shop');
 
-  const isFounder = Boolean(saveData.founderMode);
   const ownedItems = useMemo(
     () =>
       MARKET_ITEMS.map((item) => ({ item, qty: saveData.inventory?.[item.id] ?? 0 })).filter(
@@ -160,7 +159,7 @@ export const MarketModal: React.FC<{
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             {MARKET_ITEMS.map((item) => {
               const qty = saveData.inventory?.[item.id] ?? 0;
-              const price = isFounder ? 0 : item.price;
+              const price = item.price;
               const canAfford = saveData.money >= price;
               return (
                 <div
@@ -414,8 +413,7 @@ export const BarberModal: React.FC<{
   const spec =
     BARBER_HAIRSTYLES.find((h) => h.id === selectedStyle) ?? BARBER_HAIRSTYLES[0];
   const owned = (saveData.ownedHairStyles ?? ['fade']).includes(selectedStyle);
-  const isFounder = Boolean(saveData.founderMode);
-  const cost = isFounder || owned ? 0 : spec.price;
+  const cost = owned ? 0 : spec.price;
 
   const chooseStyle = (style: HairStyleId) => {
     setSelectedStyle(style);
@@ -508,7 +506,7 @@ export const BarberModal: React.FC<{
                     <div className="text-[10px] text-slate-400 truncate">{h.subtitle}</div>
                   </div>
                   <span className="shrink-0 font-mono-num text-[11px] font-bold text-emerald-300">
-                    {isOwned || isFounder || h.price === 0 ? 'Sahip' : `${h.price} ₺`}
+                    {isOwned || h.price === 0 ? 'Sahip' : `${h.price} ₺`}
                   </span>
                 </button>
               );
