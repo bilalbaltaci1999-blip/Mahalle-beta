@@ -162,7 +162,10 @@ export const WardrobeModal: React.FC<WardrobeModalProps> = ({
     draft.jacketStyle === 'vest' ||
     draft.jacketStyle === 'bomber' ||
     draft.jacketStyle === 'track' ||
-    draft.jacketStyle === 'leather';
+    draft.jacketStyle === 'leather' ||
+    draft.jacketStyle === 'denim' ||
+    draft.jacketStyle === 'trench' ||
+    draft.jacketStyle === 'suit';
 
   const handleReset = () => {
     const base = normalizeDraft(saveData.clothing);

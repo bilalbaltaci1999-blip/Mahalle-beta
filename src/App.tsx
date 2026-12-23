@@ -19,14 +19,18 @@ import {
   Wrench,
 } from 'lucide-react';
 import { CityMapModal } from './components/CityMapModal';
+import { DEFNE_PROFILE } from './game/config';
 import { DailyRewardsModal } from './components/DailyRewardsModal';
+import { DefneDialogModal } from './components/DefneDialogModal';
 import { ErrorAnalyzerModal } from './components/ErrorAnalyzerModal';
 import { GameHud } from './components/GameHud';
 import { GarageModal } from './components/GarageModal';
 import { MaintenanceScreen } from './components/MaintenanceScreen';
 import { MobileControls } from './components/MobileControls';
 import { ModifyModal } from './components/ModifyModal';
+import { MotoTaxiModal } from './components/MotoTaxiModal';
 import { OnlinePanel } from './components/OnlinePanel';
+import { PhoneModal } from './components/PhoneModal';
 import {
   AtmModal,
   BarberModal,
@@ -176,6 +180,10 @@ export default function App() {
   const [liveErrorCount, setLiveErrorCount] = useState<number>(() => getRecentErrors().length);
   const [onlineOpen, setOnlineOpen] = useState<boolean>(false);
   const [characterCardOpen, setCharacterCardOpen] = useState<boolean>(false);
+  const [phoneOpen, setPhoneOpen] = useState<boolean>(false);
+  const [taxiOffer, setTaxiOffer] = useState<import('./game/types').MotoTaxiOffer | null>(null);
+  const [defneOpen, setDefneOpen] = useState<boolean>(false);
+  const [incomingCall, setIncomingCall] = useState<import('./game/types').HudSnapshot['incomingCall']>(null);
   const [onlineUi, setOnlineUi] = useState<OnlineUiSnapshot>({
     status: 'offline',
     roomId: null,
@@ -292,6 +300,123 @@ export default function App() {
       isMaintenanceActive || (changelogOpen && !showSplash && screen === 'playing');
     engineRef.current?.setScreen(pauseForOverlay ? 'paused' : screen);
   }, [screen, changelogOpen, showSplash, isMaintenanceActive]);
+
+  // Freeze/unlock driving & walking inputs when Phone / Taxi / Defne modals are open
+  useEffect(() => {
+    engineRef.current?.setPhoneOpen(phoneOpen || Boolean(taxiOffer) || defneOpen);
+  }, [phoneOpen, taxiOffer, defneOpen]);
+
+  // Register live social callbacks (Moto-Taxi offers & completion, Defne talk, Phone toggle)
+  useEffect(() => {
+    if (!engineReady || !engineRef.current) return;
+    engineRef.current.registerSocialCallbacks({
+      onMotoTaxiOffer: (offer) => setTaxiOffer(offer),
+      onDefneTalk: () => setDefneOpen(true),
+      onPhoneToggle: () => setPhoneOpen((prev) => !prev),
+      onMotoTaxiComplete: (fare, customerName, destLabel) => {
+        commitSave((s) => {
+          const phone = s.phone ?? {
+            contacts: [],
+            messages: [],
+            gallery: [],
+            bankTransactions: [],
+            notifications: [],
+            recentCalls: [],
+          };
+          const timeLabel = hud.timeLabel || '12:00';
+          return {
+            ...s,
+            money: s.money + fare,
+            motoTaxiCompleted: (s.motoTaxiCompleted ?? 0) + 1,
+            phone: {
+              ...phone,
+              bankTransactions: [
+                {
+                  id: `taxi_${Date.now()}`,
+                  kind: 'taxi' as const,
+                  amount: fare,
+                  note: `Motorlu Taksi: ${customerName} → ${destLabel}`,
+                  timeLabel,
+                  balanceAfter: s.bankBalance ?? 0,
+                },
+                ...phone.bankTransactions,
+              ].slice(0, 40),
+              notifications: [
+                {
+                  id: `notif_taxi_${Date.now()}`,
+                  title: 'Yolculuk Tamamlandı!',
+                  body: `Müşteri ${customerName} sana ${fare} TL ödedi.`,
+                  kind: 'taxi' as const,
+                  timeLabel,
+                  read: false,
+                },
+                ...phone.notifications,
+              ].slice(0, 30),
+            },
+          };
+        });
+      },
+    });
+  }, [engineReady, hud.timeLabel]);
+
+  // Occasional proactive Defne message / incoming call once her phone number is unlocked
+  useEffect(() => {
+    if (screen !== 'playing' || !saveData.defne?.hasPhoneNumber) return;
+    const timer = window.setInterval(() => {
+      const def = saveData.defne;
+      if (!def || !def.hasPhoneNumber || phoneOpen || defneOpen) return;
+      const idx = def.proactiveMsgCount % DEFNE_PROFILE.proactiveMessages.length;
+      const msgText = DEFNE_PROFILE.proactiveMessages[idx];
+      if (def.score >= 45 && def.proactiveMsgCount % 2 === 1 && !incomingCall) {
+        setIncomingCall({
+          contactId: 'defne',
+          name: DEFNE_PROFILE.name,
+          number: DEFNE_PROFILE.number,
+          reason: 'Defne seni arıyor',
+          lines: [
+            '“Alo Cemil! Seni bi duyayım dedim.”',
+            `“${msgText}”`,
+          ],
+        });
+      }
+      commitSave((s) => {
+        const cur = s.defne;
+        const p = s.phone;
+        if (!cur || !p) return s;
+        return {
+          ...s,
+          defne: { ...cur, proactiveMsgCount: cur.proactiveMsgCount + 1 },
+          phone: {
+            ...p,
+            messages: [
+              ...p.messages,
+              {
+                id: `defne_pro_${Date.now()}`,
+                contactId: 'defne',
+                sender: 'them' as const,
+                text: msgText,
+                timeLabel: hud.timeLabel || '12:00',
+                read: false,
+                timestamp: Date.now(),
+              },
+            ].slice(-120),
+            notifications: [
+              {
+                id: `notif_pro_${Date.now()}`,
+                title: 'Defne',
+                body: msgText,
+                kind: 'message' as const,
+                timeLabel: hud.timeLabel || '12:00',
+                read: false,
+              },
+              ...p.notifications,
+            ].slice(0, 30),
+          },
+        };
+      });
+    }, 95000);
+    return () => window.clearInterval(timer);
+  }, [screen, saveData.defne?.hasPhoneNumber, saveData.defne?.proactiveMsgCount, phoneOpen, defneOpen, incomingCall, hud.timeLabel]);
 
   // Auto-playing intro/title music (crash-safe procedural Turkish ambient loop, no mute toggle)
   useEffect(() => {
@@ -876,12 +1001,32 @@ export default function App() {
         msg: `Yetersiz nakit! Üstünde en fazla ${latest.money.toLocaleString('tr-TR')} ₺ var.`,
       };
     }
-    commitSave((s) => ({
-      ...s,
-      money: Math.max(0, s.money - amount),
-      bankBalance: Math.max(0, (s.bankBalance ?? 0) + amount),
-      npcQuestFlags: { ...(s.npcQuestFlags ?? {}), atm_deposited: true },
-    }));
+    commitSave((s) => {
+      const nextBank = Math.max(0, (s.bankBalance ?? 0) + amount);
+      const p = s.phone;
+      return {
+        ...s,
+        money: Math.max(0, s.money - amount),
+        bankBalance: nextBank,
+        npcQuestFlags: { ...(s.npcQuestFlags ?? {}), atm_deposited: true },
+        phone: p
+          ? {
+              ...p,
+              bankTransactions: [
+                {
+                  id: `dep_${Date.now()}`,
+                  kind: 'deposit' as const,
+                  amount,
+                  note: 'Para Yatırma',
+                  timeLabel: hud.timeLabel || '12:00',
+                  balanceAfter: nextBank,
+                },
+                ...p.bankTransactions,
+              ].slice(0, 40),
+            }
+          : p,
+      };
+    });
     engineRef.current?.audio.playAtmBeep(true);
     return { ok: true, msg: `${amount.toLocaleString('tr-TR')} ₺ banka hesabına yatırıldı.` };
   };
@@ -900,11 +1045,31 @@ export default function App() {
         msg: `Yetersiz banka bakiyesi! Hesabında ${bank.toLocaleString('tr-TR')} ₺ var.`,
       };
     }
-    commitSave((s) => ({
-      ...s,
-      money: Math.max(0, s.money + amount),
-      bankBalance: Math.max(0, (s.bankBalance ?? 0) - amount),
-    }));
+    commitSave((s) => {
+      const nextBank = Math.max(0, (s.bankBalance ?? 0) - amount);
+      const p = s.phone;
+      return {
+        ...s,
+        money: Math.max(0, s.money + amount),
+        bankBalance: nextBank,
+        phone: p
+          ? {
+              ...p,
+              bankTransactions: [
+                {
+                  id: `wdr_${Date.now()}`,
+                  kind: 'withdraw' as const,
+                  amount,
+                  note: 'Para Çekme',
+                  timeLabel: hud.timeLabel || '12:00',
+                  balanceAfter: nextBank,
+                },
+                ...p.bankTransactions,
+              ].slice(0, 40),
+            }
+          : p,
+      };
+    });
     engineRef.current?.audio.playAtmBeep(true);
     return { ok: true, msg: `${amount.toLocaleString('tr-TR')} ₺ nakit olarak çekildi.` };
   };
@@ -1070,6 +1235,16 @@ export default function App() {
             onAcceptDynamicEvent={(missionId) => engineRef.current?.startMission(missionId)}
             characterCardOpen={characterCardOpen}
             onToggleCharacterCard={() => setCharacterCardOpen((prev) => !prev)}
+            onRespawn={() => engineRef.current?.respawnPlayer()}
+            onWhistle={() => engineRef.current?.triggerWhistle()}
+            onOpenPhone={() => setPhoneOpen(true)}
+            unreadMessages={
+              (saveData.phone?.messages ?? []).filter((m) => m.sender === 'them' && !m.read).length
+            }
+            onCancelMotoTaxi={() => engineRef.current?.cancelMotoTaxi()}
+            incomingCall={incomingCall}
+            onAnswerIncomingCall={() => setPhoneOpen(true)}
+            onDeclineIncomingCall={() => setIncomingCall(null)}
           />
           {!hud.photoMode && (
             <MobileControls
@@ -1084,6 +1259,7 @@ export default function App() {
               steeringControlStyle={saveData.settings.steeringControlStyle}
               onTouchInput={(partial) => engineRef.current?.setTouchInput(partial)}
               onAction={(act) => engineRef.current?.triggerMobileAction(act)}
+              onOpenPhone={() => setPhoneOpen(true)}
             />
           )}
         </>
@@ -1570,6 +1746,313 @@ export default function App() {
           onCheckUpdates={() => void checkForUpdatesNow()}
           onApplyUpdate={applyPendingUpdate}
           onClose={handleCloseChangelog}
+        />
+      )}
+
+      {screen === 'playing' && taxiOffer && (
+        <MotoTaxiModal
+          offer={taxiOffer}
+          onAccept={(offer) => {
+            engineRef.current?.acceptMotoTaxiOffer(offer);
+            setTaxiOffer(null);
+          }}
+          onDecline={() => setTaxiOffer(null)}
+        />
+      )}
+
+      {screen === 'playing' && defneOpen && saveData.defne && (
+        <DefneDialogModal
+          defne={saveData.defne}
+          defneOnBike={Boolean(hud.defneOnBike)}
+          onChoice={(choiceId, _reply, scoreGain, mood) => {
+            commitSave((s) => {
+              const cur = s.defne!;
+              const nextScore = Math.min(100, cur.score + scoreGain);
+              const nextStage =
+                nextScore >= 85
+                  ? 'sevgili'
+                  : nextScore >= 68
+                    ? 'bulusma'
+                    : nextScore >= 52
+                      ? 'ozel_sohbet'
+                      : nextScore >= 34
+                        ? 'yakinlasma'
+                        : nextScore >= 16
+                          ? 'arkadaslik'
+                          : 'ilk_tanisma';
+              return {
+                ...s,
+                defne: {
+                  ...cur,
+                  met: true,
+                  score: nextScore,
+                  stage: nextStage,
+                  talkCount: cur.talkCount + 1,
+                  lastChoiceId: choiceId,
+                  lastInteractionDay: hud.dayNumber,
+                  mood,
+                },
+              };
+            });
+          }}
+          onAskNumber={() => {
+            commitSave((s) => {
+              const cur = s.defne!;
+              if (cur.score < 22 || cur.hasPhoneNumber) return s;
+              const p = s.phone!;
+              const hasContact = p.contacts.some((c) => c.id === 'defne');
+              const contacts = hasContact
+                ? p.contacts
+                : [
+                    {
+                      id: 'defne',
+                      name: 'Defne',
+                      role: 'Sahaf & Çiçekçi',
+                      number: '0534 412 88 21',
+                      avatarColor: '#059669',
+                      isDefne: true,
+                    },
+                    ...p.contacts,
+                  ];
+              return {
+                ...s,
+                defne: { ...cur, hasPhoneNumber: true },
+                phone: {
+                  ...p,
+                  contacts,
+                  messages: [
+                    ...p.messages,
+                    {
+                      id: `defne_num_${Date.now()}`,
+                      contactId: 'defne',
+                      sender: 'them' as const,
+                      text: 'Selam Cemil, bu benim numaram. Müsait olduğunda yazabilirsin :)',
+                      timeLabel: hud.timeLabel || '12:00',
+                      read: false,
+                      timestamp: Date.now(),
+                    },
+                  ],
+                  notifications: [
+                    {
+                      id: `notif_defne_${Date.now()}`,
+                      title: 'Yeni Kişi: Defne',
+                      body: 'Defne telefon numarasını paylaştı! Rehber ve Mesajlar’dan ulaşabilirsin.',
+                      kind: 'defne' as const,
+                      timeLabel: hud.timeLabel || '12:00',
+                      read: false,
+                    },
+                    ...p.notifications,
+                  ],
+                },
+              };
+            });
+            engineRef.current?.audio.playUiClick();
+          }}
+          onInviteDate={(spotId) => {
+            engineRef.current?.moveDefneToDateSpot(spotId);
+            commitSave((s) => {
+              const cur = s.defne!;
+              const nextScore = Math.min(100, cur.score + 10);
+              const nextStage =
+                nextScore >= 85
+                  ? 'sevgili'
+                  : nextScore >= 68
+                    ? 'bulusma'
+                    : nextScore >= 52
+                      ? 'ozel_sohbet'
+                      : nextScore >= 34
+                        ? 'yakinlasma'
+                        : nextScore >= 16
+                          ? 'arkadaslik'
+                          : 'ilk_tanisma';
+              return {
+                ...s,
+                defne: {
+                  ...cur,
+                  score: nextScore,
+                  stage: nextStage,
+                  datesCompleted: cur.datesCompleted + 1,
+                  activeDateSpotId: spotId,
+                  mood: 'romantik',
+                },
+              };
+            });
+            setDefneOpen(false);
+          }}
+          onToggleRide={() => {
+            const mounted = engineRef.current?.toggleDefneBikeRide() ?? false;
+            if (mounted) {
+              commitSave((s) => {
+                const cur = s.defne!;
+                const nextScore = Math.min(100, cur.score + 6);
+                return {
+                  ...s,
+                  defne: { ...cur, score: nextScore, ridesCompleted: cur.ridesCompleted + 1 },
+                };
+              });
+            }
+            setDefneOpen(false);
+          }}
+          onClose={() => setDefneOpen(false)}
+        />
+      )}
+
+      {screen === 'playing' && phoneOpen && saveData.phone && saveData.defne && (
+        <PhoneModal
+          phone={saveData.phone}
+          money={saveData.money}
+          bankBalance={saveData.bankBalance ?? 0}
+          timeLabel={hud.timeLabel}
+          dayNumber={hud.dayNumber}
+          defne={saveData.defne}
+          hud={hud}
+          incomingCall={incomingCall}
+          onClose={() => setPhoneOpen(false)}
+          onSendMessage={(contactId, text) => {
+            const timeLabel = hud.timeLabel || '12:00';
+            commitSave((s) => {
+              const p = s.phone!;
+              const newMsgs = [
+                ...p.messages,
+                {
+                  id: `m_me_${Date.now()}`,
+                  contactId,
+                  sender: 'me' as const,
+                  text,
+                  timeLabel,
+                  read: true,
+                  timestamp: Date.now(),
+                },
+              ];
+              let nextDefne = s.defne!;
+              if (contactId === 'defne') {
+                const lower = text.toLowerCase();
+                let replyText = 'Mesajını aldım Cemil, çok teşekkür ederim. Müsait olunca görüşelim!';
+                if (lower.includes('sahil') || lower.includes('motor')) {
+                  replyText = 'Motorla sahile inme fikri harika! Hazırlanınca haber ver.';
+                } else if (lower.includes('kitap') || lower.includes('çiçek')) {
+                  replyText = 'Bugün yeni papatyalar ve klasik romanlar geldi, uğrarsan gösteririm.';
+                } else if (lower.includes('nasıl') || lower.includes('düşün')) {
+                  replyText = 'Ben iyiyim, senin yazman daha da iyi etti. Sen nasılsın?';
+                }
+                const nextScore = Math.min(100, nextDefne.score + 4);
+                const nextStage =
+                  nextScore >= 85
+                    ? 'sevgili'
+                    : nextScore >= 68
+                      ? 'bulusma'
+                      : nextScore >= 52
+                        ? 'ozel_sohbet'
+                        : nextScore >= 34
+                          ? 'yakinlasma'
+                          : nextScore >= 16
+                            ? 'arkadaslik'
+                            : 'ilk_tanisma';
+                nextDefne = { ...nextDefne, score: nextScore, stage: nextStage, mood: 'mutlu' };
+                newMsgs.push({
+                  id: `m_defne_${Date.now() + 1}`,
+                  contactId: 'defne',
+                  sender: 'them' as const,
+                  text: replyText,
+                  timeLabel,
+                  read: true,
+                  timestamp: Date.now() + 200,
+                });
+              } else if (contactId === 'sofor_ahmet') {
+                newMsgs.push({
+                  id: `m_ahmet_${Date.now() + 1}`,
+                  contactId,
+                  sender: 'them' as const,
+                  text: 'Eyvallah Cemil, taksi durağında bekliyorum. Motorlu taksi için uğraman yeterli!',
+                  timeLabel,
+                  read: true,
+                  timestamp: Date.now() + 200,
+                });
+              }
+              return {
+                ...s,
+                defne: nextDefne,
+                phone: { ...p, messages: newMsgs.slice(-120) },
+              };
+            });
+          }}
+          onMarkThreadRead={(contactId) => {
+            commitSave((s) => ({
+              ...s,
+              phone: {
+                ...s.phone!,
+                messages: s.phone!.messages.map((m) =>
+                  m.contactId === contactId ? { ...m, read: true } : m
+                ),
+              },
+            }));
+          }}
+          onMarkAllNotifsRead={() => {
+            commitSave((s) => ({
+              ...s,
+              phone: {
+                ...s.phone!,
+                notifications: s.phone!.notifications.map((n) => ({ ...n, read: true })),
+              },
+            }));
+          }}
+          onBankDeposit={(amt) => void handleAtmDeposit(amt)}
+          onBankWithdraw={(amt) => void handleAtmWithdraw(amt)}
+          onCapturePhoto={() => {
+            const dataUrl = engineRef.current?.capturePhonePhoto();
+            if (!dataUrl) return;
+            commitSave((s) => ({
+              ...s,
+              phone: {
+                ...s.phone!,
+                gallery: [
+                  {
+                    id: `ph_${Date.now()}`,
+                    dataUrl,
+                    caption: hud.onBike ? 'Motor Sürüşü' : 'Mahalle Hatırası',
+                    timeLabel: hud.timeLabel || '12:00',
+                    createdAt: Date.now(),
+                  },
+                  ...s.phone!.gallery,
+                ].slice(0, 12),
+              },
+            }));
+            engineRef.current?.audio.playUiClick();
+          }}
+          onDeletePhoto={(photoId) => {
+            commitSave((s) => ({
+              ...s,
+              phone: {
+                ...s.phone!,
+                gallery: s.phone!.gallery.filter((g) => g.id !== photoId),
+              },
+            }));
+          }}
+          onSetWaypoint={(x, z, label) => {
+            setCustomWaypoint({ id: `wp_${Date.now()}`, x, z, label, kind: 'custom' });
+            engineRef.current?.setCustomWaypoint({ x, z, label });
+            setPhoneOpen(false);
+          }}
+          onRecordCall={(contactId, name, direction, durationSec) => {
+            commitSave((s) => ({
+              ...s,
+              phone: {
+                ...s.phone!,
+                recentCalls: [
+                  {
+                    id: `call_${Date.now()}`,
+                    contactId,
+                    name,
+                    direction,
+                    durationSec,
+                    timeLabel: hud.timeLabel || '12:00',
+                  },
+                  ...s.phone!.recentCalls,
+                ].slice(0, 20),
+              },
+            }));
+          }}
+          onClearIncomingCall={() => setIncomingCall(null)}
         />
       )}
 

@@ -19,6 +19,7 @@ import {
   MissionObjective,
   MotorcycleSpec,
   SpeedTrapZone,
+  StoryChapterSpec,
 } from './types';
 
 export const SAVE_STORAGE_KEY = 'mahalle_krali_save_v1';
@@ -877,6 +878,69 @@ export const KARA_CEMIL_PROFILE = {
   bio: 'Mahallenin ağırbaşlı, saygın siması. Kahverengi deri ceketi, desenli gömleği ve palalı bıyığıyla tanınır.',
 };
 
+export const STORY_CHAPTERS: StoryChapterSpec[] = [
+  {
+    id: 'ch_1',
+    chapterNum: 1,
+    title: 'Dönüş',
+    speaker: 'Bakkal Amca',
+    summary: 'Yıllar sonra eski mahallesine dönen Kara Cemil, hem esnafın gönlünü kazanır hem de sokakların sessizce değiştiğini fark eder.',
+    quote: '“Cemil, mahalle eski mahalle değil oğlum… Sözü geçen kalmadı, herkes kendi derdine düştü.”',
+    missionId: 'chain_1_bakkal',
+    rewardBadge: 'Mahalle Çocuğu',
+  },
+  {
+    id: 'ch_2',
+    chapterNum: 2,
+    title: 'Yağlı Eller',
+    speaker: 'Mahmut Usta',
+    summary: 'Sanayi yollarında rakip motorcuların gölgesi hissedilir. Usta, Cemil\'e eski günlerin emanetini hatırlatır ve birlikte iş tutarlar.',
+    quote: '“Bu bujiler sadece motoru değil, mahallenin namusunu ateşler.”',
+    missionId: 'chain_2_tamirci',
+    rewardBadge: 'Usta Çırağı',
+  },
+  {
+    id: 'ch_3',
+    chapterNum: 3,
+    title: 'Çarşıdaki Fısıltı',
+    speaker: 'Hasan Dayı',
+    summary: 'Anadolu Çarşısı\'ndan gelen mühürlü koli, mahallede yıllardır saklanan bir sırrı yeniden açığa çıkarır.',
+    quote: '“Kimseye güvenme. Koliye göz dikenler sahile kadar adam dikmiş.”',
+    missionId: 'chain_5_kayip_koli',
+    rewardBadge: 'Sessiz Kurye',
+  },
+  {
+    id: 'ch_4',
+    chapterNum: 4,
+    title: 'Sanayi Kuşatması',
+    speaker: 'Sanayi Ustası',
+    summary: 'Dışarıdan gelen motor grubu parça sevkiyatını kesmeye kalkınca Cemil ve mahalle esnafı omuz omuza verir.',
+    quote: '“Bizim sokağın kapısı parayla değil, yürekle açılır!”',
+    missionId: 'chain_7_sanayi_krizi',
+    rewardBadge: 'Demir Yürek',
+  },
+  {
+    id: 'ch_5',
+    chapterNum: 5,
+    title: 'Mahalle Kralı',
+    speaker: 'Tüm Mahalle',
+    summary: 'Büyük çevre yolu finalinden sonra meydan Kara Cemil\'in adını haykırır; artık sokaklar onun sözünü beklemektedir.',
+    quote: '“Ne kadar hızlı sürersen sür, unutma: Asıl yarış mahallede başlar!”',
+    missionId: 'chain_12_mahalle_krali',
+    rewardBadge: 'Mahalle Kralı',
+  },
+  {
+    id: 'ch_6',
+    chapterNum: 6,
+    title: 'Efsane: Konsey',
+    speaker: 'Kuşçu Salih',
+    summary: 'Karanlık sokaktaki ihbar, çalıntı emanetin izi ve eski dostun sözü Cemil\'i Mahalle Konseyi\'nin efsane koltuğuna taşır.',
+    quote: '“Islığını çaldığında gökyüzündeki taklacılar bile selam duruyorsa, o mahalle senin demektir.”',
+    missionId: 'chain_16_mahalle_konseyi',
+    rewardBadge: 'Kara Cemil Efsanesi',
+  },
+];
+
 export const CLOTHING_CATALOG = {
   jackets: [
     { id: 'jacket_kara_cemil', style: 'kara_cemil' as const, name: 'Kara Cemil Ceketi', desc: 'Açık kahverengi deri bomber & desenli gömlek', price: 0 },
@@ -886,17 +950,24 @@ export const CLOTHING_CATALOG = {
     { id: 'jacket_vest', style: 'vest' as const, name: 'Şişme Yelek', desc: 'İç tişört kombinli kapitone yelek', price: 480 },
     { id: 'jacket_bomber', style: 'bomber' as const, name: 'Bomber Ceket', desc: 'Fermuarlı lastik manşetli ceket', price: 680 },
     { id: 'jacket_leather', style: 'leather' as const, name: 'Deri Motorcu Ceketi', desc: 'Asimetrik fermuarlı ağır deri', price: 950 },
+    { id: 'jacket_denim', style: 'denim' as const, name: 'Kot Ceket', desc: 'Göğüs cepli, metal düğmeli klasik denim', price: 540 },
+    { id: 'jacket_trench', style: 'trench' as const, name: 'Uzun Trençkot', desc: 'Kuşaklı, geniş yakalı İstanbul kesim', price: 1180 },
+    { id: 'jacket_suit', style: 'suit' as const, name: 'Kabadayı Takım Ceket', desc: 'Sivri yakalı, mendil cepli şık ceket', price: 1450 },
   ],
   pants: [
     { id: 'pants_classic', style: 'classic' as const, name: 'Klasik Düz', desc: 'Her kombine uyan düz kesim', price: 0 },
     { id: 'pants_slim', style: 'slim' as const, name: 'Slim Kot', desc: 'Dar paça dikişli sokak kotu', price: 260 },
     { id: 'pants_jogger', style: 'jogger' as const, name: 'Spor Jogger', desc: 'Lastikli bilekli rahat eşofman', price: 320 },
     { id: 'pants_cargo', style: 'cargo' as const, name: 'Kargo Pantolon', desc: 'Yan cepli dayanıklı dış kesim', price: 420 },
+    { id: 'pants_pleated', style: 'pleated' as const, name: 'Pileli Kumaş', desc: 'Ütülü çizgili ağırbaşlı kumaş pantolon', price: 490 },
+    { id: 'pants_leather', style: 'leather_pants' as const, name: 'Deri Pantolon', desc: 'Mat parlak motorcu deri kesim', price: 680 },
   ],
   shoes: [
     { id: 'shoe_sneaker', style: 'sneaker' as const, name: 'Spor Sneaker', desc: 'Beyaz tabanlı günlük spor ayakkabı', price: 0 },
     { id: 'shoe_classic', style: 'classic' as const, name: 'Klasik Deri', desc: 'Mat deri şık mahalle ayakkabısı', price: 280 },
     { id: 'shoe_boot', style: 'boot' as const, name: 'Motorcu Botu', desc: 'Kalın tabanlı bilekli koruyucu bot', price: 460 },
+    { id: 'shoe_loafer', style: 'loafer' as const, name: 'Kösele Makosen', desc: 'Parlak tokalı, alçak bilekli şık makosen', price: 390 },
+    { id: 'shoe_high_top', style: 'high_top' as const, name: 'Bilekli Sneaker', desc: 'Yüksek boğazlı kalın taban sokak modeli', price: 520 },
   ],
   helmets: [
     { id: 'helmet_none', type: 'none' as const, name: 'Kasksız (Saç)', desc: 'Saç ve gözlük tamamen görünür', price: 0 },
@@ -914,6 +985,10 @@ export const CLOTHING_CATALOG = {
     { name: 'Kiremit', hex: '#9a3412' },
     { name: 'Zümrüt', hex: '#065f46' },
     { name: 'Krem', hex: '#d6d3d1' },
+    { name: 'Konyak Deri', hex: '#5c341f' },
+    { name: 'Koyu Tütün', hex: '#3b2416' },
+    { name: 'Taş Bej', hex: '#b6a082' },
+    { name: 'Buz Denim', hex: '#4a6b8a' },
   ],
   innerShirtColors: [
     { name: 'Beyaz', hex: '#e2e8f0' },
@@ -1069,6 +1144,40 @@ export const CLOTHING_CATALOG = {
         helmetType: 'none' as const,
         helmetColor: '#18181b',
         sunglasses: true,
+      },
+    },
+    {
+      id: 'preset_kabadayi',
+      name: 'Kabadayı Takım',
+      desc: 'Sivri yakalı takım ceket, pileli pantolon ve kösele makosen',
+      config: {
+        jacketStyle: 'suit' as const,
+        jacketColor: '#18181b',
+        innerShirtColor: '#f1f5f9',
+        pantsStyle: 'pleated' as const,
+        pantsColor: '#1f2937',
+        shoeStyle: 'loafer' as const,
+        shoeColor: '#1c1917',
+        helmetType: 'none' as const,
+        helmetColor: '#18181b',
+        sunglasses: true,
+      },
+    },
+    {
+      id: 'preset_trench_night',
+      name: 'Gece Trençkot',
+      desc: 'Taş bej uzun trençkot, koyu pantolon ve deri bot',
+      config: {
+        jacketStyle: 'trench' as const,
+        jacketColor: '#9c8668',
+        innerShirtColor: '#18181b',
+        pantsStyle: 'leather_pants' as const,
+        pantsColor: '#18181b',
+        shoeStyle: 'boot' as const,
+        shoeColor: '#09090b',
+        helmetType: 'none' as const,
+        helmetColor: '#18181b',
+        sunglasses: false,
       },
     },
   ],
@@ -1456,6 +1565,77 @@ export const MISSIONS: MissionObjective[] = [
       { x: 16, z: -112, label: 'Anadolu Çarşısı Kapısı' },
       { x: -128, z: 12, label: 'Büyük Sanayi Kapısı' },
       { x: 0, z: 0, label: 'Final: Mahalle Meydanı' },
+    ],
+  },
+  {
+    id: 'chain_13_gece_baskini',
+    title: '13. Karanlık Sokakta İhbar',
+    description: 'Eski düşmanlar sanayi arka yolunda toplandı. Gece yarısı Yıldız Bakkal\'dan aldığın bilgiyi sahil gözcüsüne ve kıraathaneye ulaştır.',
+    giver: 'Hasan Dayı',
+    type: 'delivery',
+    rewardMoney: 5200,
+    rewardXp: 600,
+    isChain: true,
+    chainOrder: 13,
+    timeLimitSec: 110,
+    waypoints: [
+      { x: -24, z: -17.5, label: 'Yıldız Bakkal: Mektubu Al' },
+      { x: -128, z: 12, label: 'Sanayi Arka Geçit' },
+      { x: 0, z: 126, label: 'Sahil Gözcüsü' },
+      { x: 24, z: -19.5, label: 'Çınar Kıraathanesi' },
+    ],
+  },
+  {
+    id: 'chain_14_kayip_motor',
+    title: '14. Çalıntı Emanetin İzi',
+    description: 'Mahmut Usta\'nın yıllar önce topladığı efsane motorun izi eğitim pisti ve kırsal çiftlikte görüldü. İzi sür ve geri al!',
+    giver: 'Tamirci Mahmut Usta',
+    type: 'mechanic',
+    rewardMoney: 6100,
+    rewardXp: 700,
+    isChain: true,
+    chainOrder: 14,
+    timeLimitSec: 125,
+    waypoints: [
+      { x: -136, z: -60, label: 'Parkur İz Sürme' },
+      { x: -112, z: -112, label: 'Kuzeybatı Çıkışı' },
+      { x: 146, z: -16, label: 'Kırsal Çiftlik Deposu' },
+      { x: -28, z: 12.5, label: 'Usta Garaj Teslim' },
+    ],
+  },
+  {
+    id: 'chain_15_eski_dost',
+    title: '15. Eski Dostun Sözü',
+    description: 'Yıllar sonra mahalleye dönen eski dostun, çatılarında uçan taklacıların şahidinde senden tek bir şey istiyor: Çizik almadan 1200 metre sürüş.',
+    giver: 'Kuşçu Salih',
+    type: 'cleanride',
+    rewardMoney: 7200,
+    rewardXp: 820,
+    isChain: true,
+    chainOrder: 15,
+    targetDistanceM: 1200,
+    waypoints: [],
+  },
+  {
+    id: 'chain_16_mahalle_konseyi',
+    title: '16. Efsane: Mahalle Konseyi',
+    description: 'Beş köşeden toplanan esnaf, usta ve sürücüler tek bir isim için oy kullanıyor. Kara Cemil\'in adını taşa kazımak için son büyük turu tamamla!',
+    giver: 'Mahalle Konseyi',
+    type: 'race',
+    rewardMoney: 11000,
+    rewardXp: 1250,
+    isChain: true,
+    chainOrder: 16,
+    timeLimitSec: 145,
+    waypoints: [
+      { x: 0, z: 0, label: 'Başlangıç: Merkez Meydan' },
+      { x: 140, z: -48, label: 'Zeytinlik Selamı' },
+      { x: 112, z: 112, label: 'Sahil Dönüşü' },
+      { x: 58, z: 133, label: 'Sahil Çay Bahçesi' },
+      { x: -112, z: 112, label: 'Sanayi Kalesi' },
+      { x: -112, z: -112, label: 'Parkur Köşesi' },
+      { x: 16, z: -112, label: 'Anadolu Çarşısı' },
+      { x: 0, z: 0, label: 'Taç Töreni: Meydan' },
     ],
   },
   {
@@ -2258,3 +2438,138 @@ export const INTERACTIVE_NPCS: InteractiveNpcSpec[] = [
     shopAction: { label: 'Giyim & Kask Reyonunu Aç', screen: 'clothes' },
   },
 ];
+
+// --- AŞAMA 3: MOTORLU TAKSİCİLİK DURAKLARI & MÜŞTERİLER ---
+export const MOTO_TAXI_SPOTS = [
+  { id: 'meydan', label: 'Mahalle Meydanı', x: 0.0, z: -8.0 },
+  { id: 'market', label: 'Mahalle Market Önü', x: 18.5, z: 12.5 },
+  { id: 'cinar_apt', label: 'Çınar Apartmanı', x: 38.0, z: 19.0 },
+  { id: 'park', label: 'Çınarlı Park Girişi', x: 26.0, z: 32.0 },
+  { id: 'sahil', label: 'Sahil Kordonu', x: -8.0, z: 164.0 },
+  { id: 'sanayi', label: 'Sanayi Kavşağı', x: -112.0, z: -4.0 },
+  { id: 'petshop', label: 'Pet Shop & Kuşçu', x: 22.0, z: -46.0 },
+  { id: 'kuzey_bulvar', label: 'Kuzey Bulvarı', x: 0.0, z: -112.0 },
+  { id: 'sahil_bati', label: 'Batı İskele', x: -140.0, z: 164.0 },
+  { id: 'zeytinlik', label: 'Zeytinlik Yolu', x: 112.0, z: -86.0 },
+];
+
+export const MOTO_TAXI_CUSTOMER_NAMES = [
+  'Emre Yılmaz',
+  'Zeynep Aydın',
+  'Murat Kaya',
+  'Selin Demir',
+  'Burak Şahin',
+  'Merve Arslan',
+  'Kaan Öztürk',
+  'Aslı Çelik',
+  'Ozan Aksoy',
+  'Derya Koç',
+];
+
+// --- AŞAMA 4: ÖZEL KARAKTER — DEFNE ---
+export const DEFNE_PROFILE = {
+  id: 'defne',
+  name: 'Defne',
+  role: 'Sahaf & Çiçekçi',
+  number: '0534 412 88 21',
+  avatarColor: '#059669',
+  homePos: { x: 16.5, z: -26.5, rotY: Math.PI * 0.15 },
+  bio: 'Mahallede küçük bir kitapçı ve çiçekçi işletiyor. Akşamüstü Çınarlı Park yakınında yürüyüş yapmayı ve sahil havasını seviyor.',
+  stageLabels: {
+    ilk_tanisma: 'İlk Tanışma',
+    arkadaslik: 'Arkadaşlık',
+    yakinlasma: 'Yakınlaşma',
+    ozel_sohbet: 'Özel Sohbet',
+    bulusma: 'Buluşma',
+    sevgili: 'Sevgili',
+  } as const,
+  moodLabels: {
+    sakin: 'Sakin',
+    mutlu: 'Mutlu',
+    merakli: 'Meraklı',
+    ozlemis: 'Özlemiş',
+    romantik: 'Romantik',
+  } as const,
+  dateSpots: [
+    {
+      id: 'kafe',
+      label: 'Çay Bahçesi & Kafe',
+      x: 24.5,
+      z: 27.5,
+      moodLine: 'Bu çay bahçesinin havası hep huzurlu geliyor, iyi ki getirdin.',
+      scoreGain: 12,
+    },
+    {
+      id: 'park',
+      label: 'Çınarlı Park',
+      x: 28.0,
+      z: 34.0,
+      moodLine: 'Akşam serinliğinde bu ağaçların altı bambaşka oluyor.',
+      scoreGain: 11,
+    },
+    {
+      id: 'sahil',
+      label: 'Sahil Kordonu',
+      x: -4.0,
+      z: 164.0,
+      moodLine: 'Deniz kokusuyla dertlerin hepsi uçup gidiyor... Seninle gelmek güzel.',
+      scoreGain: 15,
+    },
+    {
+      id: 'sokak',
+      label: 'Işıklı Mahalle Turu',
+      x: 0.0,
+      z: -48.0,
+      moodLine: 'Sokak lambalarının altında motorla gezmek beklediğimden çok keyifliymiş!',
+      scoreGain: 13,
+    },
+  ],
+  proactiveMessages: [
+    'Bugün dükkân biraz sakin geçti. Müsait olursan parkın oralarda kahve içer miyiz?',
+    'Yolda motorunun sesini duyar gibi oldum, dikkatli sür olur mu?',
+    'Yeni bir kitap ayracı tasarladım, sana da bir tane ayırdım.',
+    'Akşamüstü sahil çok güzel görünüyor. Bir ara beraber uğrayalım mı?',
+    'Umarım günün iyi geçiyordur Cemil. Haber verirsen sevinirim.',
+  ],
+  quickReplies: [
+    'Ben de seni düşünüyordum, nasılsın?',
+    'Müsaitim, birazdan yanına uğrarım!',
+    'Motorla sahile inelim mi?',
+    'Kitapçı nasıl gidiyor bugün?',
+  ],
+};
+
+export function getDefneStageFromScore(score: number): 'ilk_tanisma' | 'arkadaslik' | 'yakinlasma' | 'ozel_sohbet' | 'bulusma' | 'sevgili' {
+  if (score >= 85) return 'sevgili';
+  if (score >= 68) return 'bulusma';
+  if (score >= 52) return 'ozel_sohbet';
+  if (score >= 34) return 'yakinlasma';
+  if (score >= 16) return 'arkadaslik';
+  return 'ilk_tanisma';
+}
+
+export const DEFAULT_PHONE_CONTACTS = [
+  {
+    id: 'sofor_ahmet',
+    name: 'Şoför Ahmet',
+    role: 'Taksi Durağı',
+    number: '0532 104 33 10',
+    avatarColor: '#eab308',
+    isTaxi: true,
+  },
+  {
+    id: 'halil_abi',
+    name: 'Halil Abi',
+    role: 'Mahalle Market',
+    number: '0533 218 44 02',
+    avatarColor: '#16a34a',
+  },
+  {
+    id: 'usta_tarik',
+    name: 'Baş Usta Tarık',
+    role: 'Tamirhane & Modifiye',
+    number: '0542 661 19 88',
+    avatarColor: '#0284c7',
+  },
+];
+

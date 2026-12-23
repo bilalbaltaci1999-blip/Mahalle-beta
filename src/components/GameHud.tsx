@@ -5,12 +5,15 @@ import {
   CornerUpRight,
   Crown,
   Droplets,
+  Feather,
   Flag,
   Fuel,
   Heart,
   MapPin,
   Moon,
+  RotateCcw,
   ShieldAlert,
+  Smartphone,
   Star,
   Undo2,
   UserRound,
@@ -44,6 +47,14 @@ interface GameHudProps {
   onAcceptDynamicEvent: (missionId: string) => void;
   characterCardOpen?: boolean;
   onToggleCharacterCard?: () => void;
+  onRespawn?: () => void;
+  onWhistle?: () => void;
+  onOpenPhone?: () => void;
+  unreadMessages?: number;
+  onCancelMotoTaxi?: () => void;
+  incomingCall?: HudSnapshot['incomingCall'];
+  onAnswerIncomingCall?: () => void;
+  onDeclineIncomingCall?: () => void;
 }
 
 const RADAR_SIZE = 96;
@@ -219,6 +230,14 @@ export const GameHud: React.FC<GameHudProps> = ({
   onAcceptDynamicEvent,
   characterCardOpen = false,
   onToggleCharacterCard,
+  onRespawn,
+  onWhistle,
+  onOpenPhone,
+  unreadMessages = 0,
+  onCancelMotoTaxi,
+  incomingCall,
+  onAnswerIncomingCall,
+  onDeclineIncomingCall,
 }) => {
   const px = hud.playerPos.x;
   const pz = hud.playerPos.z;
@@ -511,6 +530,52 @@ export const GameHud: React.FC<GameHudProps> = ({
               )}
             </div>
           ) : null}
+
+          {hud.motoTaxi && (
+            <div className="pointer-events-auto inline-flex max-w-full items-center gap-1.5 rounded-xl border border-amber-400/50 bg-slate-950/90 px-2.5 py-1 shadow-lg">
+              <span className="truncate text-[10px] sm:text-[11px] font-bold text-amber-200">
+                Taksi ({hud.motoTaxi.phase === 'pickup' ? 'Alış' : 'Varış'}):{' '}
+                {hud.motoTaxi.phase === 'pickup' ? hud.motoTaxi.pickupLabel : hud.motoTaxi.destLabel}{' '}
+                · <span className="font-mono-num text-white">{hud.motoTaxi.distanceM} m</span> ·{' '}
+                <span className="font-mono-num text-emerald-400">{hud.motoTaxi.fare} TL</span>
+              </span>
+              {onCancelMotoTaxi && (
+                <button
+                  type="button"
+                  onClick={onCancelMotoTaxi}
+                  className="shrink-0 rounded-lg bg-white/10 hover:bg-rose-600 px-1.5 py-0.5 text-[9px] font-bold text-slate-100 cursor-pointer"
+                >
+                  İptal
+                </button>
+              )}
+            </div>
+          )}
+
+          {incomingCall && (
+            <div className="pointer-events-auto flex items-center gap-2 rounded-xl border border-emerald-400/60 bg-slate-950/95 px-3 py-1.5 shadow-xl">
+              <div className="text-[11px] font-bold text-white">
+                📞 {incomingCall.name} <span className="text-emerald-300">arıyor...</span>
+              </div>
+              {onAnswerIncomingCall && (
+                <button
+                  type="button"
+                  onClick={onAnswerIncomingCall}
+                  className="rounded-lg bg-emerald-500 px-2 py-0.5 text-[10px] font-extrabold text-slate-950 hover:bg-emerald-400 cursor-pointer"
+                >
+                  Aç
+                </button>
+              )}
+              {onDeclineIncomingCall && (
+                <button
+                  type="button"
+                  onClick={onDeclineIncomingCall}
+                  className="rounded-lg bg-rose-600 px-2 py-0.5 text-[10px] font-extrabold text-white hover:bg-rose-500 cursor-pointer"
+                >
+                  Reddet
+                </button>
+              )}
+            </div>
+          )}
         </div>
 
         {/* TOP-RIGHT: Tidy Aligned Bar (Time/Level/Money + Compact Buttons) */}
@@ -531,6 +596,33 @@ export const GameHud: React.FC<GameHudProps> = ({
             <div className="h-7 w-px bg-white/12" />
 
             <div className="flex items-center gap-1.5">
+              {onOpenPhone && (
+                <button
+                  type="button"
+                  onClick={onOpenPhone}
+                  aria-label="Akıllı Telefonu Aç"
+                  title="Telefon (N)"
+                  className="relative flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-lg border border-emerald-400/45 bg-slate-900/90 text-emerald-300 hover:bg-emerald-500/20 hover:text-emerald-200 transition-all active:scale-95 cursor-pointer"
+                >
+                  <Smartphone className="h-4 w-4" />
+                  {unreadMessages > 0 && (
+                    <span className="absolute -top-1 -right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-black text-white">
+                      {unreadMessages}
+                    </span>
+                  )}
+                </button>
+              )}
+              {onWhistle && (
+                <button
+                  type="button"
+                  onClick={onWhistle}
+                  aria-label="Güvercinlere Islık Çal"
+                  title="Islık Çal (Y) — Güvercinleri uçur"
+                  className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-lg border border-sky-400/35 bg-slate-900/90 text-sky-300 hover:bg-sky-500/20 hover:text-sky-200 transition-all active:scale-95 cursor-pointer"
+                >
+                  <Feather className="h-4 w-4" />
+                </button>
+              )}
               {onToggleCharacterCard && (
                 <button
                   type="button"
@@ -905,6 +997,34 @@ export const GameHud: React.FC<GameHudProps> = ({
           <p className="mt-1.5 text-sm text-slate-300">
             Sabah oluyor, enerjin %100 yenileniyor.
           </p>
+        </div>
+      )}
+
+      {/* Full-Screen Death & Respawn Overlay */}
+      {hud.isDead && (
+        <div className="pointer-events-auto fixed inset-0 z-50 flex flex-col items-center justify-center bg-slate-950/92 px-6 text-center">
+          <div className="w-full max-w-sm rounded-2xl border border-rose-500/40 bg-slate-950 p-6 shadow-2xl">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-rose-500/50 bg-rose-950/60 text-rose-400">
+              <Heart className="h-7 w-7" />
+            </div>
+            <h2 className="mt-4 font-display text-3xl font-extrabold tracking-wider text-rose-400">
+              ÖLDÜN
+            </h2>
+            <p className="mt-2 text-sm text-slate-200">
+              {hud.deathCause || 'Mahallede zorlu bir an yaşadın ve bayıldın.'}
+            </p>
+            <p className="mt-2 text-xs text-slate-400">
+              Hastanede iyileşip kaldığın yerden devam etmek için aşağıya dokun. (En fazla ₺150 tedavi ücreti)
+            </p>
+            <button
+              type="button"
+              onClick={onRespawn}
+              className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-rose-500 hover:bg-rose-400 px-5 py-3 text-sm font-extrabold text-white shadow-lg transition-colors active:scale-95 cursor-pointer"
+            >
+              <RotateCcw className="h-4 w-4" />
+              Yeniden Başla
+            </button>
+          </div>
         </div>
       )}
     </div>

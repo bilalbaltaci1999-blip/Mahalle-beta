@@ -72,9 +72,12 @@ export const ALLOWED_JACKETS = new Set([
   'tshirt',
   'bomber',
   'track',
+  'denim',
+  'trench',
+  'suit',
 ]);
-export const ALLOWED_PANTS = new Set(['classic', 'slim', 'cargo', 'jogger']);
-export const ALLOWED_SHOES = new Set(['sneaker', 'boot', 'classic']);
+export const ALLOWED_PANTS = new Set(['classic', 'slim', 'cargo', 'jogger', 'pleated', 'leather_pants']);
+export const ALLOWED_SHOES = new Set(['sneaker', 'boot', 'classic', 'loafer', 'high_top']);
 export const ALLOWED_HELMETS = new Set(['none', 'open', 'full']);
 export const ALLOWED_HAIR_STYLES = new Set(['fade', 'buzz', 'wavy', 'cap', 'ponytail']);
 export const ALLOWED_TURN_SIGNALS = new Set(['off', 'left', 'right']);
@@ -103,11 +106,11 @@ export type NetAnimState =
   | 'carry';
 
 export interface NetAppearance {
-  jacketStyle: 'kara_cemil' | 'hoodie' | 'leather' | 'vest' | 'tshirt' | 'bomber' | 'track';
+  jacketStyle: 'kara_cemil' | 'hoodie' | 'leather' | 'vest' | 'tshirt' | 'bomber' | 'track' | 'denim' | 'trench' | 'suit';
   jacketColor: string;
-  pantsStyle: 'classic' | 'slim' | 'cargo' | 'jogger';
+  pantsStyle: 'classic' | 'slim' | 'cargo' | 'jogger' | 'pleated' | 'leather_pants';
   pantsColor: string;
-  shoeStyle: 'sneaker' | 'boot' | 'classic';
+  shoeStyle: 'sneaker' | 'boot' | 'classic' | 'loafer' | 'high_top';
   shoeColor: string;
   helmetType: 'none' | 'open' | 'full';
   helmetColor: string;

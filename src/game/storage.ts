@@ -4,8 +4,10 @@ import {
   DEFAULT_BIKE_MODS,
   DEFAULT_CLOTHING,
   DEFAULT_HOUSE_DECOR,
+  DEFAULT_PHONE_CONTACTS,
   DEFAULT_SETTINGS,
   DISCOVERY_ZONES,
+  getDefneStageFromScore,
   HOUSES,
   MARKET_ITEMS,
   MAX_BIRDS_PER_COOP,
@@ -17,7 +19,77 @@ import {
   SAVE_VERSION,
   xpForNextLevel,
 } from './config';
-import { BikeMods, GarageTheme, HairStyleId, HouseCoopState, HouseDecor, SaveData } from './types';
+import {
+  BankTransaction,
+  BikeMods,
+  DefneMemoryState,
+  GarageTheme,
+  HairStyleId,
+  HouseCoopState,
+  HouseDecor,
+  PhoneContact,
+  PhoneGalleryItem,
+  PhoneMessage,
+  PhoneNotification,
+  PhoneState,
+  SaveData,
+} from './types';
+
+export function createInitialDefneState(): DefneMemoryState {
+  return {
+    met: false,
+    score: 0,
+    stage: 'ilk_tanisma',
+    hasPhoneNumber: false,
+    talkCount: 0,
+    datesCompleted: 0,
+    ridesCompleted: 0,
+    lastChoiceId: null,
+    lastInteractionDay: 0,
+    mood: 'sakin',
+    activeDateSpotId: null,
+    proactiveMsgCount: 0,
+  };
+}
+
+export function createInitialPhoneState(): PhoneState {
+  return {
+    contacts: DEFAULT_PHONE_CONTACTS.map((c) => ({ ...c })),
+    messages: [
+      {
+        id: 'msg_welcome_ahmet',
+        contactId: 'sofor_ahmet',
+        sender: 'them',
+        text: 'Selam Cemil! Motorla ek iş istersen taksi durağına uğra, iyi müşteriler var.',
+        timeLabel: '09:15',
+        read: false,
+        timestamp: Date.now() - 1000 * 60 * 12,
+      },
+    ],
+    gallery: [],
+    bankTransactions: [
+      {
+        id: 'txn_init',
+        kind: 'deposit',
+        amount: 500,
+        note: 'Başlangıç Banka Bakiyesi',
+        timeLabel: '08:00',
+        balanceAfter: 500,
+      },
+    ],
+    notifications: [
+      {
+        id: 'notif_welcome',
+        title: 'Mahalle Cep Hazır',
+        body: 'Mesajlar, Rehber, Harita, Galeri ve Banka uygulamalarını kullanabilirsin.',
+        kind: 'system',
+        timeLabel: '09:00',
+        read: false,
+      },
+    ],
+    recentCalls: [],
+  };
+}
 
 function formatLocalDateKey(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -141,6 +213,9 @@ export function createInitialSaveData(): SaveData {
     reputation: 25,
     health: 100,
     characterId: 'kara_cemil',
+    motoTaxiCompleted: 0,
+    defne: createInitialDefneState(),
+    phone: createInitialPhoneState(),
     settings: { ...DEFAULT_SETTINGS },
   };
 }
@@ -557,6 +632,95 @@ export function validateSaveData(raw: unknown): SaveData {
     reputation: Math.round(clampNumber(obj.reputation, 0, 1000, base.reputation ?? 25)),
     health: Math.round(clampNumber(obj.health, 1, 100, base.health ?? 100)),
     characterId: obj.characterId === 'custom' ? 'custom' : 'kara_cemil',
+    motoTaxiCompleted: Math.round(clampNumber(obj.motoTaxiCompleted, 0, 99999, 0)),
+    defne: (() => {
+      const baseD = createInitialDefneState();
+      if (!obj.defne || typeof obj.defne !== 'object' || Array.isArray(obj.defne)) return baseD;
+      const d = obj.defne as Partial<DefneMemoryState>;
+      const score = Math.round(clampNumber(d.score, 0, 100, 0));
+      const mood =
+        d.mood === 'mutlu' || d.mood === 'merakli' || d.mood === 'ozlemis' || d.mood === 'romantik'
+          ? d.mood
+          : 'sakin';
+      return {
+        met: Boolean(d.met),
+        score,
+        stage: getDefneStageFromScore(score),
+        hasPhoneNumber: Boolean(d.hasPhoneNumber) || score >= 22,
+        talkCount: Math.round(clampNumber(d.talkCount, 0, 9999, 0)),
+        datesCompleted: Math.round(clampNumber(d.datesCompleted, 0, 999, 0)),
+        ridesCompleted: Math.round(clampNumber(d.ridesCompleted, 0, 999, 0)),
+        lastChoiceId: typeof d.lastChoiceId === 'string' ? d.lastChoiceId : null,
+        lastInteractionDay: Math.round(clampNumber(d.lastInteractionDay, 0, 99999, 0)),
+        mood,
+        activeDateSpotId: typeof d.activeDateSpotId === 'string' ? d.activeDateSpotId : null,
+        proactiveMsgCount: Math.round(clampNumber(d.proactiveMsgCount, 0, 999, 0)),
+      };
+    })(),
+    phone: (() => {
+      const baseP = createInitialPhoneState();
+      if (!obj.phone || typeof obj.phone !== 'object' || Array.isArray(obj.phone)) return baseP;
+      const p = obj.phone as Partial<PhoneState>;
+      const contactsMap = new Map<string, PhoneContact>();
+      for (const c of DEFAULT_PHONE_CONTACTS) contactsMap.set(c.id, { ...c });
+      if (Array.isArray(p.contacts)) {
+        for (const c of p.contacts) {
+          if (c && typeof c.id === 'string' && typeof c.name === 'string' && typeof c.number === 'string') {
+            contactsMap.set(c.id, {
+              id: c.id,
+              name: c.name.slice(0, 32),
+              role: typeof c.role === 'string' ? c.role.slice(0, 32) : '',
+              number: c.number.slice(0, 24),
+              avatarColor: typeof c.avatarColor === 'string' ? c.avatarColor : '#059669',
+              isDefne: Boolean(c.isDefne),
+              isTaxi: Boolean(c.isTaxi),
+            });
+          }
+        }
+      }
+      const messages: PhoneMessage[] = Array.isArray(p.messages)
+        ? p.messages
+            .filter((m): m is PhoneMessage => Boolean(m && typeof m.id === 'string' && typeof m.text === 'string' && typeof m.contactId === 'string'))
+            .slice(-120)
+            .map((m) => ({
+              id: m.id,
+              contactId: m.contactId,
+              sender: m.sender === 'me' ? 'me' : 'them',
+              text: m.text.slice(0, 280),
+              timeLabel: typeof m.timeLabel === 'string' ? m.timeLabel : '12:00',
+              read: Boolean(m.read),
+              timestamp: typeof m.timestamp === 'number' && Number.isFinite(m.timestamp) ? m.timestamp : Date.now(),
+            }))
+        : baseP.messages;
+      const gallery: PhoneGalleryItem[] = Array.isArray(p.gallery)
+        ? p.gallery
+            .filter((g): g is PhoneGalleryItem => Boolean(g && typeof g.id === 'string' && typeof g.dataUrl === 'string' && g.dataUrl.startsWith('data:image/')))
+            .slice(-12)
+        : [];
+      const bankTransactions: BankTransaction[] = Array.isArray(p.bankTransactions)
+        ? p.bankTransactions
+            .filter((t): t is BankTransaction => Boolean(t && typeof t.id === 'string' && typeof t.amount === 'number' && Number.isFinite(t.amount)))
+            .slice(-40)
+        : baseP.bankTransactions;
+      const notifications: PhoneNotification[] = Array.isArray(p.notifications)
+        ? p.notifications
+            .filter((n): n is PhoneNotification => Boolean(n && typeof n.id === 'string' && typeof n.title === 'string'))
+            .slice(-30)
+        : baseP.notifications;
+      const recentCalls = Array.isArray(p.recentCalls)
+        ? p.recentCalls
+            .filter((c) => Boolean(c && typeof c.id === 'string' && typeof c.name === 'string'))
+            .slice(-20)
+        : [];
+      return {
+        contacts: Array.from(contactsMap.values()),
+        messages,
+        gallery,
+        bankTransactions,
+        notifications,
+        recentCalls,
+      };
+    })(),
     settings: {
       masterVolume: clampNumber(rawSettings.masterVolume, 0, 1, base.settings.masterVolume),
       sfxVolume: clampNumber(rawSettings.sfxVolume, 0, 1, base.settings.sfxVolume),

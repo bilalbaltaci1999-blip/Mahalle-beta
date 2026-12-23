@@ -645,119 +645,6 @@ export class GameAudioEngine {
     }
   }
 
-  public playHorn(bikeClass: MotorcycleClass = 'city'): void {
-    if (!this.ctx || !this.sfxGain || this.ctx.state === 'closed') return;
-    try {
-      const now = this.ctx.currentTime;
-      const dur = 0.185;
-
-      // Single 12V electromagnetic steel-diaphragm motorcycle disc horn (no car-like dual-tone chords)
-      const f0 =
-        bikeClass === 'starter' || bikeClass === 'scooter'
-          ? 525
-          : bikeClass === 'city'
-          ? 485
-          : 455;
-
-      const hp = this.ctx.createBiquadFilter();
-      hp.type = 'highpass';
-      hp.frequency.value = 310;
-      hp.Q.value = 0.8;
-
-      const discFormant = this.ctx.createBiquadFilter();
-      discFormant.type = 'peaking';
-      discFormant.frequency.value = f0 * 3.35;
-      discFormant.Q.value = 3.1;
-      discFormant.gain.value = 3.5;
-
-      const hornShaper = this.ctx.createWaveShaper();
-      hornShaper.curve = makeSaturationCurve(14);
-
-      const lp = this.ctx.createBiquadFilter();
-      lp.type = 'lowpass';
-      lp.frequency.value = 2150;
-      lp.Q.value = 1.1;
-
-      hp.connect(hornShaper);
-      hornShaper.connect(discFormant);
-      discFormant.connect(lp);
-      lp.connect(this.sfxGain);
-
-      const env = this.ctx.createGain();
-      env.gain.setValueAtTime(0.001, now);
-      env.gain.linearRampToValueAtTime(0.14, now + 0.009);
-      env.gain.setValueAtTime(0.12, now + dur - 0.024);
-      env.gain.exponentialRampToValueAtTime(0.001, now + dur);
-      env.connect(hp);
-
-      // Solenoid coil diaphragm pull-in fundamental + strictly octave-aligned breaker buzz
-      const oMain = this.ctx.createOscillator();
-      oMain.type = 'sawtooth';
-      oMain.frequency.setValueAtTime(f0 * 0.91, now);
-      oMain.frequency.exponentialRampToValueAtTime(f0, now + 0.014);
-      oMain.frequency.setValueAtTime(f0, now + dur - 0.022);
-      oMain.frequency.exponentialRampToValueAtTime(f0 * 0.94, now + dur);
-
-      const oBuzz = this.ctx.createOscillator();
-      oBuzz.type = 'square';
-      oBuzz.frequency.setValueAtTime(f0 * 2.0, now);
-      const buzzGain = this.ctx.createGain();
-      buzzGain.gain.value = 0.28;
-
-      // Subtle stamped steel disc ring resonance (non-harmonic metallic sheen)
-      const oSteel = this.ctx.createOscillator();
-      oSteel.type = 'sine';
-      oSteel.frequency.setValueAtTime(f0 * 2.74, now);
-      const steelGain = this.ctx.createGain();
-      steelGain.gain.value = 0.16;
-
-      // Micro breaker-contact buzz AM flutter (~46 Hz)
-      const am = this.ctx.createOscillator();
-      am.type = 'sine';
-      am.frequency.value = 46;
-      const amDepth = this.ctx.createGain();
-      amDepth.gain.value = 0.028;
-      am.connect(amDepth);
-      amDepth.connect(env.gain);
-
-      oMain.connect(env);
-      oBuzz.connect(buzzGain);
-      buzzGain.connect(env);
-      oSteel.connect(steelGain);
-      steelGain.connect(env);
-
-      oMain.start(now);
-      oBuzz.start(now);
-      oSteel.start(now);
-      am.start(now);
-
-      oMain.stop(now + dur + 0.012);
-      oBuzz.stop(now + dur + 0.012);
-      oSteel.stop(now + dur + 0.012);
-      am.stop(now + dur + 0.012);
-
-      // Solenoid striker initial mechanical "clack"
-      if (this.noiseBuffer) {
-        const clickSrc = this.ctx.createBufferSource();
-        clickSrc.buffer = this.noiseBuffer;
-        const clickBp = this.ctx.createBiquadFilter();
-        clickBp.type = 'bandpass';
-        clickBp.frequency.value = 2150;
-        clickBp.Q.value = 2.4;
-        const clickGain = this.ctx.createGain();
-        clickGain.gain.setValueAtTime(0.18, now);
-        clickGain.gain.exponentialRampToValueAtTime(0.001, now + 0.015);
-        clickSrc.connect(clickBp);
-        clickBp.connect(clickGain);
-        clickGain.connect(this.sfxGain);
-        clickSrc.start(now);
-        clickSrc.stop(now + 0.02);
-      }
-    } catch {
-      // Ignore WebAudio scheduling errors
-    }
-  }
-
   public playCrash(intensity = 0.7): void {
     if (!this.ctx || !this.sfxGain || this.ctx.state === 'closed') return;
     try {
@@ -1648,6 +1535,111 @@ export class GameAudioEngine {
         osc.start(now + idx * 0.055);
         osc.stop(now + idx * 0.055 + 0.24);
       });
+    } catch {
+      // Ignore WebAudio scheduling errors
+    }
+  }
+
+  public playWhistle(): void {
+    if (!this.ctx || !this.sfxGain || this.ctx.state !== 'running') return;
+    try {
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const lfo = this.ctx.createOscillator();
+      const lfoGain = this.ctx.createGain();
+      const g = this.ctx.createGain();
+
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(1650, now);
+      osc.frequency.exponentialRampToValueAtTime(2480, now + 0.16);
+      osc.frequency.exponentialRampToValueAtTime(2120, now + 0.28);
+      osc.frequency.exponentialRampToValueAtTime(2720, now + 0.44);
+      osc.frequency.exponentialRampToValueAtTime(1920, now + 0.62);
+
+      lfo.type = 'sine';
+      lfo.frequency.setValueAtTime(16, now);
+      lfoGain.gain.setValueAtTime(55, now);
+      lfo.connect(lfoGain);
+      lfoGain.connect(osc.frequency);
+
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.11, now + 0.04);
+      g.gain.setValueAtTime(0.095, now + 0.22);
+      g.gain.linearRampToValueAtTime(0.12, now + 0.34);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.66);
+
+      osc.connect(g);
+      g.connect(this.sfxGain);
+      osc.start(now);
+      lfo.start(now);
+      osc.stop(now + 0.68);
+      lfo.stop(now + 0.68);
+
+      if (this.noiseBuffer) {
+        const air = this.ctx.createBufferSource();
+        air.buffer = this.noiseBuffer;
+        const bp = this.ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(2350, now);
+        bp.Q.value = 3.2;
+        const ng = this.ctx.createGain();
+        ng.gain.setValueAtTime(0.001, now);
+        ng.gain.linearRampToValueAtTime(0.025, now + 0.05);
+        ng.gain.exponentialRampToValueAtTime(0.001, now + 0.58);
+        air.connect(bp);
+        bp.connect(ng);
+        ng.connect(this.sfxGain);
+        air.start(now);
+        air.stop(now + 0.6);
+      }
+    } catch {
+      // Ignore WebAudio scheduling errors
+    }
+  }
+
+  public playWingFlapBurst(): void {
+    if (!this.ctx || !this.sfxGain || !this.noiseBuffer || this.ctx.state !== 'running') return;
+    try {
+      const now = this.ctx.currentTime;
+      for (let i = 0; i < 6; i++) {
+        const t = now + i * 0.068 + Math.random() * 0.02;
+        const src = this.ctx.createBufferSource();
+        src.buffer = this.noiseBuffer;
+        const bp = this.ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(420 + Math.random() * 280, t);
+        bp.Q.value = 1.6;
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.linearRampToValueAtTime(0.075 - i * 0.008, t + 0.018);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.095);
+        src.connect(bp);
+        bp.connect(g);
+        g.connect(this.sfxGain);
+        src.start(t);
+        src.stop(t + 0.11);
+      }
+    } catch {
+      // Ignore WebAudio scheduling errors
+    }
+  }
+
+  public playDeathThud(): void {
+    if (!this.ctx || !this.sfxGain || this.ctx.state !== 'running') return;
+    try {
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(115, now);
+      osc.frequency.exponentialRampToValueAtTime(34, now + 0.55);
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.24, now + 0.025);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.85);
+      osc.connect(g);
+      g.connect(this.sfxGain);
+      osc.start(now);
+      osc.stop(now + 0.9);
     } catch {
       // Ignore WebAudio scheduling errors
     }

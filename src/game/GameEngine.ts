@@ -15,10 +15,14 @@ import {
   ACHIEVEMENTS,
   DEFAULT_BIKE_MODS,
   DEFAULT_HOUSE_DECOR,
+  DEFNE_PROFILE,
   DISCOVERY_ZONES,
   HOUSES,
+  MOTO_TAXI_CUSTOMER_NAMES,
+  MOTO_TAXI_SPOTS,
   MOTORCYCLES,
   SPEED_TRAPS,
+  STORY_CHAPTERS,
   xpForNextLevel,
 } from './config';
 import { GarageShowroom, GarageStageBounds } from './garageShowroom';
@@ -60,6 +64,8 @@ import {
   HudSnapshot,
   InputState,
   InteractionPrompt,
+  MotoTaxiOffer,
+  MotoTaxiState,
   SaveData,
   TurnSignalState,
 } from './types';
@@ -162,6 +168,11 @@ export class GameEngine {
   private hunger = 100;
   private thirst = 100;
   private health = 100;
+  private isDead = false;
+  private deathCause = '';
+  private respawnGraceTimer = 0;
+  private whistleCooldown = 0;
+  private readonly whistleCooldownDur = 3.5;
   private reputation = 25;
   private lowHealthWarned = false;
   private lowHungerWarned = false;
@@ -260,8 +271,19 @@ export class GameEngine {
   private playerRig: CharacterRig;
   private bikeRig: MotorcycleRig;
   private taxiRig: TaxiRig;
+  private pillionTaxiRig!: CharacterRig;
+  private pillionDefneRig!: CharacterRig;
+  private pillionAnchor = new THREE.Group();
   private inTaxi = false;
   private taxiMissionIndex = 0;
+  private motoTaxi: MotoTaxiState | null = null;
+  private defneOnBike = false;
+  private phoneOpen = false;
+  private customWaypoint: { x: number; z: number; label: string } | null = null;
+  private onMotoTaxiOfferCb: ((offer: MotoTaxiOffer) => void) | null = null;
+  private onDefneTalkCb: (() => void) | null = null;
+  private onPhoneToggleCb: (() => void) | null = null;
+  private onMotoTaxiCompleteCb: ((fare: number, customerName: string, destLabel: string) => void) | null = null;
   private currentBikeMeshId: string;
   private garageShowroom: GarageShowroom | null = null;
 
@@ -299,7 +321,6 @@ export class GameEngine {
     aeroTuck: false,
     jump: false,
     sprint: false,
-    hornJustPressed: false,
     interactJustPressed: false,
     toggleMountJustPressed: false,
     headlightJustPressed: false,
@@ -614,6 +635,56 @@ export class GameEngine {
     this.bikeRig.headlightBeamAnchor.add(this.headlightBeamMesh);
     this.bikeRig.riderSeatAnchor.add(this.playerRig.root);
     this.playerRig.root.position.set(0, 0, 0);
+
+    // Pillion passenger anchor seated cleanly behind rider on motorcycle rear seat
+    this.pillionAnchor.position.set(0, 0.04, -0.48);
+    this.pillionTaxiRig = buildCharacterModel(
+      {
+        jacketStyle: 'hoodie',
+        jacketColor: '#2563eb',
+        pantsColor: '#1f2937',
+        shoeColor: '#e2e8f0',
+        helmetType: 'none',
+        helmetColor: '#111827',
+        sunglasses: false,
+        hairStyle: 'wavy',
+        hairColor: '#3b2416',
+      },
+      this.contactTex,
+      true,
+      { faceVariant: 1, hairStyle: 'wavy', hairColor: '#3b2416', skinColor: '#e5b89a' }
+    );
+    this.pillionTaxiRig.root.visible = false;
+    this.pillionAnchor.add(this.pillionTaxiRig.root);
+
+    this.pillionDefneRig = buildCharacterModel(
+      {
+        jacketStyle: 'trench',
+        jacketColor: '#047857',
+        innerShirtColor: '#fef3c7',
+        pantsStyle: 'slim',
+        pantsColor: '#1f2937',
+        shoeStyle: 'loafer',
+        shoeColor: '#451a03',
+        helmetType: 'none',
+        helmetColor: '#111827',
+        sunglasses: false,
+        hairStyle: 'wavy',
+        hairColor: '#6b341c',
+      },
+      this.contactTex,
+      true,
+      { faceVariant: 3, hairStyle: 'wavy', hairColor: '#6b341c', skinColor: '#f1ccb0', heightScale: 0.96, buildScale: 0.91 }
+    );
+    const pScarfMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.85 });
+    const pScarf = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.036, 8, 16), pScarfMat);
+    pScarf.rotation.x = Math.PI / 2;
+    pScarf.position.set(0, 1.43, 0.01);
+    this.pillionDefneRig.root.add(pScarf);
+    this.pillionDefneRig.root.visible = false;
+    this.pillionAnchor.add(this.pillionDefneRig.root);
+
+    this.bikeRig.riderSeatAnchor.add(this.pillionAnchor);
 
     this.taxiRig = buildTurkishTaxiModel(this.contactTex);
     this.taxiRig.root.visible = false;
@@ -1008,8 +1079,15 @@ export class GameEngine {
     this.audio.unlock();
 
     if (!this.keys.has(code)) {
-      if (code === 'KeyH' && this.playerState.onBike) {
-        this.input.hornJustPressed = true;
+      if (this.phoneOpen) {
+        if (code === 'Escape' || code === 'KeyN') {
+          this.onPhoneToggleCb?.();
+        }
+        return;
+      }
+      if (code === 'KeyN' && this.screen === 'playing' && !this.isDead) {
+        this.onPhoneToggleCb?.();
+        return;
       }
       if (code === 'KeyE') this.input.interactJustPressed = true;
       if (code === 'KeyF') this.input.toggleMountJustPressed = true;
@@ -1052,6 +1130,9 @@ export class GameEngine {
       }
       if (code === 'KeyR' && this.screen === 'playing' && !this.isSleeping && !this.transitionTargetApt) {
         this.rescuePlayer();
+      }
+      if (code === 'KeyY' && this.screen === 'playing' && !this.isSleeping && !this.isDead) {
+        this.triggerWhistle();
       }
       if (code === 'Escape' && this.screen === 'playing') {
         this.onScreenRequest('paused');
@@ -1341,7 +1422,6 @@ export class GameEngine {
 
   public triggerMobileAction(
     action:
-      | 'horn'
       | 'interact'
       | 'mount'
       | 'headlight'
@@ -1355,10 +1435,11 @@ export class GameEngine {
       | 'smoke_ring'
       | 'ash_flick'
       | 'aero_tuck'
+      | 'whistle'
   ): void {
     this.audio.unlock();
-    if (action === 'horn') this.input.hornJustPressed = true;
-    else if (action === 'interact') this.input.interactJustPressed = true;
+    if (this.isDead || this.phoneOpen) return;
+    if (action === 'interact') this.input.interactJustPressed = true;
     else if (action === 'mount') this.input.toggleMountJustPressed = true;
     else if (action === 'headlight') this.input.headlightJustPressed = true;
     else if (action === 'camera') this.input.cameraJustPressed = true;
@@ -1368,16 +1449,21 @@ export class GameEngine {
     }
     else if (action === 'punch') this.input.punchJustPressed = true;
     else if (action === 'kick') this.input.kickJustPressed = true;
+    else if (action === 'whistle') this.triggerWhistle();
     else if (action === 'smoke') this.toggleSmoking();
     else if (action === 'smoke_ring' || action === 'puff') this.triggerSmokeRing();
     else if (action === 'ash_flick') this.triggerAshFlick();
     else if (action === 'aero_tuck' && this.playerState.onBike && !this.inTaxi) {
-      this.aeroTuckToggled = !this.aeroTuckToggled;
+      this.aeroTuckToggled = !this.aeroToggledSafe();
       this.notify(
         this.aeroTuckToggled ? 'Yatış Modu Açık (+%15 Hız, +%12 İvme)' : 'Yatış Modu Kapalı',
         'info'
       );
     }
+  }
+
+  private aeroToggledSafe(): boolean {
+    return this.aeroTuckToggled;
   }
 
   public triggerCarryPulse(_durationSec = 0): void {
@@ -1391,12 +1477,110 @@ export class GameEngine {
     this.saveDirty = true;
   }
 
-  public adjustHealth(delta: number): void {
+  public adjustHealth(delta: number, cause = 'Ağır yaralandın'): void {
     if (!Number.isFinite(delta) || delta === 0) return;
-    this.health = Math.max(1, Math.min(100, this.health + delta));
+    if (this.isDead) return;
+    if (delta < 0 && this.respawnGraceTimer > 0) return;
+    this.health = Math.max(0, Math.min(100, this.health + delta));
     if (this.health > 25) this.lowHealthWarned = false;
-    this.saveData.health = Math.round(this.health);
+    this.saveData.health = Math.max(1, Math.round(this.health));
     this.saveDirty = true;
+    if (this.health <= 0) {
+      this.triggerDeath(cause);
+    }
+  }
+
+  private triggerDeath(cause: string): void {
+    if (this.isDead) return;
+    this.isDead = true;
+    this.deathCause = cause;
+    this.health = 0;
+    this.attackKind = null;
+    this.queuedAttack = null;
+    this.isSmoking = false;
+    this.bikeState.speed = 0;
+    this.playerState.vx = 0;
+    this.playerState.vz = 0;
+    if (this.saveData.settings.cameraShake) {
+      this.cameraShake = 0.55;
+    }
+    this.audio.playDeathThud();
+    this.notify(`Bayıldın: ${cause}`, 'error');
+  }
+
+  public respawnPlayer(): void {
+    if (!this.isDead) return;
+    const fee = Math.min(this.saveData.money, 150);
+    if (fee > 0) {
+      this.saveData = {
+        ...this.saveData,
+        money: Math.max(0, this.saveData.money - fee),
+      };
+    }
+    this.isDead = false;
+    this.deathCause = '';
+    this.respawnGraceTimer = 4.0;
+    this.health = 100;
+    this.hunger = Math.max(this.hunger, 80);
+    this.thirst = Math.max(this.thirst, 80);
+    this.energy = 100;
+    this.lowHealthWarned = false;
+    this.lowHungerWarned = false;
+    this.lowThirstWarned = false;
+    this.playerStaggerTimer = 0;
+    this.attackKind = null;
+    this.queuedAttack = null;
+    this.isSitting = false;
+    this.sittingBenchId = null;
+    this.sittingHouseId = null;
+    this.isSleeping = false;
+    this.saveData.health = 100;
+    this.saveDirty = true;
+
+    const ownedId = this.saveData.ownedHouseIds[0];
+    const ownedHouse = ownedId ? HOUSES.find((h) => h.id === ownedId) : undefined;
+    const spawn = ownedHouse ? ownedHouse.spawnPos : { x: 0, z: 12, rotY: Math.PI };
+
+    this.playerState.onBike = false;
+    this.playerState.x = spawn.x;
+    this.playerState.y = 0.08;
+    this.playerState.z = spawn.z;
+    this.playerState.vx = 0;
+    this.playerState.vy = 0;
+    this.playerState.vz = 0;
+    this.playerState.rotY = spawn.rotY;
+    this.bikeState.x = spawn.x + 2.4;
+    this.bikeState.z = spawn.z;
+    this.bikeState.speed = 0;
+    this.bikeState.wheelieAngle = 0;
+    this.bikeState.rotY = spawn.rotY;
+    this.playerRig.root.visible = true;
+    this.playerRig.animate(0.016, 'idle', 0, 0, 0);
+    this.onSaveChange(this.saveData);
+    this.notify(
+      fee > 0
+        ? `Hastaneden taburcu oldun (-${fee} ₺). Kendine dikkat et!`
+        : 'Mahalle meydanında yeniden ayağa kalktın!',
+      'info'
+    );
+    this.audio.playBonusChime(1.0);
+  }
+
+  public triggerWhistle(): void {
+    if (this.screen !== 'playing' || this.isSleeping || this.isDead) return;
+    if (this.whistleCooldown > 0) return;
+    this.audio.unlock();
+    this.whistleCooldown = this.whistleCooldownDur;
+    this.audio.playWhistle();
+    const px = this.playerState.onBike ? this.bikeState.x : this.playerState.x;
+    const pz = this.playerState.onBike ? this.bikeState.z : this.playerState.z;
+    const launched = this.world.whistleBirds(px, pz);
+    if (launched > 0) {
+      window.setTimeout(() => this.audio.playWingFlapBurst(), 220);
+      this.notify(`${launched} güvercin gökyüzüne havalandı!`, 'success');
+    } else {
+      this.notify('Islık çaldın — çevrede güvercin yok.', 'info');
+    }
   }
 
   public toggleSmoking(): void {
@@ -1959,6 +2143,7 @@ export class GameEngine {
     if (this.currentBikeMeshId !== spec.id) {
       const wasOnBike = this.playerState.onBike;
       this.bikeRig.riderSeatAnchor.remove(this.playerRig.root);
+      this.bikeRig.riderSeatAnchor.remove(this.pillionAnchor);
       this.headlightBeamMesh.removeFromParent();
       this.scene.remove(this.bikeRig.root);
       this.bikeRig.dispose();
@@ -1967,9 +2152,11 @@ export class GameEngine {
       this.bikeRig.root.visible = !this.inTaxi;
       this.scene.add(this.bikeRig.root);
       this.bikeRig.headlightBeamAnchor.add(this.headlightBeamMesh);
+      this.bikeRig.riderSeatAnchor.add(this.pillionAnchor);
       if (wasOnBike) {
         this.bikeRig.riderSeatAnchor.add(this.playerRig.root);
         this.playerRig.root.position.set(0, 0, 0);
+        this.audio.playStarter();
       }
       this.currentBikeMeshId = spec.id;
     } else {
@@ -1977,10 +2164,212 @@ export class GameEngine {
     }
   }
 
+  // --- AŞAMA 3/4/5: MOTORLU TAKSİ, DEFNE & AKILLI TELEFON API ---
+  public registerSocialCallbacks(cbs: {
+    onMotoTaxiOffer?: (offer: MotoTaxiOffer) => void;
+    onDefneTalk?: () => void;
+    onPhoneToggle?: () => void;
+    onMotoTaxiComplete?: (fare: number, customerName: string, destLabel: string) => void;
+  }): void {
+    this.onMotoTaxiOfferCb = cbs.onMotoTaxiOffer ?? null;
+    this.onDefneTalkCb = cbs.onDefneTalk ?? null;
+    this.onPhoneToggleCb = cbs.onPhoneToggle ?? null;
+    this.onMotoTaxiCompleteCb = cbs.onMotoTaxiComplete ?? null;
+  }
+
+  public setPhoneOpen(open: boolean): void {
+    this.phoneOpen = open;
+    if (open) {
+      this.keys.clear();
+      this.touchInput = {};
+      this.input.moveX = 0;
+      this.input.moveY = 0;
+      this.input.throttle = false;
+      this.input.brake = false;
+      this.input.drift = false;
+      this.input.wheelie = false;
+      this.input.sprint = false;
+      this.input.jump = false;
+    }
+  }
+
+  public setCustomWaypoint(wp: { x: number; z: number; label: string } | null): void {
+    this.customWaypoint = wp;
+    if (wp) {
+      this.notify(`Harita hedefi işaretlendi: ${wp.label}`, 'info');
+    }
+  }
+
+  public capturePhonePhoto(): string | null {
+    try {
+      this.renderFrame();
+      const src = this.renderer.domElement;
+      if (!src || src.width === 0 || src.height === 0) return null;
+      const outW = 480;
+      const outH = Math.max(200, Math.round((src.height / src.width) * outW));
+      const cv = document.createElement('canvas');
+      cv.width = outW;
+      cv.height = outH;
+      const ctx = cv.getContext('2d');
+      if (!ctx) return null;
+      ctx.drawImage(src, 0, 0, outW, outH);
+      return cv.toDataURL('image/jpeg', 0.72);
+    } catch {
+      return null;
+    }
+  }
+
+  public generateMotoTaxiOffer(): MotoTaxiOffer {
+    const spots = MOTO_TAXI_SPOTS;
+    const pickupIdx = Math.floor(Math.random() * spots.length);
+    let destIdx = Math.floor(Math.random() * spots.length);
+    if (destIdx === pickupIdx) destIdx = (pickupIdx + 1 + Math.floor(Math.random() * 3)) % spots.length;
+    const pickup = spots[pickupIdx];
+    const dest = spots[destIdx];
+    const distanceM = Math.max(85, Math.round(Math.hypot(dest.x - pickup.x, dest.z - pickup.z)));
+    const fare = Math.max(180, Math.round(distanceM * 2.15 + 120));
+    const etaSec = Math.max(22, Math.round(distanceM / 9.5));
+    const customerName =
+      MOTO_TAXI_CUSTOMER_NAMES[Math.floor(Math.random() * MOTO_TAXI_CUSTOMER_NAMES.length)];
+    return {
+      id: `taxi_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+      customerName,
+      pickupId: pickup.id,
+      pickupLabel: pickup.label,
+      pickupPos: { x: pickup.x, z: pickup.z },
+      destId: dest.id,
+      destLabel: dest.label,
+      destPos: { x: dest.x, z: dest.z },
+      distanceM,
+      etaSec,
+      fare,
+    };
+  }
+
+  public acceptMotoTaxiOffer(offer: MotoTaxiOffer): void {
+    if (this.motoTaxi) {
+      this.notify('Önce mevcut taksi yolculuğunu tamamla veya iptal et.', 'warn');
+      return;
+    }
+    if (this.defneOnBike) {
+      this.toggleDefneBikeRide();
+    }
+    this.motoTaxi = {
+      phase: 'pickup',
+      offer,
+      paid: false,
+    };
+    this.world.setTaxiCustomerPos(offer.pickupPos.x, offer.pickupPos.z, 0);
+    this.world.setTaxiCustomerVisible(true);
+    this.world.setTaxiDynamicHotspot('pickup', offer.pickupPos.x, offer.pickupPos.z, offer.customerName, offer.destLabel, offer.fare);
+    this.pillionTaxiRig.root.visible = false;
+    this.audio.playUiClick();
+    this.notify(`Müşteri ${offer.customerName} seni ${offer.pickupLabel} noktasında bekliyor!`, 'success');
+  }
+
+  public cancelMotoTaxi(): void {
+    if (!this.motoTaxi) return;
+    this.motoTaxi = null;
+    this.world.setTaxiCustomerVisible(false);
+    this.world.setTaxiDynamicHotspot('hidden');
+    this.pillionTaxiRig.root.visible = false;
+    this.notify('Motorlu taksi işi iptal edildi.', 'info');
+  }
+
+  private pickupTaxiCustomer(): void {
+    if (!this.motoTaxi || this.motoTaxi.phase !== 'pickup') return;
+    if (!this.playerState.onBike || this.inTaxi) {
+      this.notify('Müşteriyi almak için motosikletinin üzerinde olmalısın!', 'warn');
+      return;
+    }
+    const { offer } = this.motoTaxi;
+    this.motoTaxi.phase = 'dropoff';
+    this.world.setTaxiCustomerVisible(false);
+    this.pillionTaxiRig.root.visible = true;
+    this.world.setTaxiDynamicHotspot('dropoff', offer.destPos.x, offer.destPos.z, offer.customerName, offer.destLabel, offer.fare);
+    this.audio.playMountFoley('mount_step');
+    this.notify(`${offer.customerName} arkaya bindi! Hedef: ${offer.destLabel}`, 'success');
+  }
+
+  private completeTaxiDropoff(): void {
+    if (!this.motoTaxi || this.motoTaxi.phase !== 'dropoff' || this.motoTaxi.paid) return;
+    this.motoTaxi.paid = true;
+    const { offer } = this.motoTaxi;
+    this.pillionTaxiRig.root.visible = false;
+    this.world.setTaxiDynamicHotspot('hidden');
+    // Drop customer briefly beside bike facing player
+    const dropX = this.bikeState.x + Math.cos(this.bikeState.rotY) * 1.15;
+    const dropZ = this.bikeState.z - Math.sin(this.bikeState.rotY) * 1.15;
+    const facePlayer = Math.atan2(this.bikeState.x - dropX, this.bikeState.z - dropZ);
+    this.world.setTaxiCustomerPos(dropX, dropZ, facePlayer);
+    this.world.setTaxiCustomerVisible(true);
+    window.setTimeout(() => {
+      if (!this.motoTaxi) this.world.setTaxiCustomerVisible(false);
+    }, 4500);
+
+    const fare = offer.fare;
+    this.motoTaxi = null;
+    this.addReputation(6);
+    this.audio.playCashRegister();
+    this.notify(`YOLCULUK TAMAMLANDI! Müşteri sana ${fare} TL ödedi.`, 'success');
+    this.onMotoTaxiCompleteCb?.(fare, offer.customerName, offer.destLabel);
+  }
+
+  public toggleDefneBikeRide(): boolean {
+    if (this.motoTaxi) {
+      this.notify('Önce taksi müşterisini hedefine bırakmalısın.', 'warn');
+      return false;
+    }
+    if (this.defneOnBike) {
+      this.defneOnBike = false;
+      this.pillionDefneRig.root.visible = false;
+      const sx = this.playerState.onBike ? this.bikeState.x : this.playerState.x;
+      const sz = this.playerState.onBike ? this.bikeState.z : this.playerState.z;
+      this.world.setDefnePosition(sx + 1.2, sz + 0.6, Math.atan2(-1.2, -0.6));
+      this.world.setDefneVisible(true);
+      this.notify('Defne motordan indi, yanında bekliyor.', 'info');
+      return false;
+    }
+    if (!this.playerState.onBike) {
+      this.mountBike();
+    }
+    this.defneOnBike = true;
+    this.world.setDefneVisible(false);
+    this.pillionDefneRig.root.visible = true;
+    this.audio.playMountFoley('mount_step');
+    this.notify('Defne arkana bindi! Beraber keyifli sürüşler.', 'success');
+    return true;
+  }
+
+  public moveDefneToDateSpot(spotId: string): void {
+    const spot = DEFNE_PROFILE.dateSpots.find((s) => s.id === spotId);
+    if (!spot) return;
+    if (this.defneOnBike) {
+      this.defneOnBike = false;
+      this.pillionDefneRig.root.visible = false;
+    }
+    this.world.setDefnePosition(spot.x, spot.z, Math.PI * 0.25);
+    this.world.setDefneVisible(true);
+    this.customWaypoint = { x: spot.x, z: spot.z, label: `Defne • ${spot.label}` };
+    this.notify(`Defne ${spot.label} noktasında seni bekliyor!`, 'success');
+  }
+
+  public returnDefneHome(): void {
+    this.defneOnBike = false;
+    this.pillionDefneRig.root.visible = false;
+    this.world.setDefnePosition(DEFNE_PROFILE.homePos.x, DEFNE_PROFILE.homePos.z, DEFNE_PROFILE.homePos.rotY);
+    this.world.setDefneVisible(true);
+  }
+
   public startMission(missionId: string): boolean {
     const started = this.missions.startMission(missionId, this.bikeState.cleanRideAccumM);
     if (started) {
-      this.notify(`Görev Başladı: ${started.title}`, 'info');
+      const ch = STORY_CHAPTERS.find((c) => c.missionId === started.id);
+      if (ch) {
+        this.notify(`Bölüm ${ch.chapterNum}: ${ch.title} — ${ch.quote}`, 'info');
+      } else {
+        this.notify(`Görev Başladı: ${started.title}`, 'info');
+      }
       this.audio.playUiClick();
       return true;
     }
@@ -2444,6 +2833,8 @@ export class GameEngine {
     this.mountAnimTimer = GameEngine.MOUNT_ANIM_DURATION;
     this.mountFoleyStage = 0;
     this.bikeState.suspensionVel += 0.28;
+    // Immediately silence motorcycle engine tone on dismount
+    this.audio.updateEngine(false, 0, false, 1, 'stock', 0, 'starter');
     this.freeCamYaw = this.cameraYaw;
     this.cameraManualOffset = 0;
     this.audio.playMountFoley('dismount_kick');
@@ -3297,6 +3688,21 @@ export class GameEngine {
         this.missions.cancelMission();
         this.notify('Taksiyi durağa bıraktın, motoruna döndün.', 'info');
       }
+    } else if (prompt.type === 'moto_taxi_offer') {
+      if (this.motoTaxi) {
+        this.notify('Zaten aktif bir taksi müşterin var! Haritadaki işareti takip et.', 'info');
+        return;
+      }
+      const offer = this.generateMotoTaxiOffer();
+      this.audio.playUiClick();
+      this.onMotoTaxiOfferCb?.(offer);
+    } else if (prompt.type === 'moto_taxi_pickup') {
+      this.pickupTaxiCustomer();
+    } else if (prompt.type === 'moto_taxi_dropoff') {
+      this.completeTaxiDropoff();
+    } else if (prompt.type === 'defne_talk') {
+      this.audio.playUiClick();
+      this.onDefneTalkCb?.();
     }
   }
 
@@ -3564,17 +3970,32 @@ export class GameEngine {
 
     // --- ACTIVE GAMEPLAY SIMULATION ---
     this.mergeInputs();
+    if (this.isDead || this.phoneOpen) {
+      this.input.moveX = 0;
+      this.input.moveY = 0;
+      this.input.throttle = false;
+      this.input.brake = false;
+      this.input.drift = false;
+      this.input.wheelie = false;
+      this.input.burnout = false;
+      this.input.rev = false;
+      this.input.jump = false;
+      this.input.sprint = false;
+      this.input.interactJustPressed = false;
+      this.input.toggleMountJustPressed = false;
+      this.input.headlightJustPressed = false;
+      this.input.punchJustPressed = false;
+      this.input.kickJustPressed = false;
+      if (this.isDead && !this.playerState.onBike) {
+        this.playerRig.animate(dt, 'fall', 0, 0, 0);
+      }
+      if (this.isDead) this.bikeState.speed = 0;
+    }
 
     const bikeId = this.saveData.activeBikeId;
     const spec = this.getActiveBikeSpec();
     const mods = this.getActiveBikeMods();
 
-    if (this.input.hornJustPressed) {
-      this.audio.playHorn(spec.bikeClass);
-      const hx = this.playerState.onBike ? this.bikeState.x : this.playerState.x;
-      const hz = this.playerState.onBike ? this.bikeState.z : this.playerState.z;
-      this.ai.reactToHorn(hx, hz);
-    }
     if (this.input.headlightJustPressed) {
       this.highBeamMode = this.highBeamMode === 1 ? 2 : this.highBeamMode === 2 ? 0 : 1;
       this.headlightOn = this.highBeamMode > 0;
@@ -4036,6 +4457,9 @@ export class GameEngine {
           ) {
             this.lastCharAnimState = 'turn';
             this.playerRig.animate(dt, 'turn', 0, 0, 0, undefined, 0, yawDelta >= 0 ? 1 : -1);
+          } else if (this.isDead) {
+            this.lastCharAnimState = 'fall';
+            this.playerRig.animate(dt, 'fall', 0, 0, 0, undefined, 1.0);
           } else {
             this.lastCharAnimState = charRes.animState;
             this.playerRig.animate(dt, charRes.animState, charRes.speedFactor, 0, 0);
@@ -4173,13 +4597,17 @@ export class GameEngine {
       }
     }
 
+    // Cooldowns & respawn protection
+    if (this.whistleCooldown > 0) this.whistleCooldown = Math.max(0, this.whistleCooldown - dt);
+    if (this.respawnGraceTimer > 0) this.respawnGraceTimer = Math.max(0, this.respawnGraceTimer - dt);
+
     // Gentle realistic food & water consumption during active gameplay
-    if (!this.isSleeping) {
+    if (!this.isSleeping && !this.isDead) {
       const sprintBonus = !this.playerState.onBike && this.input.sprint ? 0.045 : 0;
       this.hunger = Math.max(0, this.hunger - (0.055 + sprintBonus) * dt);
       this.thirst = Math.max(0, this.thirst - (0.078 + sprintBonus * 1.2) * dt);
       if (this.hunger <= 0 || this.thirst <= 0) {
-        this.health = Math.max(10, this.health - 0.55 * dt);
+        this.adjustHealth(-1.35 * dt, 'Açlık ve susuzluktan bayıldın');
       } else if (this.hunger > 45 && this.thirst > 45 && this.health < 100) {
         this.health = Math.min(100, this.health + 0.18 * dt);
       }
@@ -4235,13 +4663,8 @@ export class GameEngine {
     // Update animated hinged doors, pulsing doorbells, and stationary neighborhood NPCs
     this.world.updateInteractiveWorld(dt, px, pz);
 
-    // Animate rooftop pigeons only when player owns at least one coop
-    for (const hid of this.saveData.ownedHouseIds) {
-      if (this.saveData.houseCoopById[hid]?.built) {
-        this.world.updateRooftopBirds(dt, px, pz);
-        break;
-      }
-    }
+    // Always animate ambient plaza pigeons AND any built rooftop coops
+    this.world.updateRooftopBirds(dt, px, pz);
 
     // Fuel, Health, Distance, Daily Metrics & Max Speed
     this.ensureCurrentPeriods();
@@ -4279,7 +4702,10 @@ export class GameEngine {
         this.cameraShake = Math.min(0.65, bikeEvents.impactSpeed * 0.025);
       }
       if (bikeEvents.impactSpeed > 13) {
-        this.adjustHealth(-Math.min(18, Math.round((bikeEvents.impactSpeed - 12) * 0.85)));
+        this.adjustHealth(
+          -Math.min(26, Math.round((bikeEvents.impactSpeed - 12) * 1.15)),
+          'Yüksek hızda motosiklet kazası geçirdin'
+        );
       }
       this.audio.playCrash(Math.min(1, bikeEvents.impactSpeed / 22));
     }
@@ -4320,7 +4746,7 @@ export class GameEngine {
         this.attackKind = null;
         this.queuedAttack = null;
         this.energy = Math.max(5, this.energy - 6);
-        this.adjustHealth(-7);
+        this.adjustHealth(-11, 'Sokak kavgasında ağır darbe aldın');
         this.audio.playHitImpact(false, false);
         if (this.saveData.settings.cameraShake) {
           this.cameraShake = Math.max(this.cameraShake, 0.15);
@@ -4792,8 +5218,15 @@ export class GameEngine {
     // Update Camera
     this.updateCamera(dt);
 
+    // Animate seated pillion passenger cleanly in sync with bike lean/speed
+    if (this.pillionTaxiRig.root.visible) {
+      this.pillionTaxiRig.animate(dt, 'ride', 0, this.bikeState.leanAngle * 0.85, 0);
+    }
+    if (this.pillionDefneRig.root.visible) {
+      this.pillionDefneRig.animate(dt, 'ride', 0, this.bikeState.leanAngle * 0.9, 0);
+    }
+
     // Clear edge-triggered flags
-    this.input.hornJustPressed = false;
     this.input.interactJustPressed = false;
     this.input.toggleMountJustPressed = false;
     this.input.headlightJustPressed = false;
@@ -4802,6 +5235,7 @@ export class GameEngine {
     this.input.signalRightJustPressed = false;
     this.input.punchJustPressed = false;
     this.input.kickJustPressed = false;
+    this.input.whistleJustPressed = false;
 
     if (this.notificationTimer > 0) {
       this.notificationTimer -= dt;
@@ -4881,6 +5315,11 @@ export class GameEngine {
         hunger: Math.round(this.hunger),
         thirst: Math.round(this.thirst),
         health: Math.round(this.health),
+        isDead: this.isDead,
+        deathCause: this.deathCause,
+        whistleCooldownPct: Math.round(
+          Math.max(0, Math.min(1, 1 - this.whistleCooldown / this.whistleCooldownDur)) * 100
+        ),
         reputation: Math.round(this.reputation),
         characterName: this.saveData.playerName || 'Kara Cemil',
         activeGesture: null,
@@ -4906,6 +5345,28 @@ export class GameEngine {
             radarDots: os.radarDots,
           };
         })(),
+        motoTaxi: this.motoTaxi
+          ? (() => {
+              const tp =
+                this.motoTaxi.phase === 'pickup'
+                  ? this.motoTaxi.offer.pickupPos
+                  : this.motoTaxi.offer.destPos;
+              return {
+                phase: this.motoTaxi.phase,
+                customerName: this.motoTaxi.offer.customerName,
+                pickupLabel: this.motoTaxi.offer.pickupLabel,
+                destLabel: this.motoTaxi.offer.destLabel,
+                distanceM: Math.round(Math.hypot(tp.x - px, tp.z - pz)),
+                fare: this.motoTaxi.offer.fare,
+                targetPos: tp,
+              };
+            })()
+          : null,
+        defnePos: this.defneOnBike
+          ? { x: px, z: pz }
+          : { x: DEFNE_PROFILE.homePos.x, z: DEFNE_PROFILE.homePos.z },
+        defneOnBike: this.defneOnBike,
+        customWaypoint: this.customWaypoint,
       });
     }
 
@@ -5587,6 +6048,8 @@ export class GameEngine {
     this.garageShowroom?.dispose();
     this.garageShowroom = null;
     this.playerRig.dispose();
+    this.pillionTaxiRig.dispose();
+    this.pillionDefneRig.dispose();
     this.bikeRig.dispose();
     this.taxiRig.dispose();
     if (this.smokePool.length > 0) {

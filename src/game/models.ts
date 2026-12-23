@@ -1723,154 +1723,325 @@ export function buildCharacterModel(
   // --- KARA CEMIL SIGNATURE OPEN LEATHER BOMBER JACKET & RETRO PATTERNED SHIRT ---
   const karaCemilJacketGroup = new THREE.Group();
   if (!isNpc) {
-    // Tanned open V-neck chest skin wedge showing subtle chest hair
+    // Dedicated sculpted inner patterned shirt (replaces overlapping chestMesh to eliminate z-fighting)
+    const kcShirtLoft = new THREE.Mesh(
+      buildLoftedY(
+        [
+          { y: -0.015, zCenter: 0.0, rx: 0.146, rz: 0.104, power: 2.3 },
+          { y: 0.09, zCenter: 0.004, rx: 0.156, rz: 0.109, power: 2.3 },
+          { y: 0.21, zCenter: 0.012, rx: 0.175, rz: 0.121, power: 2.4, frontScale: 0.96 },
+          { y: 0.35, zCenter: 0.018, rx: 0.206, rz: 0.128, power: 2.45, frontScale: 0.92 },
+          { y: 0.455, zCenter: 0.006, rx: 0.194, rz: 0.112, power: 2.3, frontScale: 0.9 },
+          { y: 0.518, zCenter: -0.004, rx: 0.116, rz: 0.086, power: 2.1 },
+          { y: 0.54, zCenter: -0.004, rx: 0.068, rz: 0.068, power: 2.0 },
+        ],
+        24
+      ),
+      karaCemilShirtMat
+    );
+    kcShirtLoft.castShadow = true;
+    karaCemilJacketGroup.add(kcShirtLoft);
+
+    // Smooth tanned open V-neck skin inset following upper chest contour
     const kcSkinMat = new THREE.MeshStandardMaterial({
       color: 0xd9a888,
       roughness: 0.62,
       metalness: 0.01,
     });
-    const chestV = new THREE.Mesh(
-      new THREE.BoxGeometry(0.088, 0.145, 0.022),
-      kcSkinMat
-    );
-    chestV.position.set(0, 0.468, 0.106);
+    const chestVShape = new THREE.Shape();
+    chestVShape.moveTo(-0.046, 0.08);
+    chestVShape.quadraticCurveTo(0, 0.086, 0.046, 0.08);
+    chestVShape.quadraticCurveTo(0.036, 0.012, 0.0, -0.068);
+    chestVShape.quadraticCurveTo(-0.036, 0.012, -0.046, 0.08);
+    const chestVGeo = new THREE.ExtrudeGeometry(chestVShape, {
+      depth: 0.016,
+      bevelEnabled: true,
+      bevelThickness: 0.004,
+      bevelSize: 0.004,
+      bevelSegments: 2,
+    });
+    const chestV = new THREE.Mesh(chestVGeo, kcSkinMat);
+    chestV.position.set(0, 0.456, 0.101);
     chestV.rotation.x = -0.22;
-    chestV.scale.set(1.0, 1.0, 1.0);
     karaCemilJacketGroup.add(chestV);
 
-    // Subtle dark chest hair tufts inside open shirt collar
+    // Subtle dark chest hair contour inside open collar
     const chestHairMat = new THREE.MeshStandardMaterial({
-      color: 0x261d18,
-      roughness: 0.92,
+      color: 0x241a15,
+      roughness: 0.94,
       metalness: 0.0,
       transparent: true,
-      opacity: 0.48,
+      opacity: 0.36,
     });
-    const chestHairPatch = new THREE.Mesh(new THREE.PlaneGeometry(0.068, 0.092), chestHairMat);
-    chestHairPatch.position.set(0, 0.452, 0.119);
-    chestHairPatch.rotation.x = -0.2;
+    const chestHairPatch = new THREE.Mesh(new THREE.PlaneGeometry(0.056, 0.072), chestHairMat);
+    chestHairPatch.position.set(0, 0.448, 0.123);
+    chestHairPatch.rotation.x = -0.22;
     karaCemilJacketGroup.add(chestHairPatch);
 
     // Open V-neck pointed camp collar flaps on patterned shirt
     [-1, 1].forEach((side) => {
-      const shirtCollar = new THREE.Mesh(
-        new THREE.BoxGeometry(0.064, 0.115, 0.016),
-        karaCemilShirtMat
-      );
-      shirtCollar.position.set(side * 0.049, 0.468, 0.116);
-      shirtCollar.rotation.z = side * -0.34;
+      const collarShape = new THREE.Shape();
+      collarShape.moveTo(0, 0);
+      collarShape.lineTo(side * 0.056, 0.014);
+      collarShape.lineTo(side * 0.048, 0.108);
+      collarShape.lineTo(side * 0.006, 0.086);
+      collarShape.closePath();
+      const sCollarGeo = new THREE.ExtrudeGeometry(collarShape, {
+        depth: 0.008,
+        bevelEnabled: true,
+        bevelThickness: 0.0025,
+        bevelSize: 0.0025,
+        bevelSegments: 2,
+      });
+      const shirtCollar = new THREE.Mesh(sCollarGeo, karaCemilShirtMat);
+      shirtCollar.position.set(side * 0.014, 0.422, 0.114);
+      shirtCollar.rotation.y = side * -0.24;
       shirtCollar.rotation.x = -0.18;
-      shirtCollar.rotation.y = side * -0.14;
       karaCemilJacketGroup.add(shirtCollar);
     });
 
     // Small dark shirt buttons down front placket below open V-neck
     [0.375, 0.305, 0.235, 0.165, 0.095].forEach((by) => {
       const btn = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.0055, 0.0055, 0.008, 8),
+        new THREE.CylinderGeometry(0.0052, 0.0052, 0.007, 10),
         karaCemilRibMat
       );
       btn.rotation.x = Math.PI / 2;
-      btn.position.set(0, by, by > 0.2 ? 0.132 : 0.12);
+      btn.position.set(0, by, by > 0.2 ? 0.13 : 0.117);
       karaCemilJacketGroup.add(btn);
     });
 
-    // Back shell of open dark espresso leather bomber jacket
+    // Clean full back shell of open dark espresso leather bomber jacket (zero z-fighting)
     const kcBackShell = new THREE.Mesh(
       buildLoftedY(
         [
-          { y: 0.055, zCenter: -0.022, rx: 0.172, rz: 0.104, power: 2.35 },
-          { y: 0.21, zCenter: -0.016, rx: 0.194, rz: 0.118, power: 2.4 },
-          { y: 0.36, zCenter: -0.01, rx: 0.228, rz: 0.128, power: 2.45 },
-          { y: 0.465, zCenter: -0.016, rx: 0.216, rz: 0.112, power: 2.3 },
-          { y: 0.515, zCenter: -0.022, rx: 0.134, rz: 0.088, power: 2.15 },
+          { y: 0.06, zCenter: -0.02, rx: 0.172, rz: 0.106, power: 2.35 },
+          { y: 0.21, zCenter: -0.014, rx: 0.194, rz: 0.121, power: 2.4 },
+          { y: 0.36, zCenter: -0.008, rx: 0.226, rz: 0.131, power: 2.45 },
+          { y: 0.465, zCenter: -0.014, rx: 0.214, rz: 0.116, power: 2.3 },
+          { y: 0.515, zCenter: -0.018, rx: 0.132, rz: 0.09, power: 2.15 },
         ],
-        20
+        24
       ),
       karaCemilLeatherMat
     );
     kcBackShell.castShadow = true;
-    kcBackShell.scale.set(1.02, 1.0, 0.92);
+    kcBackShell.scale.set(1.02, 1.0, 0.94);
     karaCemilJacketGroup.add(kcBackShell);
 
-    // Left & right open front leather jacket panels framing the diamond shirt cleanly
+    // Sculpted, gently curved open front leather jacket panels (no boxy edges)
     [-1, 1].forEach((side) => {
-      const panel = new THREE.Mesh(
-        new THREE.BoxGeometry(0.118, 0.435, 0.145),
-        karaCemilLeatherMat
-      );
-      panel.position.set(side * 0.146, 0.285, 0.068);
-      panel.rotation.y = side * -0.24;
-      panel.rotation.z = side * -0.05;
+      const panelShape = new THREE.Shape();
+      panelShape.moveTo(0, -0.195);
+      panelShape.quadraticCurveTo(side * 0.092, -0.195, side * 0.108, -0.17);
+      panelShape.quadraticCurveTo(side * 0.125, 0.04, side * 0.116, 0.205);
+      panelShape.quadraticCurveTo(side * 0.06, 0.23, side * 0.004, 0.205);
+      panelShape.quadraticCurveTo(side * -0.004, 0.02, 0, -0.195);
+      const panelGeo = new THREE.ExtrudeGeometry(panelShape, {
+        depth: 0.026,
+        bevelEnabled: true,
+        bevelThickness: 0.014,
+        bevelSize: 0.012,
+        bevelSegments: 3,
+      });
+      const panel = new THREE.Mesh(panelGeo, karaCemilLeatherMat);
+      panel.position.set(side * 0.088, 0.282, 0.102);
+      panel.rotation.y = side * -0.44;
+      panel.rotation.z = side * -0.03;
       panel.castShadow = true;
       karaCemilJacketGroup.add(panel);
 
-      // Shoulder leather cap joining torso cleanly to sleeves
-      const shCap = new THREE.Mesh(new THREE.SphereGeometry(0.082, 12, 10), karaCemilLeatherMat);
-      shCap.scale.set(1.12, 0.85, 1.05);
-      shCap.position.set(side * 0.188, 0.445, 0.008);
+      // Smooth rounded shoulder cap bridging chest to leather sleeve seamlessly
+      const shCap = new THREE.Mesh(new THREE.SphereGeometry(0.086, 16, 12), karaCemilLeatherMat);
+      shCap.scale.set(1.16, 0.84, 1.08);
+      shCap.position.set(side * 0.188, 0.442, 0.006);
       karaCemilJacketGroup.add(shCap);
 
-      // Silver zipper teeth strip running vertically down each open front edge
-      const zipStrip = new THREE.Mesh(new THREE.BoxGeometry(0.009, 0.41, 0.012), metalMat);
-      zipStrip.position.set(side * 0.088, 0.275, 0.136);
-      zipStrip.rotation.z = side * -0.04;
+      // Vertical brushed silver zipper track along inner edge of each open panel
+      const zipStrip = new THREE.Mesh(new THREE.BoxGeometry(0.0075, 0.39, 0.01), metalMat);
+      zipStrip.position.set(side * 0.088, 0.275, 0.13);
+      zipStrip.rotation.z = side * -0.028;
       karaCemilJacketGroup.add(zipStrip);
 
       // Slant welt pocket on lower front hip
-      const pocket = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.095, 0.018), karaCemilRibMat);
-      pocket.position.set(side * 0.145, 0.18, 0.142);
-      pocket.rotation.z = side * 0.26;
-      pocket.rotation.y = side * -0.3;
+      const pocket = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.095, 0.014), karaCemilRibMat);
+      pocket.position.set(side * 0.142, 0.178, 0.128);
+      pocket.rotation.z = side * 0.25;
+      pocket.rotation.y = side * -0.44;
       karaCemilJacketGroup.add(pocket);
 
-      // Folded pointed leather jacket collar flaring outside shirt collar
-      const jCollar = new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.095, 0.036), karaCemilLeatherMat);
-      jCollar.position.set(side * 0.082, 0.492, 0.078);
-      jCollar.rotation.z = side * -0.45;
-      jCollar.rotation.x = -0.34;
-      jCollar.rotation.y = side * -0.42;
+      // Rounded folded leather bomber collar flaring naturally outside shirt collar
+      const jCollarShape = new THREE.Shape();
+      jCollarShape.moveTo(0, 0);
+      jCollarShape.quadraticCurveTo(side * 0.068, 0.012, side * 0.072, 0.078);
+      jCollarShape.quadraticCurveTo(side * 0.028, 0.095, 0, 0.065);
+      jCollarShape.closePath();
+      const jCollarGeo = new THREE.ExtrudeGeometry(jCollarShape, {
+        depth: 0.016,
+        bevelEnabled: true,
+        bevelThickness: 0.006,
+        bevelSize: 0.005,
+        bevelSegments: 2,
+      });
+      const jCollar = new THREE.Mesh(jCollarGeo, karaCemilLeatherMat);
+      jCollar.position.set(side * 0.06, 0.454, 0.096);
+      jCollar.rotation.y = side * -0.58;
+      jCollar.rotation.x = -0.32;
       karaCemilJacketGroup.add(jCollar);
 
-      // Split ribbed dark-brown waist hem along bottom front edge
-      const hemSeg = new THREE.Mesh(new THREE.BoxGeometry(0.125, 0.052, 0.15), karaCemilRibMat);
-      hemSeg.position.set(side * 0.14, 0.068, 0.062);
-      hemSeg.rotation.y = side * -0.22;
+      // Split ribbed dark-brown waist hem contoured under each front panel
+      const hemSeg = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.056, 0.052, 12), karaCemilRibMat);
+      hemSeg.scale.set(1.25, 1.0, 0.65);
+      hemSeg.position.set(side * 0.126, 0.068, 0.088);
+      hemSeg.rotation.y = side * -0.42;
       karaCemilJacketGroup.add(hemSeg);
     });
 
     // Dangling silver zipper pull on left inner edge
-    const kcPull = new THREE.Mesh(new THREE.BoxGeometry(0.011, 0.026, 0.008), metalMat);
-    kcPull.position.set(-0.088, 0.092, 0.143);
-    kcPull.rotation.z = 0.22;
+    const kcPull = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.024, 0.007), metalMat);
+    kcPull.position.set(-0.088, 0.094, 0.136);
+    kcPull.rotation.z = 0.2;
     karaCemilJacketGroup.add(kcPull);
 
     // Back ribbed waist hem
     const backHem = new THREE.Mesh(
       buildLoftedY(
         [
-          { y: 0.042, zCenter: -0.022, rx: 0.174, rz: 0.104, power: 2.35 },
-          { y: 0.094, zCenter: -0.022, rx: 0.176, rz: 0.106, power: 2.35 },
+          { y: 0.044, zCenter: -0.02, rx: 0.174, rz: 0.106, power: 2.35 },
+          { y: 0.094, zCenter: -0.02, rx: 0.176, rz: 0.108, power: 2.35 },
         ],
-        16
+        20
       ),
       karaCemilRibMat
     );
-    backHem.scale.set(1.02, 1.0, 0.92);
+    backHem.scale.set(1.02, 1.0, 0.94);
     karaCemilJacketGroup.add(backHem);
 
     // Rear jacket collar band behind neck
     const rearCollar = new THREE.Mesh(
-      new THREE.TorusGeometry(0.092, 0.022, 8, 18, Math.PI * 1.15),
+      new THREE.TorusGeometry(0.092, 0.021, 10, 20, Math.PI * 1.15),
       karaCemilLeatherMat
     );
     rearCollar.rotation.x = Math.PI / 2 + 0.18;
     rearCollar.rotation.z = Math.PI * 0.925;
-    rearCollar.position.set(0, 0.525, -0.016);
+    rearCollar.position.set(0, 0.525, -0.014);
     karaCemilJacketGroup.add(rearCollar);
 
     karaCemilJacketGroup.visible = false;
     torso.add(karaCemilJacketGroup);
+  }
+
+  // --- DENIM TRUCKER JACKET ---
+  const denimGroup = new THREE.Group();
+  if (!isNpc) {
+    const dInner = new THREE.Mesh(new THREE.BoxGeometry(0.096, 0.44, 0.032), innerShirtMat);
+    dInner.position.set(0, 0.285, 0.118);
+    denimGroup.add(dInner);
+    [-1, 1].forEach((side) => {
+      const flap = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.032, 0.012), jacketMat);
+      flap.position.set(side * 0.095, 0.34, 0.13);
+      denimGroup.add(flap);
+      const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.008, 8), metalMat);
+      btn.rotation.x = Math.PI / 2;
+      btn.position.set(side * 0.095, 0.335, 0.137);
+      denimGroup.add(btn);
+      const dCol = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.088, 0.02), jacketMat);
+      dCol.position.set(side * 0.062, 0.482, 0.095);
+      dCol.rotation.set(-0.28, side * -0.4, side * -0.35);
+      denimGroup.add(dCol);
+      [0.39, 0.3, 0.21, 0.12].forEach((by) => {
+        const sbtn = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.008, 8), metalMat);
+        sbtn.rotation.x = Math.PI / 2;
+        sbtn.position.set(side * 0.055, by, 0.133);
+        denimGroup.add(sbtn);
+      });
+    });
+    const dHem = new THREE.Mesh(new THREE.TorusGeometry(0.155, 0.022, 8, 22), jacketMat);
+    dHem.rotation.x = Math.PI / 2;
+    dHem.scale.set(1.06, 0.72, 1);
+    dHem.position.set(0, 0.05, 0.005);
+    denimGroup.add(dHem);
+    denimGroup.visible = false;
+    torso.add(denimGroup);
+  }
+
+  // --- LONG ISTANBUL TRENCH COAT ---
+  const trenchGroup = new THREE.Group();
+  if (!isNpc) {
+    const skirt = new THREE.Mesh(
+      buildLoftedY(
+        [
+          { y: -0.34, zCenter: 0.0, rx: 0.228, rz: 0.165, power: 2.3 },
+          { y: -0.14, zCenter: 0.002, rx: 0.198, rz: 0.142, power: 2.3 },
+          { y: 0.04, zCenter: 0.002, rx: 0.165, rz: 0.118, power: 2.3 },
+        ],
+        20
+      ),
+      jacketMat
+    );
+    skirt.castShadow = true;
+    trenchGroup.add(skirt);
+    const tInner = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.48, 0.028), innerShirtMat);
+    tInner.position.set(0, 0.27, 0.12);
+    trenchGroup.add(tInner);
+    const belt = new THREE.Mesh(new THREE.TorusGeometry(0.162, 0.017, 8, 22), trimMat);
+    belt.rotation.x = Math.PI / 2;
+    belt.scale.set(1.06, 0.76, 1);
+    belt.position.set(0, 0.11, 0.006);
+    trenchGroup.add(belt);
+    const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.036, 0.012), metalMat);
+    buckle.position.set(0, 0.11, 0.132);
+    trenchGroup.add(buckle);
+    [-1, 1].forEach((side) => {
+      const lapel = new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.18, 0.018), jacketMat);
+      lapel.position.set(side * 0.068, 0.43, 0.106);
+      lapel.rotation.set(-0.2, side * -0.42, side * -0.22);
+      trenchGroup.add(lapel);
+      const epaulet = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.018, 0.042), jacketMat);
+      epaulet.position.set(side * 0.16, 0.485, 0.012);
+      epaulet.rotation.z = side * -0.18;
+      trenchGroup.add(epaulet);
+    });
+    trenchGroup.visible = false;
+    torso.add(trenchGroup);
+  }
+
+  // --- KABADAYI TAILORED SUIT JACKET ---
+  const suitGroup = new THREE.Group();
+  if (!isNpc) {
+    const sShirt = new THREE.Mesh(new THREE.BoxGeometry(0.092, 0.45, 0.028), innerShirtMat);
+    sShirt.position.set(0, 0.285, 0.118);
+    suitGroup.add(sShirt);
+    const suitSkirt = new THREE.Mesh(
+      buildLoftedY(
+        [
+          { y: -0.14, zCenter: 0.0, rx: 0.182, rz: 0.13, power: 2.35 },
+          { y: 0.04, zCenter: 0.002, rx: 0.162, rz: 0.114, power: 2.3 },
+        ],
+        20
+      ),
+      jacketMat
+    );
+    suitGroup.add(suitSkirt);
+    const pocketSquare = new THREE.Mesh(
+      new THREE.BoxGeometry(0.036, 0.016, 0.008),
+      new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.7 })
+    );
+    pocketSquare.position.set(0.095, 0.365, 0.132);
+    pocketSquare.rotation.z = 0.08;
+    suitGroup.add(pocketSquare);
+    [-1, 1].forEach((side) => {
+      const peakLapel = new THREE.Mesh(new THREE.BoxGeometry(0.056, 0.24, 0.016), trimMat);
+      peakLapel.position.set(side * 0.056, 0.37, 0.118);
+      peakLapel.rotation.set(-0.14, side * -0.32, side * -0.18);
+      suitGroup.add(peakLapel);
+    });
+    const suitBtn = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.008, 10), metalMat);
+    suitBtn.rotation.x = Math.PI / 2;
+    suitBtn.position.set(0.014, 0.19, 0.132);
+    suitGroup.add(suitBtn);
+    suitGroup.visible = false;
+    torso.add(suitGroup);
   }
 
   const crewNeck = new THREE.Mesh(
@@ -2844,9 +3015,11 @@ export function buildCharacterModel(
   const cargoPocketGroups: THREE.Group[] = [];
   const joggerCuffGroups: THREE.Group[] = [];
   const slimCuffGroups: THREE.Group[] = [];
+  const pleatCreaseGroups: THREE.Group[] = [];
   const bootShaftGroups: THREE.Group[] = [];
   const sneakerDetailGroups: THREE.Group[] = [];
   const loaferDetailGroups: THREE.Group[] = [];
+  const highTopGroups: THREE.Group[] = [];
   const shoeUpperMeshes: THREE.Mesh[] = [];
   const shoeSoleMeshes: THREE.Mesh[] = [];
 
@@ -2912,6 +3085,14 @@ export function buildCharacterModel(
       slimCuff.add(ankleSock);
       knee.add(slimCuff);
       slimCuffGroups.push(slimCuff);
+
+      const pleatGroup = new THREE.Group();
+      const frontCrease = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.34, 0.008), trimMat);
+      frontCrease.position.set(0, -0.18, 0.056);
+      pleatGroup.add(frontCrease);
+      pleatGroup.visible = false;
+      knee.add(pleatGroup);
+      pleatCreaseGroups.push(pleatGroup);
     }
 
     const footGroup = new THREE.Group();
@@ -2982,6 +3163,20 @@ export function buildCharacterModel(
       loaferDetail.visible = false;
       footGroup.add(loaferDetail);
       loaferDetailGroups.push(loaferDetail);
+
+      const highTop = new THREE.Group();
+      const htCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.054, 0.055, 0.088, 14), shoeMat);
+      htCollar.position.set(0, 0.086, -0.028);
+      const htBand = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.011, 8, 14), soleMat);
+      htBand.rotation.x = Math.PI / 2;
+      htBand.position.set(0, 0.125, -0.028);
+      const htTongue = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.072, 0.014), soleMat);
+      htTongue.position.set(0, 0.082, 0.024);
+      htTongue.rotation.x = -0.18;
+      highTop.add(htCollar, htBand, htTongue);
+      highTop.visible = false;
+      footGroup.add(highTop);
+      highTopGroups.push(highTop);
     }
 
     knee.add(footGroup);
@@ -3020,19 +3215,35 @@ export function buildCharacterModel(
       if (kcMustache) kcMustache.visible = isKaraCemil;
       if (chainObj) chainObj.visible = !isKaraCemil;
 
-      chestMesh.material = isKaraCemil ? karaCemilShirtMat : jacketMat;
+      chestMesh.visible = !isKaraCemil;
+      chestMesh.material = jacketMat;
       karaCemilJacketGroup.visible = isKaraCemil;
     }
 
     jacketMat.color.set(cfg.jacketColor);
     jacketMat.roughness =
-      jacketStyle === 'leather' ? 0.3 : jacketStyle === 'bomber' ? 0.44 : jacketStyle === 'track' ? 0.56 : 0.78;
-    jacketMat.metalness = jacketStyle === 'leather' ? 0.24 : jacketStyle === 'bomber' ? 0.16 : 0.04;
+      jacketStyle === 'leather'
+        ? 0.28
+        : jacketStyle === 'bomber'
+        ? 0.42
+        : jacketStyle === 'track'
+        ? 0.56
+        : jacketStyle === 'suit'
+        ? 0.68
+        : jacketStyle === 'trench'
+        ? 0.72
+        : jacketStyle === 'denim'
+        ? 0.86
+        : 0.78;
+    jacketMat.metalness =
+      jacketStyle === 'leather' ? 0.24 : jacketStyle === 'bomber' ? 0.16 : jacketStyle === 'suit' ? 0.08 : 0.04;
     if ('clearcoat' in jacketMat) {
-      jacketMat.clearcoat = jacketStyle === 'leather' ? 0.28 : jacketStyle === 'bomber' ? 0.14 : 0.04;
+      jacketMat.clearcoat = jacketStyle === 'leather' ? 0.3 : jacketStyle === 'bomber' ? 0.14 : 0.04;
     }
     if (!isNpc && karaCemilLeatherMat !== jacketMat && isKaraCemil) {
-      karaCemilLeatherMat.color.set(cfg.jacketColor ? new THREE.Color(cfg.jacketColor).multiplyScalar(1.9) : 0xffffff);
+      const baseLeather = new THREE.Color(cfg.jacketColor || '#2d2018');
+      baseLeather.offsetHSL(0, 0.02, 0.06);
+      karaCemilLeatherMat.color.copy(baseLeather);
     }
     if (!isNpc && innerShirtMat !== jacketMat && cfg.innerShirtColor) {
       innerShirtMat.color.set(cfg.innerShirtColor);
@@ -3046,9 +3257,17 @@ export function buildCharacterModel(
     vestGroup.visible = jacketStyle === 'vest';
     bomberGroup.visible = jacketStyle === 'bomber';
     trackGroup.visible = jacketStyle === 'track';
+    denimGroup.visible = jacketStyle === 'denim';
+    trenchGroup.visible = jacketStyle === 'trench';
+    suitGroup.visible = jacketStyle === 'suit';
     crewNeck.visible = jacketStyle === 'tshirt';
     if (innerCollarMesh) {
-      innerCollarMesh.visible = jacketStyle === 'vest' || jacketStyle === 'leather' || jacketStyle === 'bomber';
+      innerCollarMesh.visible =
+        jacketStyle === 'vest' ||
+        jacketStyle === 'leather' ||
+        jacketStyle === 'bomber' ||
+        jacketStyle === 'denim' ||
+        jacketStyle === 'suit';
     }
 
     [leftArmRig, rightArmRig].forEach((arm) => {
@@ -3083,28 +3302,62 @@ export function buildCharacterModel(
     });
 
     pantsMat.color.set(cfg.pantsColor);
-    pantsMat.roughness = pantsStyle === 'jogger' ? 0.9 : pantsStyle === 'slim' ? 0.78 : 0.84;
+    pantsMat.roughness =
+      pantsStyle === 'leather_pants'
+        ? 0.34
+        : pantsStyle === 'pleated'
+        ? 0.72
+        : pantsStyle === 'jogger'
+        ? 0.9
+        : pantsStyle === 'slim'
+        ? 0.78
+        : 0.84;
+    pantsMat.metalness = pantsStyle === 'leather_pants' ? 0.22 : 0.02;
     for (const g of cargoPocketGroups) g.visible = pantsStyle === 'cargo';
     for (const g of joggerCuffGroups) g.visible = pantsStyle === 'jogger';
     for (const g of slimCuffGroups) g.visible = pantsStyle === 'slim';
+    for (const g of pleatCreaseGroups) g.visible = pantsStyle === 'pleated';
 
     const legWidthScale =
-      pantsStyle === 'cargo' ? 1.09 : pantsStyle === 'jogger' ? 1.04 : pantsStyle === 'slim' ? 0.93 : 1.0;
+      pantsStyle === 'cargo'
+        ? 1.09
+        : pantsStyle === 'jogger'
+        ? 1.04
+        : pantsStyle === 'pleated'
+        ? 1.03
+        : pantsStyle === 'slim' || pantsStyle === 'leather_pants'
+        ? 0.93
+        : 1.0;
     leftLegRig.hip.scale.set(legWidthScale, 1, legWidthScale);
     rightLegRig.hip.scale.set(legWidthScale, 1, legWidthScale);
 
     shoeMat.color.set(cfg.shoeColor);
-    shoeMat.roughness = shoeStyle === 'classic' ? 0.28 : shoeStyle === 'boot' ? 0.5 : 0.54;
-    shoeMat.metalness = shoeStyle === 'classic' ? 0.18 : shoeStyle === 'boot' ? 0.12 : 0.05;
+    shoeMat.roughness =
+      shoeStyle === 'loafer'
+        ? 0.18
+        : shoeStyle === 'classic'
+        ? 0.28
+        : shoeStyle === 'boot'
+        ? 0.48
+        : shoeStyle === 'high_top'
+        ? 0.5
+        : 0.54;
+    shoeMat.metalness =
+      shoeStyle === 'loafer' ? 0.28 : shoeStyle === 'classic' ? 0.18 : shoeStyle === 'boot' ? 0.12 : 0.05;
     for (const g of bootShaftGroups) g.visible = shoeStyle === 'boot';
-    for (const g of sneakerDetailGroups) g.visible = shoeStyle === 'sneaker';
-    for (const g of loaferDetailGroups) g.visible = shoeStyle === 'classic' && isKaraCemil;
+    for (const g of sneakerDetailGroups) g.visible = shoeStyle === 'sneaker' || shoeStyle === 'high_top';
+    for (const g of highTopGroups) g.visible = shoeStyle === 'high_top';
+    for (const g of loaferDetailGroups) g.visible = shoeStyle === 'loafer' || (shoeStyle === 'classic' && isKaraCemil);
     for (const sm of shoeSoleMeshes) {
-      sm.material = shoeStyle === 'sneaker' ? soleMat : bootSoleMat;
-      sm.scale.y = shoeStyle === 'boot' ? 1.65 : shoeStyle === 'classic' ? 0.82 : 1.05;
+      sm.material = shoeStyle === 'sneaker' || shoeStyle === 'high_top' ? soleMat : bootSoleMat;
+      sm.scale.y = shoeStyle === 'boot' ? 1.65 : shoeStyle === 'high_top' ? 1.35 : shoeStyle === 'classic' || shoeStyle === 'loafer' ? 0.8 : 1.05;
     }
     for (const um of shoeUpperMeshes) {
-      um.scale.set(shoeStyle === 'boot' ? 1.06 : 1.0, shoeStyle === 'classic' ? 0.84 : 1.0, 1.0);
+      um.scale.set(
+        shoeStyle === 'boot' ? 1.06 : shoeStyle === 'high_top' ? 1.03 : 1.0,
+        shoeStyle === 'classic' || shoeStyle === 'loafer' ? 0.82 : 1.0,
+        1.0
+      );
     }
 
     if (!isNpc) {
@@ -4557,153 +4810,161 @@ export function buildMotorcycleModel(
 
   const paintMat = new THREE.MeshPhysicalMaterial({
     color: initialMods.paintColor || '#ef4444',
-    roughness: 0.14,
-    metalness: 0.62,
+    roughness: 0.12,
+    metalness: 0.58,
     clearcoat: 1.0,
-    clearcoatRoughness: 0.04,
+    clearcoatRoughness: 0.032,
+    reflectivity: 0.95,
     side: THREE.DoubleSide,
   });
   const trimAccentMat = new THREE.MeshPhysicalMaterial({
-    color: isZnu || isBlueberry ? 0xfef3c7 : isNmax ? 0x94a3b8 : isBmw ? 0x1d4ed8 : 0x1e293b,
-    roughness: 0.25,
-    metalness: isNmax ? 0.72 : 0.25,
-    clearcoat: 0.6,
+    color: isZnu || isBlueberry ? 0xf5efe0 : isNmax ? 0x94a3b8 : isBmw ? 0x1d4ed8 : 0x1e293b,
+    roughness: 0.22,
+    metalness: isNmax ? 0.76 : 0.34,
+    clearcoat: 0.72,
+    clearcoatRoughness: 0.08,
     side: THREE.DoubleSide,
   });
-  const carbonMat = new THREE.MeshStandardMaterial({
+  const carbonMat = new THREE.MeshPhysicalMaterial({
     map: carbonTex,
     color: 0x3f3f46,
-    roughness: 0.34,
-    metalness: 0.42,
+    roughness: 0.28,
+    metalness: 0.45,
+    clearcoat: 0.65,
+    clearcoatRoughness: 0.12,
     side: THREE.DoubleSide,
   });
   const matteBlackMat = new THREE.MeshStandardMaterial({
-    color: 0x111827,
-    roughness: 0.72,
-    metalness: 0.25,
+    color: 0x141923,
+    roughness: 0.68,
+    metalness: 0.28,
     side: THREE.DoubleSide,
   });
   const rubberMat = new THREE.MeshStandardMaterial({
-    color: 0x090d14,
-    roughness: 0.88,
-    metalness: 0.04,
+    color: 0x0b0f16,
+    roughness: 0.9,
+    metalness: 0.03,
   });
   const frameMat = new THREE.MeshStandardMaterial({
     color: isDuke ? 0xf97316 : isYbr ? 0x1e293b : isBmw ? 0x94a3b8 : 0x1f2937,
-    roughness: isDuke ? 0.28 : 0.38,
-    metalness: isDuke ? 0.48 : 0.75,
+    roughness: isDuke ? 0.24 : 0.32,
+    metalness: isDuke ? 0.54 : 0.78,
   });
   const subframeMat = new THREE.MeshStandardMaterial({
     color: isDuke ? 0xf1f5f9 : 0x334155,
-    roughness: 0.32,
-    metalness: 0.65,
+    roughness: 0.28,
+    metalness: 0.68,
   });
   const alloyMat = new THREE.MeshStandardMaterial({
-    color: 0x94a3b8,
-    roughness: 0.28,
-    metalness: 0.84,
+    color: 0xa1b0c2,
+    roughness: 0.24,
+    metalness: 0.88,
   });
   const chromeMat = new THREE.MeshStandardMaterial({
-    color: 0xf1f5f9,
-    roughness: 0.1,
-    metalness: 0.95,
+    color: 0xf4f7fb,
+    roughness: 0.08,
+    metalness: 0.96,
   });
   const goldForkMat = new THREE.MeshStandardMaterial({
-    color: 0xd97706,
-    roughness: 0.2,
-    metalness: 0.9,
+    color: 0xe0901f,
+    roughness: 0.18,
+    metalness: 0.92,
   });
   const springCoilMat = new THREE.MeshStandardMaterial({
     color: isDuke ? 0xf97316 : isBmw ? 0xef4444 : isNmax ? 0xf59e0b : isR25 ? 0xfacc15 : 0xe2e8f0,
-    roughness: 0.24,
-    metalness: 0.86,
-  });
-  const titaniumMat = new THREE.MeshStandardMaterial({
-    color: 0x9ca3af,
     roughness: 0.22,
     metalness: 0.88,
   });
-  const tireMat = new THREE.MeshStandardMaterial({
-    color: 0x11151c,
-    bumpMap: tireBump,
-    bumpScale: 0.016,
-    roughness: 0.84,
-    metalness: 0.04,
+  const titaniumMat = new THREE.MeshStandardMaterial({
+    color: 0xa5aeb9,
+    roughness: 0.2,
+    metalness: 0.9,
   });
-  const rimMat = new THREE.MeshStandardMaterial({
+  const tireMat = new THREE.MeshStandardMaterial({
+    color: 0x0e1218,
+    bumpMap: tireBump,
+    bumpScale: 0.018,
+    roughness: 0.88,
+    metalness: 0.03,
+  });
+  const rimMat = new THREE.MeshPhysicalMaterial({
     color: initialMods.rimColor || '#94a3b8',
-    roughness: 0.18,
+    roughness: 0.16,
     metalness: 0.92,
+    clearcoat: 0.8,
+    clearcoatRoughness: 0.06,
     side: THREE.DoubleSide,
   });
   const frontFenderMat = isBmw
-    ? new THREE.MeshStandardMaterial({
+    ? new THREE.MeshPhysicalMaterial({
         map: carbonTex,
         color: 0x3f3f46,
-        roughness: 0.34,
-        metalness: 0.42,
+        roughness: 0.28,
+        metalness: 0.45,
+        clearcoat: 0.65,
+        clearcoatRoughness: 0.12,
         side: THREE.DoubleSide,
       })
     : isDuke
     ? new THREE.MeshStandardMaterial({
-        color: 0x111827,
-        roughness: 0.72,
-        metalness: 0.25,
+        color: 0x141923,
+        roughness: 0.68,
+        metalness: 0.28,
         side: THREE.DoubleSide,
       })
     : new THREE.MeshPhysicalMaterial({
         color: initialMods.paintColor || '#ef4444',
-        roughness: 0.14,
-        metalness: 0.62,
+        roughness: 0.12,
+        metalness: 0.58,
         clearcoat: 1.0,
-        clearcoatRoughness: 0.04,
+        clearcoatRoughness: 0.032,
         side: THREE.DoubleSide,
       });
   const rearFenderMat = new THREE.MeshStandardMaterial({
-    color: 0x111827,
-    roughness: 0.72,
-    metalness: 0.25,
+    color: 0x141923,
+    roughness: 0.68,
+    metalness: 0.28,
     side: THREE.DoubleSide,
   });
   const seatMat = new THREE.MeshStandardMaterial({
     color: initialMods.seatColor || '#1e293b',
     bumpMap: fabricBump,
-    bumpScale: 0.008,
-    roughness: 0.76,
+    bumpScale: 0.009,
+    roughness: 0.72,
     metalness: 0.06,
   });
   const caliperMat = new THREE.MeshStandardMaterial({
-    color: isBmw || isDuke ? 0xdc2626 : isR25 ? 0xd97706 : 0x475569,
-    roughness: 0.28,
-    metalness: 0.65,
+    color: isBmw || isDuke ? 0xdc2626 : isR25 ? 0xd97706 : 0x64748b,
+    roughness: 0.24,
+    metalness: 0.72,
   });
   const discMat = new THREE.MeshStandardMaterial({
     map: discTex,
-    roughness: 0.24,
-    metalness: 0.88,
+    roughness: 0.2,
+    metalness: 0.92,
   });
   const decalMat = new THREE.MeshStandardMaterial({
     color: 0xfef08a,
-    roughness: 0.24,
-    metalness: 0.35,
+    roughness: 0.22,
+    metalness: 0.38,
   });
   const headlightMat = new THREE.MeshStandardMaterial({
-    color: 0xffffff,
-    emissive: 0xfef3c7,
-    emissiveIntensity: 0.25,
-    roughness: 0.08,
+    color: 0xfffef8,
+    emissive: 0xfff3cc,
+    emissiveIntensity: 0.35,
+    roughness: 0.06,
   });
   const drlMat = new THREE.MeshStandardMaterial({
-    color: 0xe0f2fe,
+    color: 0xe6f6ff,
     emissive: 0x38bdf8,
-    emissiveIntensity: 1.6,
-    roughness: 0.1,
+    emissiveIntensity: 1.45,
+    roughness: 0.08,
   });
   const taillightMat = new THREE.MeshStandardMaterial({
-    color: 0x7f1d1d,
+    color: 0x8f1d1d,
     emissive: 0xef4444,
-    emissiveIntensity: 0.35,
-    roughness: 0.14,
+    emissiveIntensity: 0.45,
+    roughness: 0.12,
   });
 
   // Model-accurate wheel radii, tire sections, and wheelbases

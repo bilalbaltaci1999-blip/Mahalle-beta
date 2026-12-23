@@ -145,9 +145,20 @@ export interface MotorcycleSpec {
 
 export type HairStyleId = 'fade' | 'buzz' | 'wavy' | 'cap' | 'ponytail';
 
-export type JacketStyleId = 'kara_cemil' | 'hoodie' | 'leather' | 'vest' | 'tshirt' | 'bomber' | 'track';
-export type PantsStyleId = 'classic' | 'slim' | 'cargo' | 'jogger';
-export type ShoeStyleId = 'sneaker' | 'boot' | 'classic';
+export type JacketStyleId = 'kara_cemil' | 'hoodie' | 'leather' | 'vest' | 'tshirt' | 'bomber' | 'track' | 'denim' | 'trench' | 'suit';
+export type PantsStyleId = 'classic' | 'slim' | 'cargo' | 'jogger' | 'pleated' | 'leather_pants';
+export type ShoeStyleId = 'sneaker' | 'boot' | 'classic' | 'loafer' | 'high_top';
+
+export interface StoryChapterSpec {
+  id: string;
+  chapterNum: number;
+  title: string;
+  speaker: string;
+  summary: string;
+  quote: string;
+  missionId: string;
+  rewardBadge: string;
+}
 
 export interface ClothingConfig {
   jacketStyle: JacketStyleId;
@@ -397,7 +408,131 @@ export interface SaveData {
   reputation?: number;
   health?: number;
   characterId?: 'kara_cemil' | 'custom';
+  motoTaxiCompleted?: number;
+  defne?: DefneMemoryState;
+  phone?: PhoneState;
   settings: GameSettings;
+}
+
+export interface MotoTaxiSpot {
+  id: string;
+  label: string;
+  x: number;
+  z: number;
+}
+
+export interface MotoTaxiOffer {
+  id: string;
+  customerName: string;
+  pickupId: string;
+  pickupLabel: string;
+  pickupPos: { x: number; z: number };
+  destId: string;
+  destLabel: string;
+  destPos: { x: number; z: number };
+  distanceM: number;
+  etaSec: number;
+  fare: number;
+}
+
+export interface MotoTaxiState {
+  phase: 'pickup' | 'dropoff';
+  offer: MotoTaxiOffer;
+  paid: boolean;
+}
+
+export type DefneStage =
+  | 'ilk_tanisma'
+  | 'arkadaslik'
+  | 'yakinlasma'
+  | 'ozel_sohbet'
+  | 'bulusma'
+  | 'sevgili';
+
+export interface DefneDateSpot {
+  id: string;
+  label: string;
+  x: number;
+  z: number;
+  moodLine: string;
+  scoreGain: number;
+}
+
+export interface DefneMemoryState {
+  met: boolean;
+  score: number; // 0..100
+  stage: DefneStage;
+  hasPhoneNumber: boolean;
+  talkCount: number;
+  datesCompleted: number;
+  ridesCompleted: number;
+  lastChoiceId: string | null;
+  lastInteractionDay: number;
+  mood: 'sakin' | 'mutlu' | 'merakli' | 'ozlemis' | 'romantik';
+  activeDateSpotId: string | null;
+  proactiveMsgCount: number;
+}
+
+export interface PhoneContact {
+  id: string;
+  name: string;
+  role: string;
+  number: string;
+  avatarColor: string;
+  isDefne?: boolean;
+  isTaxi?: boolean;
+}
+
+export interface PhoneMessage {
+  id: string;
+  contactId: string;
+  sender: 'me' | 'them';
+  text: string;
+  timeLabel: string;
+  read: boolean;
+  timestamp: number;
+}
+
+export interface PhoneGalleryItem {
+  id: string;
+  dataUrl: string;
+  caption: string;
+  timeLabel: string;
+  createdAt: number;
+}
+
+export interface BankTransaction {
+  id: string;
+  kind: 'deposit' | 'withdraw' | 'taxi' | 'reward';
+  amount: number;
+  note: string;
+  timeLabel: string;
+  balanceAfter: number;
+}
+
+export interface PhoneNotification {
+  id: string;
+  title: string;
+  body: string;
+  kind: 'message' | 'call' | 'bank' | 'taxi' | 'defne' | 'system';
+  timeLabel: string;
+  read: boolean;
+}
+
+export interface PhoneState {
+  contacts: PhoneContact[];
+  messages: PhoneMessage[];
+  gallery: PhoneGalleryItem[];
+  bankTransactions: BankTransaction[];
+  notifications: PhoneNotification[];
+  recentCalls: Array<{
+    id: string;
+    contactId: string;
+    name: string;
+    direction: 'incoming' | 'outgoing' | 'missed';
+    durationSec: number;
+    timeLabel: string;
+  }>;
 }
 
 export type CameraMode = 'third' | 'first';
@@ -432,7 +567,11 @@ export interface InteractionPrompt {
     | 'apt_exit'
     | 'npc_talk'
     | 'trash_bin'
-    | 'shop_job';
+    | 'shop_job'
+    | 'moto_taxi_offer'
+    | 'moto_taxi_pickup'
+    | 'moto_taxi_dropoff'
+    | 'defne_talk';
   title: string;
   subtitle: string;
   actionLabel: string;
@@ -455,6 +594,9 @@ export interface HudSnapshot {
   nearBike: boolean;
   fuel: number;
   health?: number;
+  isDead?: boolean;
+  deathCause?: string;
+  whistleCooldownPct?: number;
   reputation?: number;
   characterName?: string;
   activeGesture?: string | null;
@@ -527,6 +669,26 @@ export interface HudSnapshot {
     pingMs: number | null;
     radarDots: Array<{ id: string; name: string; x: number; z: number; onBike: boolean }>;
   };
+  motoTaxi?: {
+    phase: 'pickup' | 'dropoff';
+    customerName: string;
+    pickupLabel: string;
+    destLabel: string;
+    distanceM: number;
+    fare: number;
+    targetPos: { x: number; z: number };
+  } | null;
+  defnePos?: { x: number; z: number };
+  defneOnBike?: boolean;
+  unreadMessages?: number;
+  incomingCall?: {
+    contactId: string;
+    name: string;
+    number: string;
+    reason: string;
+    lines: string[];
+  } | null;
+  customWaypoint?: { x: number; z: number; label: string } | null;
 }
 
 export interface InputState {
@@ -542,7 +704,6 @@ export interface InputState {
   jump: boolean;
   sprint: boolean;
   slowWalk?: boolean;
-  hornJustPressed: boolean;
   interactJustPressed: boolean;
   toggleMountJustPressed: boolean;
   headlightJustPressed: boolean;
@@ -551,6 +712,7 @@ export interface InputState {
   signalRightJustPressed: boolean;
   punchJustPressed?: boolean;
   kickJustPressed?: boolean;
+  whistleJustPressed?: boolean;
   inhale?: boolean;
 }
 

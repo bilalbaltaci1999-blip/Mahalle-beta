@@ -5,8 +5,9 @@ import {
   Camera,
   Cigarette,
   CircleDot,
+  Feather,
+  Smartphone,
   Sparkles,
-  Volume2,
   Wind,
   Zap,
 } from 'lucide-react';
@@ -24,8 +25,9 @@ interface MobileControlsProps {
   steeringControlStyle?: SteeringControlStyle;
   onTouchInput: (partial: Partial<InputState>) => void;
   onAction: (
-    action: 'horn' | 'interact' | 'mount' | 'headlight' | 'camera' | 'punch' | 'kick' | 'smoke' | 'puff' | 'smoke_ring' | 'ash_flick' | 'aero_tuck'
+    action: 'interact' | 'mount' | 'headlight' | 'camera' | 'punch' | 'kick' | 'smoke' | 'puff' | 'smoke_ring' | 'ash_flick' | 'aero_tuck' | 'whistle'
   ) => void;
+  onOpenPhone?: () => void;
 }
 
 /* Crisp custom icon-only SVGs for bike controls */
@@ -145,6 +147,7 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
   steeringControlStyle = 'buttons',
   onTouchInput,
   onAction,
+  onOpenPhone,
 }) => {
   const stickRef = useRef<HTMLDivElement | null>(null);
   const steerBarRef = useRef<HTMLDivElement | null>(null);
@@ -341,7 +344,7 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
 
         {onBike ? (
           <div className="flex flex-col items-end gap-2">
-            {/* Row 1: Tidy Utility Strip (Camera · Horn · Headlight · Dismount) */}
+            {/* Row 1: Tidy Utility Strip (Camera · Headlight · Dismount) */}
             <div className="flex items-center gap-1.5 rounded-full border border-white/14 bg-slate-950/48 px-1.5 py-1 shadow-lg">
               <button
                 type="button"
@@ -355,15 +358,6 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
                 }`}
               >
                 <Camera className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => onAction('horn')}
-                aria-label="Korna"
-                title="Korna"
-                className={utilBtnClass}
-              >
-                <Volume2 className="h-4 w-4" />
               </button>
               <button
                 type="button"
@@ -387,6 +381,17 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
               >
                 <DismountRiderIcon />
               </button>
+              {onOpenPhone && (
+                <button
+                  type="button"
+                  onClick={onOpenPhone}
+                  aria-label="Telefon"
+                  title="Telefon (N)"
+                  className={`${utilBtnClass} !border-emerald-400/70 !text-emerald-200`}
+                >
+                  <Smartphone className="h-4 w-4" />
+                </button>
+              )}
             </div>
 
             {/* Row 2: Stunt & Riding Modes (Rev · Drift · Aero-Tuck · Wheelie) — zero text */}
@@ -485,6 +490,15 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
               </button>
               <button
                 type="button"
+                onClick={() => onAction('whistle')}
+                aria-label="Güvercinlere Islık Çal"
+                title="Islık Çal (Y)"
+                className={`${utilBtnClass} !border-sky-300/65 !text-sky-200`}
+              >
+                <Feather className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
                 onClick={() => onAction('smoke')}
                 aria-label={isSmoking ? 'Sigarayı Söndür' : 'Sigara Yak'}
                 title={isSmoking ? 'Sigarayı Söndür (T)' : 'Sigara Yak (T)'}
@@ -494,6 +508,17 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
               >
                 <Cigarette className="h-4 w-4" />
               </button>
+              {onOpenPhone && (
+                <button
+                  type="button"
+                  onClick={onOpenPhone}
+                  aria-label="Telefon"
+                  title="Telefon (N)"
+                  className={`${utilBtnClass} !border-emerald-400/70 !text-emerald-200`}
+                >
+                  <Smartphone className="h-4 w-4" />
+                </button>
+              )}
             </div>
 
             {/* Row 2: Action & Movement Cluster (Kick · Punch · Sprint · Jump) */}

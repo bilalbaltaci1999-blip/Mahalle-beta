@@ -402,17 +402,6 @@ export class MahalleAIManager {
     this.clearZabitas();
   }
 
-  public reactToHorn(playerX: number, playerZ: number): void {
-    for (const p of this.peds) {
-      if (p.state === 'fall' || p.state === 'getup' || p.state === 'stagger' || p.state === 'dead') continue;
-      const d = Math.hypot(p.x - playerX, p.z - playerZ);
-      if (d < 12) {
-        p.scaredTimer = 2.6;
-        if (p.state === 'walk') p.state = 'flee';
-      }
-    }
-  }
-
   public findNearestMeleeTarget(
     attackerX: number,
     attackerZ: number,
