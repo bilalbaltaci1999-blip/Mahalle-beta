@@ -117,6 +117,11 @@ keep = ~(a3.any(1) & l3.any(1) & (V[T, 1].max(1) < 0.20))
 cutI, cutT = I[~keep], T[~keep]; I = I[keep]; print('kesilen ucgen', len(cutI))
 A = coo_matrix((np.ones(2*len(E)), (np.r_[E[:, 0], E[:, 1]], np.r_[E[:, 1], E[:, 0]])), shape=(len(V),)*2).tocsr()
 
+# Model elleri parmaksiz tek parca: el oyunun parmakli eliyle degistirilir, kol mansette biter
+handpart = hand | (np.isin(lab, [idx['wrR'], idx['wrL']]) & (y < -0.02))
+drop = handpart[w[I]].all(1); I = I[~drop]; print('el ucgeni silindi', int(drop.sum()))
+for k in 'RL': lab[lab == idx['wr'+k]] = idx['el'+k]
+
 # Eklem gecislerini yumusat
 W = np.eye(len(BONES))[lab]
 deg = np.zeros(len(V)); np.add.at(deg, E[:, 0], 1); np.add.at(deg, E[:, 1], 1)

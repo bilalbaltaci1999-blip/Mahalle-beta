@@ -98,6 +98,23 @@ interface SmokeParticle {
   maxLife: number;
 }
 
+/** Duman toplarının kenarını yumuşatır; çokgen silüet görünmez. */
+function softenSmoke<T extends THREE.Material>(mat: T): T {
+  mat.depthWrite = false;
+  mat.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying float vSoft;')
+      .replace(
+        '#include <project_vertex>',
+        '#include <project_vertex>\nvSoft = abs(dot(normalize(normalMatrix * normal), normalize(-mvPosition.xyz)));'
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vSoft;')
+      .replace('#include <opaque_fragment>', 'diffuseColor.a *= vSoft * vSoft;\n#include <opaque_fragment>');
+  };
+  return mat;
+}
+
 export class GameEngine {
   private container: HTMLElement;
   private renderer: THREE.WebGLRenderer;
@@ -765,17 +782,17 @@ export class GameEngine {
     });
 
     // Pooled smoke particles (expanded for thick standing burnout clouds)
-    const smokeGeo = new THREE.SphereGeometry(0.22, 6, 6);
+    const smokeGeo = new THREE.SphereGeometry(0.22, 14, 10);
     const smokeMat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.45 });
     for (let i = 0; i < 56; i++) {
-      const m = new THREE.Mesh(smokeGeo, smokeMat.clone());
+      const m = new THREE.Mesh(smokeGeo, softenSmoke(smokeMat.clone()));
       m.visible = false;
       this.scene.add(m);
       this.smokePool.push({ mesh: m, vx: 0, vy: 0, vz: 0, life: 0, maxLife: 0.9 });
     }
 
     // Dedicated lightweight rising cigarette wisp & exhale plume pool (zero-GC, soft fade)
-    const cigSmokeGeo = new THREE.SphereGeometry(0.055, 6, 5);
+    const cigSmokeGeo = new THREE.SphereGeometry(0.055, 14, 10);
     const cigSmokeMat = new THREE.MeshBasicMaterial({
       color: 0xe2e8f0,
       transparent: true,
@@ -783,7 +800,7 @@ export class GameEngine {
       depthWrite: false,
     });
     for (let i = 0; i < 48; i++) {
-      const cm = new THREE.Mesh(cigSmokeGeo, cigSmokeMat.clone());
+      const cm = new THREE.Mesh(cigSmokeGeo, softenSmoke(cigSmokeMat.clone()));
       cm.visible = false;
       this.scene.add(cm);
       this.cigSmokePool.push({
@@ -3125,11 +3142,11 @@ export class GameEngine {
     if (kind === 'punch') {
       this.attackVariant = this.punchComboStep;
       this.punchComboStep = (this.punchComboStep + 1) % 3;
-      this.attackDuration = this.attackVariant === 2 ? 0.4 : 0.31;
+      this.attackDuration = this.attackVariant === 2 ? 0.48 : 0.38;
     } else {
       this.attackVariant = this.kickComboStep;
       this.kickComboStep = (this.kickComboStep + 1) % 2;
-      this.attackDuration = this.attackVariant === 1 ? 0.5 : 0.42;
+      this.attackDuration = this.attackVariant === 1 ? 0.66 : 0.56;
     }
     this.comboResetTimer = 1.05;
 

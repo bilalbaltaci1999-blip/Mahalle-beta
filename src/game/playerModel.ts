@@ -30,8 +30,10 @@ export function attachPlayerModel(rig: CharacterRig, isDisposed: () => boolean):
       };
       // R = x<0 (rig.leftArm / rig.leftLeg), L = x>0
       const headBone = new THREE.Object3D();
+      // Leğen, gövde ile bacaklar arasında yarı yarıya döner; motorda yatışta bel kopmasın
+      const pelvisBone = new THREE.Object3D();
       const joints: Record<string, THREE.Object3D> = {
-        pelvis: rig.bodyPivot,
+        pelvis: pelvisBone,
         torso: rig.torso,
         head: headBone,
       };
@@ -52,6 +54,16 @@ export function attachPlayerModel(rig: CharacterRig, isDisposed: () => boolean):
       };
       hide(rig.root);
 
+      // Parmaklı eller oyunun kendi elleri; ten rengi modelle aynı
+      const skinTone = '#c9957e';
+      rig.root.userData.skinTone = skinTone;
+      rig.root.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (m.isMesh && m.userData.keepWithModel && (m.material as THREE.MeshStandardMaterial).color && m.parent?.name === 'rig_wrist') {
+          (m.material as THREE.MeshStandardMaterial).color.set(skinTone);
+        }
+      });
+
       const { bones, inverses } = src.userData as { bones: string[]; inverses: number[][] };
       const material = src.material as THREE.MeshStandardMaterial;
       material.metalness = 0.12; // ortam haritası yokken metalik yüzeyler kararıyor
@@ -63,7 +75,16 @@ export function attachPlayerModel(rig: CharacterRig, isDisposed: () => boolean):
       // Birinci şahıs kamerada head.visible=false olunca modelin başı da kaybolsun
       const update = skeleton.update.bind(skeleton);
       const zero = new THREE.Vector3(0, 0, 0);
+      const bend = new THREE.Matrix4();
+      const toHip = new THREE.Matrix4().makeTranslation(0, 0.88, 0);
+      const fromHip = new THREE.Matrix4().makeTranslation(0, -0.88, 0);
       skeleton.update = () => {
+        const angle = 0.45 * rig.torso.rotation.x + 0.075 * (rig.leftLeg.rotation.x + rig.rightLeg.rotation.x);
+        pelvisBone.matrixWorld
+          .copy(rig.bodyPivot.matrixWorld)
+          .multiply(toHip)
+          .multiply(bend.makeRotationX(angle))
+          .multiply(fromHip);
         headBone.matrixWorld.copy(rig.head.matrixWorld);
         if (!rig.head.visible) headBone.matrixWorld.scale(zero);
         update();
