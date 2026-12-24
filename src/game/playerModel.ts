@@ -54,7 +54,13 @@ export function attachPlayerModel(rig: CharacterRig, isDisposed: () => boolean):
 
       const { bones, inverses } = src.userData as { bones: string[]; inverses: number[][] };
       const material = src.material as THREE.MeshStandardMaterial;
-      material.metalness = 0.12; // ortam haritası yokken metalik yüzeyler kararıyor
+      // Parlaklik ve kabartma dokulari kucuk ekranda cekette beyaz benek yapiyor: mat tut
+      material.metalnessMap = null; // ortam haritasi yokken metalik yuzeyler de kararir
+      material.roughnessMap = null;
+      material.metalness = 0;
+      material.roughness = 0.82;
+      material.normalScale.set(0.25, 0.25);
+      material.needsUpdate = true;
 
       const skeleton = new THREE.Skeleton(
         bones.map((name) => joints[name] as THREE.Bone),
