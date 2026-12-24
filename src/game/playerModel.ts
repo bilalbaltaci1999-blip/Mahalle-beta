@@ -10,6 +10,12 @@ const MODEL_URL = '/models/player.glb';
  * Model, scripts/bake-player-model.py ile üretilir.
  */
 export function attachPlayerModel(rig: CharacterRig, isDisposed: () => boolean): void {
+  const conn = (navigator as Navigator & {
+    connection?: { saveData?: boolean; effectiveType?: string };
+  }).connection;
+  if (conn?.saveData || conn?.effectiveType === '2g' || conn?.effectiveType === 'slow-2g') {
+    return;
+  }
   new GLTFLoader().load(
     MODEL_URL,
     (gltf) => {
