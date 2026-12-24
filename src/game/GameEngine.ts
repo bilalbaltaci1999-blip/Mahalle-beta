@@ -52,9 +52,7 @@ import {
   writeResumeSnapshot,
   writeSaveData,
 } from './storage';
-import { MultiplayerClient, OnlineUiSnapshot } from './multiplayerClient';
-import { NetAnimState, NetAppearance, NetPlayerStateDelta } from './netProtocol';
-import { RemotePlayersManager } from './remotePlayers';
+import { NetAnimState } from './netProtocol';
 import { createContactShadowTexture, createHeadlightGroundPoolTexture } from './textures';
 import {
   BikeMods,
@@ -135,9 +133,6 @@ export class GameEngine {
   private onHudUpdate: (hud: HudSnapshot) => void;
   private onScreenRequest: (screen: GameScreen) => void;
   private onSaveChange: (save: SaveData) => void;
-  private onOnlineUiChange: ((snap: OnlineUiSnapshot) => void) | null = null;
-  private remotePlayers!: RemotePlayersManager;
-  private multiplayer!: MultiplayerClient;
   private lastCharAnimState: NetAnimState = 'idle';
 
   private screen: GameScreen = 'title';
@@ -507,7 +502,9 @@ export class GameEngine {
         ? 2048
         : !this.isMobile && initialSave.settings.graphicsQuality === 'high'
         ? 1024
-        : 768;
+        : this.isMobile && initialSave.settings.graphicsQuality === 'ultra'
+        ? 768
+        : 512;
     this.sunLight.shadow.mapSize.set(shadowRes, shadowRes);
     this.sunLight.shadow.camera.near = 8;
     this.sunLight.shadow.camera.far = 155;
@@ -720,49 +717,6 @@ export class GameEngine {
     this.taxiRig = buildTurkishTaxiModel(this.contactTex);
     this.taxiRig.root.visible = false;
     this.scene.add(this.taxiRig.root);
-
-    // Real Online Multiplayer (opt-in WebSocket client + smooth 3D remote player rigs)
-    this.remotePlayers = new RemotePlayersManager(this.contactTex);
-    this.scene.add(this.remotePlayers.root);
-    this.multiplayer = new MultiplayerClient({
-      getHelloPayload: () => ({
-        name: this.saveData.playerName || 'Kara Cemil',
-        appearance: this.getNetAppearance(),
-        bikeId: this.saveData.activeBikeId,
-        bikeColor: this.getActiveBikeMods().paintColor,
-        state: this.getNetStateDelta(),
-      }),
-      onRemoteStateUpdate: (players) => {
-        this.remotePlayers.syncStates(players);
-      },
-      onRemotePlayerLeft: (playerId) => {
-        this.remotePlayers.remove(playerId);
-      },
-      onRemoteClear: () => {
-        this.remotePlayers.clear();
-      },
-      onPositionCorrection: (x, y, z) => {
-        if (this.playerState.onBike || this.inTaxi) {
-          this.bikeState.x = x;
-          this.bikeState.y = y;
-          this.bikeState.z = z;
-          this.bikeState.speed = 0;
-          this.bikeState.vx = 0;
-          this.bikeState.vz = 0;
-        }
-        this.playerState.x = x;
-        this.playerState.y = y;
-        this.playerState.z = z;
-        this.playerState.vx = 0;
-        this.playerState.vz = 0;
-      },
-      onUiChange: (snap) => {
-        this.onOnlineUiChange?.(snap);
-      },
-      onNotice: (text, tone) => {
-        this.notify(text, tone);
-      },
-    });
 
     // Pooled smoke particles (expanded for thick standing burnout clouds)
     const smokeGeo = new THREE.SphereGeometry(0.22, 6, 6);
@@ -1278,89 +1232,6 @@ export class GameEngine {
   public getSaveData(): SaveData {
     this.ensureCurrentPeriods();
     return this.cloneSave(this.saveData);
-  }
-
-  private getNetAppearance(): NetAppearance {
-    const c = this.saveData.clothing;
-    return {
-      jacketStyle: c.jacketStyle,
-      jacketColor: c.jacketColor,
-      pantsStyle: c.pantsStyle ?? 'classic',
-      pantsColor: c.pantsColor,
-      shoeStyle: c.shoeStyle ?? 'sneaker',
-      shoeColor: c.shoeColor,
-      helmetType: c.helmetType,
-      helmetColor: c.helmetColor,
-      sunglasses: Boolean(c.sunglasses),
-      hairStyle: c.hairStyle ?? 'fade',
-      hairColor: c.hairColor ?? '#1f1612',
-    };
-  }
-
-  private getNetStateDelta(): NetPlayerStateDelta {
-    const onBike = this.playerState.onBike && !this.inTaxi;
-    const x = this.playerState.onBike ? this.bikeState.x : this.playerState.x;
-    const y = this.playerState.onBike ? this.bikeState.y : this.playerState.y;
-    const z = this.playerState.onBike ? this.bikeState.z : this.playerState.z;
-    const rotY = this.playerState.onBike ? this.bikeState.rotY : this.playerState.rotY;
-    const speed = this.playerState.onBike
-      ? this.bikeState.speed
-      : Math.hypot(this.playerState.vx, this.playerState.vz);
-    return {
-      x,
-      y,
-      z,
-      rotY,
-      speed,
-      onBike,
-      inTaxi: this.inTaxi,
-      bikeId: this.saveData.activeBikeId,
-      bikeColor: this.getActiveBikeMods().paintColor,
-      leanAngle: onBike ? this.bikeState.leanAngle : 0,
-      wheelieAngle: onBike ? this.bikeState.wheelieAngle : 0,
-      headlightOn: this.headlightOn,
-      turnSignal: this.turnSignal,
-      isBurnout: onBike && Boolean(this.bikeState.isBurnout),
-      isDrifting: onBike && Boolean(this.bikeState.isDrifting),
-      animState: this.lastCharAnimState,
-      isSmoking: this.isSmoking,
-      seq: 0,
-    };
-  }
-
-  public setOnlineUiCallback(cb: ((snap: OnlineUiSnapshot) => void) | null): void {
-    this.onOnlineUiChange = cb;
-    if (cb) {
-      cb(this.multiplayer.getSnapshot());
-    }
-  }
-
-  public getOnlineSnapshot(): OnlineUiSnapshot {
-    return this.multiplayer.getSnapshot();
-  }
-
-  public connectOnline(roomId?: string): void {
-    this.multiplayer.connect(roomId);
-  }
-
-  public disconnectOnline(): void {
-    this.multiplayer.disconnect(true);
-  }
-
-  public joinOnlineRoom(roomId: string): void {
-    this.multiplayer.joinRoom(roomId);
-  }
-
-  public sendOnlineChat(text: string): void {
-    this.multiplayer.sendChat(text);
-  }
-
-  public blockOnlinePlayer(playerId: string, blocked: boolean): void {
-    this.multiplayer.blockPlayer(playerId, blocked);
-  }
-
-  public reportOnlinePlayer(playerId: string, reason?: string): void {
-    this.multiplayer.reportPlayer(playerId, reason);
   }
 
   public flushSaveState(notifyReact = true): void {
@@ -3725,50 +3596,10 @@ export class GameEngine {
       this.sleepMidApplied = false;
       this.sleepHouseId = prompt.houseId ?? null;
       this.audio.playSleepChime();
-    } else if (prompt.type === 'taxi_stand') {
-      const taxiIds = ['taxi_1_merkez', 'taxi_2_sahil', 'taxi_3_sanayi', 'taxi_4_villalar'];
-      if (!this.inTaxi) {
-        this.inTaxi = true;
-        this.turnSignal = 'off';
-        this.world.setParkedTaxiVisible(false);
-        this.bikeRig.root.visible = false;
-        this.taxiRig.root.visible = true;
-        this.cameraManualOffset = 0;
-        this.cameraPitch = 0.32;
-        if (!this.playerState.onBike) {
-          this.mountBike();
-        }
-        this.bikeState.x = 8.8;
-        this.bikeState.z = 24.5;
-        this.bikeState.y = groundHeightAt(8.8, 24.5);
-        this.bikeState.vx = 0;
-        this.bikeState.vy = 0;
-        this.bikeState.vz = 0;
-        this.bikeState.rotY = 0;
-        this.bikeState.speed = 0;
-        this.bikeState.wheelieAngle = 0;
-        this.bikeState.wheelieVel = 0;
-        this.bikeState.leanAngle = 0;
-        this.bikeState.tippedOver = false;
-        const nextId = taxiIds[this.taxiMissionIndex % taxiIds.length];
-        this.taxiMissionIndex++;
-        this.startMission(nextId);
-        this.audio.playStarter();
-        this.notify('Sarı taksiye bindin! Yolcuyu alıp mahalledeki hedefe ulaştır.', 'success');
-      } else if (!this.missions.activeMission) {
-        const nextId = taxiIds[this.taxiMissionIndex % taxiIds.length];
-        this.taxiMissionIndex++;
-        this.startMission(nextId);
-        this.notify('Yeni taksi yolcusu alındı! GPS rotasını takip et.', 'success');
-      } else {
-        this.inTaxi = false;
-        this.taxiRig.root.visible = false;
-        this.bikeRig.root.visible = true;
-        this.world.setParkedTaxiVisible(true);
-        this.missions.cancelMission();
-        this.notify('Taksiyi durağa bıraktın, motoruna döndün.', 'info');
-      }
-    } else if (prompt.type === 'moto_taxi_offer') {
+    } else if (prompt.type === 'taxi_stand' || prompt.type === 'moto_taxi_offer') {
+      this.inTaxi = false;
+      this.taxiRig.root.visible = false;
+      this.bikeRig.root.visible = true;
       if (this.motoTaxi) {
         this.notify('Zaten aktif bir taksi müşterin var! Haritadaki işareti takip et.', 'info');
         return;
@@ -5285,12 +5116,6 @@ export class GameEngine {
     // Update Bike & Character 3D Transforms
     this.syncVisualTransforms(dt);
 
-    // Sync Online Multiplayer state (10 Hz delta-checked) & interpolate remote players
-    if (this.multiplayer.isConnected()) {
-      this.multiplayer.sendState(this.getNetStateDelta(), this.getNetAppearance());
-    }
-    this.remotePlayers.update(dt, px, pz, Math.floor(performance.now() / 360) % 2 === 0);
-
     // Update Audio (Engine with per-bike sound profile + Skid + Ambient Street/Wind/Rain)
     this.audio.updateEngine(
       this.playerState.onBike,
@@ -5428,17 +5253,6 @@ export class GameEngine {
         photoMode: this.photoMode,
         dirtLevel: this.dirtLevel,
         bonusBadge: this.bonusBadge,
-        online: (() => {
-          const os = this.multiplayer.getSnapshot();
-          return {
-            status: os.status,
-            roomId: os.roomId,
-            roomCount: os.roomCount,
-            maxPlayers: os.maxPlayers,
-            pingMs: os.pingMs,
-            radarDots: os.radarDots,
-          };
-        })(),
         motoTaxi: this.motoTaxi
           ? (() => {
               const tp =
@@ -6135,8 +5949,6 @@ export class GameEngine {
     this.renderer.domElement.removeEventListener('webglcontextrestored', this.handleContextRestored);
 
     this.audio.dispose();
-    this.multiplayer.dispose();
-    this.remotePlayers.dispose();
     this.ai.dispose();
     this.missions.dispose();
     this.garageShowroom?.dispose();

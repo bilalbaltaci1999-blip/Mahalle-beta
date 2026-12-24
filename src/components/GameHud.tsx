@@ -16,7 +16,6 @@ import {
   Star,
   Undo2,
   UserRound,
-  Users,
   UtensilsCrossed,
   X,
 } from 'lucide-react';
@@ -37,7 +36,6 @@ interface GameHudProps {
   customWaypoint?: CityWaypoint | null;
   onClearWaypoint?: () => void;
   onOpenMap?: () => void;
-  onOpenOnline?: () => void;
   onOpenUpdateCenter?: () => void;
   onTogglePhotoMode?: () => void;
   onOpenMenu: (screen: GameScreen) => void;
@@ -220,7 +218,6 @@ export const GameHud: React.FC<GameHudProps> = ({
   customWaypoint = null,
   onClearWaypoint,
   onOpenMap,
-  onOpenOnline,
   onTogglePhotoMode,
   onOpenMenu,
   onCancelMission,
@@ -418,21 +415,6 @@ export const GameHud: React.FC<GameHudProps> = ({
                       <circle r={2.4} fill="#e879f9" />
                     </g>
                   )}
-
-                  {hud.online?.radarDots &&
-                    hud.online.radarDots.map((dot) => {
-                      const pt = clampToRadarEdge(dot.x, dot.z, px, pz, 4);
-                      return (
-                        <g key={dot.id} transform={`translate(${pt.x}, ${pt.y})`}>
-                          <circle
-                            r={pt.clamped ? 2.4 : 3}
-                            fill="#22d3ee"
-                            stroke="#0f172a"
-                            strokeWidth="0.85"
-                          />
-                        </g>
-                      );
-                    })}
 
                   <g transform={`translate(${RADAR_CENTER}, ${RADAR_CENTER}) rotate(${rotDeg})`}>
                     <polygon points="0,5.5 -4,-3.8 0,-1.5 4,-3.8" fill="#ef4444" stroke="#ffffff" strokeWidth="1" />
@@ -633,26 +615,6 @@ export const GameHud: React.FC<GameHudProps> = ({
                   }`}
                 >
                   <UserRound className="h-4 w-4" />
-                </button>
-              )}
-              {onOpenOnline && (
-                <button
-                  type="button"
-                  onClick={onOpenOnline}
-                  aria-label="Online Mahalle"
-                  title="Online Mahalle"
-                  className={`flex h-8 sm:h-9 items-center justify-center gap-1 rounded-lg border px-2 text-[10px] sm:text-[11px] font-extrabold transition-all active:scale-95 cursor-pointer ${
-                    hud.online?.status === 'connected'
-                      ? 'border-cyan-300/80 bg-cyan-950/80 text-cyan-200 hover:bg-cyan-900'
-                      : hud.online?.status === 'connecting' || hud.online?.status === 'reconnecting'
-                        ? 'border-amber-300/80 bg-amber-950/75 text-amber-200'
-                        : 'border-white/25 bg-slate-900/90 text-slate-100 hover:bg-slate-800'
-                  }`}
-                >
-                  <Users className="h-3.5 w-3.5" />
-                  <span className="font-mono-num">
-                    {hud.online?.status === 'connected' ? hud.online.roomCount : 'ON'}
-                  </span>
                 </button>
               )}
               <button

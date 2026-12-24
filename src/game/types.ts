@@ -668,14 +668,6 @@ export interface HudSnapshot {
   photoMode?: boolean;
   dirtLevel?: number;
   bonusBadge?: { text: string; id: number } | null;
-  online?: {
-    status: 'offline' | 'connecting' | 'connected' | 'reconnecting' | 'error';
-    roomId: string | null;
-    roomCount: number;
-    maxPlayers: number;
-    pingMs: number | null;
-    radarDots: Array<{ id: string; name: string; x: number; z: number; onBike: boolean }>;
-  };
   motoTaxi?: {
     phase: 'pickup' | 'dropoff';
     customerName: string;

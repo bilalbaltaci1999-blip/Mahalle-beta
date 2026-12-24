@@ -26,19 +26,20 @@ interface BaseModalProps {
   title: string;
   money?: number;
   onClose: () => void;
+  footer?: React.ReactNode;
   children: React.ReactNode;
 }
 
-const ModalFrame: React.FC<BaseModalProps> = ({ title, money, onClose, children }) => (
-  <div className="fixed inset-0 z-30 flex items-center justify-center bg-slate-950/75 p-4">
-    <div className="w-full max-w-2xl max-h-[86vh] flex flex-col rounded-2xl border border-white/12 bg-slate-950 shadow-2xl overflow-hidden">
-      <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
-        <div className="flex items-center gap-3">
-          <h2 className="font-display text-2xl font-bold tracking-wide text-white">{title}</h2>
+const ModalFrame: React.FC<BaseModalProps> = ({ title, money, onClose, footer, children }) => (
+  <div className="fixed inset-0 z-30 flex items-center justify-center bg-slate-950/75 p-3 sm:p-4 safe-top safe-bottom safe-left safe-right">
+    <div className="w-full max-w-2xl max-h-[88dvh] flex flex-col rounded-2xl border border-white/12 bg-slate-950 shadow-2xl overflow-hidden">
+      <div className="shrink-0 flex items-center justify-between border-b border-white/10 px-4 sm:px-5 py-3 sm:py-4">
+        <div className="flex items-center gap-3 min-w-0">
+          <h2 className="font-display text-lg sm:text-2xl font-bold tracking-wide text-white truncate">{title}</h2>
           {typeof money === 'number' && (
             <>
-              <span className="text-slate-600" aria-hidden="true">·</span>
-              <span className="font-mono-num text-sm font-bold text-emerald-400">
+              <span className="text-slate-600 shrink-0" aria-hidden="true">·</span>
+              <span className="font-mono-num text-xs sm:text-sm font-bold text-emerald-400 shrink-0">
                 {money.toLocaleString('tr-TR')} ₺
               </span>
             </>
@@ -48,12 +49,17 @@ const ModalFrame: React.FC<BaseModalProps> = ({ title, money, onClose, children 
           type="button"
           onClick={onClose}
           aria-label="Kapat"
-          className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/15 bg-slate-900 text-slate-200 hover:bg-slate-800"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-slate-900 text-slate-200 hover:bg-slate-800"
         >
           <X className="h-4 w-4" />
         </button>
       </div>
-      <div className="overflow-y-auto p-5">{children}</div>
+      <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5">{children}</div>
+      {footer && (
+        <div className="shrink-0 border-t border-white/10 bg-slate-950 px-4 sm:px-5 py-3">
+          {footer}
+        </div>
+      )}
     </div>
   </div>
 );
@@ -85,7 +91,43 @@ export const ClothesModal: React.FC<{
   const totalCost = rawCost;
 
   return (
-    <ModalFrame title="MODA TEKSTİL · KIYAFET & KASK" money={saveData.money} onClose={onClose}>
+    <ModalFrame
+      title="MODA TEKSTİL · KIYAFET & KASK"
+      money={saveData.money}
+      onClose={onClose}
+      footer={
+        <div className="flex items-center justify-between gap-3">
+          <span className="font-mono-num text-xs font-bold text-amber-300">
+            {totalCost === 0 ? 'Ücretsiz' : `${totalCost.toLocaleString('tr-TR')} ₺`}
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              const unlockedIds: string[] = [];
+              if (!jacketOwned) unlockedIds.push(selectedJacket.id);
+              if (!helmetOwned) unlockedIds.push(selectedHelmet.id);
+              const ok = onSaveClothing(draft, totalCost, unlockedIds);
+              if (ok) {
+                setMsg('Görünümün kaydedildi ve karakterine uygulandı!');
+              } else {
+                setMsg('Yetersiz bakiye! Görev veya dükkan işi yaparak para kazanabilirsin.');
+              }
+            }}
+            className={`min-h-[42px] rounded-xl px-5 py-2 text-xs font-bold transition-colors ${
+              saveData.money < totalCost
+                ? 'bg-rose-900/75 border border-rose-400/50 text-rose-100 hover:bg-rose-800/80'
+                : 'bg-emerald-600 hover:bg-emerald-500 text-white'
+            }`}
+          >
+            {totalCost === 0
+              ? 'Kıyafeti Giy ve Kaydet'
+              : saveData.money < totalCost
+              ? `Satın Al (${totalCost} ₺ · Eksik)`
+              : `Satın Al ve Giy (${totalCost} ₺)`}
+          </button>
+        </div>
+      }
+    >
       <div className="space-y-4">
         {msg && (
           <div className="rounded-xl border border-amber-400/40 bg-slate-900 px-3.5 py-2 text-xs text-amber-300">
@@ -222,28 +264,6 @@ export const ClothesModal: React.FC<{
           </div>
         </div>
 
-        <div className="flex justify-end border-t border-white/10 pt-3">
-          <button
-            type="button"
-            disabled={saveData.money < totalCost}
-            onClick={() => {
-              const unlockedIds: string[] = [];
-              if (!jacketOwned) unlockedIds.push(selectedJacket.id);
-              if (!helmetOwned) unlockedIds.push(selectedHelmet.id);
-              const ok = onSaveClothing(draft, totalCost, unlockedIds);
-              if (ok) {
-                setMsg('Görünümün kaydedildi ve karakterine uygulandı!');
-              } else {
-                setMsg('Yetersiz bakiye!');
-              }
-            }}
-            className="min-h-[42px] rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-800 disabled:text-slate-500 px-5 py-2 text-xs font-bold text-white"
-          >
-            {totalCost === 0
-              ? 'Kıyafeti Giy ve Kaydet'
-              : `Satın Al ve Giy (${totalCost} ₺)`}
-          </button>
-        </div>
       </div>
     </ModalFrame>
   );

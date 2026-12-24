@@ -30,7 +30,7 @@ import {
   subscribeSupportAuth,
 } from '../firebase';
 import { getTodayKey, getYesterdayKey } from '../game/storage';
-import { OfflineMonetizationAdapter, OfflineMultiplayerStub } from '../game/storeAdapter';
+import { OfflineMonetizationAdapter } from '../game/storeAdapter';
 import { GarageTheme, SaveData } from '../game/types';
 
 interface ProgressionModalProps {
@@ -108,7 +108,6 @@ export const ProgressionModal: React.FC<ProgressionModalProps> = ({
   const xpPct = Math.min(100, Math.round((saveData.xp / Math.max(1, nextXp)) * 100));
 
   const catalog = OfflineMonetizationAdapter.getCatalog();
-  const multiStub = OfflineMultiplayerStub.getStatusText();
   const raceEntries = Object.entries(saveData.bestRaceTimesSec);
 
   return (
@@ -678,13 +677,12 @@ export const ProgressionModal: React.FC<ProgressionModalProps> = ({
                 })}
               </div>
 
-              {/* Honest Offline Store / Multiplayer Stub */}
+              {/* Honest Offline Store Stub */}
               <div className="rounded-xl border border-white/10 bg-slate-900/40 p-4 space-y-2.5">
                 <div className="flex items-center gap-2 font-semibold text-slate-200">
                   <WifiOff className="h-4 w-4 text-slate-400" />
-                  <span>Gelecek Mağaza & Çok Oyunculu Altyapısı (Çevrimdışı)</span>
+                  <span>Gelecek Mağaza İçerikleri (Çevrimdışı)</span>
                 </div>
-                <p className="text-[11px] text-slate-400">{multiStub}</p>
                 <div className="space-y-1.5">
                   {catalog.map((item) => (
                     <div

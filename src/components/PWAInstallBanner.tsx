@@ -288,11 +288,20 @@ export function useChangelogModal(options?: { onBeforeAutoRouteUpdate?: () => vo
 
     // Immediate check on entry so anyone joining during maintenance or update lands on the proper screen
     void checkRemoteVersion(false);
+    const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string; type?: string } }).connection;
+    const isCellularOrSaver = Boolean(
+      conn?.saveData ||
+        conn?.type === 'cellular' ||
+        conn?.effectiveType === '2g' ||
+        conn?.effectiveType === 'slow-2g' ||
+        conn?.effectiveType === '3g'
+    );
+    const pollMs = isCellularOrSaver ? 5 * 60 * 1000 : 2 * 60 * 1000;
     const interval = window.setInterval(() => {
       if (document.visibilityState === 'visible' || wasInMaintenanceRef.current) {
         void checkRemoteVersion(false);
       }
-    }, 20 * 1000);
+    }, pollMs);
     window.addEventListener('focus', onFocusOrOnline);
     window.addEventListener('online', onFocusOrOnline);
     document.addEventListener('visibilitychange', onVisible);

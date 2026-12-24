@@ -53,10 +53,49 @@ export interface MultiplayerClientCallbacks {
   onNotice?: (text: string, tone: 'info' | 'success' | 'warn' | 'error') => void;
 }
 
-const MAX_RECONNECT_ATTEMPTS = 6;
+const MAX_RECONNECT_ATTEMPTS = 12;
 const MAX_CHAT_HISTORY = 60;
 const MIN_SEND_INTERVAL_MS = Math.round(1000 / STATE_SEND_HZ);
-const STATIONARY_HEARTBEAT_MS = 2200;
+const STATIONARY_HEARTBEAT_MS = 3200;
+const PONG_WATCHDOG_MS = 22000;
+const ID_TOKEN_TIMEOUT_MS = 5000;
+
+interface NetworkInfoLike {
+  effectiveType?: string;
+  saveData?: boolean;
+  type?: string;
+  addEventListener?: (type: string, listener: () => void) => void;
+  removeEventListener?: (type: string, listener: () => void) => void;
+}
+
+function getNetworkInfo(): NetworkInfoLike | undefined {
+  if (typeof navigator === 'undefined') return undefined;
+  return (navigator as Navigator & { connection?: NetworkInfoLike }).connection;
+}
+
+export function isMobileDataSaving(): boolean {
+  const conn = getNetworkInfo();
+  if (!conn) return false;
+  return Boolean(
+    conn.saveData ||
+      conn.effectiveType === '2g' ||
+      conn.effectiveType === 'slow-2g' ||
+      conn.effectiveType === '3g' ||
+      conn.type === 'cellular'
+  );
+}
+
+function getAdaptiveSendIntervalMs(): number {
+  const conn = getNetworkInfo();
+  if (!conn) return MIN_SEND_INTERVAL_MS;
+  if (conn.saveData || conn.effectiveType === '2g' || conn.effectiveType === 'slow-2g') {
+    return Math.max(MIN_SEND_INTERVAL_MS, 250);
+  }
+  if (conn.effectiveType === '3g') {
+    return Math.max(MIN_SEND_INTERVAL_MS, 160);
+  }
+  return MIN_SEND_INTERVAL_MS;
+}
 
 function resolveDefaultWsUrl(): string {
   const custom = import.meta.env.VITE_MULTIPLAYER_WS_URL;
@@ -96,11 +135,14 @@ export class MultiplayerClient {
   private pingMs: number | null = null;
 
   private intentionalClose = false;
+  private lastErrorFatal = false;
   private reconnectAttempts = 0;
   private reconnectTimer: number | null = null;
   private pingTimer: number | null = null;
+  private lastPongAt = 0;
   private lastSendAt = 0;
   private lastSentSig = '';
+  private lastSentAppearanceSig = '';
   private seq = 0;
   private tabHidden = false;
   private disposed = false;
@@ -108,10 +150,53 @@ export class MultiplayerClient {
   constructor(callbacks: MultiplayerClientCallbacks) {
     this.cb = callbacks;
     document.addEventListener('visibilitychange', this.handleVisibilityChange);
+    window.addEventListener('online', this.handleOnline);
+    window.addEventListener('offline', this.handleOffline);
+    getNetworkInfo()?.addEventListener?.('change', this.handleNetworkChange);
   }
+
+  private handleNetworkChange = (): void => {
+    if (this.disposed || this.intentionalClose || this.lastErrorFatal) return;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+    if (this.isConnected()) {
+      // Wi-Fi <-> 4G/5G handoff: probe immediately so dead sockets recover fast
+      this.sendRaw({ type: 'ping', t: Date.now() });
+    } else if (this.status === 'reconnecting' || this.status === 'error') {
+      this.reconnectAttempts = 0;
+      this.clearReconnectTimer();
+      void this.openSocket(true);
+    }
+  };
+
+  private handleOnline = (): void => {
+    if (this.disposed || this.intentionalClose || this.lastErrorFatal) return;
+    if (this.status === 'reconnecting' || this.status === 'error') {
+      this.reconnectAttempts = 0;
+      this.clearReconnectTimer();
+      void this.openSocket(true);
+    }
+  };
+
+  private handleOffline = (): void => {
+    if (this.disposed || this.intentionalClose) return;
+    if (this.status === 'connected' || this.status === 'connecting') {
+      this.errorText = 'Mobil veri / internet bağlantısı kesildi, bekleniyor...';
+      this.emitUi();
+    }
+  };
 
   private handleVisibilityChange = (): void => {
     this.tabHidden = document.visibilityState === 'hidden';
+    if (!this.tabHidden && !this.disposed && !this.intentionalClose && !this.lastErrorFatal) {
+      if (this.isConnected()) {
+        // Verify NAT socket did not silently drop while phone was locked/backgrounded
+        this.sendRaw({ type: 'ping', t: Date.now() });
+      } else if (this.status === 'reconnecting' || this.status === 'error') {
+        this.reconnectAttempts = 0;
+        this.clearReconnectTimer();
+        void this.openSocket(true);
+      }
+    }
   };
 
   public getSnapshot(): OnlineUiSnapshot {
@@ -161,17 +246,20 @@ export class MultiplayerClient {
   public connect(roomId?: string): void {
     if (this.disposed) return;
     this.intentionalClose = false;
+    this.lastErrorFatal = false;
     if (roomId && roomId.trim()) {
       this.desiredRoomId = roomId.trim().toLowerCase();
     }
     this.clearReconnectTimer();
     this.reconnectAttempts = 0;
     this.errorText = null;
+    this.lastSentAppearanceSig = '';
     this.openSocket(false);
   }
 
   public disconnect(notify = true): void {
     this.intentionalClose = true;
+    this.lastErrorFatal = false;
     this.clearReconnectTimer();
     this.stopPingTimer();
     if (this.ws) {
@@ -187,6 +275,8 @@ export class MultiplayerClient {
     this.roomId = null;
     this.playerId = null;
     this.pingMs = null;
+    this.lastSentSig = '';
+    this.lastSentAppearanceSig = '';
     this.status = 'offline';
     this.errorText = null;
     this.cb.onRemoteClear();
@@ -212,10 +302,20 @@ export class MultiplayerClient {
 
   private startPingTimer(): void {
     this.stopPingTimer();
+    this.lastPongAt = Date.now();
     this.pingTimer = window.setInterval(() => {
       if (!this.isConnected() || this.tabHidden) return;
+      if (this.lastPongAt > 0 && Date.now() - this.lastPongAt > PONG_WATCHDOG_MS) {
+        // Dead TCP socket (common on cellular NAT handoffs) — force clean reconnect
+        try {
+          this.ws?.close();
+        } catch {
+          // ignore
+        }
+        return;
+      }
       this.sendRaw({ type: 'ping', t: Date.now() });
-    }, 8000);
+    }, 6500);
   }
 
   private async openSocket(isReconnect: boolean): Promise<void> {
@@ -237,6 +337,7 @@ export class MultiplayerClient {
       url = resolveDefaultWsUrl();
     } catch (err) {
       this.status = 'error';
+      this.lastErrorFatal = true;
       this.errorText =
         err instanceof Error && err.message === 'VERCEL_WS_NOT_CONFIGURED'
           ? 'Vercel kalıcı WebSocket sunucusu barındırmaz. Online mod için ücretsiz Render sunucusunu kurup Vercel ortam değişkenlerine VITE_MULTIPLAYER_WS_URL eklemelisin.'
@@ -260,11 +361,17 @@ export class MultiplayerClient {
       let authToken: string | undefined;
       try {
         if (auth.currentUser) {
-          authToken = await auth.currentUser.getIdToken();
+          authToken = await Promise.race<string | undefined>([
+            auth.currentUser.getIdToken(),
+            new Promise<undefined>((resolve) =>
+              window.setTimeout(() => resolve(undefined), ID_TOKEN_TIMEOUT_MS)
+            ),
+          ]);
         }
       } catch {
         authToken = undefined;
       }
+      if (this.ws !== ws || this.disposed) return;
 
       const init = this.cb.getHelloPayload();
       this.seq += 1;
@@ -284,6 +391,8 @@ export class MultiplayerClient {
 
     ws.onmessage = (event) => {
       if (this.ws !== ws || this.disposed) return;
+      // Any incoming server packet proves the cellular TCP socket is still alive
+      this.lastPongAt = Date.now();
       let msg: ServerToClientMsg;
       try {
         msg = JSON.parse(String(event.data)) as ServerToClientMsg;
@@ -306,6 +415,7 @@ export class MultiplayerClient {
 
       if (ev.code === 4001 || ev.code === 4002 || ev.code === 4004 || ev.code === 4009) {
         this.status = 'error';
+        this.lastErrorFatal = true;
         this.remotePlayers.clear();
         this.radarDots = [];
         this.cb.onRemoteClear();
@@ -318,11 +428,11 @@ export class MultiplayerClient {
   }
 
   private scheduleReconnect(reason: string): void {
-    if (this.intentionalClose || this.disposed) return;
+    if (this.intentionalClose || this.disposed || this.lastErrorFatal) return;
     this.reconnectAttempts += 1;
     if (this.reconnectAttempts > MAX_RECONNECT_ATTEMPTS) {
       this.status = 'error';
-      this.errorText = 'Sunucuya ulaşılamadı. İnternetini kontrol edip tekrar bağlanmayı dene.';
+      this.errorText = 'Sunucuya ulaşılamadı. Mobil veriyi / internetini kontrol edip tekrar bağlanmayı dene.';
       this.remotePlayers.clear();
       this.radarDots = [];
       this.cb.onRemoteClear();
@@ -331,7 +441,8 @@ export class MultiplayerClient {
       return;
     }
 
-    const delayMs = Math.min(15000, 1000 * Math.pow(2, this.reconnectAttempts - 1));
+    const jitter = Math.round(Math.random() * 600);
+    const delayMs = Math.min(15000, 1000 * Math.pow(2, this.reconnectAttempts - 1)) + jitter;
     this.status = 'reconnecting';
     this.errorText = `${reason} (${this.reconnectAttempts}/${MAX_RECONNECT_ATTEMPTS})`;
     this.emitUi();
@@ -372,6 +483,7 @@ export class MultiplayerClient {
         this.cb.onRemoteClear();
         this.cb.onRemoteStateUpdate(Array.from(this.remotePlayers.values()));
         this.startPingTimer();
+        this.lastSentAppearanceSig = '';
         this.sendRaw({ type: 'ping', t: Date.now() });
         this.emitUi();
         this.cb.onNotice?.(
@@ -478,6 +590,7 @@ export class MultiplayerClient {
       }
 
       case 'pong': {
+        this.lastPongAt = Date.now();
         const rtt = Math.max(1, Math.round(Date.now() - msg.t));
         this.pingMs = rtt;
         this.emitUi();
@@ -488,6 +601,7 @@ export class MultiplayerClient {
         this.errorText = msg.message;
         if (msg.fatal) {
           this.intentionalClose = true;
+          this.lastErrorFatal = true;
           this.status = 'error';
           this.stopPingTimer();
           this.clearReconnectTimer();
@@ -525,26 +639,34 @@ export class MultiplayerClient {
   public sendState(state: Omit<NetPlayerStateDelta, 'seq'>, appearance?: NetAppearance): void {
     if (!this.isConnected() || this.tabHidden) return;
     const now = performance.now();
-    if (now - this.lastSendAt < MIN_SEND_INTERVAL_MS) return;
+    if (now - this.lastSendAt < getAdaptiveSendIntervalMs()) return;
+
+    const appSig = appearance
+      ? `${appearance.jacketStyle}:${appearance.jacketColor}:${appearance.pantsStyle}:${appearance.pantsColor}:${appearance.shoeStyle}:${appearance.shoeColor}:${appearance.helmetType}:${appearance.helmetColor}:${appearance.sunglasses ? 1 : 0}:${appearance.hairStyle}:${appearance.hairColor}`
+      : '';
+    const appearanceChanged = Boolean(appearance && appSig !== this.lastSentAppearanceSig);
 
     const sig = `${Math.round(state.x * 10)}|${Math.round(state.y * 10)}|${Math.round(
       state.z * 10
     )}|${Math.round(state.rotY * 20)}|${state.onBike ? 1 : 0}|${state.inTaxi ? 1 : 0}|${
       state.bikeId
-    }|${state.animState}|${state.isSmoking ? 1 : 0}|${state.turnSignal}|${
+    }|${state.bikeColor}|${state.animState}|${state.isSmoking ? 1 : 0}|${state.turnSignal}|${
       state.isBurnout ? 1 : 0
-    }|${state.headlightOn ? 1 : 0}|${appearance ? `${appearance.jacketStyle}:${appearance.jacketColor}:${appearance.helmetType}` : ''}`;
+    }|${state.headlightOn ? 1 : 0}|${appSig}`;
 
     if (sig === this.lastSentSig && now - this.lastSendAt < STATIONARY_HEARTBEAT_MS) {
       return;
     }
     this.lastSendAt = now;
     this.lastSentSig = sig;
+    if (appearanceChanged) {
+      this.lastSentAppearanceSig = appSig;
+    }
     this.seq += 1;
     this.sendRaw({
       type: 'state',
       state: { ...state, seq: this.seq },
-      appearance,
+      appearance: appearanceChanged ? appearance : undefined,
     });
   }
 
@@ -571,6 +693,9 @@ export class MultiplayerClient {
   public dispose(): void {
     this.disposed = true;
     document.removeEventListener('visibilitychange', this.handleVisibilityChange);
+    window.removeEventListener('online', this.handleOnline);
+    window.removeEventListener('offline', this.handleOffline);
+    getNetworkInfo()?.removeEventListener?.('change', this.handleNetworkChange);
     this.disconnect(false);
   }
 }

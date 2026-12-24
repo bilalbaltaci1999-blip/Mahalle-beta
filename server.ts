@@ -58,8 +58,8 @@ const ALLOWED_ORIGINS = new Set(
     .filter(Boolean)
 );
 
-const MAX_CONNECTIONS_PER_IP = 12;
-const AUTH_TIMEOUT_MS = 8000;
+const MAX_CONNECTIONS_PER_IP = 48; // Carrier-grade NAT (mobile data) shares public IPs across many players
+const AUTH_TIMEOUT_MS = 15000;
 const HEARTBEAT_INTERVAL_MS = 25000;
 const CHAT_MIN_INTERVAL_MS = 1100;
 const CHAT_BURST_LIMIT = 6;
@@ -341,9 +341,10 @@ function isOriginAllowed(req: http.IncomingMessage): boolean {
   } catch {
     return false;
   }
-  const fwdHost = typeof req.headers['x-forwarded-host'] === 'string' ? req.headers['x-forwarded-host'].toLowerCase() : '';
+  const fwdHostHeader = typeof req.headers['x-forwarded-host'] === 'string' ? req.headers['x-forwarded-host'].toLowerCase() : '';
+  const fwdHosts = fwdHostHeader ? fwdHostHeader.split(',').map((h) => h.trim()).filter(Boolean) : [];
   const reqHost = typeof req.headers.host === 'string' ? req.headers.host.toLowerCase() : '';
-  if (originHost === reqHost || (fwdHost && originHost === fwdHost)) return true;
+  if (originHost === reqHost || fwdHosts.includes(originHost)) return true;
   if (ALLOWED_ORIGINS.has(origin.toLowerCase())) return true;
   // Allow localhost loopback in dev only
   if (!IS_PROD && (originHost.startsWith('localhost:') || originHost.startsWith('127.0.0.1:'))) {
@@ -407,6 +408,10 @@ async function startServer(): Promise<void> {
               filePath.endsWith('index.html')
             ) {
               res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+            } else if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+              res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+            } else if (filePath.endsWith('.glb') || filePath.endsWith('.png') || filePath.endsWith('.svg') || filePath.endsWith('.webp')) {
+              res.setHeader('Cache-Control', 'public, max-age=604800, stale-while-revalidate=86400');
             }
           },
         })
@@ -803,17 +808,17 @@ async function startServer(): Promise<void> {
             return;
           }
 
-          // Server-authoritative movement speed sanity check (blocks impossible teleports / speed hacks)
-          const dtSec = Math.max(0.05, Math.min(2.5, (now - player.lastStateAt) / 1000));
+          // Server-authoritative movement speed sanity check (cellular jitter tolerant, still blocks teleports/speed hacks)
+          const dtSec = Math.max(0.12, Math.min(3.0, (now - player.lastStateAt) / 1000));
           const dx = delta.x - player.state.x;
           const dz = delta.z - player.state.z;
           const dist = Math.hypot(dx, dz);
           const maxSpeed = delta.onBike ? MAX_BIKE_SPEED_MPS : MAX_FOOT_SPEED_MPS;
-          const allowedDist = maxSpeed * dtSec * 1.45 + 3.5;
+          const allowedDist = maxSpeed * dtSec * 1.6 + 6.5;
 
           if (dist > allowedDist) {
-            // Allow moderate legitimate transitions (rescue / apartment / roof ~16m), block extreme teleports
-            if (dist > 45 || player.antiCheatStrikes >= 2) {
+            // Allow brief cellular burst catch-up, block real teleports & sustained speed hacks
+            if (dist > 65 || player.antiCheatStrikes >= 4) {
               player.antiCheatStrikes += 1;
               sendJson(ws, {
                 type: 'position_correction',
@@ -827,7 +832,7 @@ async function startServer(): Promise<void> {
             }
             player.antiCheatStrikes += 1;
           } else if (player.antiCheatStrikes > 0) {
-            player.antiCheatStrikes = Math.max(0, player.antiCheatStrikes - 0.25);
+            player.antiCheatStrikes = Math.max(0, player.antiCheatStrikes - 0.35);
           }
 
           // Ignore stale out-of-order packets

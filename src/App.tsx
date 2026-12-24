@@ -17,7 +17,6 @@ import {
   Shirt,
   ShoppingBag,
   Trophy,
-  Users,
   Wrench,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
@@ -47,7 +46,6 @@ import { MaintenanceScreen } from './components/MaintenanceScreen';
 import { MobileControls } from './components/MobileControls';
 import { ModifyModal } from './components/ModifyModal';
 import { MotoTaxiModal } from './components/MotoTaxiModal';
-import { OnlinePanel } from './components/OnlinePanel';
 import { PhoneModal } from './components/PhoneModal';
 import { PlayerAdminModal } from './components/PlayerAdminModal';
 import {
@@ -84,8 +82,6 @@ import {
 } from './game/config';
 import { GameEngine } from './game/GameEngine';
 import { IntroMusicPlayer } from './game/audio';
-import { OnlineUiSnapshot } from './game/multiplayerClient';
-import { MAX_PLAYERS_PER_ROOM } from './game/netProtocol';
 import { CityWaypoint } from './game/navigation';
 import { APP_VERSION } from './game/changelog';
 import { getRecentErrors, subscribeErrors } from './game/errorReporter';
@@ -208,28 +204,11 @@ export default function App() {
   });
   const [analyzerOpen, setAnalyzerOpen] = useState<boolean>(false);
   const [liveErrorCount, setLiveErrorCount] = useState<number>(() => getRecentErrors().length);
-  const [onlineOpen, setOnlineOpen] = useState<boolean>(false);
   const [characterCardOpen, setCharacterCardOpen] = useState<boolean>(false);
   const [phoneOpen, setPhoneOpen] = useState<boolean>(false);
   const [taxiOffer, setTaxiOffer] = useState<import('./game/types').MotoTaxiOffer | null>(null);
   const [defneOpen, setDefneOpen] = useState<boolean>(false);
   const [incomingCall, setIncomingCall] = useState<import('./game/types').HudSnapshot['incomingCall']>(null);
-  const [onlineUi, setOnlineUi] = useState<OnlineUiSnapshot>({
-    status: 'offline',
-    roomId: null,
-    playerId: null,
-    playerName: initialLoad.data.playerName || 'Kara Cemil',
-    isVerified: false,
-    roomCount: 0,
-    maxPlayers: MAX_PLAYERS_PER_ROOM,
-    pingMs: null,
-    errorText: null,
-    players: [],
-    radarDots: [],
-    rooms: [],
-    messages: [],
-    blockedIds: [],
-  });
   const dailyAutoShownRef = useRef<boolean>(false);
   const {
     changelogOpen,
@@ -433,7 +412,6 @@ export default function App() {
           onScreenRequest: (nextScreen) => setScreen(nextScreen),
           onSaveChange: applySaveFromEngine,
         });
-        engine.setOnlineUiCallback(setOnlineUi);
         engineRef.current = engine;
         setEngineReady(true);
       } catch (err) {
@@ -1527,7 +1505,6 @@ export default function App() {
             onTogglePhotoMode={() => engineRef.current?.togglePhotoMode()}
             onOpenMenu={(next) => openModalFrom('playing', next)}
             onOpenMap={() => openModalFrom('playing', 'map')}
-            onOpenOnline={() => setOnlineOpen(true)}
             onClearWaypoint={() => setCustomWaypoint(null)}
             onCancelMission={() => engineRef.current?.cancelMission()}
             onAcceptDynamicEvent={(missionId) => engineRef.current?.startMission(missionId)}
@@ -1598,7 +1575,7 @@ export default function App() {
                 <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 px-0.5">
                   Hızlı Erişim
                 </div>
-                <div className="grid grid-cols-3 gap-1.5">
+                <div className="grid grid-cols-2 gap-1.5">
                   <button
                     type="button"
                     onClick={() => openModalFrom('playing', 'map')}
@@ -1606,19 +1583,6 @@ export default function App() {
                   >
                     <Map className="h-3.5 w-3.5 shrink-0" />
                     <span className="truncate">Harita</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setScreen('playing');
-                      setOnlineOpen(true);
-                    }}
-                    className="flex min-h-[42px] flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 rounded-xl border border-cyan-400/40 bg-cyan-950/55 px-2 py-1.5 font-semibold text-cyan-200 text-[11px] hover:bg-cyan-900/65"
-                  >
-                    <Users className="h-3.5 w-3.5 shrink-0" />
-                    <span className="truncate">
-                      Online{onlineUi.status === 'connected' ? ` (${onlineUi.roomCount})` : ''}
-                    </span>
                   </button>
                   <button
                     type="button"
@@ -2015,18 +1979,6 @@ export default function App() {
           onClose={() => setSupportOpen(false)}
         />
       )}
-
-      <OnlinePanel
-        open={onlineOpen}
-        snapshot={onlineUi}
-        onClose={() => setOnlineOpen(false)}
-        onConnect={(roomId) => engineRef.current?.connectOnline(roomId)}
-        onDisconnect={() => engineRef.current?.disconnectOnline()}
-        onJoinRoom={(roomId) => engineRef.current?.joinOnlineRoom(roomId)}
-        onSendChat={(text) => engineRef.current?.sendOnlineChat(text)}
-        onBlockPlayer={(id, blocked) => engineRef.current?.blockOnlinePlayer(id, blocked)}
-        onReportPlayer={(id, reason) => engineRef.current?.reportOnlinePlayer(id, reason)}
-      />
 
       {!showSplash && !isMaintenanceActive && dailyRewardsOpen && !changelogOpen && (
         <DailyRewardsModal
