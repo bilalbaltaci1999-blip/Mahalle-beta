@@ -7,6 +7,7 @@ from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import dijkstra
 
 src, dst = sys.argv[1], sys.argv[2]
+BX = {'R': [0.19, 0.19, 0.195, 0.205, 0.215], 'L': [0.15, 0.158, 0.17, 0.185, 0.205]}
 raw = open(src, 'rb').read()
 n = struct.unpack_from('<I', raw, 12)[0]
 g = json.loads(raw[20:20+n]); blob = raw[28+n:]
@@ -57,6 +58,7 @@ for k in 'RL':
 _, w = np.unique(np.round(P, 4), axis=0, return_inverse=True); w = w.ravel()
 V = np.zeros((w.max()+1, 3)); V[w] = P
 T = w[I]
+first = np.zeros(len(V), int); first[w[::-1]] = np.arange(len(w))[::-1]
 E = np.unique(np.sort(np.vstack([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]), axis=1), axis=0)
 E = E[E[:, 0] != E[:, 1]]
 L = np.linalg.norm(V[E[:, 0]]-V[E[:, 1]], axis=1)+1e-6
@@ -114,7 +116,33 @@ cut = low & (bridge(lab[E[:, 0]], lab[E[:, 1]]) | bridge(lab[E[:, 1]], lab[E[:, 
 E = E[~cut]
 a3 = np.isin(lab[T], ARM); l3 = np.isin(lab[T], LEG)
 keep = ~(a3.any(1) & l3.any(1) & (V[T, 1].max(1) < 0.20))
-cutI, cutT = I[~keep], T[~keep]; I = I[keep]; print('kesilen ucgen', len(cutI))
+cutI, cutT = I[~keep], T[~keep]; I = I[keep]; T = T[keep]; print('kesilen ucgen', len(cutI))
+# Kol-govde ayrimi: koltuk altindan asagisi iki ayri parca
+ISARM = np.zeros(len(V), bool)
+for k, side in (('R', -1), ('L', 1)):
+    ax = V[:, 0]*side
+    bx = np.interp(y, [-0.20, 0.0, 0.10, 0.25, 0.42], BX[k])
+    arm_ids = [idx['sh'+k], idx['el'+k], idx['wr'+k]]
+    low = (y < 0.42) & (y > -0.20) & (ax > 0)
+    near = np.minimum(segdist(V, J['el'+k], J['wr'+k]), segdist(V, J['wr'+k], J['tip'+k]))
+    isarm = low & (ax > bx) & (y >= 0.04)
+    isarm |= low & (y < 0.04) & (ax > bx) & (hand | ((y > -0.025) & (near < 0.062)))
+    isarm |= low & (y < 0.04) & hand
+    ISARM |= isarm
+    lab[isarm & (y >= 0.25)] = idx['sh'+k]
+    lab[isarm & (y < 0.25) & (y >= 0.0)] = idx['el'+k]
+    lab[isarm & (y < 0.0)] = idx['wr'+k]
+    wrong = low & ~isarm & np.isin(lab, arm_ids)
+    lab[wrong & (y >= 0.07)] = idx['torso']
+    lab[wrong & (y < 0.07) & (y >= -0.02)] = idx['pelvis']
+    lab[wrong & (y < -0.02)] = idx['hp'+k]
+cross = (ISARM[E[:, 0]] != ISARM[E[:, 1]]) & (V[E[:, 0], 1] < 0.42) & (V[E[:, 1], 1] < 0.42)
+E = E[~cross]
+# sinirdan gecen ucgenleri tek tarafa ver
+tri_low = (V[T, 1].max(1) < 0.42)
+mixed = tri_low & (ISARM[T].sum(1) % 3 != 0)
+keep2 = ~mixed
+cutI = np.vstack([cutI, I[mixed]]); cutT = np.vstack([cutT, T[mixed]]); I = I[keep2]; T = T[keep2]
 A = coo_matrix((np.ones(2*len(E)), (np.r_[E[:, 0], E[:, 1]], np.r_[E[:, 1], E[:, 0]])), shape=(len(V),)*2).tocsr()
 
 # Eklem gecislerini yumusat
@@ -123,22 +151,63 @@ deg = np.zeros(len(V)); np.add.at(deg, E[:, 0], 1); np.add.at(deg, E[:, 1], 1)
 Au = A
 for _ in range(14):
     W = 0.5*W + 0.5*(Au @ W)/np.maximum(deg, 1)[:, None]
+# iki parcanin agirliklari birbirine karismasin
+armcols = np.zeros(len(BONES), bool); armcols[[idx[b+k] for k in 'RL' for b in ('sh', 'el', 'wr')]] = True
+lowv = y < 0.36
+W[np.ix_(lowv & ISARM, ~armcols)] = 0
+W[np.ix_(lowv & ~ISARM, armcols)] = 0
+empty = W.sum(1) < 1e-6
+W[empty, lab[empty]] = 1
+W /= W.sum(1, keepdims=True)
+# kesik kenarlari duzlestir
+for k, side in (('R', -1), ('L', 1)):
+    bxv = np.interp(y, [-0.20, 0.0, 0.10, 0.25, 0.42], BX[k])
+    ax = V[:, 0]*side
+    band = (y > 0.045) & (y < 0.40) & (np.abs(ax-bxv) < 0.022)
+    for vi in np.where(band)[0]:
+        V[vi, 0] = side*(bxv[vi] + (0.006 if ISARM[vi] else -0.006))
+        P[w == vi, 0] = V[vi, 0]
 order = np.argsort(-W, axis=1)[:, :4]
 wt = np.take_along_axis(W, order, 1); wt /= wt.sum(1, keepdims=True)
 JOINTS = order[w].astype(np.uint8); WEIGHTS = wt[w].astype(np.float32)
 
-patchP, patchN, patchUV, patchJ, patchI = [], [], [], [], []
+patchP, patchN, patchUV, patchJ, patchW, patchI = [], [], [], [], [], []
 for tri, wt3 in zip(cutI, cutT):
-    body = [j for j in range(3) if lab[wt3[j]] in LEG]
-    bone = lab[wt3[body[0]]]
+    flags = [bool(ISARM[v]) for v in wt3]
+    side_arm = sum(flags) >= 2
+    good = [j for j in range(3) if flags[j] == side_arm]
     patchI.append(len(P)+len(patchP)+np.arange(3))
     for j in range(3):
-        patchP.append(P[tri[j]]); patchN.append(N[tri[j]]); patchUV.append(UV[tri[body[0]]]); patchJ.append(bone)
-if patchI:
-    pj = np.zeros((len(patchP), 4), np.uint8); pj[:, 0] = patchJ
-    pw = np.zeros((len(patchP), 4), np.float32); pw[:, 0] = 1
-    P = np.vstack([P, patchP]); N = np.vstack([N, patchN]); UV = np.vstack([UV, patchUV])
-    JOINTS = np.vstack([JOINTS, pj]); WEIGHTS = np.vstack([WEIGHTS, pw]); I = np.vstack([I, patchI])
+        jj = j if j in good else good[0]
+        patchP.append(P[tri[j]]); patchN.append(N[tri[j]]); patchUV.append(UV[tri[j]])
+        patchJ.append(JOINTS[tri[jj]]); patchW.append(WEIGHTS[tri[jj]])
+P = np.vstack([P, patchP]); N = np.vstack([N, patchN]); UV = np.vstack([UV, patchUV])
+JOINTS = np.vstack([JOINTS, patchJ]).astype(np.uint8); WEIGHTS = np.vstack([WEIGHTS, patchW]).astype(np.float32); I = np.vstack([I, patchI])
+
+BXY = [-0.20, 0.0, 0.10, 0.25, 0.42]
+cy = V[T, 1].mean(1); cz = V[T].mean(1)
+armtri = (ISARM[T].sum(1) >= 2)
+ref = np.where((~ISARM) & (np.abs(y-0.30) < 0.02) & (np.abs(V[:, 0]) > 0.12) & (V[:, 2] < -0.08))[0][0]
+refuv = UV[np.where(w == ref)[0][0]]
+wp, wn, wu, wj, ww = [], [], [], [], []
+for k, side in (('R', -1), ('L', 1)):
+    sel = T[armtri & (cy > 0.075) & (cy < 0.40) & (cz[:, 0]*side > 0)]
+    for tri in sel:
+        for torso_side in (True,):
+            for vi in tri:
+                o = np.where(w == vi)[0][0] if False else first[vi]
+                p = P[o].copy()
+                bx = np.interp(p[1], BXY, BX[k])
+                p[0] = side*(bx - 0.008 if torso_side else bx + 0.008)
+                wp.append(p); wn.append((side if torso_side else -side, 0, 0)); wu.append(refuv)
+                if torso_side:
+                    wj.append((idx['torso'], 0, 0, 0)); ww.append((1, 0, 0, 0))
+                else:
+                    wj.append(JOINTS[o]); ww.append(WEIGHTS[o])
+I = np.vstack([I, len(P)+np.arange(len(wp)).reshape(-1, 3)])
+P = np.vstack([P, wp]); N = np.vstack([N, wn]); UV = np.vstack([UV, wu])
+JOINTS = np.vstack([JOINTS, wj]).astype(np.uint8); WEIGHTS = np.vstack([WEIGHTS, ww]).astype(np.float32)
+print('duvar ucgeni', len(wp)//3)
 
 # Bind ters matrisleri: rig uzayi -> eklem yerel uzayi
 def Tm(p): M = np.eye(4); M[:3, 3] = -np.array(p); return M

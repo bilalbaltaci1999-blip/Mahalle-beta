@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { CharacterRig } from './models';
 
-const MODEL_URL = '/models/player.glb';
+const MODEL_URL = '/models/player.glb?v=2';
 
 /**
  * Ana karakter: public/models/player.glb ağlarını mevcut CharacterRig eklemlerine bağlar.
