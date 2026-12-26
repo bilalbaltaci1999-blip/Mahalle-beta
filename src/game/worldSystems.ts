@@ -264,45 +264,36 @@ function createBannerTexture(label: string, colorHex: string): THREE.CanvasTextu
   return tex;
 }
 
+interface CarSharedResources {
+  trimMat: THREE.MeshStandardMaterial;
+  glassMat: THREE.MeshStandardMaterial;
+  interiorMat: THREE.MeshStandardMaterial;
+  tireMat: THREE.MeshStandardMaterial;
+  rimMat: THREE.MeshStandardMaterial;
+  plateMat: THREE.MeshStandardMaterial;
+  headlightGeo: THREE.BoxGeometry;
+  tailGeo: THREE.BoxGeometry;
+  revGeo: THREE.BoxGeometry;
+  plateGeo: THREE.BoxGeometry;
+  seatGeo: THREE.BoxGeometry;
+  steerWheelGeo: THREE.TorusGeometry;
+  shadowMat: THREE.MeshBasicMaterial;
+}
+
 function buildDrivableCarMesh(
   style: CarBodyStyle,
   colorHex: number,
-  contactTex: THREE.Texture
+  shared: CarSharedResources
 ): Omit<DrivableCar, 'id' | 'name' | 'x' | 'y' | 'z' | 'rotY' | 'speed' | 'steerAngle' | 'wheelSpin' | 'radius' | 'maxSpeed' | 'accel' | 'brakeDecel'> {
   const root = new THREE.Group();
 
   const bodyMat = new THREE.MeshStandardMaterial({
     color: colorHex,
-    roughness: 0.28,
-    metalness: 0.55,
+    roughness: 0.24,
+    metalness: 0.62,
+    envMapIntensity: 1.05,
   });
-  const trimMat = new THREE.MeshStandardMaterial({
-    color: 0x1e293b,
-    roughness: 0.62,
-    metalness: 0.25,
-  });
-  const glassMat = new THREE.MeshStandardMaterial({
-    color: 0x172536,
-    roughness: 0.08,
-    metalness: 0.25,
-    transparent: true,
-    opacity: 0.72,
-  });
-  const interiorMat = new THREE.MeshStandardMaterial({
-    color: 0x26292e,
-    roughness: 0.88,
-    metalness: 0.05,
-  });
-  const tireMat = new THREE.MeshStandardMaterial({
-    color: 0x111317,
-    roughness: 0.9,
-    metalness: 0.05,
-  });
-  const rimMat = new THREE.MeshStandardMaterial({
-    color: 0xcbd5e1,
-    roughness: 0.25,
-    metalness: 0.85,
-  });
+  const { trimMat, glassMat, interiorMat, tireMat, rimMat, plateMat } = shared;
   const headlightMat = new THREE.MeshStandardMaterial({
     color: 0xfff8dc,
     emissive: 0xfff2b2,
@@ -338,12 +329,7 @@ function buildDrivableCarMesh(
   // Ground contact shadow
   const shadow = new THREE.Mesh(
     new THREE.PlaneGeometry(dims.w + 0.75, dims.len + 0.9),
-    new THREE.MeshBasicMaterial({
-      map: contactTex,
-      transparent: true,
-      depthWrite: false,
-      opacity: 0.58,
-    })
+    shared.shadowMat
   );
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.y = 0.03;
@@ -411,19 +397,13 @@ function buildDrivableCarMesh(
   dash.position.set(0, chassisY + dims.bodyH + 0.14, dims.cabinZ + dims.cabinLen * 0.5 - 0.32);
   root.add(dash);
 
-  const steerWheel = new THREE.Mesh(
-    new THREE.TorusGeometry(0.14, 0.022, 6, 12),
-    trimMat
-  );
+  const steerWheel = new THREE.Mesh(shared.steerWheelGeo, trimMat);
   steerWheel.position.set(-cabinW * 0.24, chassisY + dims.bodyH + 0.28, dims.cabinZ + dims.cabinLen * 0.5 - 0.48);
   steerWheel.rotation.x = Math.PI * 0.36;
   root.add(steerWheel);
 
   for (const sx of [-cabinW * 0.24, cabinW * 0.24]) {
-    const seat = new THREE.Mesh(
-      new THREE.BoxGeometry(0.46, 0.46, 0.16),
-      interiorMat
-    );
+    const seat = new THREE.Mesh(shared.seatGeo, interiorMat);
     seat.position.set(sx, chassisY + dims.bodyH + 0.18, dims.cabinZ + 0.12);
     root.add(seat);
   }
@@ -462,28 +442,24 @@ function buildDrivableCarMesh(
   }
 
   // Turkish license plate (front & rear)
-  const plateMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.45 });
-  const fPlate = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.11, 0.03), plateMat);
+  const fPlate = new THREE.Mesh(shared.plateGeo, plateMat);
   fPlate.position.set(0, chassisY + 0.16, dims.len * 0.5 + 0.15);
   root.add(fPlate);
-  const rPlate = fPlate.clone();
+  const rPlate = new THREE.Mesh(shared.plateGeo, plateMat);
   rPlate.position.set(0, chassisY + 0.34, -dims.len * 0.5 - 0.04);
   root.add(rPlate);
 
   // Headlights, brake lights & reverse lights
-  const headlightGeo = new THREE.BoxGeometry(0.32, 0.14, 0.07);
-  const tailGeo = new THREE.BoxGeometry(0.34, 0.13, 0.06);
-  const revGeo = new THREE.BoxGeometry(0.14, 0.08, 0.065);
   for (const sx of [-dims.w * 0.35, dims.w * 0.35]) {
-    const hl = new THREE.Mesh(headlightGeo, headlightMat);
+    const hl = new THREE.Mesh(shared.headlightGeo, headlightMat);
     hl.position.set(sx, chassisY + dims.bodyH * 0.62, dims.len * 0.5 + 0.02);
     root.add(hl);
 
-    const tl = new THREE.Mesh(tailGeo, brakeLightMat);
+    const tl = new THREE.Mesh(shared.tailGeo, brakeLightMat);
     tl.position.set(sx, chassisY + dims.bodyH * 0.62, -dims.len * 0.5 - 0.02);
     root.add(tl);
 
-    const rl = new THREE.Mesh(revGeo, reverseLightMat);
+    const rl = new THREE.Mesh(shared.revGeo, reverseLightMat);
     rl.position.set(sx * 0.68, chassisY + dims.bodyH * 0.48, -dims.len * 0.5 - 0.025);
     root.add(rl);
   }
@@ -491,7 +467,7 @@ function buildDrivableCarMesh(
   // 4 rotating wheels (front 2 sit inside steering pivots!)
   const wheels: THREE.Mesh[] = [];
   const frontWheelPivots: THREE.Group[] = [];
-  const tireGeo = new THREE.CylinderGeometry(dims.wheelR, dims.wheelR, 0.24, 14);
+  const tireGeo = new THREE.CylinderGeometry(dims.wheelR, dims.wheelR, 0.24, 12);
   tireGeo.rotateZ(Math.PI / 2);
   const rimGeo = new THREE.CylinderGeometry(dims.wheelR * 0.58, dims.wheelR * 0.58, 0.255, 8);
   rimGeo.rotateZ(Math.PI / 2);
@@ -503,7 +479,6 @@ function buildDrivableCarMesh(
   for (const isFront of [true, false]) {
     for (const side of [-1, 1]) {
       const wheel = new THREE.Mesh(tireGeo, tireMat);
-      wheel.castShadow = true;
       const rim = new THREE.Mesh(rimGeo, rimMat);
       wheel.add(rim);
       wheels.push(wheel);
@@ -660,6 +635,18 @@ export class WorldSystemsManager {
   private defneInitialized = false;
 
   private pulseTime = 0;
+  private worldPinsCache: Array<{
+    id: string;
+    kind: 'courier_hub' | 'heist' | 'gang' | 'car';
+    label: string;
+    x: number;
+    z: number;
+    color: string;
+    radius?: number;
+    cooldownSec?: number;
+  }> = [];
+  private worldPinsLastMs = 0;
+  private worldPinsDirty = true;
 
   constructor(private readonly colliders: AABB[], contactTex: THREE.Texture) {
     this.parcelTex = createParcelLabelTexture();
@@ -1098,8 +1085,36 @@ export class WorldSystemsManager {
       { id: 'car_suv', name: 'Şehir SUV', style: 'suv', colorHex: 0x1e3a5f, x: -32.0, z: -28.0, rotY: -Math.PI * 0.5, maxSpeed: 27, accel: 13.5 },
     ];
 
+    const sharedCarRes: CarSharedResources = {
+      trimMat: new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.58, metalness: 0.28 }),
+      glassMat: new THREE.MeshStandardMaterial({
+        color: 0x142233,
+        roughness: 0.06,
+        metalness: 0.35,
+        envMapIntensity: 1.2,
+        transparent: true,
+        opacity: 0.72,
+      }),
+      interiorMat: new THREE.MeshStandardMaterial({ color: 0x26292e, roughness: 0.88, metalness: 0.05 }),
+      tireMat: new THREE.MeshStandardMaterial({ color: 0x111317, roughness: 0.9, metalness: 0.05 }),
+      rimMat: new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.22, metalness: 0.88, envMapIntensity: 1.1 }),
+      plateMat: new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.45 }),
+      headlightGeo: new THREE.BoxGeometry(0.32, 0.14, 0.07),
+      tailGeo: new THREE.BoxGeometry(0.34, 0.13, 0.06),
+      revGeo: new THREE.BoxGeometry(0.14, 0.08, 0.065),
+      plateGeo: new THREE.BoxGeometry(0.46, 0.11, 0.03),
+      seatGeo: new THREE.BoxGeometry(0.46, 0.46, 0.16),
+      steerWheelGeo: new THREE.TorusGeometry(0.14, 0.022, 6, 12),
+      shadowMat: new THREE.MeshBasicMaterial({
+        map: contactTex,
+        transparent: true,
+        depthWrite: false,
+        opacity: 0.58,
+      }),
+    };
+
     for (const cfg of carConfigs) {
-      const built = buildDrivableCarMesh(cfg.style, cfg.colorHex, contactTex);
+      const built = buildDrivableCarMesh(cfg.style, cfg.colorHex, sharedCarRes);
       const gy = groundHeightAt(cfg.x, cfg.z);
       built.root.position.set(cfg.x, gy, cfg.z);
       built.root.rotation.y = cfg.rotY;
@@ -1340,6 +1355,11 @@ export class WorldSystemsManager {
     cooldownSec?: number;
   }> {
     const now = Date.now();
+    if (!this.worldPinsDirty && !this.activeCarId && this.worldPinsCache.length > 0 && now - this.worldPinsLastMs < 1000) {
+      return this.worldPinsCache;
+    }
+    this.worldPinsLastMs = now;
+    this.worldPinsDirty = false;
     const pins: Array<{
       id: string;
       kind: 'courier_hub' | 'heist' | 'gang' | 'car';
@@ -1394,6 +1414,7 @@ export class WorldSystemsManager {
         color: '#38bdf8',
       });
     }
+    this.worldPinsCache = pins;
     return pins;
   }
 
@@ -1712,9 +1733,12 @@ export class WorldSystemsManager {
       g.ringMat.opacity = cd > 0 ? 0.14 : this.activeGangId === g.id ? 0.52 + Math.sin(this.pulseTime * 6) * 0.12 : 0.34;
       g.crateMesh.visible = cd <= 0;
 
-      // Distance-culled member animation to preserve mobile FPS
-      const shouldAnimate = distPlayer < 65;
+      // Distance-culled member visibility & animation to preserve mobile FPS
+      const isVisible = distPlayer < 110;
+      const shouldAnimate = distPlayer < 62;
       for (const m of g.members) {
+        m.rig.root.visible = isVisible;
+        if (!isVisible) continue;
         m.angle += dt * m.speed * m.dir;
         m.x = g.x + Math.cos(m.angle) * m.orbitR;
         m.z = g.z + Math.sin(m.angle) * m.orbitR;
@@ -1797,13 +1821,17 @@ export class WorldSystemsManager {
         z.rotY += diff * Math.min(1, dt * 4.5);
         z.x += Math.sin(z.rotY) * z.speed * dt;
         z.z += Math.cos(z.rotY) * z.speed * dt;
-        const resolved = resolveCircleAABB(z.x, z.z, 0.42, this.colliders);
-        z.x = resolved.x;
-        z.z = resolved.z;
-        z.rig.root.position.set(z.x, groundHeightAt(z.x, z.z) + 0.08, z.z);
-        z.rig.root.rotation.y = z.rotY;
-        if (Math.hypot(z.x - px, z.z - pz) < 65) {
-          z.rig.animate(dt, 'walk', 0.72, 0, 0);
+        const distZ = Math.hypot(z.x - px, z.z - pz);
+        z.rig.root.visible = distZ < 110;
+        if (distZ < 110) {
+          const resolved = resolveCircleAABB(z.x, z.z, 0.42, this.colliders);
+          z.x = resolved.x;
+          z.z = resolved.z;
+          z.rig.root.position.set(z.x, groundHeightAt(z.x, z.z) + 0.08, z.z);
+          z.rig.root.rotation.y = z.rotY;
+          if (distZ < 62) {
+            z.rig.animate(dt, 'walk', 0.72, 0, 0);
+          }
         }
       }
     }
@@ -1882,7 +1910,9 @@ export class WorldSystemsManager {
     // --- 7. REACTIVE GROUND PIGEONS ---
     for (const p of this.pigeons) {
       const distP = Math.hypot(p.x - px, p.z - pz);
-      if (distP > 48 && p.state === 'ground') continue;
+      const visible = distP < 58 || p.state === 'flight';
+      p.root.visible = visible;
+      if (!visible || (distP > 44 && p.state === 'ground')) continue;
 
       p.phase += dt * (p.state === 'flight' ? 22 : 5.5);
       if (p.scaredTimer > 0) p.scaredTimer = Math.max(0, p.scaredTimer - dt);
@@ -1937,29 +1967,45 @@ export class WorldSystemsManager {
       p.root.rotation.y = p.rotY;
     }
 
-    const interaction = this.findInteraction(px, pz, false, save);
-    return { interaction, activeCarPos };
+    // Redundant per-tick findInteraction removed — GameEngine calls findInteraction() once per tick directly
+    return { interaction: null, activeCarPos };
   }
 
   public dispose(): void {
     this.parcelTex.dispose();
     this.hubSignTex.dispose();
     for (const t of this.extraTextures) t.dispose();
+    const rigRoots = new Set<THREE.Object3D>();
     for (const g of this.gangs) {
-      for (const m of g.members) m.rig.dispose();
+      for (const m of g.members) {
+        rigRoots.add(m.rig.root);
+        m.rig.dispose();
+      }
     }
     for (const z of this.patrolZabitas) {
+      rigRoots.add(z.rig.root);
       z.rig.dispose();
     }
-    this.root.traverse((obj) => {
+    const disposedGeos = new Set<THREE.BufferGeometry>();
+    const disposedMats = new Set<THREE.Material>();
+    const disposeSubtree = (obj: THREE.Object3D): void => {
+      if (rigRoots.has(obj)) return;
       if (obj instanceof THREE.Mesh) {
-        obj.geometry.dispose();
-        if (Array.isArray(obj.material)) {
-          obj.material.forEach((m) => m.dispose());
-        } else {
-          obj.material.dispose();
+        if (!disposedGeos.has(obj.geometry)) {
+          disposedGeos.add(obj.geometry);
+          obj.geometry.dispose();
+        }
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        for (const m of mats) {
+          if (!disposedMats.has(m)) {
+            disposedMats.add(m);
+            m.dispose();
+          }
         }
       }
-    });
+      for (const child of obj.children) disposeSubtree(child);
+    };
+    disposeSubtree(this.root);
+    disposeSubtree(this.parcelMesh);
   }
 }

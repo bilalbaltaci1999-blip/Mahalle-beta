@@ -31,10 +31,8 @@ import { WorldSystemsManager } from './worldSystems';
 import {
   buildCharacterModel,
   buildMotorcycleModel,
-  buildTurkishTaxiModel,
   CharacterRig,
   MotorcycleRig,
-  TaxiRig,
 } from './models';
 import { attachPlayerModel } from './playerModel';
 import {
@@ -268,7 +266,6 @@ export class GameEngine {
 
   private playerRig: CharacterRig;
   private bikeRig: MotorcycleRig;
-  private taxiRig: TaxiRig;
   private pillionTaxiRig!: CharacterRig;
   private pillionDefneRig!: CharacterRig;
   private pillionAnchor = new THREE.Group();
@@ -443,7 +440,7 @@ export class GameEngine {
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.1;
+    this.renderer.toneMappingExposure = 1.14;
     const maxDpr = this.getTargetMaxDpr(initialSave.settings.graphicsQuality);
     this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, maxDpr));
     const initSize = this.getViewportSize();
@@ -466,13 +463,13 @@ export class GameEngine {
     // Scene & Studio Environment IBL
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x87ceeb);
-    this.scene.fog = new THREE.FogExp2(0x87ceeb, 0.0044);
+    this.scene.fog = new THREE.FogExp2(0x87ceeb, 0.0038);
 
     try {
       const pmrem = new THREE.PMREMGenerator(this.renderer);
       this.envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
       this.scene.environment = this.envTex;
-      this.scene.environmentIntensity = 0.72;
+      this.scene.environmentIntensity = 0.85;
       pmrem.dispose();
     } catch {
       this.envTex = null;
@@ -493,10 +490,10 @@ export class GameEngine {
     );
 
     // Warm/cool 3-point outdoor lighting rig
-    this.hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x525d6b, 0.78);
+    this.hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x64748b, 0.84);
     this.scene.add(this.hemiLight);
 
-    this.sunLight = new THREE.DirectionalLight(0xfffbeb, 1.52);
+    this.sunLight = new THREE.DirectionalLight(0xfffbeb, 1.58);
     this.sunLight.position.set(48, 72, 34);
     this.sunLight.castShadow = this.renderer.shadowMap.enabled;
     const shadowRes =
@@ -584,7 +581,7 @@ export class GameEngine {
     }
 
     this.contactTex = createContactShadowTexture();
-    const maxAniso = this.renderer.capabilities.getMaxAnisotropy();
+    const maxAniso = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
 
     // Build World
     this.world = buildNeighborhoodWorld(maxAniso, initialSave.settings.graphicsQuality, this.contactTex);
@@ -721,9 +718,7 @@ export class GameEngine {
 
     this.bikeRig.riderSeatAnchor.add(this.pillionAnchor);
 
-    this.taxiRig = buildTurkishTaxiModel(this.contactTex);
-    this.taxiRig.root.visible = false;
-    this.scene.add(this.taxiRig.root);
+    // Dead outdoor taxiRig removed (Moto-Taksi runs directly on the player's motorcycle)
 
     // Pooled smoke particles (expanded for thick standing burnout clouds)
     const smokeGeo = new THREE.SphereGeometry(0.22, 6, 6);
@@ -2346,7 +2341,6 @@ export class GameEngine {
     this.turnSignal = 'off';
     if (this.inTaxi) {
       this.inTaxi = false;
-      this.taxiRig.root.visible = false;
       this.bikeRig.root.visible = true;
       this.world.setParkedTaxiVisible(true);
     }
@@ -2383,7 +2377,6 @@ export class GameEngine {
     this.turnSignal = 'off';
     if (this.inTaxi) {
       this.inTaxi = false;
-      this.taxiRig.root.visible = false;
       this.bikeRig.root.visible = true;
       this.world.setParkedTaxiVisible(true);
     }
@@ -2660,7 +2653,6 @@ export class GameEngine {
     this.bikeState.tipTimer = 0;
     this.bikeState.cleanRideAccumM = 0;
     this.inTaxi = false;
-    this.taxiRig.root.visible = false;
     this.bikeRig.root.visible = true;
     this.world.setParkedTaxiVisible(true);
     this.isSitting = false;
@@ -3113,7 +3105,7 @@ export class GameEngine {
     _fogColor.copy(_skyColor);
     (this.scene.background as THREE.Color).copy(_skyColor);
     (this.scene.fog as THREE.FogExp2).color.copy(_fogColor);
-    (this.scene.fog as THREE.FogExp2).density = this.currentWeather === 'rain' ? 0.0078 : 0.0044;
+    (this.scene.fog as THREE.FogExp2).density = this.currentWeather === 'rain' ? 0.0072 : 0.0038;
 
     const focusPx = this.playerState.onBike ? this.bikeState.x : this.playerState.x;
     const focusPy = this.playerState.onBike ? this.bikeState.y : this.playerState.y;
@@ -3608,7 +3600,6 @@ export class GameEngine {
       this.audio.playSleepChime();
     } else if (prompt.type === 'taxi_stand' || prompt.type === 'moto_taxi_offer') {
       this.inTaxi = false;
-      this.taxiRig.root.visible = false;
       this.bikeRig.root.visible = true;
       if (this.motoTaxi) {
         this.notify('Zaten aktif bir taksi müşterin var! Haritadaki işareti takip et.', 'info');
@@ -3787,19 +3778,20 @@ export class GameEngine {
       }
 
       // One-way, zero-resize 3-stage thermal protection (never calls setPixelRatio or handleResize mid-gameplay!)
+      // Tuned thresholds avoid false-positive shader recompilation stutters from brief frame spikes
       if (!this.isSoftwareGl && this.screen === 'playing') {
-        if (rawDt > 0.048 && rawDt < 0.35) {
+        if (rawDt > 0.068 && rawDt < 0.35) {
           this.lowFpsAccum += rawDt;
-          if (!this.fpsAdjustedDown && this.lowFpsAccum > 2.2) {
+          if (!this.fpsAdjustedDown && this.lowFpsAccum > 3.2) {
             this.fpsAdjustedDown = true;
             this.useBloom = false;
             this.lowFpsAccum = 0;
-          } else if (this.fpsAdjustedDown && !this.shadowDisabledByFps && this.lowFpsAccum > 3.0) {
+          } else if (this.fpsAdjustedDown && !this.shadowDisabledByFps && this.lowFpsAccum > 4.2) {
             this.shadowDisabledByFps = true;
             this.renderer.shadowMap.enabled = false;
             this.sunLight.castShadow = false;
             this.lowFpsAccum = 0;
-          } else if (this.shadowDisabledByFps && !this.drawDistanceReducedByFps && this.lowFpsAccum > 3.5) {
+          } else if (this.shadowDisabledByFps && !this.drawDistanceReducedByFps && this.lowFpsAccum > 4.5) {
             this.drawDistanceReducedByFps = true;
             this.camera.far = 340;
             this.camera.updateProjectionMatrix();
@@ -4059,7 +4051,6 @@ export class GameEngine {
         if (Math.abs(this.bikeState.speed) < 6.5) {
           this.inTaxi = false;
           this.turnSignal = 'off';
-          this.taxiRig.root.visible = false;
           this.bikeRig.root.visible = true;
           this.world.setParkedTaxiVisible(true);
           this.notify('Taksiyi bıraktın, motoruna döndün.', 'info');
@@ -5596,13 +5587,6 @@ export class GameEngine {
   private syncVisualTransforms(dt: number): void {
     const mods = this.getActiveBikeMods();
     this.bikeRig.root.visible = !this.inTaxi;
-    this.taxiRig.root.visible = this.inTaxi;
-    if (this.inTaxi) {
-      this.taxiRig.root.position.set(this.bikeState.x, this.bikeState.y, this.bikeState.z);
-      this.taxiRig.root.rotation.y = this.bikeState.rotY;
-      this.taxiRig.setWheelSpin(this.bikeState.wheelSpin);
-      this.taxiRig.setLights(this.headlightOn, this.input.brake);
-    }
     this.bikeRig.root.position.set(this.bikeState.x, this.bikeState.y, this.bikeState.z);
     this.bikeRig.root.rotation.y = this.bikeState.rotY;
 
@@ -6177,11 +6161,13 @@ export class GameEngine {
     this.worldSystems.dispose();
     this.garageShowroom?.dispose();
     this.garageShowroom = null;
+    if (typeof this.playerRig.root.userData.disposeExtra === 'function') {
+      this.playerRig.root.userData.disposeExtra();
+    }
     this.playerRig.dispose();
     this.pillionTaxiRig.dispose();
     this.pillionDefneRig.dispose();
     this.bikeRig.dispose();
-    this.taxiRig.dispose();
     if (this.smokePool.length > 0) {
       this.smokePool[0].mesh.geometry.dispose();
       for (const p of this.smokePool) {

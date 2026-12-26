@@ -6418,9 +6418,7 @@ export function buildNeighborhoodWorld(
   };
 
   // --- AŞAMA 1: TÜRKÇE SOKAK TABELALARI, YÖN İŞARETLERİ VE KALDIRIM BABALARI ---
-  const streetPoleMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45, metalness: 0.65 });
-  const bollardYellowMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.4, metalness: 0.15 });
-  const bollardBlackMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.55, metalness: 0.3 });
+  const streetPoleMat = track(new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45, metalness: 0.65 }));
   const makeStreetSignTex = (text: string, bg = '#166534', fg = '#f8fafc', border = '#86efac') => {
     const cv = document.createElement('canvas');
     cv.width = 256;
@@ -6455,15 +6453,15 @@ export function buildNeighborhoodWorld(
     { x: 105.5, z: -42.0, rotY: Math.PI * 0.5, label: 'ZEYTİNLİK CAD.' },
     { x: 14.5, z: -24.5, rotY: Math.PI * 0.25, label: 'DEFNE SAHAF', bg: '#065f46', border: '#6ee7b7' },
   ];
-  const poleGeo = new THREE.CylinderGeometry(0.045, 0.055, 3.1, 8);
-  const boardGeo = new THREE.BoxGeometry(1.55, 0.38, 0.04);
+  const poleGeo = track(new THREE.CylinderGeometry(0.045, 0.055, 3.1, 8));
+  const boardGeo = track(new THREE.BoxGeometry(1.55, 0.38, 0.04));
   for (const s of streetSigns) {
     const sg = new THREE.Group();
     const pole = new THREE.Mesh(poleGeo, streetPoleMat);
     pole.position.y = 1.55;
     sg.add(pole);
     const tex = makeStreetSignTex(s.label, s.bg, '#f8fafc', s.border);
-    const faceMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.45, metalness: 0.1 });
+    const faceMat = track(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.45, metalness: 0.1 }));
     const board = new THREE.Mesh(boardGeo, faceMat);
     board.position.y = 2.85;
     sg.add(board);
@@ -6471,60 +6469,7 @@ export function buildNeighborhoodWorld(
     sg.rotation.y = s.rotY;
     group.add(sg);
   }
-  // Crosswalk reflective safety bollards at central intersection corners
-  const bollardSpots: Array<[number, number]> = [
-    [-6.6, -6.6], [6.6, -6.6], [-6.6, 6.6], [6.6, 6.6],
-    [-6.6, -15.5], [6.6, -15.5], [-6.6, 15.5], [6.6, 15.5],
-  ];
-  const bollardBaseGeo = new THREE.CylinderGeometry(0.09, 0.11, 0.72, 10);
-  const bollardRingGeo = new THREE.CylinderGeometry(0.096, 0.096, 0.11, 10);
-  for (const [bx, bz] of bollardSpots) {
-    const bg = new THREE.Group();
-    const bBody = new THREE.Mesh(bollardBaseGeo, bollardBlackMat);
-    bBody.position.y = 0.36;
-    bg.add(bBody);
-    const bBand = new THREE.Mesh(bollardRingGeo, bollardYellowMat);
-    bBand.position.y = 0.54;
-    bg.add(bBand);
-    bg.position.set(bx, 0.05, bz);
-    group.add(bg);
-  }
-
-  // 5 Detailed Motocross / Enduro Bikes parked side-by-side on the open central plaza (x: -2..14, z: 7)
-  const mxDisplayIds = [
-    'stealth_450_mx',
-    'turuncu_450_sxf',
-    'mavi_wr450f',
-    'yesil_kx450',
-    'kirmizi_crf250f',
-  ] as const;
-  mxDisplayIds.forEach((mxId, idx) => {
-    const spec = MOTORCYCLES.find((m) => m.id === mxId);
-    if (!spec) return;
-    const mxRig = buildMotorcycleModel(
-      spec.bikeClass,
-      DEFAULT_BIKE_MODS(spec.defaultColor),
-      contactTex,
-      false,
-      spec.id
-    );
-    const bx = -2 + idx * 3.8;
-    const bz = 7;
-    mxRig.root.position.set(bx, groundHeightAt(bx, bz), bz);
-    mxRig.root.rotation.y = Math.PI; // Facing North toward plaza center
-    mxRig.chassisGroup.rotation.z = 0.08; // Slight kickstand tilt
-    mxRig.setLights(true, false, false);
-    group.add(mxRig.root);
-    disposables.push(mxRig);
-    colliders.push({
-      minX: bx - 0.56,
-      maxX: bx + 0.56,
-      minZ: bz - 1.15,
-      maxZ: bz + 1.15,
-      maxY: 1.45,
-      tag: `display_${mxId}`,
-    });
-  });
+  // Central intersection bollards and bulky plaza display motorcycles removed for clean unobstructed neighborhood driving & higher FPS
 
   const roofFeedHotspots = new Map<string, WorldHotspot>();
   HOUSES.forEach((h) => {

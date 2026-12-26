@@ -23,7 +23,24 @@ export function attachPlayerModel(rig: CharacterRig, isDisposed: () => boolean):
       gltf.scene.traverse((o) => {
         if ((o as THREE.Mesh).isMesh) src = o as THREE.Mesh;
       });
-      if (!src || isDisposed()) return;
+      if (!src) return;
+      const disposeLoaded = () => {
+        src!.geometry.dispose();
+        const mats = Array.isArray(src!.material) ? src!.material : [src!.material];
+        for (const m of mats) {
+          const std = m as THREE.MeshStandardMaterial;
+          std.map?.dispose();
+          std.normalMap?.dispose();
+          std.roughnessMap?.dispose();
+          std.metalnessMap?.dispose();
+          std.emissiveMap?.dispose();
+          m.dispose();
+        }
+      };
+      if (isDisposed()) {
+        disposeLoaded();
+        return;
+      }
 
       // Rig eklem hiyerarşisi (bkz. buildCharacterModel)
       const arm = (shoulder: THREE.Group) => {
@@ -60,12 +77,13 @@ export function attachPlayerModel(rig: CharacterRig, isDisposed: () => boolean):
 
       const { bones, inverses } = src.userData as { bones: string[]; inverses: number[][] };
       const material = src.material as THREE.MeshStandardMaterial;
-      // Parlaklik ve kabartma dokulari kucuk ekranda cekette beyaz benek yapiyor: mat tut
-      material.metalnessMap = null; // ortam haritasi yokken metalik yuzeyler de kararir
+      // Küçük ekranda beyaz benek yapan aşırı parlaklık haritalarını yumuşat, RoomEnvironment ile doğal deri/gümüş tepkisi koru
+      material.metalnessMap = null;
       material.roughnessMap = null;
-      material.metalness = 0;
-      material.roughness = 0.82;
-      material.normalScale.set(0.25, 0.25);
+      material.metalness = 0.06;
+      material.roughness = 0.72;
+      material.envMapIntensity = 0.72;
+      material.normalScale.set(0.30, 0.30);
       material.needsUpdate = true;
 
       const skeleton = new THREE.Skeleton(
@@ -84,10 +102,15 @@ export function attachPlayerModel(rig: CharacterRig, isDisposed: () => boolean):
       const mesh = new THREE.SkinnedMesh(src.geometry, material);
       mesh.name = 'player_model';
       mesh.castShadow = true;
+      mesh.receiveShadow = true;
       mesh.frustumCulled = false;
       // Köşeler kök uzayında; bindMatrix birim matris
       rig.root.add(mesh);
       mesh.bind(skeleton, new THREE.Matrix4());
+      rig.root.userData.disposeExtra = () => {
+        skeleton.dispose();
+        disposeLoaded();
+      };
     },
     undefined,
     (err) => console.warn('Oyuncu modeli yüklenemedi, eski karakter kullanılıyor:', err)
