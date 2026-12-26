@@ -416,6 +416,12 @@ export interface SaveData {
   /** Set once the old default outfit has been moved to the Reis look */
   reisLook?: boolean;
   motoTaxiCompleted?: number;
+  courierCompletedCount?: number;
+  heistCompletedCount?: number;
+  heistCooldowns?: Record<string, number>;
+  gangRaidsCompleted?: number;
+  gangCooldowns?: Record<string, number>;
+  gangReputation?: number;
   defne?: DefneMemoryState;
   phone?: PhoneState;
   settings: GameSettings;
@@ -578,7 +584,13 @@ export interface InteractionPrompt {
     | 'moto_taxi_offer'
     | 'moto_taxi_pickup'
     | 'moto_taxi_dropoff'
-    | 'defne_talk';
+    | 'defne_talk'
+    | 'courier_hub'
+    | 'courier_pickup'
+    | 'courier_deliver'
+    | 'heist_target'
+    | 'gang_raid'
+    | 'car_toggle';
   title: string;
   subtitle: string;
   actionLabel: string;
@@ -588,6 +600,9 @@ export interface InteractionPrompt {
   doorId?: string;
   apartmentId?: string;
   npcId?: string;
+  heistId?: string;
+  gangId?: string;
+  carId?: string;
   rewardMoney?: number;
   rewardXp?: number;
   footOnly?: boolean;
@@ -679,6 +694,48 @@ export interface HudSnapshot {
   } | null;
   defnePos?: { x: number; z: number };
   defneOnBike?: boolean;
+  defneRoutineLabel?: string;
+  inCar?: boolean;
+  activeCarLabel?: string;
+  courierState?: {
+    phase: 'pickup' | 'deliver';
+    itemLabel: string;
+    pickupLabel: string;
+    destLabel: string;
+    distanceM: number;
+    timeRemainingSec: number;
+    rewardMoney: number;
+    targetPos: { x: number; z: number };
+  } | null;
+  heistState?: {
+    heistId: string;
+    title: string;
+    phase: 'cracking' | 'escape';
+    progressPct: number;
+    escapeDistM: number;
+    escapeRequiredM: number;
+    lootMoney: number;
+    targetPos: { x: number; z: number };
+  } | null;
+  gangState?: {
+    gangId: string;
+    name: string;
+    colorHex: string;
+    phase: 'inside' | 'raiding';
+    progressPct: number;
+    rewardMoney: number;
+    targetPos: { x: number; z: number };
+  } | null;
+  worldPins?: Array<{
+    id: string;
+    kind: 'courier_hub' | 'heist' | 'gang' | 'car';
+    label: string;
+    x: number;
+    z: number;
+    color: string;
+    radius?: number;
+    cooldownSec?: number;
+  }>;
   unreadMessages?: number;
   incomingCall?: {
     contactId: string;

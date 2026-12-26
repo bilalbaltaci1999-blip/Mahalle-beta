@@ -246,7 +246,7 @@ export class MahalleAIManager {
     this.zabitas = [];
   }
 
-  private spawnZabitaSquad(nearX: number, nearZ: number): void {
+  public spawnZabitaSquad(nearX: number, nearZ: number): void {
     this.zabitaAlertTimer = 18;
     this.wantedStars = Math.max(this.wantedStars, 2);
     this.wantedCooldown = Math.max(this.wantedCooldown, 20);
@@ -808,6 +808,7 @@ export class MahalleAIManager {
         }
 
         const distFocus = Math.hypot(p.x - focusX, p.z - focusZ);
+        p.rig.root.visible = distFocus < 115;
         if (distFocus < 58) {
           p.rig.animate(dt, p.state === 'flee' ? 'run' : 'walk', p.state === 'flee' ? 1.0 : 0.88 * turnSlow, 0, 0);
           // Subtle glance toward player when passing nearby
@@ -822,8 +823,10 @@ export class MahalleAIManager {
         }
       }
 
-      p.rig.root.position.set(p.x, groundHeightAt(p.x, p.z) + 0.08, p.z);
-      p.rig.root.rotation.y = p.rotY;
+      if (p.rig.root.visible) {
+        p.rig.root.position.set(p.x, groundHeightAt(p.x, p.z) + 0.08, p.z);
+        p.rig.root.rotation.y = p.rotY;
+      }
 
       // Avoid motorcycle cleanly
       const bdx = bike.x - p.x;

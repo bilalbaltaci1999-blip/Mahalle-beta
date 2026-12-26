@@ -167,6 +167,18 @@ export const CityMapModal: React.FC<CityMapModalProps> = ({
         isMission: true,
       };
     }
+    if (hud.courierState) {
+      return {
+        label:
+          hud.courierState.phase === 'pickup'
+            ? hud.courierState.pickupLabel
+            : hud.courierState.destLabel,
+        subtitle: `${hud.courierState.itemLabel} (+${hud.courierState.rewardMoney} ₺)`,
+        x: hud.courierState.targetPos.x,
+        z: hud.courierState.targetPos.z,
+        isMission: true,
+      };
+    }
     if (customWaypoint) {
       return {
         label: customWaypoint.label,
@@ -177,7 +189,7 @@ export const CityMapModal: React.FC<CityMapModalProps> = ({
       };
     }
     return null;
-  }, [hud.activeMission, customWaypoint]);
+  }, [hud.activeMission, hud.courierState, customWaypoint]);
 
   const route = useMemo(() => {
     if (!activeTarget) return null;
@@ -425,6 +437,81 @@ export const CityMapModal: React.FC<CityMapModalProps> = ({
       ctx.fillText('M', bx, by + 0.5);
     }
 
+    // 10b. Dynamic World Systems Pins (Gang Territories, Heists, Courier Hub, Parked Cars & Defne Routine)
+    if (hud.worldPins) {
+      for (const wp of hud.worldPins) {
+        const wx = toSX(wp.x);
+        const wy = toSY(wp.z);
+        if (wp.kind === 'gang' && wp.radius) {
+          const sr = wp.radius * cam.zoom;
+          ctx.save();
+          ctx.strokeStyle = wp.color;
+          ctx.fillStyle = `${wp.color}28`;
+          ctx.lineWidth = 2;
+          ctx.setLineDash([5, 4]);
+          ctx.beginPath();
+          ctx.arc(wx, wy, sr, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+          ctx.fillStyle = '#f8fafc';
+          ctx.font = '700 10px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(wp.label, wx, wy - sr - 5);
+        } else if (wp.kind === 'heist') {
+          ctx.fillStyle = wp.color;
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.arc(wx, wy, 6.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '800 8px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('₺', wx, wy + 0.5);
+        } else if (wp.kind === 'courier_hub') {
+          ctx.fillStyle = '#f59e0b';
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.rect(wx - 6, wy - 6, 12, 12);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#0f172a';
+          ctx.font = '900 8px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('K', wx, wy + 0.5);
+        } else if (wp.kind === 'car') {
+          ctx.fillStyle = '#38bdf8';
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          ctx.arc(wx, wy, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+      }
+    }
+
+    if (hud.defnePos && !hud.defneOnBike) {
+      const dx = toSX(hud.defnePos.x);
+      const dy = toSY(hud.defnePos.z);
+      ctx.fillStyle = '#10b981';
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(dx, dy, 6.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#ecfdf5';
+      ctx.font = '700 9px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`Defne${hud.defneRoutineLabel ? ` · ${hud.defneRoutineLabel}` : ''}`, dx, dy - 10);
+    }
+
     // 11. Active Destination Pin Ring
     if (activeTarget) {
       const tx = toSX(activeTarget.x);
@@ -472,7 +559,7 @@ export const CityMapModal: React.FC<CityMapModalProps> = ({
     ctx.closePath();
     ctx.fill();
     ctx.restore();
-  }, [size, cam, hud.playerPos, hud.bikePos, hud.onBike, pois, activeTarget, route]);
+  }, [size, cam, hud.playerPos, hud.bikePos, hud.onBike, hud.worldPins, hud.defnePos, hud.defneOnBike, hud.defneRoutineLabel, pois, activeTarget, route]);
 
   const clampCam = (x: number, z: number, zoom: number) => ({
     x: Math.max(MAP_WORLD_BOUNDS.minX, Math.min(MAP_WORLD_BOUNDS.maxX, x)),

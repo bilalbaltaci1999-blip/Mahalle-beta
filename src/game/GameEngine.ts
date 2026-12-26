@@ -27,6 +27,7 @@ import {
 } from './config';
 import { GarageShowroom, GarageStageBounds } from './garageShowroom';
 import { MissionManager } from './missions';
+import { WorldSystemsManager } from './worldSystems';
 import {
   buildCharacterModel,
   buildMotorcycleModel,
@@ -127,6 +128,7 @@ export class GameEngine {
   private world: NeighborhoodWorld;
   private ai: MahalleAIManager;
   private missions: MissionManager;
+  private worldSystems: WorldSystemsManager;
   public audio: GameAudioEngine;
 
   private saveData: SaveData;
@@ -272,6 +274,7 @@ export class GameEngine {
   private pillionAnchor = new THREE.Group();
   private lastRenderMs = 0;
   private inTaxi = false;
+  private inCar = false;
   private taxiMissionIndex = 0;
   private motoTaxi: MotoTaxiState | null = null;
   private defneOnBike = false;
@@ -599,6 +602,10 @@ export class GameEngine {
 
     this.missions = new MissionManager();
     this.scene.add(this.missions.beaconGroup);
+
+    this.worldSystems = new WorldSystemsManager(this.world.colliders, this.contactTex);
+    this.scene.add(this.worldSystems.root);
+    this.scene.add(this.worldSystems.parcelMesh);
 
     // Spawn Player & Active Motorcycle near Yıldız Bakkal / Central Ave
     this.playerState = {
@@ -3214,6 +3221,9 @@ export class GameEngine {
     const py = this.playerState.onBike ? this.bikeState.y : this.playerState.y;
     const pz = this.playerState.onBike ? this.bikeState.z : this.playerState.z;
 
+    const wsPrompt = this.worldSystems.findInteraction(px, pz, this.playerState.onBike, this.saveData);
+    if (wsPrompt) return wsPrompt;
+
     let bestPrompt: InteractionPrompt | null = null;
     let bestDistSq = Infinity;
 
@@ -3614,6 +3624,93 @@ export class GameEngine {
     } else if (prompt.type === 'defne_talk') {
       this.audio.playUiClick();
       this.onDefneTalkCb?.();
+    } else if (prompt.type === 'courier_hub') {
+      if (this.worldSystems.getActiveOrder()) {
+        this.worldSystems.cancelCourierOrder();
+        this.notify('Kurye siparişi iptal edildi.', 'info');
+      } else {
+        const res = this.worldSystems.startNextCourierOrder();
+        this.notify(res.message, res.ok ? 'success' : 'warn');
+        if (res.ok) this.audio.playUiClick();
+      }
+    } else if (prompt.type === 'courier_pickup') {
+      const px = this.playerState.onBike ? this.bikeState.x : this.playerState.x;
+      const pz = this.playerState.onBike ? this.bikeState.z : this.playerState.z;
+      const res = this.worldSystems.handleCourierPickup(px, pz);
+      this.notify(res.message, res.ok ? 'success' : 'warn');
+      if (res.ok) this.audio.playUiClick();
+    } else if (prompt.type === 'courier_deliver') {
+      const px = this.playerState.onBike ? this.bikeState.x : this.playerState.x;
+      const pz = this.playerState.onBike ? this.bikeState.z : this.playerState.z;
+      const res = this.worldSystems.handleCourierDeliver(px, pz);
+      if (res.ok && res.rewardMoney && res.rewardXp) {
+        const xpRes = applyXpGain(
+          {
+            ...this.saveData,
+            money: this.saveData.money + res.rewardMoney,
+            courierCompletedCount: (this.saveData.courierCompletedCount ?? 0) + 1,
+            stats: {
+              ...this.saveData.stats,
+              totalDeliveries: this.saveData.stats.totalDeliveries + 1,
+            },
+          },
+          res.rewardXp
+        );
+        this.saveData = xpRes.next;
+        this.addReputation(4);
+        this.onSaveChange(this.saveData);
+        this.persistSave(this.saveData);
+        this.audio.playCashRegister();
+        this.notify(res.message, 'success');
+        if (xpRes.leveledUp) {
+          this.notify(`Seviye Atladın! Yeni Seviye: ${this.saveData.level}`, 'success');
+        }
+      } else {
+        this.notify(res.message, 'warn');
+      }
+    } else if (prompt.type === 'heist_target' && prompt.heistId) {
+      const res = this.worldSystems.tryStartHeist(prompt.heistId, this.saveData);
+      this.notify(res.message, res.ok ? 'warn' : 'info');
+      if (res.ok && res.alertPos) {
+        this.audio.playZabitaAlert();
+        this.ai.addWantedHeat(2, res.alertPos.x, res.alertPos.z);
+        this.ai.spawnZabitaSquad(res.alertPos.x, res.alertPos.z);
+      }
+    } else if (prompt.type === 'gang_raid' && prompt.gangId) {
+      const res = this.worldSystems.tryStartGangRaid(prompt.gangId, this.saveData);
+      this.notify(res.message, res.ok ? 'warn' : 'info');
+      if (res.ok && res.alertPos) {
+        this.audio.playUiClick();
+        this.ai.addWantedHeat(1, res.alertPos.x, res.alertPos.z);
+      }
+    } else if (prompt.type === 'car_toggle') {
+      const px = this.playerState.onBike ? this.bikeState.x : this.playerState.x;
+      const pz = this.playerState.onBike ? this.bikeState.z : this.playerState.z;
+      const res = this.worldSystems.toggleCar(prompt.carId ?? null, px, pz);
+      if (res.entered && res.car) {
+        this.inCar = true;
+        this.stopSmoking(true);
+        this.playerState.onBike = false;
+        this.playerState.x = res.car.x;
+        this.playerState.y = res.car.y;
+        this.playerState.z = res.car.z;
+        this.playerState.rotY = res.car.rotY;
+        this.cameraManualOffset = 0;
+        this.audio.playStarter();
+        if (res.message) this.notify(res.message, 'success');
+      } else if (res.exited) {
+        this.inCar = false;
+        if (res.exitPos) {
+          this.playerState.x = res.exitPos.x;
+          this.playerState.z = res.exitPos.z;
+          this.playerState.y = groundHeightAt(res.exitPos.x, res.exitPos.z);
+          this.playerState.rotY = res.exitPos.rotY;
+          this.freeCamYaw = res.exitPos.rotY;
+        }
+        if (res.message) this.notify(res.message, 'info');
+      } else if (res.message) {
+        this.notify(res.message, 'warn');
+      }
     }
   }
 
@@ -3943,7 +4040,22 @@ export class GameEngine {
     const nearBike = !this.playerState.onBike && distToBike < 3.2;
 
     if (this.input.toggleMountJustPressed) {
-      if (this.inTaxi) {
+      if (this.inCar) {
+        const res = this.worldSystems.toggleCar(null, this.playerState.x, this.playerState.z);
+        if (res.exited) {
+          this.inCar = false;
+          if (res.exitPos) {
+            this.playerState.x = res.exitPos.x;
+            this.playerState.z = res.exitPos.z;
+            this.playerState.y = groundHeightAt(res.exitPos.x, res.exitPos.z);
+            this.playerState.rotY = res.exitPos.rotY;
+            this.freeCamYaw = res.exitPos.rotY;
+          }
+          if (res.message) this.notify(res.message, 'info');
+        } else if (res.message) {
+          this.notify(res.message, 'warn');
+        }
+      } else if (this.inTaxi) {
         if (Math.abs(this.bikeState.speed) < 6.5) {
           this.inTaxi = false;
           this.turnSignal = 'off';
@@ -4142,6 +4254,10 @@ export class GameEngine {
         speedRatio * 0.28 +
         (this.bikeState.wheelieAngle > 0.15 || this.bikeState.isDrifting ? 0.26 : 0);
       this.energy = Math.max(0, this.energy - bikeDrain * dt);
+    } else if (this.inCar) {
+      // Player position synced from WorldSystemsManager active car controller below
+      this.stopSmoking(true);
+      this.lastCharAnimState = 'idle';
     } else {
       if (this.energy < 5) {
         this.input.sprint = false;
@@ -4589,6 +4705,76 @@ export class GameEngine {
 
     // Always animate ambient plaza pigeons AND any built rooftop coops
     this.world.updateRooftopBirds(dt, px, pz);
+
+    // Update modular world systems (courier, heists, gang territories, Defne daily routine, patrolling Zabıta, drivable cars, reactive pigeons)
+    const defneEntry = this.world.interactiveNpcs.find((n) => n.id === 'defne_special');
+    const wsRes = this.worldSystems.update(
+      dt,
+      px,
+      pz,
+      this.timeOfDay,
+      this.headlightOn,
+      this.input,
+      this.saveData,
+      this.defneOnBike,
+      this.world.setDefnePosition,
+      defneEntry?.rig ?? null,
+      {
+        onNotify: (text, tone) => this.notify(text, tone),
+        onHeistComplete: (heistId, title, lootMoney, rewardXp, cooldownSec) => {
+          const xpRes = applyXpGain(
+            {
+              ...this.saveData,
+              money: this.saveData.money + lootMoney,
+              heistCompletedCount: (this.saveData.heistCompletedCount ?? 0) + 1,
+              heistCooldowns: {
+                ...(this.saveData.heistCooldowns ?? {}),
+                [heistId]: Date.now() + cooldownSec * 1000,
+              },
+            },
+            rewardXp
+          );
+          this.saveData = xpRes.next;
+          this.onSaveChange(this.saveData);
+          this.persistSave(this.saveData);
+          this.audio.playCashRegister();
+          this.notify(`${title} tamamlandı! +${lootMoney} ₺ · +${rewardXp} XP`, 'success');
+          if (xpRes.leveledUp) {
+            this.notify(`Seviye Atladın! Yeni Seviye: ${this.saveData.level}`, 'success');
+          }
+        },
+        onHeistCancel: (msg) => this.notify(msg, 'warn'),
+        onGangRaidComplete: (gangId, name, rewardMoney, rewardXp, cooldownSec) => {
+          const xpRes = applyXpGain(
+            {
+              ...this.saveData,
+              money: this.saveData.money + rewardMoney,
+              gangRaidsCompleted: (this.saveData.gangRaidsCompleted ?? 0) + 1,
+              gangReputation: (this.saveData.gangReputation ?? 0) + 15,
+              gangCooldowns: {
+                ...(this.saveData.gangCooldowns ?? {}),
+                [gangId]: Date.now() + cooldownSec * 1000,
+              },
+            },
+            rewardXp
+          );
+          this.saveData = xpRes.next;
+          this.addReputation(8);
+          this.onSaveChange(this.saveData);
+          this.persistSave(this.saveData);
+          this.audio.playCashRegister();
+          this.notify(`${name} baskını başarılı! +${rewardMoney} ₺ · +15 Çete İtibarı`, 'success');
+        },
+        onGangRaidCancel: (msg) => this.notify(msg, 'info'),
+        onCourierTimeout: () => this.notify('Kurye sipariş süresi doldu!', 'warn'),
+      }
+    );
+    if (wsRes.activeCarPos) {
+      this.playerState.x = wsRes.activeCarPos.x;
+      this.playerState.y = wsRes.activeCarPos.y;
+      this.playerState.z = wsRes.activeCarPos.z;
+      this.playerState.rotY = wsRes.activeCarPos.rotY;
+    }
 
     // Fuel, Health, Distance, Daily Metrics & Max Speed
     this.ensureCurrentPeriods();
@@ -5272,8 +5458,13 @@ export class GameEngine {
           : null,
         defnePos: this.defneOnBike
           ? { x: px, z: pz }
-          : { x: DEFNE_PROFILE.homePos.x, z: DEFNE_PROFILE.homePos.z },
+          : this.worldSystems.getDefnePos(),
         defneOnBike: this.defneOnBike,
+        defneRoutineLabel: this.defneOnBike ? 'Motorunda' : this.worldSystems.getDefneRoutineLabel(),
+        inCar: this.inCar,
+        activeCarLabel: this.worldSystems.getActiveCar()?.name,
+        ...this.worldSystems.getHudReadouts(px, pz, this.saveData),
+        worldPins: this.worldSystems.getWorldPins(this.saveData),
         customWaypoint: this.customWaypoint,
       });
     }
@@ -5504,9 +5695,26 @@ export class GameEngine {
     this.playerRig.root.visible =
       this.previewActive || this.clothingPreviewActive || this.barberPreviewActive
         ? true
-        : this.inTaxi
+        : this.inTaxi || this.inCar
         ? false
         : !(this.playerState.onBike && this.cameraMode === 'first');
+
+    if (this.worldSystems.parcelMesh.visible) {
+      if (this.playerState.onBike) {
+        const backX = this.bikeState.x - Math.sin(this.bikeState.rotY) * 0.68;
+        const backZ = this.bikeState.z - Math.cos(this.bikeState.rotY) * 0.68;
+        this.worldSystems.parcelMesh.position.set(backX, this.bikeState.y + 0.96, backZ);
+        this.worldSystems.parcelMesh.rotation.set(0, this.bikeState.rotY, 0);
+      } else if (this.inCar) {
+        this.worldSystems.parcelMesh.position.set(this.playerState.x, this.playerState.y + 1.55, this.playerState.z);
+        this.worldSystems.parcelMesh.rotation.set(0, this.playerState.rotY, 0);
+      } else {
+        const fx = this.playerState.x + Math.sin(this.playerState.rotY) * 0.42;
+        const fz = this.playerState.z + Math.cos(this.playerState.rotY) * 0.42;
+        this.worldSystems.parcelMesh.position.set(fx, this.playerState.y + 1.15, fz);
+        this.worldSystems.parcelMesh.rotation.set(0, this.playerState.rotY, 0);
+      }
+    }
 
     if (this.playerState.onBike) {
       if (this.mountAnimTimer > 0 && this.mountAnimKind === 'mount') {
@@ -5623,7 +5831,22 @@ export class GameEngine {
     ) {
       this.snapCameraImmediate();
     }
-    if (this.playerState.onBike) {
+    if (this.inCar) {
+      const car = this.worldSystems.getActiveCar();
+      if (car) {
+        if (this.camDragPointerId === null) {
+          this.camIdleTimer += dt;
+          if (Math.abs(car.speed) > 2.5 && this.camIdleTimer > 1.2 && Math.abs(this.cameraManualOffset) > 0.001) {
+            this.cameraManualOffset = THREE.MathUtils.damp(this.cameraManualOffset, 0, 1.8, dt);
+          }
+        }
+        const targetYaw = car.rotY + this.cameraManualOffset;
+        let yawDiff = targetYaw - this.cameraYaw;
+        while (yawDiff > Math.PI) yawDiff -= Math.PI * 2;
+        while (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
+        this.cameraYaw += yawDiff * (1 - Math.exp(-(this.camDragPointerId !== null ? 24 : 7.5) * dt));
+      }
+    } else if (this.playerState.onBike) {
       if (this.camDragPointerId === null) {
         this.camIdleTimer += dt;
         while (this.cameraManualOffset > Math.PI) this.cameraManualOffset -= Math.PI * 2;
@@ -5828,7 +6051,7 @@ export class GameEngine {
       ? this.isSitting
         ? 2.15
         : 3.45
-      : this.inTaxi
+      : this.inTaxi || this.inCar
       ? 6.9 + Math.min(1.8, speedAbs * 0.04)
       : this.playerState.onBike
       ? 5.1 + Math.min(1.7, speedAbs * 0.04)
@@ -5839,7 +6062,7 @@ export class GameEngine {
     const camHeight = insideHouse
       ? Math.sin(Math.max(-0.08, Math.min(0.45, this.cameraPitch))) * baseDist + 0.42
       : Math.sin(this.cameraPitch) * baseDist * 1.15 +
-        (this.inTaxi ? 1.05 : this.playerState.onBike ? 0.65 : 0.75);
+        (this.inTaxi || this.inCar ? 1.15 : this.playerState.onBike ? 0.65 : 0.75);
 
     const dirX = -Math.sin(this.cameraYaw);
     const dirZ = -Math.cos(this.cameraYaw);
@@ -5951,6 +6174,7 @@ export class GameEngine {
     this.audio.dispose();
     this.ai.dispose();
     this.missions.dispose();
+    this.worldSystems.dispose();
     this.garageShowroom?.dispose();
     this.garageShowroom = null;
     this.playerRig.dispose();

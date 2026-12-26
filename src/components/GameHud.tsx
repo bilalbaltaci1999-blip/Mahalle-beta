@@ -245,14 +245,24 @@ export const GameHud: React.FC<GameHudProps> = ({
         label: hud.activeMission.title,
         isMission: true,
       }
-    : customWaypoint
+    : hud.courierState
       ? {
-          x: customWaypoint.x,
-          z: customWaypoint.z,
-          label: customWaypoint.label,
-          isMission: false,
+          x: hud.courierState.targetPos.x,
+          z: hud.courierState.targetPos.z,
+          label:
+            hud.courierState.phase === 'pickup'
+              ? hud.courierState.pickupLabel
+              : hud.courierState.destLabel,
+          isMission: true,
         }
-      : null;
+      : customWaypoint
+        ? {
+            x: customWaypoint.x,
+            z: customWaypoint.z,
+            label: customWaypoint.label,
+            isMission: false,
+          }
+        : null;
 
   const qpx = Math.round(px * 0.5) * 2;
   const qpz = Math.round(pz * 0.5) * 2;
@@ -527,6 +537,84 @@ export const GameHud: React.FC<GameHudProps> = ({
                   İptal
                 </button>
               )}
+            </div>
+          )}
+
+          {hud.courierState && (
+            <div className="pointer-events-auto inline-flex max-w-full items-center gap-2 rounded-xl border border-amber-400/60 bg-slate-950/92 px-2.5 py-1 shadow-lg">
+              <span className="truncate text-[10px] sm:text-[11px] font-bold text-amber-200">
+                Kurye ({hud.courierState.phase === 'pickup' ? 'Paket Al' : 'Teslim Et'}):{' '}
+                {hud.courierState.phase === 'pickup'
+                  ? hud.courierState.pickupLabel
+                  : hud.courierState.destLabel}{' '}
+                · <span className="font-mono-num text-white">{hud.courierState.distanceM} m</span> ·{' '}
+                <span className="font-mono-num text-amber-300">{hud.courierState.timeRemainingSec}s</span> ·{' '}
+                <span className="font-mono-num text-emerald-400">{hud.courierState.rewardMoney} ₺</span>
+              </span>
+            </div>
+          )}
+
+          {hud.heistState && (
+            <div className="pointer-events-auto flex w-60 max-w-full flex-col gap-1 rounded-xl border border-rose-500/70 bg-slate-950/94 px-2.5 py-1.5 shadow-lg">
+              <div className="flex items-center justify-between text-[10px] font-bold text-rose-200">
+                <span className="truncate">{hud.heistState.title}</span>
+                <span className="font-mono-num text-white">
+                  {hud.heistState.phase === 'cracking'
+                    ? `%${hud.heistState.progressPct}`
+                    : `${hud.heistState.escapeDistM}/${hud.heistState.escapeRequiredM}m`}
+                </span>
+              </div>
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+                <div
+                  className={`h-full transition-[width] duration-100 ${
+                    hud.heistState.phase === 'cracking' ? 'bg-amber-400' : 'bg-rose-500'
+                  }`}
+                  style={{
+                    width: `${
+                      hud.heistState.phase === 'cracking'
+                        ? hud.heistState.progressPct
+                        : Math.min(
+                            100,
+                            Math.round((hud.heistState.escapeDistM / Math.max(1, hud.heistState.escapeRequiredM)) * 100)
+                          )
+                    }%`,
+                  }}
+                />
+              </div>
+            </div>
+          )}
+
+          {hud.gangState && (
+            <div
+              className="pointer-events-auto flex w-56 max-w-full flex-col gap-1 rounded-xl border bg-slate-950/92 px-2.5 py-1 shadow-lg"
+              style={{ borderColor: hud.gangState.colorHex }}
+            >
+              <div className="flex items-center justify-between text-[10px] font-bold text-slate-100">
+                <span className="truncate">{hud.gangState.name}</span>
+                <span className="font-mono-num text-amber-300">
+                  {hud.gangState.phase === 'raiding'
+                    ? `Baskın %${hud.gangState.progressPct}`
+                    : `+${hud.gangState.rewardMoney} ₺`}
+                </span>
+              </div>
+              {hud.gangState.phase === 'raiding' && (
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+                  <div
+                    className="h-full transition-[width] duration-100"
+                    style={{
+                      width: `${hud.gangState.progressPct}%`,
+                      backgroundColor: hud.gangState.colorHex,
+                    }}
+                  />
+                </div>
+              )}
+            </div>
+          )}
+
+          {hud.inCar && hud.activeCarLabel && (
+            <div className="pointer-events-auto inline-flex items-center gap-1.5 rounded-xl border border-sky-400/50 bg-slate-950/90 px-2.5 py-1 text-[10px] font-bold text-sky-200 shadow-lg">
+              <span>{hud.activeCarLabel}</span>
+              <span className="text-slate-400">· E/F: İn</span>
             </div>
           )}
 

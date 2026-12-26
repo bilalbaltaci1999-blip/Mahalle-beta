@@ -228,6 +228,12 @@ export function createInitialSaveData(): SaveData {
     characterId: 'kara_cemil',
     reisLook: true,
     motoTaxiCompleted: 0,
+    courierCompletedCount: 0,
+    heistCompletedCount: 0,
+    heistCooldowns: {},
+    gangRaidsCompleted: 0,
+    gangCooldowns: {},
+    gangReputation: 0,
     defne: createInitialDefneState(),
     phone: createInitialPhoneState(),
     settings: { ...DEFAULT_SETTINGS },
@@ -657,6 +663,32 @@ export function validateSaveData(raw: unknown): SaveData {
     health: Math.round(clampNumber(obj.health, 1, 100, base.health ?? 100)),
     characterId: obj.characterId === 'custom' ? 'custom' : 'kara_cemil',
     motoTaxiCompleted: Math.round(clampNumber(obj.motoTaxiCompleted, 0, 99999, 0)),
+    courierCompletedCount: Math.round(clampNumber(obj.courierCompletedCount, 0, 99999, 0)),
+    heistCompletedCount: Math.round(clampNumber(obj.heistCompletedCount, 0, 99999, 0)),
+    heistCooldowns: (() => {
+      const clean: Record<string, number> = {};
+      if (obj.heistCooldowns && typeof obj.heistCooldowns === 'object' && !Array.isArray(obj.heistCooldowns)) {
+        for (const [k, v] of Object.entries(obj.heistCooldowns as Record<string, unknown>)) {
+          if (typeof v === 'number' && Number.isFinite(v) && v > 0) {
+            clean[k] = Math.min(86400 * 1000 * 365 * 10, Math.max(0, v));
+          }
+        }
+      }
+      return clean;
+    })(),
+    gangRaidsCompleted: Math.round(clampNumber(obj.gangRaidsCompleted, 0, 99999, 0)),
+    gangCooldowns: (() => {
+      const clean: Record<string, number> = {};
+      if (obj.gangCooldowns && typeof obj.gangCooldowns === 'object' && !Array.isArray(obj.gangCooldowns)) {
+        for (const [k, v] of Object.entries(obj.gangCooldowns as Record<string, unknown>)) {
+          if (typeof v === 'number' && Number.isFinite(v) && v > 0) {
+            clean[k] = Math.min(86400 * 1000 * 365 * 10, Math.max(0, v));
+          }
+        }
+      }
+      return clean;
+    })(),
+    gangReputation: Math.round(clampNumber(obj.gangReputation, 0, 10000, 0)),
     defne: (() => {
       const baseD = createInitialDefneState();
       if (!obj.defne || typeof obj.defne !== 'object' || Array.isArray(obj.defne)) return baseD;
