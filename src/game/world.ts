@@ -1,3 +1,12 @@
+import { batchStaticMeshes } from './staticBatch';
+import {
+  collectPoints,
+  planStreetShops,
+  ShopKind,
+  STREET_KEEP_CLEAR,
+  STREET_PATROL_LOOPS,
+} from './streetShops';
+import * as GAME_CONFIG from './config';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
@@ -1088,6 +1097,123 @@ export function buildNeighborhoodWorld(
     })
   );
 
+  // Sabit mahalle parçaları: sahne kurulduktan sonra tek tek değil toplu çizilir
+  const staticRoots: THREE.Object3D[] = [];
+
+  // --- Camdan içi görünen dükkan vitrini (ortak geometri + malzeme = ucuz) ---
+  const unitBox = track(new THREE.BoxGeometry(1, 1, 1));
+  const unitBall = track(new THREE.SphereGeometry(0.5, 7, 5));
+  const unitTube = track(new THREE.CylinderGeometry(0.5, 0.5, 1, 8));
+  const shopBackMat = track(
+    new THREE.MeshStandardMaterial({ color: 0xf5ead6, emissive: 0xfde6b0, emissiveIntensity: 0.25, roughness: 0.9 })
+  );
+  nightEmissiveMats.push(shopBackMat);
+  const shopPaneMat = track(
+    new THREE.MeshStandardMaterial({
+      color: 0xbfe3ff,
+      transparent: true,
+      opacity: 0.14,
+      roughness: 0.05,
+      metalness: 0.4,
+      depthWrite: false,
+    })
+  );
+  const productMats = new Map<number, THREE.MeshStandardMaterial>();
+  const productMat = (color: number) => {
+    let m = productMats.get(color);
+    if (!m) {
+      m = track(new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.12, roughness: 0.55 }));
+      productMats.set(color, m);
+    }
+    return m;
+  };
+  const STOCK: Record<ShopKind, { geo: THREE.BufferGeometry; size: [number, number, number]; colors: number[] }> = {
+    bakkal: { geo: unitBox, size: [0.22, 0.32, 0.2], colors: [0xdc2626, 0x2563eb, 0xeab308, 0x16a34a] },
+    manav: { geo: unitBall, size: [0.24, 0.24, 0.24], colors: [0xf97316, 0xdc2626, 0x65a30d, 0xeab308] },
+    firin: { geo: unitBall, size: [0.34, 0.2, 0.22], colors: [0xb45309, 0xd97706, 0x92400e] },
+    kasap: { geo: unitBox, size: [0.26, 0.2, 0.22], colors: [0x991b1b, 0xdc2626, 0xfecaca] },
+    kirtasiye: { geo: unitBox, size: [0.09, 0.34, 0.22], colors: [0x1d4ed8, 0xdc2626, 0x15803d, 0xf59e0b, 0x7c3aed] },
+    eczane: { geo: unitBox, size: [0.16, 0.24, 0.16], colors: [0xf8fafc, 0x10b981, 0x38bdf8] },
+    zuccaciye: { geo: unitTube, size: [0.2, 0.26, 0.2], colors: [0xf8fafc, 0x7dd3fc, 0xf472b6, 0xfbbf24] },
+    kuruyemis: { geo: unitTube, size: [0.24, 0.3, 0.24], colors: [0xa16207, 0x78350f, 0xfbbf24, 0xfda4af] },
+    terzi: { geo: unitBox, size: [0.14, 0.5, 0.22], colors: [0x1e3a8a, 0x7f1d1d, 0x14532d, 0xd6d3d1] },
+    cicekci: { geo: unitBall, size: [0.28, 0.3, 0.28], colors: [0xe11d48, 0xf472b6, 0xfacc15, 0x22c55e] },
+  };
+
+  const INTERIOR_DEPTH = 1.9;
+  const INTERIOR_HEIGHT = 2.75;
+
+  const addPart = (
+    parent: THREE.Object3D,
+    geo: THREE.BufferGeometry,
+    mat: THREE.Material,
+    sx: number,
+    sy: number,
+    sz: number,
+    x: number,
+    y: number,
+    z: number
+  ) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.scale.set(sx, sy, sz);
+    m.position.set(x, y, z);
+    parent.add(m);
+    return m;
+  };
+
+  /** Vitrin yerel koordinatı: z = 0 ön cephe, içeri doğru negatif. */
+  const addShopInterior = (parent: THREE.Object3D, openW: number, kind: ShopKind) => {
+    const stock = STOCK[kind];
+    addPart(parent, unitBox, shopBackMat, openW, INTERIOR_HEIGHT, 0.08, 0, INTERIOR_HEIGHT * 0.5, -INTERIOR_DEPTH + 0.05);
+    addPart(parent, unitBox, warmWoodMat, openW, 0.1, INTERIOR_DEPTH, 0, 0.09, -INTERIOR_DEPTH * 0.5);
+    const cols = Math.max(4, Math.floor((openW - 0.3) / 0.38));
+    const step = (openW - 0.3) / cols;
+    [0.72, 1.32, 1.92].forEach((shelfY, row) => {
+      addPart(parent, unitBox, darkWoodMat, openW - 0.16, 0.06, 0.42, 0, shelfY, -INTERIOR_DEPTH + 0.3);
+      for (let c = 0; c < cols; c++) {
+        const [pw, ph, pd] = stock.size;
+        const color = stock.colors[(c + row * 2) % stock.colors.length];
+        const px = -openW * 0.5 + 0.15 + step * (c + 0.5);
+        addPart(parent, stock.geo, productMat(color), pw, ph, pd, px, shelfY + 0.03 + ph * 0.5, -INTERIOR_DEPTH + 0.32);
+      }
+    });
+    // Vitrin önü sergi tezgahı
+    addPart(parent, unitBox, warmWoodMat, openW - 0.5, 0.5, 0.55, 0, 0.39, -0.55);
+    const front = Math.max(3, Math.floor((openW - 0.7) / 0.5));
+    for (let c = 0; c < front; c++) {
+      const [pw, ph, pd] = stock.size;
+      const color = stock.colors[(c + 1) % stock.colors.length];
+      const px = -(openW - 0.7) * 0.5 + ((openW - 0.7) / front) * (c + 0.5);
+      addPart(parent, stock.geo, productMat(color), pw, ph, pd, px, 0.64 + ph * 0.5, -0.55);
+    }
+  };
+
+  const shopKindFromTitle = (title: string): ShopKind => {
+    if (title.includes('MANAV') && !title.includes('BAKKAL')) return 'manav';
+    if (title.includes('FIRIN') || title.includes('PASTANE')) return 'firin';
+    if (title.includes('KASAP')) return 'kasap';
+    if (title.includes('KIRTASİYE')) return 'kirtasiye';
+    if (title.includes('ECZANE')) return 'eczane';
+    if (title.includes('MODA') || title.includes('TERZİ')) return 'terzi';
+    if (title.includes('KIRAATHANE') || title.includes('BERBER')) return 'zuccaciye';
+    return 'bakkal';
+  };
+
+  // Aynı tabela / tente tekrar tekrar doku üretmesin (bellek + birleştirme)
+  const signMats = new Map<string, THREE.MeshStandardMaterial>();
+  const awningMats = new Map<string, THREE.MeshStandardMaterial>();
+
+  const sharedMats = new Map<string, THREE.MeshStandardMaterial>();
+  const sharedMat = (params: THREE.MeshStandardMaterialParameters) => {
+    const key = JSON.stringify(params);
+    let m = sharedMats.get(key);
+    if (!m) {
+      m = track(new THREE.MeshStandardMaterial(params));
+      sharedMats.set(key, m);
+    }
+    return m;
+  };
+
   const addBuilding = (opts: {
     x: number;
     z: number;
@@ -1107,22 +1233,50 @@ export function buildNeighborhoodWorld(
     const bodyMat = opts.tag?.startsWith('ev_')
       ? track(getFacadeMat(opts.colorHex, true).clone())
       : getFacadeMat(opts.colorHex, true);
-    const body = new THREE.Mesh(
-      track(new THREE.BoxGeometry(opts.w, opts.h, opts.d)),
-      bodyMat
-    );
-    body.position.y = opts.h * 0.5;
-    body.castShadow = true;
-    body.receiveShadow = true;
-    bGroup.add(body);
+    // Dükkanlı binalarda zemin katın ön şeridi boş bırakılır; vitrinden içerisi görünür
+    const shopFace = opts.sign?.face;
+    const faceAlongX = shopFace === 'south' || shopFace === 'north';
+    const faceSign = shopFace === 'south' || shopFace === 'east' ? 1 : -1;
+    const frontW = faceAlongX ? opts.w : opts.d;
+    const openW = Math.min(frontW * 0.82, 7.5);
+    const addBodyBox = (bw: number, bh: number, bd: number, x: number, y: number, z: number) => {
+      const part = new THREE.Mesh(track(new THREE.BoxGeometry(bw, bh, bd)), bodyMat);
+      part.position.set(x, y, z);
+      part.castShadow = true;
+      part.receiveShadow = true;
+      bGroup.add(part);
+    };
+    if (!shopFace) {
+      addBodyBox(opts.w, opts.h, opts.d, 0, opts.h * 0.5, 0);
+    } else {
+      const upperH = opts.h - INTERIOR_HEIGHT;
+      addBodyBox(opts.w, upperH, opts.d, 0, INTERIOR_HEIGHT + upperH * 0.5, 0);
+      const pierW = (frontW - openW) * 0.5;
+      const inset = faceSign * INTERIOR_DEPTH * 0.5;
+      if (faceAlongX) {
+        addBodyBox(opts.w, INTERIOR_HEIGHT, opts.d - INTERIOR_DEPTH, 0, INTERIOR_HEIGHT * 0.5, -inset);
+        for (const side of [-1, 1]) {
+          addBodyBox(pierW, INTERIOR_HEIGHT, INTERIOR_DEPTH, side * (openW + pierW) * 0.5, INTERIOR_HEIGHT * 0.5, faceSign * (opts.d - INTERIOR_DEPTH) * 0.5);
+        }
+      } else {
+        addBodyBox(opts.w - INTERIOR_DEPTH, INTERIOR_HEIGHT, opts.d, -inset, INTERIOR_HEIGHT * 0.5, 0);
+        for (const side of [-1, 1]) {
+          addBodyBox(INTERIOR_DEPTH, INTERIOR_HEIGHT, pierW, faceSign * (opts.w - INTERIOR_DEPTH) * 0.5, INTERIOR_HEIGHT * 0.5, side * (openW + pierW) * 0.5);
+        }
+      }
+    }
 
     // Stone plinth dado band around ground floor (authentic Turkish apartment base)
-    const plinth = new THREE.Mesh(track(new THREE.BoxGeometry(opts.w + 0.32, 0.92, opts.d + 0.32)), copingMat);
-    plinth.position.y = 0.46;
+    const cutX = shopFace && !faceAlongX ? INTERIOR_DEPTH + 0.2 : 0;
+    const cutZ = shopFace && faceAlongX ? INTERIOR_DEPTH + 0.2 : 0;
+    const shiftX = (-faceSign * cutX) / 2;
+    const shiftZ = (-faceSign * cutZ) / 2;
+    const plinth = new THREE.Mesh(track(new THREE.BoxGeometry(opts.w + 0.32 - cutX, 0.92, opts.d + 0.32 - cutZ)), copingMat);
+    plinth.position.set(shiftX, 0.46, shiftZ);
     plinth.receiveShadow = true;
     bGroup.add(plinth);
-    const plinthBase = new THREE.Mesh(track(new THREE.BoxGeometry(opts.w + 0.42, 0.24, opts.d + 0.42)), concreteMat);
-    plinthBase.position.y = 0.12;
+    const plinthBase = new THREE.Mesh(track(new THREE.BoxGeometry(opts.w + 0.42 - cutX, 0.24, opts.d + 0.42 - cutZ)), concreteMat);
+    plinthBase.position.set(shiftX, 0.12, shiftZ);
     bGroup.add(plinthBase);
 
     // Roof (Zero Z-fighting: pitched hipped roof with overhang+chimney, or crisp flat cornice+terrace+parapet)
@@ -1195,7 +1349,7 @@ export function buildNeighborhoodWorld(
         );
         sTank.rotation.z = Math.PI / 2;
         sTank.position.set(0, 1.15, -0.35);
-        const sPanelMat = track(new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.25, metalness: 0.72 }));
+        const sPanelMat = sharedMat({ color: 0x1e3a8a, roughness: 0.25, metalness: 0.72 });
         const sPanel = new THREE.Mesh(track(new THREE.BoxGeometry(1.75, 0.08, 1.25)), sPanelMat);
         sPanel.position.set(0, 0.62, 0.18);
         sPanel.rotation.x = 0.68;
@@ -1300,27 +1454,36 @@ export function buildNeighborhoodWorld(
 
     // Shop signboard, striped awning, glowing interior storefront & Turkish street props
     if (opts.sign) {
-      const signTex = track(
-        createShopSignTexture(opts.sign.title, opts.sign.subtitle, opts.sign.bg, opts.sign.fg, maxAnisotropy)
-      );
-      const signMat = track(
-        new THREE.MeshStandardMaterial({
-          map: signTex,
-          emissiveMap: signTex,
-          emissive: 0xffffff,
-          emissiveIntensity: 0.15,
-          roughness: 0.32,
-        })
-      );
-      nightEmissiveMats.push(signMat);
+      const signKey = `${opts.sign.title}|${opts.sign.subtitle}|${opts.sign.bg}|${opts.sign.fg}`;
+      let signMat = signMats.get(signKey);
+      if (!signMat) {
+        const signTex = track(
+          createShopSignTexture(opts.sign.title, opts.sign.subtitle, opts.sign.bg, opts.sign.fg, maxAnisotropy)
+        );
+        signMat = track(
+          new THREE.MeshStandardMaterial({
+            map: signTex,
+            emissiveMap: signTex,
+            emissive: 0xffffff,
+            emissiveIntensity: 0.15,
+            roughness: 0.32,
+          })
+        );
+        signMats.set(signKey, signMat);
+        nightEmissiveMats.push(signMat);
+      }
 
       const upperTitle = opts.sign.title.toUpperCase();
       const isBarber = upperTitle.includes('BERBER');
       const isGrocery = upperTitle.includes('BAKKAL') || upperTitle.includes('MANAV');
       const isCafe = upperTitle.includes('KIRAATHANE');
 
-      const awningTex = track(createAwningStripeTexture(opts.sign.bg, '#f8fafc', maxAnisotropy));
-      const awningMat = track(new THREE.MeshStandardMaterial({ map: awningTex, roughness: 0.72 }));
+      let awningMat = awningMats.get(opts.sign.bg);
+      if (!awningMat) {
+        const awningTex = track(createAwningStripeTexture(opts.sign.bg, '#f8fafc', maxAnisotropy));
+        awningMat = track(new THREE.MeshStandardMaterial({ map: awningTex, roughness: 0.72 }));
+        awningMats.set(opts.sign.bg, awningMat);
+      }
 
       const signW = Math.min(opts.w * 0.82, 7.5);
       const storefrontGroup = new THREE.Group();
@@ -1336,13 +1499,19 @@ export function buildNeighborhoodWorld(
       awningLip.position.set(0, 2.44, 1.6);
 
       const winMat = isBarber ? barberWinMat : isGrocery ? groceryWinMat : isCafe ? cafeWinMat : storeGlassMat;
-      // Left: display window with dark metal perimeter trim
+      // Camdan içerisi (raflar + ürünler); storefront grubu cephede durur
+      addShopInterior(storefrontGroup, openW, shopKindFromTitle(upperTitle));
       const winW = signW * 0.42;
       const winX = -signW * 0.25;
-      const winFrame = new THREE.Mesh(track(new THREE.BoxGeometry(winW + 0.14, 2.26, 0.12)), darkMetalMat);
-      winFrame.position.set(winX, 1.32, 0.03);
-      const shopWindow = new THREE.Mesh(track(new THREE.BoxGeometry(winW, 2.08, 0.16)), winMat);
-      shopWindow.position.set(winX, 1.32, 0.06);
+      const addWindow = (cx: number, width: number) => {
+        addPart(storefrontGroup, unitBox, shopPaneMat, width, 2.08, 0.04, cx, 1.32, 0.04);
+        addPart(storefrontGroup, unitBox, darkMetalMat, width + 0.14, 0.12, 0.14, cx, 0.24, 0.04);
+        addPart(storefrontGroup, unitBox, darkMetalMat, width + 0.14, 0.12, 0.14, cx, 2.4, 0.04);
+        for (const side of [-1, 1]) {
+          addPart(storefrontGroup, unitBox, darkMetalMat, 0.09, 2.28, 0.14, cx + side * (width * 0.5 + 0.03), 1.32, 0.04);
+        }
+      };
+      addWindow(winX, winW);
 
       // Center: realistic framed glass-and-metal shop entrance door with handle, kickplate & stone step
       const doorW = Math.min(1.38, Math.max(1.08, signW * 0.2));
@@ -1357,33 +1526,29 @@ export function buildNeighborhoodWorld(
       doorKick.position.set(doorX, 0.22, 0.08);
       const doorHandle = new THREE.Mesh(
         track(new THREE.BoxGeometry(0.055, 0.38, 0.1)),
-        track(new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.85, roughness: 0.24 }))
+        sharedMat({ color: 0xf59e0b, metalness: 0.85, roughness: 0.24 })
       );
       doorHandle.position.set(doorX + doorW * 0.34, 1.12, 0.21);
       const doorStep = new THREE.Mesh(track(new THREE.BoxGeometry(doorW + 0.34, 0.14, 0.56)), concreteMat);
       doorStep.position.set(doorX, 0.05, 0.3);
 
-      // Right: rolled-down steel shop shutter (kepenk) for lived-in streetfront detail
+      // Sağ: ikinci vitrin + toplanmış kepenk
       const shutW = signW * 0.24;
       const shutX = signW * 0.35;
-      const shutterBay = new THREE.Mesh(track(new THREE.BoxGeometry(shutW, 2.26, 0.14)), shutterMat);
-      shutterBay.position.set(shutX, 1.32, 0.06);
-      const shutterLip = new THREE.Mesh(track(new THREE.BoxGeometry(shutW + 0.08, 0.14, 0.2)), darkMetalMat);
-      shutterLip.position.set(shutX, 2.45, 0.09);
+      addWindow(shutX, shutW);
+      const shutterLip = new THREE.Mesh(track(new THREE.BoxGeometry(shutW + 0.08, 0.24, 0.22)), shutterMat);
+      shutterLip.position.set(shutX, 2.52, 0.1);
 
       storefrontGroup.add(
         signBoard,
         awning,
         awningLip,
-        winFrame,
-        shopWindow,
         doorFrame,
         doorLeaf,
         doorGlass,
         doorKick,
         doorHandle,
         doorStep,
-        shutterBay,
         shutterLip
       );
 
@@ -1401,8 +1566,8 @@ export function buildNeighborhoodWorld(
         poleMount.add(cyl, topCap, botCap);
         const shelfLedge = new THREE.Mesh(track(new THREE.BoxGeometry(winW * 0.88, 0.1, 0.42)), darkWoodMat);
         shelfLedge.position.set(winX, 0.72, 0.32);
-        const cologneMat = track(new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.2, metalness: 0.35 }));
-        const towelStackMat = track(new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.9 }));
+        const cologneMat = sharedMat({ color: 0x38bdf8, roughness: 0.2, metalness: 0.35 });
+        const towelStackMat = sharedMat({ color: 0xf8fafc, roughness: 0.9 });
         for (let bi = 0; bi < 3; bi++) {
           const bottle = new THREE.Mesh(track(new THREE.CylinderGeometry(0.075, 0.075, 0.28, 8)), cologneMat);
           bottle.position.set(winX - 0.58 + bi * 0.28, 0.9, 0.32);
@@ -1434,7 +1599,7 @@ export function buildNeighborhoodWorld(
           storefrontGroup.add(crate);
         }
         // Water jug display pack on low sidewalk pallet
-        const jugMat = track(new THREE.MeshStandardMaterial({ color: 0x7dd3fc, roughness: 0.18, metalness: 0.1 }));
+        const jugMat = sharedMat({ color: 0x7dd3fc, roughness: 0.18, metalness: 0.1 });
         const pallet = new THREE.Mesh(track(new THREE.BoxGeometry(0.95, 0.1, 0.62)), crateWoodMat);
         pallet.position.set(signW * 0.35, 0.05, 0.58);
         storefrontGroup.add(pallet);
@@ -1447,8 +1612,8 @@ export function buildNeighborhoodWorld(
         // Wooden bakery rack filled with golden loaves, simit rings & pastry box
         const rackBase = new THREE.Mesh(track(new THREE.BoxGeometry(winW * 0.88, 0.72, 0.54)), warmWoodMat);
         rackBase.position.set(winX, 0.36, 0.44);
-        const crustMat = track(new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.78 }));
-        const goldenMat = track(new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.72 }));
+        const crustMat = sharedMat({ color: 0xb45309, roughness: 0.78 });
+        const goldenMat = sharedMat({ color: 0xd97706, roughness: 0.72 });
         const glassCase = new THREE.Mesh(track(new THREE.BoxGeometry(winW * 0.84, 0.56, 0.48)), glassTintMat);
         glassCase.position.set(winX, 1.0, 0.44);
         storefrontGroup.add(rackBase, glassCase);
@@ -1478,7 +1643,7 @@ export function buildNeighborhoodWorld(
         for (let gi = 0; gi < 4; gi++) {
           const coat = new THREE.Mesh(
             track(new THREE.BoxGeometry(0.32, 0.76, 0.22)),
-            track(new THREE.MeshStandardMaterial({ color: garCols[gi % garCols.length], roughness: 0.72 }))
+            sharedMat({ color: garCols[gi % garCols.length], roughness: 0.72 })
           );
           coat.position.set(winX - winW * 0.24 + gi * (winW * 0.16), 1.04, 0.55);
           storefrontGroup.add(coat);
@@ -1487,7 +1652,7 @@ export function buildNeighborhoodWorld(
         manBase.position.set(signW * 0.35, 0.04, 0.55);
         const manTorso = new THREE.Mesh(
           track(new THREE.CapsuleGeometry(0.16, 0.56, 5, 8)),
-          track(new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.5 }))
+          sharedMat({ color: 0xe2e8f0, roughness: 0.5 })
         );
         manTorso.position.set(signW * 0.35, 0.92, 0.55);
         const manStand = new THREE.Mesh(track(new THREE.CylinderGeometry(0.025, 0.025, 0.65, 6)), chromeMat);
@@ -1499,21 +1664,21 @@ export function buildNeighborhoodWorld(
         cageStand.position.set(winX - 0.35, 0.31, 0.54);
         const cageWire = new THREE.Mesh(
           track(new THREE.BoxGeometry(0.76, 0.78, 0.48)),
-          track(new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.65, roughness: 0.3, wireframe: true }))
+          sharedMat({ color: 0xfbbf24, metalness: 0.65, roughness: 0.3, wireframe: true })
         );
         cageWire.position.set(winX - 0.35, 1.01, 0.54);
         const miniBird = new THREE.Mesh(
           track(new THREE.SphereGeometry(0.12, 8, 8)),
-          track(new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.45 }))
+          sharedMat({ color: 0x38bdf8, roughness: 0.45 })
         );
         miniBird.position.set(winX - 0.35, 0.94, 0.54);
-        const sackMat = track(new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.9 }));
+        const sackMat = sharedMat({ color: 0xd97706, roughness: 0.9 });
         const sack = new THREE.Mesh(track(new THREE.BoxGeometry(0.56, 0.72, 0.44)), sackMat);
         sack.position.set(winX + 0.55, 0.36, 0.56);
         storefrontGroup.add(cageStand, cageWire, miniBird, sack);
       } else if (upperTitle.includes('GARAJ') || upperTitle.includes('TAMİR') || upperTitle.includes('MODİFİYE')) {
         // Stacked motorcycle/car tires + red steel oil drum + helmet display pedestal
-        const tireMat = track(new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.92 }));
+        const tireMat = sharedMat({ color: 0x111827, roughness: 0.92 });
         const tireGeo = track(new THREE.TorusGeometry(0.32, 0.12, 7, 14));
         for (let ti = 0; ti < 3; ti++) {
           const tire = new THREE.Mesh(tireGeo, tireMat);
@@ -1523,12 +1688,12 @@ export function buildNeighborhoodWorld(
         }
         const drum = new THREE.Mesh(
           track(new THREE.CylinderGeometry(0.28, 0.28, 0.86, 12)),
-          track(new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.36, metalness: 0.48 }))
+          sharedMat({ color: 0xdc2626, roughness: 0.36, metalness: 0.48 })
         );
         drum.position.set(winX + 0.45, 0.43, 0.58);
         const helmetDisp = new THREE.Mesh(
           track(new THREE.SphereGeometry(0.18, 10, 8)),
-          track(new THREE.MeshStandardMaterial({ color: 0xf97316, metalness: 0.55, roughness: 0.2 }))
+          sharedMat({ color: 0xf97316, metalness: 0.55, roughness: 0.2 })
         );
         helmetDisp.position.set(winX + 0.45, 1.04, 0.58);
         storefrontGroup.add(drum, helmetDisp);
@@ -1540,7 +1705,7 @@ export function buildNeighborhoodWorld(
         tLeg.position.set(winX, 0.34, 0.68);
         const tray = new THREE.Mesh(
           track(new THREE.CylinderGeometry(0.22, 0.18, 0.03, 12)),
-          track(new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.8, roughness: 0.24 }))
+          sharedMat({ color: 0xf59e0b, metalness: 0.8, roughness: 0.24 })
         );
         tray.position.set(winX, 0.74, 0.68);
         [-0.65, 0.65].forEach((sx) => {
@@ -1561,7 +1726,7 @@ export function buildNeighborhoodWorld(
         for (let pi = 0; pi < 3; pi++) {
           const pack = new THREE.Mesh(
             track(new THREE.BoxGeometry(0.42, 0.34, 0.34)),
-            track(new THREE.MeshStandardMaterial({ color: packCols[pi % packCols.length], roughness: 0.46 }))
+            sharedMat({ color: packCols[pi % packCols.length], roughness: 0.46 })
           );
           pack.position.set(winX - 0.52 + pi * 0.52, 0.93, 0.44);
           storefrontGroup.add(pack);
@@ -1586,6 +1751,7 @@ export function buildNeighborhoodWorld(
     }
 
     group.add(bGroup);
+    staticRoots.push(bGroup);
     colliders.push({
       minX: opts.x - opts.w * 0.5,
       maxX: opts.x + opts.w * 0.5,
@@ -3510,6 +3676,7 @@ export function buildNeighborhoodWorld(
       });
     });
     group.add(cg);
+    staticRoots.push(cg);
     const isEW = Math.abs(Math.sin(pc.rotY)) > 0.5;
     const hw = isEW ? 2.08 : 0.92;
     const hd = isEW ? 0.92 : 2.08;
@@ -3720,6 +3887,7 @@ export function buildNeighborhoodWorld(
     globe.position.set(lc.x > 0 ? -0.62 : 0.62, 4.28, 0);
     pole.add(base, shaft, arm, globe);
     group.add(pole);
+    staticRoots.push(pole);
     colliders.push({
       minX: lc.x - 0.18,
       maxX: lc.x + 0.18,
@@ -7173,6 +7341,58 @@ export function buildNeighborhoodWorld(
     ],
   ];
 
+  // --- BİTİŞİK NİZAM ESNAF SOKAKLARI ---
+  // Tüm sabit engeller ve noktalar yerleştikten sonra planlanır; dolu yere dükkan kurulmaz
+  const keepClear: Array<{ x: number; z: number; r: number }> = [
+    ...hotspots.map((h) => ({ x: h.x, z: h.z, r: 3.5 })),
+    ...interactiveNpcs.map((n) => ({ x: n.x, z: n.z, r: 3 })),
+    ...benches.map((b) => ({ x: b.seatX, z: b.seatZ, r: 2.5 })),
+    ...STREET_KEEP_CLEAR,
+    ...collectPoints(Object.values(GAME_CONFIG).filter((v) => typeof v === 'object'), 3),
+  ];
+  for (const h of HOUSES) {
+    keepClear.push(
+      { x: h.position.x, z: h.position.z, r: 11 },
+      { x: h.spawnPos.x, z: h.spawnPos.z, r: 4 },
+      { x: h.garagePos.x, z: h.garagePos.z, r: 4 }
+    );
+  }
+  const streetSlots = planStreetShops({
+    quality: graphicsQuality,
+    obstacles: colliders,
+    keepClear,
+    loops: [...trafficLoops, ...pedestrianLoops, ...STREET_PATROL_LOOPS],
+    isDrivable: (x, z) => getSurfaceType(x, z) !== 'offroad' || isOnAnyRoad(x, z, -3.6, -3.6),
+  });
+  for (const slot of streetSlots) {
+    addBuilding({
+      x: slot.x,
+      z: slot.z,
+      w: slot.w,
+      d: slot.d,
+      h: slot.h,
+      colorHex: slot.color,
+      roofType: 'flat',
+      sign: { ...slot.shop, face: slot.face },
+    });
+    // Vitrin önü kaldırım taşı (yol kaldırımının hafif altında: titreme olmaz)
+    const ew = slot.face === 'north' || slot.face === 'south';
+    const toRoad = slot.face === 'south' || slot.face === 'east' ? 1 : -1;
+    const padW = ew ? slot.w : slot.w + 1.4;
+    const padD = ew ? slot.d + 1.4 : slot.d;
+    const pad = new THREE.Mesh(
+      track(scaleBoxUVsWorld(new THREE.BoxGeometry(padW, 0.09, padD), padW, 0.09, padD, 5.0)),
+      sidewalkMat
+    );
+    pad.position.set(slot.x + (ew ? 0 : toRoad * 0.7), 0.022, slot.z + (ew ? toRoad * 0.7 : 0));
+    pad.receiveShadow = true;
+    group.add(pad);
+    staticRoots.push(pad);
+  }
+
+  const staticBatch = batchStaticMeshes(group, staticRoots, new Set(barberPoleMeshes));
+  staticBatch.geometries.forEach((g) => track(g));
+
   const updateAtmosphereVisuals = (
     playerX: number,
     playerZ: number,
@@ -7181,6 +7401,7 @@ export function buildNeighborhoodWorld(
     dt: number,
     playerY = 0
   ) => {
+    staticBatch.updateDetailVisibility(playerX, playerZ);
     seaUniforms.uSeaTime.value += dt;
     seaUniforms.uNight.value = nightFactor;
     storeGlassMat.emissiveIntensity = 0.18 + nightFactor * 1.55;

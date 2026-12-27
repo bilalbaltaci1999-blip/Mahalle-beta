@@ -220,3 +220,34 @@
   }
 }
 
+
+/* Giriş ekranları: yalnızca transform/opacity (GPU dostu) */
+@keyframes introKenBurns {
+  from { transform: scale(1); }
+  to { transform: scale(1.1); }
+}
+
+@keyframes introRise {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.intro-kenburns {
+  animation: introKenBurns 24s ease-in-out infinite alternate;
+}
+
+.intro-stagger > * {
+  animation: introRise 0.45s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+.intro-stagger > *:nth-child(2) { animation-delay: 0.06s; }
+.intro-stagger > *:nth-child(3) { animation-delay: 0.12s; }
+.intro-stagger > *:nth-child(4) { animation-delay: 0.18s; }
+.intro-stagger > *:nth-child(5) { animation-delay: 0.24s; }
+.intro-stagger > *:nth-child(6) { animation-delay: 0.3s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .intro-kenburns,
+  .intro-stagger > * {
+    animation: none;
+  }
+}

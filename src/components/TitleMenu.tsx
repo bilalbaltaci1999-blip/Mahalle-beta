@@ -84,7 +84,7 @@ export const TitleMenu: React.FC<TitleMenuProps> = ({
           referrerPolicy="no-referrer"
           decoding="async"
           onError={() => setBgFailed(true)}
-          className="pointer-events-none fixed inset-0 h-full w-full object-cover object-[60%_center] sm:object-[64%_center] select-none"
+          className="intro-kenburns pointer-events-none fixed inset-0 h-full w-full object-cover object-[60%_center] sm:object-[64%_center] select-none"
         />
       )}
 
@@ -101,7 +101,7 @@ export const TitleMenu: React.FC<TitleMenuProps> = ({
       <div className="relative mx-auto flex min-h-full w-full max-w-7xl items-center justify-center px-4 py-4 sm:px-7 sm:py-5 lg:px-10 safe-top safe-bottom safe-left safe-right">
         <div className="flex w-full flex-col justify-between gap-4 sm:flex-row sm:items-start">
           {/* LEFT COLUMN: Hanging Signboard + Primary CTA + 2x3 Navigation Grid */}
-          <div className="mx-auto flex w-full max-w-[390px] flex-col gap-2.5 sm:mx-0 sm:w-[348px] md:w-[372px] lg:w-[396px]">
+          <div className="intro-stagger mx-auto flex w-full max-w-[390px] flex-col gap-2.5 sm:mx-0 sm:w-[348px] md:w-[372px] lg:w-[396px]">
             {/* Hanging Red-Trimmed Cream Signboard */}
             <div className="relative pt-2.5">
               <div
@@ -220,7 +220,7 @@ export const TitleMenu: React.FC<TitleMenuProps> = ({
             </button>
 
             {/* 2x3 NAVIGATION GRID */}
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="intro-stagger grid grid-cols-2 gap-2.5">
               <button type="button" onClick={onOpenGarage} className={navTileClass}>
                 <span className={`${iconSlotBase} border-amber-400/28 bg-amber-500/14 text-amber-300`}>
                   <Warehouse className="h-4 w-4" />

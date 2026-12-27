@@ -1,5 +1,14 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import GAME_LOGO_URL from '../assets/images/mahalle_simulator_logo_1797845283136.jpg';
+import MENU_BG_URL from '../assets/images/mahalle_gece_menu_1797707108339.jpg';
+
+const LOADING_STEPS = ['Sokaklar döşeniyor…', 'Kepenkler açılıyor…', 'Fırından simit çıkıyor…', 'Motorun ısınıyor…'];
+
+const TIPS = [
+  'Dükkan vitrinlerine yaklaş, raflarda ne var bak.',
+  'Kasap, manav, fırın: mahallenin her sokağında esnaf var.',
+  'Kasma olursa Ayarlar’dan grafik kalitesini düşür.',
+];
 
 interface SplashScreenProps {
   ready?: boolean;
@@ -15,6 +24,13 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
   const [exiting, setExiting] = useState(false);
   const finishedRef = useRef(false);
   const exitTimerRef = useRef<number>(0);
+  const [step, setStep] = useState(0);
+  const [tip] = useState(() => TIPS[Math.floor(Math.random() * TIPS.length)]);
+
+  useEffect(() => {
+    const id = window.setInterval(() => setStep((s) => Math.min(s + 1, LOADING_STEPS.length - 1)), 650);
+    return () => window.clearInterval(id);
+  }, []);
 
   const triggerExit = useCallback(() => {
     onUserGesture?.();
@@ -85,7 +101,14 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
         exiting ? 'opacity-0 scale-[1.03] pointer-events-none' : 'opacity-100 scale-100'
       }`}
     >
-      {/* Subtle twilight atmospheric backdrop echoing the sunset logo */}
+      {/* Mahalle gecesi: yavaşça yaklaşan arka plan */}
+      <img
+        src={MENU_BG_URL}
+        alt=""
+        aria-hidden="true"
+        draggable={false}
+        className="intro-kenburns pointer-events-none absolute inset-0 h-full w-full object-cover opacity-35"
+      />
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_40%,rgba(245,158,11,0.16),rgba(139,92,246,0.08)_42%,rgba(6,9,20,0.98)_76%)]"
@@ -141,13 +164,17 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
           />
         </div>
 
-        {/* Expanding precision golden bar */}
-        <div
-          aria-hidden="true"
-          className="splash-line mt-3 h-[2px] w-44 sm:w-56 overflow-hidden rounded-full bg-white/10"
-        >
-          <div className="h-full w-full rounded-full bg-gradient-to-r from-amber-500 via-yellow-300 to-orange-500 origin-left" />
+        {/* Yükleme çubuğu: motor hazır olunca dolar */}
+        <div className="splash-line mt-4 h-1.5 w-56 sm:w-72 overflow-hidden rounded-full bg-white/10">
+          <div
+            className="h-full w-full origin-left rounded-full bg-gradient-to-r from-amber-500 via-yellow-300 to-orange-500 transition-transform duration-700 ease-out"
+            style={{ transform: `scaleX(${ready ? 1 : 0.15 + step * 0.22})` }}
+          />
         </div>
+        <p role="status" className="mt-2 text-xs font-semibold text-amber-200">
+          {ready ? 'Hazır! Dokun ve gir' : LOADING_STEPS[step]}
+        </p>
+        <p className="mt-3 max-w-sm text-[11px] text-slate-300/90">{tip}</p>
       </div>
     </div>
   );
