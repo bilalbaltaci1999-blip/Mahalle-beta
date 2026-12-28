@@ -673,7 +673,10 @@ export function buildNeighborhoodWorld(
   roadMatNS.polygonOffsetUnits = -1;
 
   const addRoad = (cx: number, cz: number, w: number, d: number, layer: 'ew' | 'ns' | 'pad' = 'ew') => {
-    const geo = track(scalePlaneUVs(new THREE.PlaneGeometry(w, d), w, d, 7.5));
+    // Slightly overlap road endpoints so adjacent asphalt strips cannot expose thin terrain seams.
+    const roadW = w + 0.45;
+    const roadD = d + 0.45;
+    const geo = track(scalePlaneUVs(new THREE.PlaneGeometry(roadW, roadD), roadW, roadD, 7.5));
     const mesh = new THREE.Mesh(geo, layer === 'ns' ? roadMatNS : roadMat);
     mesh.rotation.x = -Math.PI / 2;
     mesh.position.set(cx, layer === 'ns' ? 0.016 : layer === 'pad' ? 0.012 : 0.008, cz);
@@ -699,7 +702,8 @@ export function buildNeighborhoodWorld(
   addRoad(-146, -72, 56, 48, 'pad');
   addRoad(-134, 22, 42, 12, 'ew');
 
-  // Expanded Outer Turkish Neighborhood Boulevard Loop & Coastal Highway (clean, uncluttered)
+  // Expanded Outer Turkish Neighborhood Boulevard Loop & Coastal Highway.
+  // Small end overlaps prevent hairline terrain gaps at road joints and intersections.
   addRoad(0, -248, 512, 14, 'ew');
   addRoad(0, 168, 660, 16, 'ew');
   addRoad(-248, -40, 14, 428, 'ns');
@@ -708,6 +712,23 @@ export function buildNeighborhoodWorld(
   addRoad(0, 147, 14, 44, 'ns');
   addRoad(-180, 0, 140, 14, 'ew');
   addRoad(180, 0, 140, 14, 'ew');
+
+  // Real road surfaces beneath the outer-neighbourhood lane markings.
+  // Several streets were present on the map/markings but their asphalt strips were missing.
+  addRoad(0, -224, 496, 10, 'ew');
+  addRoad(0, -168, 496, 10, 'ew');
+  addRoad(0, 84, 496, 10, 'ew');
+  addRoad(-236, -49, 10, 350, 'ns');
+  addRoad(-178, -49, 10, 350, 'ns');
+  addRoad(178, -49, 10, 350, 'ns');
+  addRoad(236, -49, 10, 350, 'ns');
+
+  // Extend the actual city road surface to the already mapped northern districts.
+  addRoad(0, -390, 780, 14, 'ew');
+  addRoad(-390, -132, 14, 516, 'ns');
+  addRoad(390, -132, 14, 516, 'ns');
+  addRoad(0, -318, 230, 12, 'ew');
+  addRoad(0, -319, 12, 142, 'ns');
 
   // InstancedMesh Outer Turkish Neighborhood Skyline & Cypress Backdrop (textured facades = real windows, 1 draw call!)
   const outerAptGeo = track(new THREE.BoxGeometry(1, 1, 1));
