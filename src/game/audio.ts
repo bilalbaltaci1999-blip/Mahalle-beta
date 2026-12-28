@@ -1828,7 +1828,8 @@ export class IntroMusicPlayer {
       }
       if (!this.stepTimer) {
         this.stepIdx = 0;
-        this.nextNoteTime = this.ctx.currentTime + 0.05;
+        // Queue the first note almost immediately after the browser unlocks audio.
+        this.nextNoteTime = this.ctx.currentTime + 0.008;
         this.runScheduler();
       }
     } catch {
@@ -1839,7 +1840,7 @@ export class IntroMusicPlayer {
   private runScheduler(): void {
     if (!this.playing) return;
     if (this.ctx && this.ctx.state === 'running' && !document.hidden) {
-      const lookahead = 0.14;
+      const lookahead = 0.16;
       if (this.nextNoteTime < this.ctx.currentTime - 0.1) {
         this.nextNoteTime = this.ctx.currentTime + 0.05;
       }
