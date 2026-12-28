@@ -1,8 +1,8 @@
 {
-  "version": "2.10.1",
+  "version": "2.10.2",
   "dateLabel": "Güncel Sürüm",
-  "title": "Kararlı Güncelleme, Doğru Sürüm Bilgisi ve Daha Güvenli Yenileme",
-  "summary": "Sürüm numarası ile uzaktaki sürüm dosyası tek kaynakla eşleştirildi. Eski sürüm bilgisi yeni güncelleme gibi algılanmaz; aynı güncelleme tekrar tekrar yüklenmeye çalışırsa otomatik döngü durur. CI, sürüm ve changelog tutarlılığını her değişiklikte denetler.",
+  "title": "Daha Doğal Motosiklet Animasyonları ve Kararlı Derleme",
+  "summary": "Motora binme ve motordan inme hareketleri ayrı zamanlamalarla iyileştirildi; inişte el bırakma, bacak savurma ve ayağı yere indirme aşamaları daha doğal sıraya alındı. Sürüm geçmişindeki sözdizimi hatası düzeltildi ve CI kontrolleri güçlendirildi.",
   "maintenance": {
     "enabled": false,
     "title": "Kısa Süreli Bakım Çalışması",
@@ -10,6 +10,11 @@
     "estimatedEnd": null
   },
   "highlights": [
+    {
+      "category": "Motora Binme ve Motordan İnme",
+      "tag": "iyilestirme",
+      "text": "Binme hareketi seleye yaklaşma ve oturma akışını korurken, inme hareketi artık ters oynatılan aynı animasyon değil; gidonu bırakma, bacağı sele üzerinden çıkarma ve yere basma aşamalarını ayrı zamanlar."
+    },
     {
       "category": "Tekrarlayan Güncelleme Döngüsü",
       "tag": "duzeltme",
