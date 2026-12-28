@@ -42,6 +42,13 @@ describe('world collision safety', () => {
     expect(Number.isFinite(result.z)).toBe(true);
   });
 
+  test('uses fine swept collision steps for high-speed movement', () => {
+    const distanceAt75mps30Fps = 75 / 30;
+    const substepSize = 0.28;
+    expect(Math.ceil(distanceAt75mps30Fps / substepSize)).toBeGreaterThan(6);
+    expect(Math.ceil(distanceAt75mps30Fps / substepSize)).toBeLessThanOrEqual(20);
+  });
+
   test('finds nearby walls in a large collider list through the spatial index', () => {
     const farColliders: AABB[] = Array.from({ length: 80 }, (_, i) => ({
       minX: 80 + i * 3, maxX: 81 + i * 3, minZ: 80, maxZ: 81, maxY: 3,

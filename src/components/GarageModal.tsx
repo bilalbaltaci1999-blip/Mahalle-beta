@@ -236,7 +236,7 @@ export const GarageModal: React.FC<GarageModalProps> = ({
       />
 
       {/* Main 2-Column Workspace — solid dark frame around left & bottom, transparent right preview window over live 3D showroom */}
-      <div className="flex min-h-0 flex-1 flex-col-reverse sm:flex-row landscape:flex-row">
+      <div className="flex min-h-0 flex-1 flex-col-reverse min-[820px]:flex-row">
         {/* LEFT COLUMN: Solid dark skyline panel holding the bike grid */}
         <div className="pointer-events-auto relative flex min-h-0 flex-1 flex-col bg-[#0B1B26] p-2 sm:p-3 sm:pr-2">
           <WorkshopSkylineBg />
@@ -333,7 +333,7 @@ export const GarageModal: React.FC<GarageModalProps> = ({
         </div>
 
         {/* RIGHT COLUMN: Framed Showcase Card — top window is LIVE transparent 3D WebGL stage, bottom is solid dark spec card */}
-        <div className="relative flex w-full sm:w-[264px] landscape:w-[264px] lg:w-[328px] xl:w-[356px] shrink-0 flex-col pointer-events-none">
+        <div className="relative flex w-full min-[820px]:w-[264px] min-[1024px]:w-[328px] min-[1280px]:w-[356px] min-h-0 min-[820px]:shrink-0 flex-col pointer-events-none">
           {/* Thin solid dark framing strips around the right column outer edges */}
           <div className="hidden sm:block pointer-events-none absolute inset-y-0 right-0 w-3 bg-[#0B1B26] z-10" />
           <div className="hidden sm:block pointer-events-none absolute inset-x-0 top-0 h-3 bg-[#0B1B26] z-10" />
@@ -350,7 +350,7 @@ export const GarageModal: React.FC<GarageModalProps> = ({
               onLostPointerCapture={() => {
                 dragRef.current = null;
               }}
-              className="pointer-events-auto relative h-[30dvh] sm:h-auto sm:flex-1 landscape:h-auto landscape:flex-1 min-h-[140px] touch-none select-none cursor-grab active:cursor-grabbing rounded-t-[14px] border-x border-t border-[#2C4252] bg-transparent shadow-[inset_0_0_26px_rgba(8,18,26,0.68)] overflow-hidden"
+              className="pointer-events-auto relative h-[21dvh] min-h-[96px] max-h-[190px] min-[820px]:h-auto min-[820px]:max-h-none min-[820px]:flex-1 min-[820px]:min-h-[140px] touch-none select-none cursor-grab active:cursor-grabbing rounded-t-[14px] border-x border-t border-[#2C4252] bg-transparent shadow-[inset_0_0_26px_rgba(8,18,26,0.68)] overflow-hidden"
             >
               {/* Subtle corner preset controls floating cleanly inside preview frame */}
               <div

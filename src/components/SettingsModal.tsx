@@ -525,13 +525,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-40 flex items-center justify-center bg-[#0E0A07]/84 safe-top safe-bottom safe-left safe-right"
+      className="fixed inset-0 z-40 flex items-center justify-center bg-[#17140F]/62 safe-top safe-bottom safe-left safe-right"
       role="dialog"
       aria-modal="true"
       aria-labelledby="settings-enamel-title"
     >
       {/* Safe-area aware matte brick-red riveted aged-parchment signboard */}
-      <div className="relative flex h-full max-h-[94%] w-full max-w-[900px] flex-col rounded-[12px] border-[4px] border-[#6B2219] bg-[#8D7F68] shadow-[0_24px_56px_rgba(0,0,0,0.72),0_0_0_2px_#2E0E0A]">
+      <div className="relative flex h-full max-h-[96%] w-full max-w-[900px] flex-col rounded-[12px] border-[3px] border-[#7C3328] bg-[#E7DDC9] shadow-[0_18px_44px_rgba(0,0,0,0.42),0_0_0_2px_#3B1C16]">
         {/* Outer frame rivets */}
         <span
           aria-hidden="true"
@@ -551,7 +551,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         />
 
         {/* Inner Matte Aged-Parchment Panel */}
-        <div className="flex min-h-0 flex-1 flex-col rounded-[8px] border-[2px] border-[#7A2B22] bg-[linear-gradient(180deg,#A3957D_0%,#92836B_100%)] px-3 sm:px-5 pt-2.5 sm:pt-3 pb-3 sm:pb-4 shadow-[inset_0_2px_12px_rgba(62,42,16,0.18)]">
+        <div className="flex min-h-0 flex-1 flex-col rounded-[8px] border-[2px] border-[#B78D70] bg-[linear-gradient(180deg,#F3EBDD_0%,#E7D9C2_100%)] px-2.5 sm:px-5 pt-2 sm:pt-3 pb-2.5 sm:pb-4 shadow-[inset_0_2px_10px_rgba(62,42,16,0.08)]">
           {/* PINNED TOP BAR: Always-visible ÇIK button + Antique Brass Plaque + Clip-proof Money + Crimson X */}
           <header className="mb-2.5 flex shrink-0 items-center justify-between gap-2">
             <button
@@ -564,7 +564,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <span className="hidden min-[420px]:inline">ÇIK</span>
             </button>
 
-            <div className="relative flex min-h-[42px] sm:min-h-[46px] min-w-0 flex-col items-center justify-center rounded-[10px] border-[3px] border-[#332406] bg-[linear-gradient(180deg,#B28E36_0%,#8D6D1E_100%)] px-4 sm:px-7 py-1 shadow-[0_3px_0_#332406]">
+            <div className="relative flex min-h-[42px] sm:min-h-[46px] min-w-0 flex-col items-center justify-center rounded-[10px] border-[2px] border-[#8B6B2A] bg-[linear-gradient(180deg,#F3D68A_0%,#D6B65F_100%)] px-3 sm:px-7 py-1 shadow-[0_2px_0_#8B6B2A]">
               <Rivets color="brass" />
               <span className="hidden min-[380px]:block font-display text-[9px] sm:text-[10px] font-extrabold uppercase tracking-[0.2em] text-[#2B1E04] leading-tight">
                 Mahalle Simülatör
@@ -634,7 +634,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </nav>
 
           {/* Framed Inner Content Sheet (touch-pan-y enables smooth mobile scrolling) */}
-          <div className="min-h-0 flex-1 overflow-y-auto touch-pan-y rounded-[9px] border-[1.5px] border-[#6E5F48] bg-[#988A72] px-3 sm:px-4 py-2.5 shadow-[inset_0_1px_6px_rgba(62,42,16,0.14)]">
+          <div className="min-h-0 flex-1 overflow-y-auto touch-pan-y rounded-[9px] border-[1.5px] border-[#C6B79E] bg-[#FBF7EE] px-2.5 sm:px-4 py-2.5 shadow-[inset_0_1px_6px_rgba(62,42,16,0.06)]">
             {/* OYUN TAB */}
             {tab === 'game' && (
               <div className="space-y-3">

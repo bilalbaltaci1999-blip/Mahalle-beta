@@ -352,6 +352,7 @@ export class GameEngine {
   private smokePool: SmokeParticle[] = [];
   private impactRingPool: Array<{ mesh: THREE.Mesh; life: number; maxLife: number }> = [];
   private smokeTimer = 0;
+  private exhaustSmokeTimer = 0;
   private skidPool: Array<{ mesh: THREE.Mesh; life: number; maxLife: number }> = [];
   private skidTimer = 0;
   private skidCursor = 0;
@@ -5265,6 +5266,24 @@ export class GameEngine {
     this.skidTimer += dt;
     this.revLimiterPopTimer = Math.max(0, this.revLimiterPopTimer - dt);
     if (this.playerState.onBike) {
+      // Independent exhaust cadence prevents vapor from stuttering with tire-smoke/skid timers.
+      this.exhaustSmokeTimer += dt;
+      const exhaustInterval = isBurnout || isRevving || effectiveThrottle ? 0.095 : 0.22;
+      if (this.exhaustSmokeTimer >= exhaustInterval) {
+        this.exhaustSmokeTimer = Math.max(0, this.exhaustSmokeTimer - exhaustInterval);
+        const exhaustX = this.bikeState.x - Math.sin(this.bikeState.rotY) * 0.9;
+        const exhaustZ = this.bikeState.z - Math.cos(this.bikeState.rotY) * 0.9;
+        this.spawnSmoke(
+          exhaustX + (Math.random() - 0.5) * 0.035,
+          this.bikeState.y + 0.29,
+          exhaustZ + (Math.random() - 0.5) * 0.035,
+          false,
+          false,
+          smokeTintValid,
+          0.7,
+          0.42
+        );
+      }
       const rearX = this.bikeState.x - Math.sin(this.bikeState.rotY) * 0.72;
       const rearZ = this.bikeState.z - Math.cos(this.bikeState.rotY) * 0.72;
       if (isBurnout) {

@@ -1,4 +1,4 @@
-export const APP_VERSION = '2.10.6';
+export const APP_VERSION = '2.10.7';
 export const MAINTENANCE_LOCK = false;
 export const CHANGELOG_STORAGE_KEY = 'mahalle_krali_seen_version';
 export const PREVIOUS_VERSION_STORAGE_KEY = 'mahalle_krali_prev_version';
@@ -30,17 +30,17 @@ export interface ChangelogRelease {
 
 export const CHANGELOG_RELEASES: ChangelogRelease[] = [
   {
-    version: '2.10.6',
+    version: '2.10.7',
     dateLabel: 'Güncel Sürüm',
-    title: 'Mahalle Performansı, Çarpışma ve Hesap Güvenliği',
+    title: 'Gerçekçi Motor Sürüşü ve Mobil Arayüz',
     summary:
-      'Büyük haritalarda çarpışma sorguları uzamsal indeksle daraltıldı; sahne görünürlüğü ve gece malzemesi güncellemeleri seyrekleştirildi. Uyarlanabilir grafik koruması 30 FPS ve yazılımsal render yollarını da kapsar. Bulut profil istemcisi artık ekonomi alanlarını senkronize etmez; Firestore kısıtları ve bunları denetleyen CI güvenlik kontrolü depoya eklendi.',
+      'Viraj yatışı hız ve dönüş ivmesine göre hesaplanır; yüksek hızdaki çarpışma adımları sıklaştırılır. Egzoz buharı daha düzenli, alev titreşimi daha yumuşak hale getirildi. Güvercinler yalnızca çatı kümeslerinden uçar. Giriş ekranı sadeleştirildi, ayarlar aydınlatıldı ve garaj/modifiye önizlemeleri küçük ekranlara uyarlandı.',
     highlights: [
-      { category: 'Çarpışma Performansı', tag: 'iyilestirme', text: 'Büyük çarpışma listelerinde oyuncunun yakınındaki hücreler sorgulanır; çarpışma yanıtının deterministik sırası korunur.' },
-      { category: 'Daha Hafif Dünya Güncellemesi', tag: 'iyilestirme', text: 'Uzak detay görünürlüğü, cephe ışıkları ve en yakın sokak lambası araması gereksiz her karelik işlerden arındırıldı.' },
-      { category: 'Uyarlanabilir Grafik', tag: 'duzeltme', text: 'Grafik koruması 30 FPS ve yazılımsal render cihazlarında da çalışır; ilk aşamalar gerçek çizim maliyetini azaltır.' },
-      { category: 'Bulut Profil Güvenliği', tag: 'duzeltme', text: 'Yeni bulut profilleri sabit başlangıç değerleriyle açılır; istemci para, banka bakiyesi, seviye ve araç sahipliği alanlarını değiştiremez.' },
-      { category: 'Mahalle Canlılığı', tag: 'iyilestirme', text: 'Orta ve yüksek yoğunlukta sınırlı sayıda yaya geri eklendi; düşük grafik profili hafif tutulur.' },
+      { category: 'Gerçekçi Motor Yatışı', tag: 'iyilestirme', text: 'Motor virajlarda yalnızca direksiyon açısına değil, hız ve dönüş ivmesine göre kontrollü biçimde yatar.' },
+      { category: 'Daha Güvenilir Çarpışma', tag: 'duzeltme', text: 'Yüksek hızda engellerin içinden geçme riskini azaltmak için süpürmeli çarpışma alt adımları sıklaştırıldı.' },
+      { category: 'Egzoz ve Motor Sesi', tag: 'iyilestirme', text: 'Egzoz buharı bağımsız ve düzenli üretilir; alev boyutu kareler arasında sıçramaz, giriş müziğinin keskin sentetik tonu azaltılır.' },
+      { category: 'Çatı Güvercinleri', tag: 'duzeltme', text: 'Islık yalnızca çatı kümesindeki kuşları uçurur; meydan güvercinleri yerde kalır.' },
+      { category: 'Daha Temiz Arayüz', tag: 'iyilestirme', text: 'Giriş yalnızca oyun adını gösterir; ayarlar daha aydınlık, garaj ve modifiye önizlemesi küçük ekranlarda daha az yer kaplar.' },
     ],
   },
   {

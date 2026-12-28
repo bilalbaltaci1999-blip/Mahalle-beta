@@ -616,15 +616,18 @@ export function stepMotorcyclePhysics(
       if (bike.wheelieVel > 0) bike.wheelieVel = 0;
     }
 
-    // Lean angle into turns (+ gentle engine torque rock during burnout / ara gaz)
+    // Bank the chassis according to lateral acceleration (speed × yaw rate).
+    const lateralAcceleration = fwdVel * yawRate;
+    const physicallyRequiredLean = -Math.atan2(lateralAcceleration, 9.81);
     const targetLean = wantsBurnout
-      ? Math.sin(physicsSimTime * 32) * 0.014 - bike.steerAngle * 0.22
+      ? Math.sin(physicsSimTime * 32) * 0.012 - bike.steerAngle * 0.12
       : wantsRev
-      ? Math.sin(physicsSimTime * 48) * 0.012
+      ? Math.sin(physicsSimTime * 48) * 0.008
       : Math.abs(fwdVel) > 1.2
-      ? -bike.steerAngle * Math.min(1, Math.abs(fwdVel) / 18) * (wantsDrift ? 1.15 : 0.88)
+      ? Math.max(-0.62, Math.min(0.62, physicallyRequiredLean * (wantsDrift ? 0.82 : 1.0)))
       : 0;
-    bike.leanAngle += (targetLean - bike.leanAngle) * Math.min(1, dt * (8.5 + stabilityFactor * 2.0));
+    const cappedLean = Math.max(-0.62, Math.min(0.62, targetLean));
+    bike.leanAngle += (cappedLean - bike.leanAngle) * Math.min(1, dt * (6.2 + stabilityFactor * 1.6));
 
     events.skidIntensity = wantsBurnout
       ? 1.0
@@ -674,7 +677,7 @@ export function stepMotorcyclePhysics(
   const prevX = bike.x;
   const prevZ = bike.z;
   const totalDisp = Math.hypot(bike.vx * dt, bike.vz * dt);
-  const substeps = totalDisp < 0.0001 ? 1 : Math.max(1, Math.min(6, Math.ceil(totalDisp / 0.45)));
+  const substeps = totalDisp < 0.0001 ? 1 : Math.max(1, Math.min(20, Math.ceil(totalDisp / 0.28)));
   const subDt = dt / substeps;
   let maxImpactThisStep = 0;
 

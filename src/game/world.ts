@@ -7130,12 +7130,7 @@ export function buildNeighborhoodWorld(
         triggered += hv.birdSlots.filter((s) => s.root.visible).length;
       }
     }
-    for (const b of ambientBirds) {
-      if (Math.hypot(b.centerX - playerX, b.centerZ - playerZ) < 65) {
-        b.flightTimer = 9.0 + (b.phase % 3.0);
-        triggered++;
-      }
-    }
+    // Ambient plaza birds may walk/peck, but only rooftop-coop birds are allowed to fly.
     return triggered;
   };
 
@@ -7239,36 +7234,9 @@ export function buildNeighborhoodWorld(
         if (dx * dx + dz * dz > 90 * 90) continue;
       }
       const t = birdAnimTime + b.phase;
-      if (b.flightTimer > 0) {
-        b.flightTimer = Math.max(0, b.flightTimer - dt);
-        const climbFrac = Math.min(1, b.flightTimer < 1.8 ? b.flightTimer / 1.8 : 1.0);
-        const ang = t * 1.35 + b.flipPhase;
-        const rx = b.orbitRadius;
-        const rz = b.orbitRadius * 0.84;
-        const targetX = b.centerX + Math.cos(ang) * rx;
-        const targetZ = b.centerZ + Math.sin(ang) * rz;
-        const targetY = b.baseY + (b.orbitHeight + Math.sin(t * 2.1 + b.flipPhase) * 1.1) * climbFrac;
-        const lerpA = Math.min(1, dt * 3.8);
-        const nx = THREE.MathUtils.lerp(b.root.position.x, targetX, lerpA);
-        const nz = THREE.MathUtils.lerp(b.root.position.z, targetZ, lerpA);
-        const ny = THREE.MathUtils.lerp(b.root.position.y, targetY, lerpA);
-        const vx = nx - b.root.position.x;
-        const vz = nz - b.root.position.z;
-        b.root.position.set(nx, ny, nz);
-        if (vx * vx + vz * vz > 0.00001) {
-          b.root.rotation.y = Math.atan2(vx, vz);
-        }
-        const doTakla = Math.sin(t * 1.45 + b.flipPhase) > 0.78 && ny > 3.5;
-        b.bodyPivot.rotation.x = doTakla ? Math.sin(t * 14.0) * 1.6 : -0.16;
-        b.bodyPivot.rotation.z = 0.36;
-        const flap = Math.sin(t * 21.0);
-        b.wingL.rotation.z = flap * 0.85;
-        b.wingR.rotation.z = -flap * 0.85;
-        b.tail.rotation.x = 0.05;
-        b.head.rotation.set(0.14, 0, 0);
-        b.legL.rotation.x = 0.7;
-        b.legR.rotation.x = 0.7;
-      } else {
+      // Keep plaza/courtyard pigeons on the ground; flight is reserved for rooftop coops.
+      b.flightTimer = 0;
+      {
         const targetX = b.homeX + Math.sin(t * 0.45) * 0.75;
         const targetZ = b.homeZ + Math.cos(t * 0.38) * 0.65;
         const px = b.root.position.x;

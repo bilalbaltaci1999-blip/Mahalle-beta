@@ -8648,7 +8648,8 @@ export function buildMotorcycleModel(
     if (show) {
       flameMat.opacity = Math.min(0.98, intensity);
       const base = 0.8 + intensity * 0.65;
-      const flickerLen = base * (0.9 + Math.random() * 0.35);
+      const smoothFlicker = 0.96 + 0.04 * Math.sin((1.0 - Math.min(1, intensity)) * 31);
+      const flickerLen = base * smoothFlicker;
       stockExhaust.flame.scale.set(base * 0.92, flickerLen, base * 0.92);
       leftExhaust.flame.scale.set(base * 0.92, flickerLen, base * 0.92);
     }

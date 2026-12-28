@@ -552,7 +552,7 @@ export const ModifyModal: React.FC<ModifyModalProps> = ({
       />
 
       {/* Main 2-Column Layout — Matches Screenshot 2 exactly */}
-      <div className="flex min-h-0 flex-1 flex-col-reverse sm:flex-row landscape:flex-row">
+      <div className="flex min-h-0 flex-1 flex-col-reverse min-[820px]:flex-row">
         {/* LEFT COLUMN: 2-row Tab Strip + Rounded Dark Box with Cream Option Tiles */}
         <div className="pointer-events-auto relative flex min-h-0 flex-1 flex-col bg-[#0B1B26] p-2 sm:p-3 sm:pr-2">
           <WorkshopSkylineBg />
@@ -1159,7 +1159,7 @@ export const ModifyModal: React.FC<ModifyModalProps> = ({
         </div>
 
         {/* RIGHT COLUMN: Transparent Live 3D Stage + Solid Dark Summary & Primary Action Button */}
-        <div className="relative flex w-full sm:w-[264px] landscape:w-[264px] lg:w-[328px] xl:w-[356px] shrink-0 flex-col pointer-events-none">
+        <div className="relative flex w-full min-[820px]:w-[264px] min-[1024px]:w-[328px] min-[1280px]:w-[356px] min-h-0 min-[820px]:shrink-0 flex-col pointer-events-none">
           <div className="hidden sm:block pointer-events-none absolute inset-y-0 right-0 w-3 bg-[#0B1B26] z-10" />
           <div className="hidden sm:block pointer-events-none absolute inset-x-0 top-0 h-3 bg-[#0B1B26] z-10" />
           <div className="pointer-events-none absolute inset-x-0 bottom-0 h-2 sm:h-3 bg-[#0B1B26] z-10" />
@@ -1175,7 +1175,7 @@ export const ModifyModal: React.FC<ModifyModalProps> = ({
               onLostPointerCapture={() => {
                 dragRef.current = null;
               }}
-              className="pointer-events-auto relative h-[28dvh] sm:h-auto sm:flex-1 landscape:h-auto landscape:flex-1 min-h-[135px] touch-none select-none cursor-grab active:cursor-grabbing rounded-t-[14px] border-x border-t border-[#2C4252] bg-transparent shadow-[inset_0_0_26px_rgba(8,18,26,0.68)] overflow-hidden"
+              className="pointer-events-auto relative h-[19dvh] min-h-[92px] max-h-[170px] min-[820px]:h-auto min-[820px]:max-h-none min-[820px]:flex-1 min-[820px]:min-h-[135px] touch-none select-none cursor-grab active:cursor-grabbing rounded-t-[14px] border-x border-t border-[#2C4252] bg-transparent shadow-[inset_0_0_26px_rgba(8,18,26,0.68)] overflow-hidden"
             >
               <div
                 className="pointer-events-auto absolute top-1.5 left-1.5 flex items-center gap-0.5 rounded-[7px] bg-[#0B1B26]/82 p-0.5 border border-[#2A3F4E]"

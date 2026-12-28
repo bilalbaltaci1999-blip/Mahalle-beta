@@ -144,7 +144,7 @@ export class GameAudioEngine {
 
     // Smooth primary 4-stroke combustion sawtooth (low-pass filtered for realism)
     this.oscFundamental = this.ctx.createOscillator();
-    this.oscFundamental.type = 'sawtooth';
+    this.oscFundamental.type = 'triangle';
     this.oscFundamental.frequency.value = 46;
 
     // Soft triangle mechanical/intake harmonic (replaces harsh square buzz)
@@ -314,7 +314,7 @@ export class GameAudioEngine {
       if (archKey !== this.currentArchetype) {
         this.currentArchetype = archKey;
         try {
-          this.oscFundamental.type = soundProfile?.fundamentalWave ?? 'sawtooth';
+          this.oscFundamental.type = soundProfile?.fundamentalWave === 'sawtooth' ? 'triangle' : (soundProfile?.fundamentalWave ?? 'triangle');
           this.oscHarmonic.type = soundProfile?.harmonicWave ?? 'triangle';
         } catch {
           // Ignore unsupported oscillator type
@@ -1863,17 +1863,18 @@ export class IntroMusicPlayer {
         const over = this.ctx.createOscillator();
         const lp = this.ctx.createBiquadFilter();
         const g = this.ctx.createGain();
-        osc.type = 'sawtooth';
+        osc.type = 'triangle';
         over.type = 'sine';
-        osc.frequency.setValueAtTime(note, when);
+        osc.frequency.setValueAtTime(note * 1.012, when);
+        osc.frequency.exponentialRampToValueAtTime(note, when + 0.045);
         over.frequency.setValueAtTime(note * 2.002, when);
         lp.type = 'lowpass';
-        lp.frequency.setValueAtTime(1850, when);
-        lp.frequency.exponentialRampToValueAtTime(320, when + 0.42);
+        lp.frequency.setValueAtTime(1420, when);
+        lp.frequency.exponentialRampToValueAtTime(360, when + 0.38);
 
         g.gain.setValueAtTime(0.001, when);
-        g.gain.linearRampToValueAtTime(0.135, when + 0.012);
-        g.gain.exponentialRampToValueAtTime(0.001, when + 0.54);
+        g.gain.linearRampToValueAtTime(0.078, when + 0.018);
+        g.gain.exponentialRampToValueAtTime(0.001, when + 0.46);
 
         const og = this.ctx.createGain();
         og.gain.value = 0.16;
@@ -1899,7 +1900,7 @@ export class IntroMusicPlayer {
         blp.type = 'lowpass';
         blp.frequency.value = 200;
         bg.gain.setValueAtTime(0.001, when);
-        bg.gain.linearRampToValueAtTime(0.22, when + 0.025);
+        bg.gain.linearRampToValueAtTime(0.115, when + 0.03);
         bg.gain.exponentialRampToValueAtTime(0.001, when + 0.5);
         bass.connect(blp);
         blp.connect(bg);
@@ -1921,7 +1922,7 @@ export class IntroMusicPlayer {
           plp.type = 'lowpass';
           plp.frequency.value = 480;
           pg.gain.setValueAtTime(0.001, when);
-          pg.gain.linearRampToValueAtTime(0.052, when + 0.42);
+          pg.gain.linearRampToValueAtTime(0.028, when + 0.42);
           pg.gain.linearRampToValueAtTime(0.001, when + 2.15);
           p.connect(plp);
           plp.connect(pg);
@@ -1940,7 +1941,7 @@ export class IntroMusicPlayer {
         hp.frequency.value = step % 4 === 0 ? 3200 : 4800;
         const ng = this.ctx.createGain();
         ng.gain.setValueAtTime(0.001, when);
-        ng.gain.linearRampToValueAtTime(step % 4 === 2 ? 0.036 : 0.022, when + 0.005);
+        ng.gain.linearRampToValueAtTime(step % 4 === 2 ? 0.014 : 0.009, when + 0.005);
         ng.gain.exponentialRampToValueAtTime(0.001, when + 0.072);
         ns.connect(hp);
         hp.connect(ng);
@@ -1956,7 +1957,7 @@ export class IntroMusicPlayer {
         kick.frequency.setValueAtTime(104, when);
         kick.frequency.exponentialRampToValueAtTime(42, when + 0.14);
         kg.gain.setValueAtTime(0.001, when);
-        kg.gain.linearRampToValueAtTime(0.2, when + 0.008);
+        kg.gain.linearRampToValueAtTime(0.105, when + 0.008);
         kg.gain.exponentialRampToValueAtTime(0.001, when + 0.21);
         kick.connect(kg);
         kg.connect(this.masterGain);
