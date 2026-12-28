@@ -2,6 +2,7 @@ import fs from 'node:fs';
 
 const changelog = fs.readFileSync('src/game/changelog.ts', 'utf8');
 const manifest = JSON.parse(fs.readFileSync('public/version.json', 'utf8'));
+const packageJson = JSON.parse(fs.readFileSync('package.json', 'utf8'));
 const appVersion = changelog.match(/APP_VERSION\s*=\s*'([^']+)'/)?.[1];
 const releaseSection = changelog.split('export const CHANGELOG_RELEASES: ChangelogRelease[] = [')[1];
 if (!appVersion || !releaseSection) throw new Error('APP_VERSION or CHANGELOG_RELEASES is missing.');
