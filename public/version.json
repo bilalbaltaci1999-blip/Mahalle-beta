@@ -1,8 +1,8 @@
 {
-  "version": "2.10.4",
+  "version": "2.10.5",
   "dateLabel": "Güncel Sürüm",
-  "title": "Motora Binme ve İnme Animasyonları Yeniden Yapılandırıldı",
-  "summary": "Motosiklet animasyonları ayrı hareket aşamalarıyla yeniden düzenlendi. Sele yüksekliğiyle karakter pozu eşleştirildi; yana geçiş ve oturup ayağa kalkma hareketleri ayrı eğrilerle senkronlandı.",
+  "title": "Daha Akıcı Mobil Performans ve Kasma Azaltma",
+  "summary": "Mobil cihazlarda çizim çözünürlüğü ve görüş mesafesi sınırlandı; kare süreleri uzun süre kötüleştiğinde grafik yükü aşamalı olarak azaltılır. Kısa takılmalar artık performans korumasını tetiklemek için daha uzun süre bekletmez.",
   "maintenance": {
     "enabled": false,
     "title": "Kısa Süreli Bakım Çalışması",
@@ -10,6 +10,21 @@
     "estimatedEnd": null
   },
   "highlights": [
+    {
+      "category": "Mobil GPU Optimizasyonu",
+      "tag": "iyilestirme",
+      "text": "Telefon ve tabletlerde piksel oranı sınırları düşürüldü; ekran kartına çizdirilen piksel sayısı azaltılarak kare hızının daha kararlı olması hedeflendi."
+    },
+    {
+      "category": "Uyarlanabilir Performans",
+      "tag": "iyilestirme",
+      "text": "Sürekli kare süresi düşüşünde önce ek efektler, sonra render çözünürlüğü ve gölgeler, son aşamada görüş mesafesi azaltılır."
+    },
+    {
+      "category": "Daha Hafif Görüş Mesafesi",
+      "tag": "duzeltme",
+      "text": "Mobil cihazlarda başlangıç ve grafik ayarı değişimindeki çizim mesafesi azaltıldı; düşük güçlü cihazlarda sahne yükü daha kontrollü tutulur."
+    },
     {
       "category": "Motora Binme",
       "tag": "iyilestirme",
