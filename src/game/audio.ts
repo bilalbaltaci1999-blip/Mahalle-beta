@@ -1863,21 +1863,21 @@ export class IntroMusicPlayer {
         const over = this.ctx.createOscillator();
         const lp = this.ctx.createBiquadFilter();
         const g = this.ctx.createGain();
-        osc.type = 'triangle';
-        over.type = 'sine';
+        osc.type = 'sine';
+        over.type = 'triangle';
         osc.frequency.setValueAtTime(note * 1.012, when);
         osc.frequency.exponentialRampToValueAtTime(note, when + 0.045);
-        over.frequency.setValueAtTime(note * 2.002, when);
+        over.frequency.setValueAtTime(note * 2.001, when);
         lp.type = 'lowpass';
-        lp.frequency.setValueAtTime(1420, when);
-        lp.frequency.exponentialRampToValueAtTime(360, when + 0.38);
+        lp.frequency.setValueAtTime(980, when);
+        lp.frequency.exponentialRampToValueAtTime(300, when + 0.42);
 
         g.gain.setValueAtTime(0.001, when);
-        g.gain.linearRampToValueAtTime(0.078, when + 0.018);
-        g.gain.exponentialRampToValueAtTime(0.001, when + 0.46);
+        g.gain.linearRampToValueAtTime(0.052, when + 0.026);
+        g.gain.exponentialRampToValueAtTime(0.001, when + 0.52);
 
         const og = this.ctx.createGain();
-        og.gain.value = 0.16;
+        og.gain.value = 0.09;
         osc.connect(lp);
         over.connect(og);
         og.connect(lp);
@@ -1900,7 +1900,7 @@ export class IntroMusicPlayer {
         blp.type = 'lowpass';
         blp.frequency.value = 200;
         bg.gain.setValueAtTime(0.001, when);
-        bg.gain.linearRampToValueAtTime(0.115, when + 0.03);
+        bg.gain.linearRampToValueAtTime(0.072, when + 0.04);
         bg.gain.exponentialRampToValueAtTime(0.001, when + 0.5);
         bass.connect(blp);
         blp.connect(bg);
@@ -1922,7 +1922,7 @@ export class IntroMusicPlayer {
           plp.type = 'lowpass';
           plp.frequency.value = 480;
           pg.gain.setValueAtTime(0.001, when);
-          pg.gain.linearRampToValueAtTime(0.028, when + 0.42);
+          pg.gain.linearRampToValueAtTime(0.018, when + 0.48);
           pg.gain.linearRampToValueAtTime(0.001, when + 2.15);
           p.connect(plp);
           plp.connect(pg);
