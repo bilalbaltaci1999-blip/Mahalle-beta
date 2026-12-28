@@ -1,8 +1,8 @@
 {
-  "version": "2.10.7",
+  "version": "2.10.8",
   "dateLabel": "Güncel Sürüm",
-  "title": "Gerçekçi Motor Sürüşü ve Mobil Arayüz",
-  "summary": "Viraj yatışı hız ve dönüş ivmesine göre hesaplanır; yüksek hızdaki çarpışma adımları sıklaştırılır. Egzoz buharı daha düzenli, alev titreşimi daha yumuşak hale getirildi. Güvercinler yalnızca çatı kümeslerinden uçar. Giriş ekranı sadeleştirildi, ayarlar aydınlatıldı ve garaj/modifiye önizlemeleri küçük ekranlara uyarlandı.",
+  "title": "Motor Sürüşü, Mobil Garaj ve Ses İyileştirmeleri",
+  "summary": "Motor yatışı ve çarpışma korumaları korunurken mobil garaj/modifiye kaydırması iyileştirildi; giriş yalnızca Mahalle Simulator yazısını gösteriyor. Yerdeki ambient güvercinler kaldırıldı, menü müziğinin keskin sentetik tonu azaltıldı ve ayarlar arka planı aydınlatıldı.",
   "maintenance": {
     "enabled": false,
     "title": "Kısa Süreli Bakım Çalışması",
