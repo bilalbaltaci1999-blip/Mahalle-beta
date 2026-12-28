@@ -122,6 +122,19 @@ export const MAP_ROADS: MapRoadSegment[] = [
   { x1: -390, z1: -24, x2: -248, z2: -24, width: 11, surface: 'asphalt' },
   { x1: -316, z1: -165, x2: -316, z2: 68, width: 11, surface: 'asphalt' },
   { x1: -390, z1: -316, x2: -248, z2: -316, width: 10, surface: 'dirt' },
+  // Continuous north-city grid: these asphalt segments now match the 3D road mesh.
+  { x1: -248, z1: -224, x2: 248, z2: -224, width: 10, surface: 'asphalt' },
+  { x1: -248, z1: -168, x2: 248, z2: -168, width: 10, surface: 'asphalt' },
+  { x1: -248, z1: 84, x2: 248, z2: 84, width: 10, surface: 'asphalt' },
+  { x1: -236, z1: -224, x2: -236, z2: 126, width: 10, surface: 'asphalt' },
+  { x1: -178, z1: -224, x2: -178, z2: 126, width: 10, surface: 'asphalt' },
+  { x1: 178, z1: -224, x2: 178, z2: 126, width: 10, surface: 'asphalt' },
+  { x1: 236, z1: -224, x2: 236, z2: 126, width: 10, surface: 'asphalt' },
+  { x1: -390, z1: -390, x2: 390, z2: -390, width: 14, surface: 'asphalt' },
+  { x1: -390, z1: -390, x2: -390, z2: 126, width: 14, surface: 'asphalt' },
+  { x1: 390, z1: -390, x2: 390, z2: 126, width: 14, surface: 'asphalt' },
+  { x1: -115, z1: -318, x2: 115, z2: -318, width: 12, surface: 'asphalt' },
+  { x1: 0, z1: -390, x2: 0, z2: -248, width: 12, surface: 'asphalt' },
 ];
 
 // District blocks styled cleanly for City Map & Circular Radar
@@ -166,6 +179,13 @@ export const MAP_BLOCKS: MapBlock[] = [
   { x: -320, z: -182, w: 114, d: 102, kind: 'industrial', label: 'SANAYİ SİTELERİ' },
   { x: 320, z: 74, w: 114, d: 58, kind: 'residential', label: 'SAHİL SİTELERİ' },
   { x: -320, z: 86, w: 114, d: 48, kind: 'residential', label: 'BATI SAHİL MAH.' },
+  // Newly connected northern residential districts between the existing boulevard lanes.
+  { x: -176, z: -196, w: 92, d: 42, kind: 'residential', label: 'KUZEY BATI SİTELERİ' },
+  { x: 176, z: -196, w: 92, d: 42, kind: 'residential', label: 'KUZEY DOĞU SİTELERİ' },
+  { x: -176, z: -140, w: 92, d: 42, kind: 'commercial', label: 'KUZEY ÇARŞI BATI' },
+  { x: 176, z: -140, w: 92, d: 42, kind: 'commercial', label: 'KUZEY ÇARŞI DOĞU' },
+  { x: -176, z: 28, w: 92, d: 92, kind: 'residential', label: 'GÜNEY BATI MAHALLESİ' },
+  { x: 176, z: 28, w: 92, d: 92, kind: 'residential', label: 'GÜNEY DOĞU MAHALLESİ' },
 ];
 
 // Accurate 2D building footprints mirroring 3D world placement
