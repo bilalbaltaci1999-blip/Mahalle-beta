@@ -525,8 +525,9 @@ export default function App() {
     return () => window.clearInterval(timer);
   }, [screen, saveData.defne?.hasPhoneNumber, saveData.defne?.proactiveMsgCount, phoneOpen, defneOpen, incomingCall, hud.timeLabel]);
 
-  // Auto-playing intro/menu music across splash, title screen, and pre-game menus.
-  // Stops once the player starts the game (and stays off during in-game modals).
+  // Start the original theme as soon as the app mounts and keep the SAME player alive
+  // through the splash, title screen, all menus/modals, and gameplay. The player's
+  // pointer/keyboard listeners retry immediately on the first browser-approved gesture.
   useEffect(() => {
     if (!introMusicRef.current) {
       introMusicRef.current = new IntroMusicPlayer();
@@ -534,19 +535,12 @@ export default function App() {
     introMusicRef.current.setVolume(
       saveData.settings.muted ? 0 : (saveData.settings.musicVolume ?? 0.55)
     );
-    const inPreGameMenus =
-      screen === 'title' ||
-      (modalOrigin === 'title' && screen !== 'playing' && screen !== 'paused');
-    const shouldPlay = !isMaintenanceActive && (showSplash || inPreGameMenus);
-    if (shouldPlay) {
+    if (!isMaintenanceActive) {
       introMusicRef.current.start();
     } else {
       introMusicRef.current.stop();
     }
   }, [
-    showSplash,
-    screen,
-    modalOrigin,
     isMaintenanceActive,
     saveData.settings.muted,
     saveData.settings.musicVolume,
