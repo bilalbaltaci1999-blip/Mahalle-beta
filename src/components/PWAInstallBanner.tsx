@@ -49,6 +49,8 @@ function compareVersionStrings(remote: string, local: string): number {
 }
 
 
+const AUTO_UPDATE_ATTEMPT_STORAGE_KEY = 'mahalle_krali_auto_update_attempt';
+
 let sharedDeferredPrompt: BeforeInstallPromptEvent | null = null;
 const promptSubscribers = new Set<() => void>();
 
@@ -154,6 +156,8 @@ export function useChangelogModal(options?: { onBeforeAutoRouteUpdate?: () => vo
   });
 
   const [pendingUpdate, setPendingUpdate] = useState<ChangelogRelease | null>(null);
+  const [autoUpdateBlocked, setAutoUpdateBlocked] = useState(false);
+  const pendingUpdateKeyRef = useRef<string | null>(null);
 
   const [open, setOpen] = useState<boolean>(() => {
     try {
@@ -259,6 +263,14 @@ export function useChangelogModal(options?: { onBeforeAutoRouteUpdate?: () => vo
 
         if (remoteVersionChanged || remoteBuildChanged) {
           const updateKey = `${data.version ?? APP_VERSION}:${data.buildId ?? ''}`;
+          pendingUpdateKeyRef.current = updateKey;
+          let attemptedSameUpdate = false;
+          try {
+            attemptedSameUpdate = localStorage.getItem(AUTO_UPDATE_ATTEMPT_STORAGE_KEY) === updateKey;
+          } catch {
+            // Storage may be unavailable in private browsing; continue without the loop guard.
+          }
+          setAutoUpdateBlocked(attemptedSameUpdate);
           const release: ChangelogRelease = {
             version: typeof data.version === 'string' ? data.version : APP_VERSION,
             dateLabel: data.dateLabel ?? 'Yeni Yayın',
@@ -280,6 +292,13 @@ export function useChangelogModal(options?: { onBeforeAutoRouteUpdate?: () => vo
           return 'update_found';
         }
 
+        pendingUpdateKeyRef.current = null;
+        setAutoUpdateBlocked(false);
+        try {
+          localStorage.removeItem(AUTO_UPDATE_ATTEMPT_STORAGE_KEY);
+        } catch {
+          // Ignore storage errors.
+        }
         if (manual) setLastCheckResult('up_to_date');
         return 'up_to_date';
       } catch {
@@ -351,6 +370,13 @@ export function useChangelogModal(options?: { onBeforeAutoRouteUpdate?: () => vo
   const applyPendingUpdate = async () => {
     onBeforeAutoRouteRef.current?.();
     try {
+      if (pendingUpdateKeyRef.current) {
+        localStorage.setItem(AUTO_UPDATE_ATTEMPT_STORAGE_KEY, pendingUpdateKeyRef.current);
+      }
+    } catch {
+      // Ignore storage errors; update can still proceed.
+    }
+    try {
       localStorage.setItem('mahalle_krali_just_updated', '1');
       localStorage.setItem(PREVIOUS_VERSION_STORAGE_KEY, APP_VERSION);
     } catch {
@@ -395,6 +421,7 @@ export function useChangelogModal(options?: { onBeforeAutoRouteUpdate?: () => vo
   return {
     changelogOpen: open,
     pendingUpdate,
+    autoUpdateBlocked,
     previousVersion,
     justUpdated,
     maintenance,
@@ -440,6 +467,7 @@ function renderHighlightIcon(tag?: ChangelogTag) {
 export const ChangelogModal: React.FC<{
   open: boolean;
   pendingUpdate?: ChangelogRelease | null;
+  autoUpdateBlocked?: boolean;
   previousVersion?: string | null;
   justUpdated?: boolean;
   inActiveRun?: boolean;
@@ -452,6 +480,7 @@ export const ChangelogModal: React.FC<{
 }> = ({
   open,
   pendingUpdate,
+  autoUpdateBlocked = false,
   previousVersion,
   justUpdated = false,
   inActiveRun = false,
@@ -491,7 +520,7 @@ export const ChangelogModal: React.FC<{
 
   // Automatic 3-second update installation when a live update arrives (saves progress first)
   useEffect(() => {
-    if (!open || !isLiveUpdate || !onApplyUpdate || isInstalling) return;
+    if (!open || !isLiveUpdate || !onApplyUpdate || isInstalling || autoUpdateBlocked) return;
     const timer = window.setInterval(() => {
       setCountdownSec((prev) => {
         if (prev <= 1) {
@@ -503,7 +532,7 @@ export const ChangelogModal: React.FC<{
       });
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [open, isLiveUpdate, onApplyUpdate, isInstalling, handleStartInstall]);
+  }, [open, isLiveUpdate, onApplyUpdate, isInstalling, autoUpdateBlocked, handleStartInstall]);
 
   if (!open) return null;
 
@@ -729,23 +758,31 @@ export const ChangelogModal: React.FC<{
             </div>
           ) : isLiveUpdate && onApplyUpdate ? (
             <div className="space-y-2">
-              <div className="flex items-center justify-between text-[11px] font-semibold text-amber-200">
-                <span>{countdownSec} sn içinde otomatik kurulup kaldığın yerden devam edecek</span>
-                <span className="font-mono-num text-amber-400">v{activeRelease.version}</span>
-              </div>
-              <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
-                <div
-                  className="h-full rounded-full bg-amber-400 transition-all duration-700"
-                  style={{ width: `${((3 - countdownSec) / 3) * 100}%` }}
-                />
-              </div>
+              {autoUpdateBlocked ? (
+                <div className="rounded-xl border border-amber-400/30 bg-amber-500/10 px-3 py-2 text-[11px] leading-relaxed text-amber-100">
+                  Aynı güncelleme denemesi sonuç vermedi. Sürekli yeniden yüklenmeyi önlemek için otomatik tekrar durduruldu. Yayının hazır olduğundan eminsen aşağıdan bir kez elle deneyebilirsin.
+                </div>
+              ) : (
+                <>
+                  <div className="flex items-center justify-between text-[11px] font-semibold text-amber-200">
+                    <span>{countdownSec} sn içinde otomatik kurulup kaldığın yerden devam edecek</span>
+                    <span className="font-mono-num text-amber-400">v{activeRelease.version}</span>
+                  </div>
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+                    <div
+                      className="h-full rounded-full bg-amber-400 transition-all duration-700"
+                      style={{ width: `${((3 - countdownSec) / 3) * 100}%` }}
+                    />
+                  </div>
+                </>
+              )}
               <button
                 type="button"
                 onClick={() => void handleStartInstall()}
                 className="w-full min-h-[40px] inline-flex items-center justify-center gap-2 rounded-xl bg-amber-500 hover:bg-amber-400 px-4 text-xs sm:text-sm font-extrabold text-slate-950 transition-colors"
               >
                 <RefreshCw className="h-4 w-4" />
-                Hemen Güncelle (v{activeRelease.version})
+                {autoUpdateBlocked ? 'Bir Kez Daha Dene' : `Hemen Güncelle (v${activeRelease.version})`}
               </button>
             </div>
           ) : (
