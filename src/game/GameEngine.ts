@@ -296,7 +296,7 @@ export class GameEngine {
   private bonusBadge: { text: string; id: number } | null = null;
   private bonusBadgeTimer = 0;
   private bonusSeq = 1;
-  private static readonly MOUNT_ANIM_DURATION = 1.45;
+  private static readonly MOUNT_ANIM_DURATION = 1.8;
   private mountAnimTimer = 0;
   private mountAnimKind: 'mount' | 'dismount' | null = null;
   private mountFoleyStage = 0;
@@ -5833,13 +5833,17 @@ export class GameEngine {
     if (this.playerState.onBike) {
       if (this.mountAnimTimer > 0 && this.mountAnimKind === 'mount') {
         const p = Math.max(0, Math.min(1, 1 - this.mountAnimTimer / GameEngine.MOUNT_ANIM_DURATION));
-        const glide = THREE.MathUtils.clamp((p - 0.34) / 0.58, 0, 1);
-        const smooth = glide * glide * (3 - 2 * glide);
+        const sideProgress = THREE.MathUtils.clamp((p - 0.24) / 0.62, 0, 1);
+        const sideEase = sideProgress * sideProgress * (3 - 2 * sideProgress);
+        // Keep the pelvis at ground level while the leg clears the saddle; lower the
+        // root only as the procedural pose bends into the actual seated ride height.
+        const seatProgress = THREE.MathUtils.clamp((p - 0.48) / 0.46, 0, 1);
+        const seatEase = seatProgress * seatProgress * (3 - 2 * seatProgress);
         const seatLocalY = this.bikeRig.riderSeatAnchor.position.y || 0.78;
         this.playerRig.root.position.set(
-          THREE.MathUtils.lerp(this.mountSideSign * 0.72, 0, smooth),
-          THREE.MathUtils.lerp(-seatLocalY, 0, smooth) + Math.sin(smooth * Math.PI) * 0.12,
-          THREE.MathUtils.lerp(-0.06, 0, smooth)
+          THREE.MathUtils.lerp(this.mountSideSign * 0.72, 0, sideEase),
+          THREE.MathUtils.lerp(-seatLocalY, 0, seatEase) + Math.sin(seatEase * Math.PI) * 0.045,
+          THREE.MathUtils.lerp(-0.06, 0, sideEase)
         );
         this.playerRig.root.rotation.set(0, 0, 0);
         // Only engage arm-to-grip IK once rider is mostly settled onto the saddle
@@ -5867,12 +5871,16 @@ export class GameEngine {
       }
     } else if (this.mountAnimTimer > 0 && this.mountAnimKind === 'dismount') {
       const raw = Math.max(0, Math.min(1, 1 - this.mountAnimTimer / GameEngine.MOUNT_ANIM_DURATION));
-      const glide = THREE.MathUtils.clamp((raw - 0.08) / 0.68, 0, 1);
-      const smooth = glide * glide * (3 - 2 * glide);
+      // Move sideways as the leg clears the saddle, but lower the root only while
+      // the hips rise into the standing pose. One shared curve made the rider sink early.
+      const sideProgress = THREE.MathUtils.clamp((raw - 0.14) / 0.60, 0, 1);
+      const sideEase = sideProgress * sideProgress * (3 - 2 * sideProgress);
+      const standProgress = THREE.MathUtils.clamp((raw - 0.42) / 0.42, 0, 1);
+      const standEase = standProgress * standProgress * (3 - 2 * standProgress);
       this.playerRig.root.position.set(
-        THREE.MathUtils.lerp(this.dismountStartX, this.playerState.x, smooth),
-        THREE.MathUtils.lerp(this.dismountStartY, this.playerState.y, smooth) + Math.sin(smooth * Math.PI) * 0.10,
-        THREE.MathUtils.lerp(this.dismountStartZ, this.playerState.z, smooth)
+        THREE.MathUtils.lerp(this.dismountStartX, this.playerState.x, sideEase),
+        THREE.MathUtils.lerp(this.dismountStartY, this.playerState.y, standEase) + Math.sin(standEase * Math.PI) * 0.035,
+        THREE.MathUtils.lerp(this.dismountStartZ, this.playerState.z, sideEase)
       );
       this.playerRig.root.rotation.set(0, this.playerState.rotY, 0);
     } else {
