@@ -1,4 +1,4 @@
-export const APP_VERSION = '2.11.0';
+export const APP_VERSION = '2.12.0';
 export const MAINTENANCE_LOCK = false;
 export const CHANGELOG_STORAGE_KEY = 'mahalle_krali_seen_version';
 export const PREVIOUS_VERSION_STORAGE_KEY = 'mahalle_krali_prev_version';
