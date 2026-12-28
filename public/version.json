@@ -1,8 +1,8 @@
 {
-  "version": "2.10.9",
+  "version": "2.11.0",
   "dateLabel": "Güncel Sürüm",
-  "title": "Garaj ve Modifiye Ekranı Yenilendi",
-  "summary": "Garaj ve modifiye ekranları mobilde önizleme üstte, seçenekler altta olacak şekilde yeniden düzenlendi; küçük ekranlarda istatistikler taşmayı önlemek için sadeleştirildi. Menü müziği önceki sürümdeki özgün haline döndürüldü.",
+  "title": "Kesintisiz Müzik ve Genişletilmiş Şehir",
+  "summary": "Özgün eski tema açılıştan itibaren başlar ve menülerde, modallerde ve oyun sırasında kesilmeden devam eder. Eksik asfalt parçaları tamamlandı, yol birleşimleri örtüştürüldü ve kuzey ile dış mahalleler daha geniş, birbirine bağlı bir şehir ağına dönüştürüldü.",
   "maintenance": {
     "enabled": false,
     "title": "Kısa Süreli Bakım Çalışması",
@@ -10,6 +10,26 @@
     "estimatedEnd": null
   },
   "highlights": [
+    {
+      "category": "Kesintisiz Orijinal Müzik",
+      "tag": "duzeltme",
+      "text": "Önceki özgün tema açılışta mümkün olan ilk anda başlar; menüler, garaj, modifiye ve oyun sırasında ekran geçişlerinde sıfırlanmaz."
+    },
+    {
+      "category": "Yol Kesilmeleri",
+      "tag": "duzeltme",
+      "text": "Haritada çizgileri bulunan ancak asfalt yüzeyi eksik olan bağlantı yolları eklendi; yol uçları hafifçe örtüştürülerek ince boşluklar azaltıldı."
+    },
+    {
+      "category": "Daha Büyük Şehir",
+      "tag": "yeni",
+      "text": "Kuzey ve dış mahallelerde yeni bağlantılı cadde hatları ve konut/ticaret blokları eklendi; şehir haritasındaki yollar ve mahalle alanları güncellendi."
+    },
+    {
+      "category": "Performans",
+      "tag": "iyilestirme",
+      "text": "Yeni binalar mevcut instanced çizim yaklaşımını kullanır; gereksiz ayrı nesne kalabalığı oluşturulmaz."
+    },
     {
       "category": "Gerçekçi Motor Yatışı",
       "tag": "iyilestirme",
@@ -44,46 +64,6 @@
       "category": "Motordan İnme",
       "tag": "iyilestirme",
       "text": "Bacak sele üzerinden geçerken karakter yana hareket eder; gövde ayağa kalkarken kök yüksekliği ayrı senkronlanır, erken zemine gömülme azaltılır."
-    },
-    {
-      "category": "Animasyon Geçişleri",
-      "tag": "duzeltme",
-      "text": "Oturma pozu gerçek sürüş yüksekliğiyle eşleştirildi ve binme/inme süresi daha doğal bir ritim için uzatıldı."
-    },
-    {
-      "category": "Özgün Menü Müziği",
-      "tag": "iyilestirme",
-      "text": "Eski melodi değiştirildi; yeni Gece Mahallesi teması dış ses dosyası veya telifli müzik gerektirmeden cihazda üretilir."
-    },
-    {
-      "category": "Sinematik Açılış",
-      "tag": "iyilestirme",
-      "text": "Yeni amblem, şehir silüeti, hareketli yol ışıkları, atmosferik parıltılar ve daha belirgin oyun sloganı eklendi."
-    },
-    {
-      "category": "Mobil Açılış Deneyimi",
-      "tag": "iyilestirme",
-      "text": "Dikey ve yatay ekranlara uyumlu açılış, dokunma veya klavyeyle hemen geçilebilir; hareket azaltma tercihi korunur."
-    },
-    {
-      "category": "Motora Binme ve Motordan İnme",
-      "tag": "iyilestirme",
-      "text": "Binme hareketi seleye yaklaşma ve oturma akışını korurken, inme hareketi artık ters oynatılan aynı animasyon değil; gidonu bırakma, bacağı sele üzerinden çıkarma ve yere basma aşamalarını ayrı zamanlar."
-    },
-    {
-      "category": "Tekrarlayan Güncelleme Döngüsü",
-      "tag": "duzeltme",
-      "text": "Aynı güncelleme denemesi sonuç vermediğinde otomatik yeniden yükleme durur; kullanıcı isterse bir kez elle tekrar deneyebilir."
-    },
-    {
-      "category": "Sürüm Bilgisi Tutarlılığı",
-      "tag": "duzeltme",
-      "text": "Uygulama sürümü, changelog ve public/version.json aynı sürüm ve açıklamayı kullanır; daha eski bir sürüm dosyası güncelleme döngüsü başlatmaz."
-    },
-    {
-      "category": "Otomatik Yayın Kontrolü",
-      "tag": "iyilestirme",
-      "text": "GitHub Actions sürüm numarası biçimini, yinelenen sürümleri, sürüm sırasını ve güncel yayın açıklamasını üretim derlemesinden önce kontrol eder."
     }
   ]
 }
