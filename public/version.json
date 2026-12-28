@@ -1,8 +1,8 @@
 {
-  "version": "2.10.0",
+  "version": "2.10.1",
   "dateLabel": "Güncel Sürüm",
-  "title": "Büyüyen Şehir, Daha Yoğun Mahalleler ve Açık Yol Ağı",
-  "summary": "Şehir blokları sıklaştırıldı ve güneye yeni alçak katlı mahalle blokları eklendi. Üretilen binalar mevcut yol koridorlarına göre yerleştirildi; yolların ve kayıt sisteminin korunması hedeflendi.",
+  "title": "Kararlı Güncelleme, Doğru Sürüm Bilgisi ve Daha Güvenli Yenileme",
+  "summary": "Sürüm numarası ile uzaktaki sürüm dosyası tek kaynakla eşleştirildi. Eski sürüm bilgisi yeni güncelleme gibi algılanmaz; aynı güncelleme tekrar tekrar yüklenmeye çalışırsa otomatik döngü durur. CI, sürüm ve changelog tutarlılığını her değişiklikte denetler.",
   "maintenance": {
     "enabled": false,
     "title": "Kısa Süreli Bakım Çalışması",
@@ -11,19 +11,19 @@
   },
   "highlights": [
     {
-      "category": "Genişletilmiş Şehir Dokusu",
-      "tag": "yeni",
-      "text": "Batı Siteleri, Doğu Konutları, Tepe Mahallesi, Sanayi Siteleri ve sahil mahallelerinde daha fazla bina yerleştirildi; güneyde iki yeni alçak katlı yerleşim şeridi oluşturuldu."
+      "category": "Tekrarlayan Güncelleme Döngüsü",
+      "tag": "duzeltme",
+      "text": "Aynı güncelleme denemesi sonuç vermediğinde otomatik yeniden yükleme durur; kullanıcı isterse bir kez elle tekrar deneyebilir."
     },
     {
-      "category": "Yol Ağı ve Çarpışma Güvenliği",
-      "tag": "iyilestirme",
-      "text": "Yeni bina üretimi ana bulvarları ve bağlantılı ara yolları kontrol ederek yol koridorlarına taşmayı azaltır. Bina çarpışma kutuları yalnızca yerleştirilen binalar için eklenir."
+      "category": "Sürüm Bilgisi Tutarlılığı",
+      "tag": "duzeltme",
+      "text": "Uygulama sürümü, changelog ve public/version.json aynı sürüm ve açıklamayı kullanır; daha eski bir sürüm dosyası güncelleme döngüsü başlatmaz."
     },
     {
-      "category": "Mobil Performans",
+      "category": "Otomatik Yayın Kontrolü",
       "tag": "iyilestirme",
-      "text": "Binalar InstancedMesh gruplarıyla çizilmeye devam eder; böylece yoğunluk artışı için ayrı ayrı çizim çağrıları oluşturulmaz."
+      "text": "GitHub Actions sürüm numarası biçimini, yinelenen sürümleri, sürüm sırasını ve güncel yayın açıklamasını üretim derlemesinden önce kontrol eder."
     }
   ]
 }
