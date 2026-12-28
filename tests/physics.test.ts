@@ -42,6 +42,17 @@ describe('world collision safety', () => {
     expect(Number.isFinite(result.z)).toBe(true);
   });
 
+  test('finds nearby walls in a large collider list through the spatial index', () => {
+    const farColliders: AABB[] = Array.from({ length: 80 }, (_, i) => ({
+      minX: 80 + i * 3, maxX: 81 + i * 3, minZ: 80, maxZ: 81, maxY: 3,
+    }));
+    const nearbyWall: AABB = { minX: 20, maxX: 21, minZ: -1, maxZ: 1, maxY: 3 };
+    const result = resolveCircleAABB(19.7, 0, 0.42, [...farColliders, nearbyWall], 0);
+    expect(result.hit).toBe(true);
+    expect(result.x).toBeLessThan(19.7);
+    expect(Number.isFinite(result.x)).toBe(true);
+  });
+
   test('finds a finite safe-road recovery position from invalid coordinates', () => {
     const result = findNearestSafeRoadPos(Number.NaN, Number.POSITIVE_INFINITY, []);
     expect(Number.isFinite(result.x)).toBe(true);

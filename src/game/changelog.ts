@@ -1,4 +1,4 @@
-export const APP_VERSION = '2.10.5';
+export const APP_VERSION = '2.10.6';
 export const MAINTENANCE_LOCK = false;
 export const CHANGELOG_STORAGE_KEY = 'mahalle_krali_seen_version';
 export const PREVIOUS_VERSION_STORAGE_KEY = 'mahalle_krali_prev_version';
@@ -30,15 +30,17 @@ export interface ChangelogRelease {
 
 export const CHANGELOG_RELEASES: ChangelogRelease[] = [
   {
-    version: '2.10.5',
+    version: '2.10.6',
     dateLabel: 'Güncel Sürüm',
-    title: 'Daha Akıcı Mobil Performans ve Kasma Azaltma',
+    title: 'Mahalle Performansı, Çarpışma ve Hesap Güvenliği',
     summary:
-      'Mobil cihazlarda çizim çözünürlüğü ve görüş mesafesi sınırlandı; kare süreleri uzun süre kötüleştiğinde grafik yükü aşamalı olarak azaltılır. Kısa takılmalar artık performans korumasını tetiklemek için daha uzun süre bekletmez.',
+      'Büyük haritalarda çarpışma sorguları uzamsal indeksle daraltıldı; sahne görünürlüğü ve gece malzemesi güncellemeleri seyrekleştirildi. Uyarlanabilir grafik koruması 30 FPS ve yazılımsal render yollarını da kapsar. Bulut oyuncu profilleri artık istemciden para, seviye ve araç sahipliği değişikliği kabul etmez.',
     highlights: [
-      { category: 'Mobil GPU Optimizasyonu', tag: 'iyilestirme', text: 'Telefon ve tabletlerde piksel oranı sınırları düşürüldü; ekran kartına çizdirilen piksel sayısı azaltılarak kare hızının daha kararlı olması hedeflendi.' },
-      { category: 'Uyarlanabilir Performans', tag: 'iyilestirme', text: 'Sürekli kare süresi düşüşünde önce ek efektler, sonra render çözünürlüğü ve gölgeler, son aşamada görüş mesafesi azaltılır.' },
-      { category: 'Daha Hafif Görüş Mesafesi', tag: 'duzeltme', text: 'Mobil cihazlarda başlangıç ve grafik ayarı değişimindeki çizim mesafesi azaltıldı; düşük güçlü cihazlarda sahne yükü daha kontrollü tutulur.' },
+      { category: 'Çarpışma Performansı', tag: 'iyilestirme', text: 'Büyük çarpışma listelerinde oyuncunun yakınındaki hücreler sorgulanır; çarpışma yanıtının deterministik sırası korunur.' },
+      { category: 'Daha Hafif Dünya Güncellemesi', tag: 'iyilestirme', text: 'Uzak detay görünürlüğü, cephe ışıkları ve en yakın sokak lambası araması gereksiz her karelik işlerden arındırıldı.' },
+      { category: 'Uyarlanabilir Grafik', tag: 'duzeltme', text: 'Grafik koruması 30 FPS ve yazılımsal render cihazlarında da çalışır; ilk aşamalar gerçek çizim maliyetini azaltır.' },
+      { category: 'Bulut Profil Güvenliği', tag: 'duzeltme', text: 'Yeni bulut profilleri sabit başlangıç değerleriyle açılır; istemci para, banka bakiyesi, seviye ve araç sahipliği alanlarını değiştiremez.' },
+      { category: 'Mahalle Canlılığı', tag: 'iyilestirme', text: 'Orta ve yüksek yoğunlukta sınırlı sayıda yaya geri eklendi; düşük grafik profili hafif tutulur.' },
     ],
   },
   {

@@ -16,4 +16,7 @@ export const DIRTY_DOZEN_CASES = [
   { id: 10, name: 'Client-forged createdAt timestamp denied', expected: 'DENY' },
   { id: 11, name: 'Oversized message (>1200) or logs (>2400) denied', expected: 'DENY' },
   { id: 12, name: 'Terminal status resolved -> open denied', expected: 'DENY' },
+  { id: 13, name: 'Client-created profile with nonzero currency denied', expected: 'DENY' },
+  { id: 14, name: 'Client-created profile with forged level denied', expected: 'DENY' },
+  { id: 15, name: 'Owner update of currency, level, or bike ownership denied', expected: 'DENY' },
 ] as const;

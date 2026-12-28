@@ -1,8 +1,8 @@
 {
-  "version": "2.10.5",
+  "version": "2.10.6",
   "dateLabel": "Güncel Sürüm",
-  "title": "Daha Akıcı Mobil Performans ve Kasma Azaltma",
-  "summary": "Mobil cihazlarda çizim çözünürlüğü ve görüş mesafesi sınırlandı; kare süreleri uzun süre kötüleştiğinde grafik yükü aşamalı olarak azaltılır. Kısa takılmalar artık performans korumasını tetiklemek için daha uzun süre bekletmez.",
+  "title": "Mahalle Performansı, Çarpışma ve Hesap Güvenliği",
+  "summary": "Büyük haritalarda çarpışma sorguları uzamsal indeksle daraltıldı; sahne görünürlüğü ve gece malzemesi güncellemeleri seyrekleştirildi. Uyarlanabilir grafik koruması 30 FPS ve yazılımsal render yollarını da kapsar. Bulut oyuncu profilleri artık istemciden para, seviye ve araç sahipliği değişikliği kabul etmez.",
   "maintenance": {
     "enabled": false,
     "title": "Kısa Süreli Bakım Çalışması",
@@ -11,19 +11,29 @@
   },
   "highlights": [
     {
-      "category": "Mobil GPU Optimizasyonu",
+      "category": "Çarpışma Performansı",
       "tag": "iyilestirme",
-      "text": "Telefon ve tabletlerde piksel oranı sınırları düşürüldü; ekran kartına çizdirilen piksel sayısı azaltılarak kare hızının daha kararlı olması hedeflendi."
+      "text": "Büyük çarpışma listelerinde oyuncunun yakınındaki hücreler sorgulanır; çarpışma yanıtının deterministik sırası korunur."
     },
     {
-      "category": "Uyarlanabilir Performans",
+      "category": "Daha Hafif Dünya Güncellemesi",
       "tag": "iyilestirme",
-      "text": "Sürekli kare süresi düşüşünde önce ek efektler, sonra render çözünürlüğü ve gölgeler, son aşamada görüş mesafesi azaltılır."
+      "text": "Uzak detay görünürlüğü, cephe ışıkları ve en yakın sokak lambası araması gereksiz her karelik işlerden arındırıldı."
     },
     {
-      "category": "Daha Hafif Görüş Mesafesi",
+      "category": "Uyarlanabilir Grafik",
       "tag": "duzeltme",
-      "text": "Mobil cihazlarda başlangıç ve grafik ayarı değişimindeki çizim mesafesi azaltıldı; düşük güçlü cihazlarda sahne yükü daha kontrollü tutulur."
+      "text": "Grafik koruması 30 FPS ve yazılımsal render cihazlarında da çalışır; ilk aşamalar gerçek çizim maliyetini azaltır."
+    },
+    {
+      "category": "Bulut Profil Güvenliği",
+      "tag": "duzeltme",
+      "text": "Yeni bulut profilleri sabit başlangıç değerleriyle açılır; istemci para, banka bakiyesi, seviye ve araç sahipliği alanlarını değiştiremez."
+    },
+    {
+      "category": "Mahalle Canlılığı",
+      "tag": "iyilestirme",
+      "text": "Orta ve yüksek yoğunlukta sınırlı sayıda yaya geri eklendi; düşük grafik profili hafif tutulur."
     },
     {
       "category": "Motora Binme",
