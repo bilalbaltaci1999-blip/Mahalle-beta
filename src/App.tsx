@@ -213,6 +213,7 @@ export default function App() {
   const {
     changelogOpen,
     pendingUpdate,
+    autoUpdateBlocked,
     previousVersion,
     justUpdated,
     maintenance,
@@ -2009,6 +2010,7 @@ export default function App() {
         <ChangelogModal
           open={changelogOpen}
           pendingUpdate={pendingUpdate}
+          autoUpdateBlocked={autoUpdateBlocked}
           previousVersion={previousVersion}
           justUpdated={justUpdated}
           inActiveRun={screen === 'playing'}
