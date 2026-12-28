@@ -9,9 +9,11 @@ The rules file is the source of truth. The default catch-all denies every path n
 - `players/{playerId}`: verified owners can read their own profile and update a limited set of fields; admin can list/read, moderate status fields, and delete profiles.
 - `playerGifts/{giftId}`: only admin can create/delete gifts; the recipient may claim an unclaimed gift by changing claim fields only; admin may edit gift metadata.
 
-## Critical security note — economy is not server-authoritative yet
+## Cloud player profile economy protections
 
-The current client-owned profile update rule permits the owner to change `level`, `money`, `bankBalance`, `activeBikeId`, and `ownedBikeCount` within schema bounds. Bounds prevent malformed values but do **not** prevent cheating. Do not treat cloud profile economy values as trusted for competitive play or paid items. A proper fix requires moving rewards, purchases, ownership validation, and balance changes behind a trusted server endpoint / Cloud Function and migrating the client sync flow together. Simply denying these fields in rules would break the current profile sync, so that change must be shipped as one coordinated migration.
+New `players/{playerId}` documents must start with the fixed baseline `level: 1`, `money: 0`, `bankBalance: 0`, `activeBikeId: 'default'`, and `ownedBikeCount: 1`. A player can update only `playerName`, `lastSeenAt`, and `updatedAt`; profile synchronization no longer writes game-economy or vehicle-ownership fields from the browser. The static contract check runs in CI to guard these restrictions.
+
+Legacy profile documents may contain values written before this restriction and those historical values must not be treated as authoritative. The single-player game save remains local and is still client-side by design; this change prevents cloud profile tampering, but it does not create a server-authoritative economy for competitive or paid gameplay. Any future server-authoritative economy must validate rewards, purchases, and ownership on a trusted backend.
 
 ## Required security tests
 
