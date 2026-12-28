@@ -30,16 +30,16 @@ export interface ChangelogRelease {
 
 export const CHANGELOG_RELEASES: ChangelogRelease[] = [
   {
-    version: '2.11.0',
+    version: '2.12.0',
     dateLabel: 'Güncel Sürüm',
-    title: 'Kesintisiz Müzik ve Genişletilmiş Şehir',
+    title: 'Garaj ve Modifiye Baştan Düzenlendi',
     summary:
-      'Özgün eski tema açılıştan itibaren başlar ve menülerde, modallerde ve oyun sırasında kesilmeden devam eder. Eksik asfalt parçaları tamamlandı, yol birleşimleri örtüştürüldü ve kuzey ile dış mahalleler daha geniş, birbirine bağlı bir şehir ağına dönüştürüldü.',
+      'Telefon ekranlarında 3D motosiklet önizlemesi, satın alma/uygulama alanı ve motor listesi ayrı, görünür bölümlere alındı. Motor kartları büyütüldü; modifiye seçenekleri kaydırılabilir alanda kaldı ve uygulama düğmesi sabit görünür bölgeye taşındı. Masaüstü iki sütun düzeni korundu.',
     highlights: [
-      { category: 'Kesintisiz Orijinal Müzik', tag: 'duzeltme', text: 'Önceki özgün tema açılışta mümkün olan ilk anda başlar; menüler, garaj, modifiye ve oyun sırasında ekran geçişlerinde sıfırlanmaz.' },
-      { category: 'Yol Kesilmeleri', tag: 'duzeltme', text: 'Haritada çizgileri bulunan ancak asfalt yüzeyi eksik olan bağlantı yolları eklendi; yol uçları hafifçe örtüştürülerek ince boşluklar azaltıldı.' },
-      { category: 'Daha Büyük Şehir', tag: 'yeni', text: 'Kuzey ve dış mahallelerde yeni bağlantılı cadde hatları ve konut/ticaret blokları eklendi; şehir haritasındaki yollar ve mahalle alanları güncellendi.' },
-      { category: 'Performans', tag: 'iyilestirme', text: 'Yeni binalar mevcut instanced çizim yaklaşımını kullanır; gereksiz ayrı nesne kalabalığı oluşturulmaz.' },
+      { category: 'Mobil Garaj Yerleşimi', tag: 'iyilestirme', text: '3D motosiklet, satın alma/seçme düğmeleri ve kaydırılabilir motosiklet listesi telefonda birbirinin üstüne binmeden görünür.' },
+      { category: 'Daha Belirgin Motor Kartları', tag: 'iyilestirme', text: 'Motor çizimleri büyütüldü; model adı, hacmi, sahiplik ve fiyat bilgileri daha kolay ayırt edilir.' },
+      { category: 'Modifiye Seçenekleri', tag: 'duzeltme', text: 'Modifiye ekranında canlı motor önizlemesi ve Uygula düğmesi üstte görünür kalır; boya, egzoz, jant, far ve diğer seçenekler alt kaydırma alanında erişilebilir.' },
+      { category: 'Masaüstü Düzeni', tag: 'iyilestirme', text: 'Geniş ekranlarda önceki yan yana showroom düzeni korunur; mobil sıralama yalnızca dar ekranlarda devreye girer.' },
     ],
   },
   {

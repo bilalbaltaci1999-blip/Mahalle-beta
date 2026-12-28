@@ -132,7 +132,7 @@ export const BikeSilhouetteSvg: React.FC<BikeSilhouetteProps> = ({
   return (
     <svg
       viewBox="0 0 120 72"
-      className="h-full w-full max-w-[116px] select-none"
+      className="h-full w-full max-w-[170px] select-none"
       aria-hidden="true"
     >
       {/* Ground contact shadow */}

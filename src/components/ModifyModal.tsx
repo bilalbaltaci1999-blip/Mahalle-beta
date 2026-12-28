@@ -554,7 +554,7 @@ export const ModifyModal: React.FC<ModifyModalProps> = ({
       {/* Main 2-Column Layout — Matches Screenshot 2 exactly */}
       <div className="flex min-h-0 flex-1 overflow-hidden flex-col min-[820px]:flex-row">
         {/* LEFT COLUMN: 2-row Tab Strip + Rounded Dark Box with Cream Option Tiles */}
-        <div className="pointer-events-auto relative flex min-h-0 flex-1 flex-col bg-[#0B1B26] p-2 sm:p-3 sm:pr-2">
+        <div className="order-2 pointer-events-auto relative flex min-h-0 flex-1 flex-col bg-[#0B1B26] p-2 sm:p-3 sm:pr-2 min-[820px]:order-1">
           <WorkshopSkylineBg />
 
           {/* 2-Row Horizontal Pill Tabs (Matches Screenshot 2 exact golden active tab) */}
@@ -569,13 +569,13 @@ export const ModifyModal: React.FC<ModifyModalProps> = ({
                   key={item.id}
                   type="button"
                   onClick={() => handleTabChange(item.id)}
-                  className={`flex min-h-[30px] sm:min-h-[34px] items-center justify-center rounded-full border px-1.5 font-display text-[11px] sm:text-[13px] font-extrabold uppercase tracking-wider transition-all active:scale-[0.97] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#EAB83A] ${
+                  className={`min-w-0 flex min-h-[30px] sm:min-h-[34px] items-center justify-center rounded-full border px-0.5 sm:px-1.5 font-display text-[9px] min-[380px]:text-[10px] sm:text-[13px] font-extrabold uppercase tracking-wider transition-all active:scale-[0.97] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#EAB83A] ${
                     active
                       ? 'border-[#F7D76B] bg-[linear-gradient(180deg,#F5BE2E_0%,#C88E12_100%)] text-[#1A1306] shadow-[0_2px_0_#5E4108]'
                       : 'border-[#2D4252] bg-[#0F1F2B] text-[#E6E0D3] hover:border-[#4B667B] hover:bg-[#142938]'
                   }`}
                 >
-                  <span className="truncate">{item.label}</span>
+                  <span className="block min-w-0 truncate">{item.label}</span>
                 </button>
               );
             })}
@@ -1159,7 +1159,7 @@ export const ModifyModal: React.FC<ModifyModalProps> = ({
         </div>
 
         {/* RIGHT COLUMN: Transparent Live 3D Stage + Solid Dark Summary & Primary Action Button */}
-        <div className="relative flex h-[34dvh] min-h-[190px] max-h-[270px] w-full shrink-0 flex-col pointer-events-none min-[820px]:h-auto min-[820px]:max-h-none min-[820px]:min-h-0 min-[820px]:w-[264px] min-[1024px]:w-[328px] min-[1280px]:w-[356px] min-[820px]:shrink-0">
+        <div className="order-1 relative flex h-[40dvh] min-h-[235px] max-h-[330px] w-full shrink-0 flex-col pointer-events-none min-[820px]:order-2 min-[820px]:h-auto min-[820px]:max-h-none min-[820px]:min-h-0 min-[820px]:w-[264px] min-[1024px]:w-[328px] min-[1280px]:w-[356px] min-[820px]:shrink-0">
           <div className="hidden sm:block pointer-events-none absolute inset-y-0 right-0 w-3 bg-[#0B1B26] z-10" />
           <div className="hidden sm:block pointer-events-none absolute inset-x-0 top-0 h-3 bg-[#0B1B26] z-10" />
           <div className="pointer-events-none absolute inset-x-0 bottom-0 h-2 sm:h-3 bg-[#0B1B26] z-10" />
@@ -1175,7 +1175,7 @@ export const ModifyModal: React.FC<ModifyModalProps> = ({
               onLostPointerCapture={() => {
                 dragRef.current = null;
               }}
-              className="pointer-events-auto relative h-[16dvh] min-h-[92px] max-h-[145px] shrink-0 min-[820px]:h-auto min-[820px]:max-h-none min-[820px]:flex-1 min-[820px]:min-h-[135px] touch-none select-none cursor-grab active:cursor-grabbing rounded-t-[14px] border-x border-t border-[#2C4252] bg-transparent shadow-[inset_0_0_26px_rgba(8,18,26,0.68)] overflow-hidden"
+              className="pointer-events-auto relative h-[22dvh] min-h-[120px] max-h-[190px] shrink-0 min-[820px]:h-auto min-[820px]:max-h-none min-[820px]:flex-1 min-[820px]:min-h-[135px] touch-none select-none cursor-grab active:cursor-grabbing rounded-t-[14px] border-x border-t border-[#2C4252] bg-transparent shadow-[inset_0_0_26px_rgba(8,18,26,0.68)] overflow-hidden"
             >
               <div
                 className="pointer-events-auto absolute top-1.5 left-1.5 flex items-center gap-0.5 rounded-[7px] bg-[#0B1B26]/82 p-0.5 border border-[#2A3F4E]"

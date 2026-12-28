@@ -1,8 +1,8 @@
 {
-  "version": "2.11.0",
+  "version": "2.12.0",
   "dateLabel": "Güncel Sürüm",
-  "title": "Kesintisiz Müzik ve Genişletilmiş Şehir",
-  "summary": "Özgün eski tema açılıştan itibaren başlar ve menülerde, modallerde ve oyun sırasında kesilmeden devam eder. Eksik asfalt parçaları tamamlandı, yol birleşimleri örtüştürüldü ve kuzey ile dış mahalleler daha geniş, birbirine bağlı bir şehir ağına dönüştürüldü.",
+  "title": "Garaj ve Modifiye Baştan Düzenlendi",
+  "summary": "Telefon ekranlarında 3D motosiklet önizlemesi, satın alma/uygulama alanı ve motor listesi ayrı, görünür bölümlere alındı. Motor kartları büyütüldü; modifiye seçenekleri kaydırılabilir alanda kaldı ve uygulama düğmesi sabit görünür bölgeye taşındı. Masaüstü iki sütun düzeni korundu.",
   "maintenance": {
     "enabled": false,
     "title": "Kısa Süreli Bakım Çalışması",
@@ -10,6 +10,26 @@
     "estimatedEnd": null
   },
   "highlights": [
+    {
+      "category": "Mobil Garaj Yerleşimi",
+      "tag": "iyilestirme",
+      "text": "3D motosiklet, satın alma/seçme düğmeleri ve kaydırılabilir motosiklet listesi telefonda birbirinin üstüne binmeden görünür."
+    },
+    {
+      "category": "Daha Belirgin Motor Kartları",
+      "tag": "iyilestirme",
+      "text": "Motor çizimleri büyütüldü; model adı, hacmi, sahiplik ve fiyat bilgileri daha kolay ayırt edilir."
+    },
+    {
+      "category": "Modifiye Seçenekleri",
+      "tag": "duzeltme",
+      "text": "Modifiye ekranında canlı motor önizlemesi ve Uygula düğmesi üstte görünür kalır; boya, egzoz, jant, far ve diğer seçenekler alt kaydırma alanında erişilebilir."
+    },
+    {
+      "category": "Masaüstü Düzeni",
+      "tag": "iyilestirme",
+      "text": "Geniş ekranlarda önceki yan yana showroom düzeni korunur; mobil sıralama yalnızca dar ekranlarda devreye girer."
+    },
     {
       "category": "Kesintisiz Orijinal Müzik",
       "tag": "duzeltme",
@@ -44,26 +64,6 @@
       "category": "Egzoz ve Motor Sesi",
       "tag": "iyilestirme",
       "text": "Egzoz buharı bağımsız ve düzenli üretilir; alev boyutu kareler arasında sıçramaz, giriş müziğinin keskin sentetik tonu azaltılır."
-    },
-    {
-      "category": "Çatı Güvercinleri",
-      "tag": "duzeltme",
-      "text": "Islık yalnızca çatı kümesindeki kuşları uçurur; meydan güvercinleri yerde kalır."
-    },
-    {
-      "category": "Daha Temiz Arayüz",
-      "tag": "iyilestirme",
-      "text": "Giriş yalnızca oyun adını gösterir; ayarlar daha aydınlık, garaj ve modifiye önizlemesi küçük ekranlarda daha az yer kaplar."
-    },
-    {
-      "category": "Motora Binme",
-      "tag": "iyilestirme",
-      "text": "Karakter önce gidona uzanır, ağırlığını aktarır, bacağını sele üzerinden geçirir ve ancak ardından seleye oturur."
-    },
-    {
-      "category": "Motordan İnme",
-      "tag": "iyilestirme",
-      "text": "Bacak sele üzerinden geçerken karakter yana hareket eder; gövde ayağa kalkarken kök yüksekliği ayrı senkronlanır, erken zemine gömülme azaltılır."
     }
   ]
 }

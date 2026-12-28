@@ -227,9 +227,11 @@ export const GarageModal: React.FC<GarageModalProps> = ({
           label: 'Modifiye',
           icon: <Wrench className="h-3.5 w-3.5 text-[#F2BE36]" />,
           onClick: () => {
-            if (selectedOwned && !isActive) {
-              onSelectBike(selectedSpec.id);
+            if (!selectedOwned) {
+              setMsg({ text: 'Modifiye için önce bu motosikleti satın almalısın.', tone: 'err' });
+              return;
             }
+            if (!isActive) onSelectBike(selectedSpec.id);
             onOpenModify();
           },
         }}
@@ -238,7 +240,7 @@ export const GarageModal: React.FC<GarageModalProps> = ({
       {/* Main 2-Column Workspace — solid dark frame around left & bottom, transparent right preview window over live 3D showroom */}
       <div className="flex min-h-0 flex-1 overflow-hidden flex-col min-[820px]:flex-row">
         {/* LEFT COLUMN: Solid dark skyline panel holding the bike grid */}
-        <div className="pointer-events-auto relative flex min-h-0 flex-1 flex-col bg-[#0B1B26] p-2 sm:p-3 sm:pr-2">
+        <div className="order-2 pointer-events-auto relative flex min-h-0 flex-1 flex-col bg-[#0B1B26] p-2 sm:p-3 sm:pr-2 min-[820px]:order-1">
           <WorkshopSkylineBg />
 
           <div className="relative z-10 flex min-h-0 flex-1 flex-col rounded-[14px] border border-[#2C4252] bg-[#0D1A24]/95 p-2 sm:p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
@@ -280,7 +282,7 @@ export const GarageModal: React.FC<GarageModalProps> = ({
                       }`}
                     >
                       {/* Upper Bike Art Box with Diagonal Teal Brush Streaks */}
-                      <div className="relative flex h-[64px] sm:h-[78px] lg:h-[86px] w-full items-center justify-center overflow-hidden rounded-[8px] bg-[#0B141B] px-1.5 py-1">
+                      <div className="relative flex h-[78px] sm:h-[90px] lg:h-[100px] w-full items-center justify-center overflow-hidden rounded-[8px] bg-[#0B141B] px-1.5 py-1">
                         <div
                           aria-hidden="true"
                           className="pointer-events-none absolute inset-0 opacity-50"
@@ -333,7 +335,7 @@ export const GarageModal: React.FC<GarageModalProps> = ({
         </div>
 
         {/* RIGHT COLUMN: Framed Showcase Card — top window is LIVE transparent 3D WebGL stage, bottom is solid dark spec card */}
-        <div className="relative flex h-[34dvh] min-h-[190px] max-h-[270px] w-full shrink-0 flex-col pointer-events-none min-[820px]:h-auto min-[820px]:max-h-none min-[820px]:min-h-0 min-[820px]:w-[264px] min-[1024px]:w-[328px] min-[1280px]:w-[356px] min-[820px]:shrink-0">
+        <div className="order-1 relative flex h-[42dvh] min-h-[240px] max-h-[340px] w-full shrink-0 flex-col pointer-events-none min-[820px]:order-2 min-[820px]:h-auto min-[820px]:max-h-none min-[820px]:min-h-0 min-[820px]:w-[264px] min-[1024px]:w-[328px] min-[1280px]:w-[356px] min-[820px]:shrink-0">
           {/* Thin solid dark framing strips around the right column outer edges */}
           <div className="hidden sm:block pointer-events-none absolute inset-y-0 right-0 w-3 bg-[#0B1B26] z-10" />
           <div className="hidden sm:block pointer-events-none absolute inset-x-0 top-0 h-3 bg-[#0B1B26] z-10" />
@@ -350,7 +352,7 @@ export const GarageModal: React.FC<GarageModalProps> = ({
               onLostPointerCapture={() => {
                 dragRef.current = null;
               }}
-              className="pointer-events-auto relative h-[16dvh] min-h-[92px] max-h-[145px] shrink-0 min-[820px]:h-auto min-[820px]:max-h-none min-[820px]:flex-1 min-[820px]:min-h-[140px] touch-none select-none cursor-grab active:cursor-grabbing rounded-t-[14px] border-x border-t border-[#2C4252] bg-transparent shadow-[inset_0_0_26px_rgba(8,18,26,0.68)] overflow-hidden"
+              className="pointer-events-auto relative h-[22dvh] min-h-[120px] max-h-[190px] shrink-0 min-[820px]:h-auto min-[820px]:max-h-none min-[820px]:flex-1 min-[820px]:min-h-[140px] touch-none select-none cursor-grab active:cursor-grabbing rounded-t-[14px] border-x border-t border-[#2C4252] bg-transparent shadow-[inset_0_0_26px_rgba(8,18,26,0.68)] overflow-hidden"
             >
               {/* Subtle corner preset controls floating cleanly inside preview frame */}
               <div
@@ -466,15 +468,17 @@ export const GarageModal: React.FC<GarageModalProps> = ({
                   type="button"
                   aria-label="Modifiye et"
                   onClick={() => {
-                    if (selectedOwned && !isActive) {
-                      onSelectBike(selectedSpec.id);
+                    if (!selectedOwned) {
+                      setMsg({ text: 'Modifiye için önce bu motosikleti satın almalısın.', tone: 'err' });
+                      return;
                     }
+                    if (!isActive) onSelectBike(selectedSpec.id);
                     onOpenModify();
                   }}
                   className="flex min-h-[40px] sm:min-h-[44px] shrink-0 items-center justify-center gap-1 rounded-[10px] border-[2px] border-[#334B5D] bg-[#142634] px-2.5 sm:px-3 font-display text-sm sm:text-base font-extrabold uppercase tracking-wide text-[#F2C13A] hover:bg-[#1B3345]"
                 >
                   <Wrench className="h-4 w-4" />
-                  <span className="hidden lg:inline">Modifiye</span>
+                  <span className="inline text-[10px] sm:text-xs">Modifiye</span>
                 </button>
               </div>
             </div>
