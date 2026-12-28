@@ -1,3 +1,4 @@
+// @ts-expect-error Bun provides this test-only module at runtime; it is not part of the browser app.
 import { afterEach, describe, expect, test } from 'bun:test';
 import { SAVE_STORAGE_KEY } from '../src/game/config';
 import { createInitialSaveData, loadSaveData, validateSaveData, writeSaveData } from '../src/game/storage';
