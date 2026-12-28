@@ -1,4 +1,4 @@
-export const APP_VERSION = '2.10.7';
+export const APP_VERSION = '2.10.8';
 export const MAINTENANCE_LOCK = false;
 export const CHANGELOG_STORAGE_KEY = 'mahalle_krali_seen_version';
 export const PREVIOUS_VERSION_STORAGE_KEY = 'mahalle_krali_prev_version';
@@ -30,11 +30,11 @@ export interface ChangelogRelease {
 
 export const CHANGELOG_RELEASES: ChangelogRelease[] = [
   {
-    version: '2.10.7',
+    version: '2.10.8',
     dateLabel: 'Güncel Sürüm',
-    title: 'Gerçekçi Motor Sürüşü ve Mobil Arayüz',
+    title: 'Motor Sürüşü, Mobil Garaj ve Ses İyileştirmeleri',
     summary:
-      'Viraj yatışı hız ve dönüş ivmesine göre hesaplanır; yüksek hızdaki çarpışma adımları sıklaştırılır. Egzoz buharı daha düzenli, alev titreşimi daha yumuşak hale getirildi. Güvercinler yalnızca çatı kümeslerinden uçar. Giriş ekranı sadeleştirildi, ayarlar aydınlatıldı ve garaj/modifiye önizlemeleri küçük ekranlara uyarlandı.',
+      'Motor yatışı ve çarpışma korumaları korunurken mobil garaj/modifiye kaydırması iyileştirildi; giriş yalnızca Mahalle Simulator yazısını gösteriyor. Yerdeki ambient güvercinler kaldırıldı, menü müziğinin keskin sentetik tonu azaltıldı ve ayarlar arka planı aydınlatıldı.',
     highlights: [
       { category: 'Gerçekçi Motor Yatışı', tag: 'iyilestirme', text: 'Motor virajlarda yalnızca direksiyon açısına değil, hız ve dönüş ivmesine göre kontrollü biçimde yatar.' },
       { category: 'Daha Güvenilir Çarpışma', tag: 'duzeltme', text: 'Yüksek hızda engellerin içinden geçme riskini azaltmak için süpürmeli çarpışma alt adımları sıklaştırıldı.' },
