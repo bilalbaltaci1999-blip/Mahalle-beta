@@ -1791,65 +1791,7 @@ export class WorldSystemsManager {
       }
     }
 
-    // --- 7. REACTIVE GROUND PIGEONS ---
-    for (const p of this.pigeons) {
-      const distP = Math.hypot(p.x - px, p.z - pz);
-      const visible = distP < 58 || p.state === 'flight';
-      p.root.visible = visible;
-      if (!visible || (distP > 44 && p.state === 'ground')) continue;
-
-      p.phase += dt * (p.state === 'flight' ? 22 : 5.5);
-      if (p.scaredTimer > 0) p.scaredTimer = Math.max(0, p.scaredTimer - dt);
-
-      if (p.state === 'ground') {
-        if (distP < 4.5 && p.scaredTimer <= 0) {
-          p.state = 'flight';
-          p.scaredTimer = 3.2;
-          const awayAngle = Math.atan2(p.x - px, p.z - pz) + (Math.random() - 0.5) * 0.5;
-          p.vx = Math.sin(awayAngle) * 5.2;
-          p.vz = Math.cos(awayAngle) * 5.2;
-          p.vy = 2.8 + Math.random() * 1.1;
-          p.rotY = awayAngle;
-        } else {
-          p.head.rotation.x = Math.max(0, Math.sin(p.phase)) * 0.55;
-          p.leftWing.rotation.z = 0;
-          p.rightWing.rotation.z = 0;
-        }
-      } else {
-        p.x += p.vx * dt;
-        p.z += p.vz * dt;
-        p.y += p.vy * dt;
-        if (p.scaredTimer > 1.2) {
-          p.vy -= dt * 0.8;
-        } else {
-          // Glide gently back toward home
-          const hx = p.homeX - p.x;
-          const hz = p.homeZ - p.z;
-          const hd = Math.hypot(hx, hz);
-          if (hd > 0.6) {
-            p.vx += ((hx / hd) * 4.2 - p.vx) * Math.min(1, dt * 2.5);
-            p.vz += ((hz / hd) * 4.2 - p.vz) * Math.min(1, dt * 2.5);
-            p.rotY = Math.atan2(p.vx, p.vz);
-          }
-          const gy = groundHeightAt(p.x, p.z) + 0.04;
-          p.vy = Math.max(-2.2, (gy - p.y) * 1.8);
-          if (p.y <= gy + 0.06 && hd < 2.0) {
-            p.y = gy;
-            p.state = 'ground';
-            p.vx = 0;
-            p.vy = 0;
-            p.vz = 0;
-          }
-        }
-        const flap = Math.sin(p.phase) * 0.9;
-        p.leftWing.rotation.z = flap;
-        p.rightWing.rotation.z = -flap;
-        p.head.rotation.x = 0;
-      }
-
-      p.root.position.set(p.x, p.y, p.z);
-      p.root.rotation.y = p.rotY;
-    }
+    // Ground-level ambient pigeons are intentionally disabled. Pigeons are rendered only in rooftop coops by the world system.
 
     // Redundant per-tick findInteraction removed — GameEngine calls findInteraction() once per tick directly
     return { interaction: null, activeCarPos };
