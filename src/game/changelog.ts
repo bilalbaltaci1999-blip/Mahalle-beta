@@ -1,4 +1,4 @@
-export const APP_VERSION = '2.10.2';
+export const APP_VERSION = '2.10.3';
 export const MAINTENANCE_LOCK = false;
 export const CHANGELOG_STORAGE_KEY = 'mahalle_krali_seen_version';
 export const PREVIOUS_VERSION_STORAGE_KEY = 'mahalle_krali_prev_version';
@@ -30,8 +30,20 @@ export interface ChangelogRelease {
 
 export const CHANGELOG_RELEASES: ChangelogRelease[] = [
   {
-    version: '2.10.2',
+    version: '2.10.3',
     dateLabel: 'Güncel Sürüm',
+    title: 'Yeni Gece Mahallesi Müziği ve Sinematik Açılış',
+    summary:
+      'Tamamen özgün Web Audio müziği daha derin bas, saz esintili yeni melodi ve geniş gece armonileriyle yenilendi. Açılış ekranına şehir silüeti, yol ışıkları, animasyonlu amblem ve dokunarak başlat göstergesi eklendi.',
+    highlights: [
+      { category: 'Özgün Menü Müziği', tag: 'iyilestirme', text: 'Eski melodi değiştirildi; yeni Gece Mahallesi teması dış ses dosyası veya telifli müzik gerektirmeden cihazda üretilir.' },
+      { category: 'Sinematik Açılış', tag: 'iyilestirme', text: 'Yeni amblem, şehir silüeti, hareketli yol ışıkları, atmosferik parıltılar ve daha belirgin oyun sloganı eklendi.' },
+      { category: 'Mobil Açılış Deneyimi', tag: 'iyilestirme', text: 'Dikey ve yatay ekranlara uyumlu açılış, dokunma veya klavyeyle hemen geçilebilir; hareket azaltma tercihi korunur.' },
+    ],
+  },
+  {
+    version: '2.10.2',
+    dateLabel: 'Önceki Sürüm',
     title: 'Daha Doğal Motosiklet Animasyonları ve Kararlı Derleme',
     summary:
       'Motora binme ve motordan inme hareketleri ayrı zamanlamalarla iyileştirildi; inişte el bırakma, bacak savurma ve ayağı yere indirme aşamaları daha doğal sıraya alındı. Sürüm geçmişindeki sözdizimi hatası düzeltildi ve CI kontrolleri güçlendirildi.',
