@@ -1,4 +1,4 @@
-export const APP_VERSION = '2.10.1';
+export const APP_VERSION = '2.10.2';
 export const MAINTENANCE_LOCK = false;
 export const CHANGELOG_STORAGE_KEY = 'mahalle_krali_seen_version';
 export const PREVIOUS_VERSION_STORAGE_KEY = 'mahalle_krali_prev_version';
@@ -30,12 +30,17 @@ export interface ChangelogRelease {
 
 export const CHANGELOG_RELEASES: ChangelogRelease[] = [
   {
-    version: '2.10.1',
+    version: '2.10.2',
     dateLabel: 'Güncel Sürüm',
-    title: 'Kararlı Güncelleme, Doğru Sürüm Bilgisi ve Daha Güvenli Yenileme',
+    title: 'Daha Doğal Motosiklet Animasyonları ve Kararlı Derleme',
     summary:
-      'Sürüm numarası ile uzaktaki sürüm dosyası tek kaynakla eşleştirildi. Eski sürüm bilgisi yeni güncelleme gibi algılanmaz; aynı güncelleme tekrar tekrar yüklenmeye çalışırsa otomatik döngü durur. CI, sürüm ve changelog tutarlılığını her değişiklikte denetler.',
+      'Motora binme ve motordan inme hareketleri ayrı zamanlamalarla iyileştirildi; inişte el bırakma, bacak savurma ve ayağı yere indirme aşamaları daha doğal sıraya alındı. Sürüm geçmişindeki sözdizimi hatası düzeltildi ve CI kontrolleri güçlendirildi.',
     highlights: [
+      {
+        category: 'Motora Binme ve Motordan İnme',
+        tag: 'iyilestirme',
+        text: 'Binme hareketi seleye yaklaşma ve oturma akışını korurken, inme hareketi artık ters oynatılan aynı animasyon değil; gidonu bırakma, bacağı sele üzerinden çıkarma ve yere basma aşamalarını ayrı zamanlar.',
+      },
       {
         category: 'Tekrarlayan Güncelleme Döngüsü',
         tag: 'duzeltme',
@@ -52,7 +57,19 @@ export const CHANGELOG_RELEASES: ChangelogRelease[] = [
         text: 'GitHub Actions sürüm numarası biçimini, yinelenen sürümleri, sürüm sırasını ve güncel yayın açıklamasını üretim derlemesinden önce kontrol eder.',
       },
     ],
-  }
+  },
+  {
+    version: '2.10.1',
+    dateLabel: 'Önceki Sürüm',
+    title: 'Kararlı Güncelleme, Doğru Sürüm Bilgisi ve Daha Güvenli Yenileme',
+    summary:
+      'Sürüm numarası ile uzaktaki sürüm dosyası tek kaynakla eşleştirildi. Eski sürüm bilgisi yeni güncelleme gibi algılanmaz; aynı güncelleme tekrar tekrar yüklenmeye çalışırsa otomatik döngü durur. CI, sürüm ve changelog tutarlılığını her değişiklikte denetler.',
+    highlights: [
+      { category: 'Tekrarlayan Güncelleme Döngüsü', tag: 'duzeltme', text: 'Aynı güncelleme denemesi sonuç vermediğinde otomatik yeniden yükleme durur; kullanıcı isterse bir kez elle tekrar deneyebilir.' },
+      { category: 'Sürüm Bilgisi Tutarlılığı', tag: 'duzeltme', text: 'Uygulama sürümü, changelog ve public/version.json aynı sürüm ve açıklamayı kullanır; daha eski bir sürüm dosyası güncelleme döngüsü başlatmaz.' },
+      { category: 'Otomatik Yayın Kontrolü', tag: 'iyilestirme', text: 'GitHub Actions sürüm numarası biçimini, yinelenen sürümleri, sürüm sırasını ve güncel yayın açıklamasını üretim derlemesinden önce kontrol eder.' },
+    ],
+  },
   {
     version: '2.10.0',
     dateLabel: 'Güncel Sürüm',
