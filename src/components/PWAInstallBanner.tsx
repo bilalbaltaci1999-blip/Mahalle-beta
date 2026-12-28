@@ -244,11 +244,6 @@ export function useChangelogModal(options?: { onBeforeAutoRouteUpdate?: () => vo
         }
 
         const localBuildId = typeof __APP_BUILD_ID__ === 'string' ? __APP_BUILD_ID__ : 'dev';
-        const remoteBuildChanged =
-          localBuildId !== 'dev' &&
-          typeof data?.buildId === 'string' &&
-          data.buildId.length > 0 &&
-          data.buildId !== localBuildId;
         const remoteVersionComparison =
           typeof data?.version === 'string'
             ? compareVersionStrings(data.version, APP_VERSION)
