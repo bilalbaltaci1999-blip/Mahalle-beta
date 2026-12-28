@@ -181,11 +181,20 @@ export interface NeighborhoodWorld {
 const BUMPS: Array<{ x: number; z: number; axis: 'x' | 'z' }> = [];
 
 export function groundHeightAt(x: number, z: number): number {
-  // Keep entire playable neighborhood & outer districts completely flat so bikes never hit invisible ramps or fly
+  // Two physical driveable stunt ramps in Batı Motor Test Pisti (x: -316..-332)
+  if (x >= -319.2 && x <= -312.8 && z >= -36 && z <= -22) {
+    const t = Math.max(0, Math.min(1, (-22 - z) / 14));
+    return t * 2.4;
+  }
+  if (x >= -335.2 && x <= -328.8 && z >= 10 && z <= 24) {
+    const t = Math.max(0, Math.min(1, (z - 10) / 14));
+    return t * 2.2;
+  }
+  // Keep entire playable neighborhood & outer districts completely flat so bikes never hit invisible bumps
   if (z < 146) {
-    const edgeDist = Math.max(Math.abs(x), Math.max(0, -z)) - 380;
+    const edgeDist = Math.max(Math.abs(x), Math.max(0, -z)) - 386;
     if (edgeDist > 0) {
-      return Math.min(18, Math.pow(edgeDist * 0.055, 1.35) * 1.6);
+      return Math.min(20, Math.pow(edgeDist * 0.055, 1.35) * 1.6);
     }
   }
   return 0;
@@ -193,16 +202,26 @@ export function groundHeightAt(x: number, z: number): number {
 
 export function getSurfaceType(x: number, z: number): 'asphalt' | 'dirt' | 'offroad' {
   // Central main avenues
-  const onMainX = Math.abs(x) < ROAD_WIDTH * 0.52 && z >= -260 && z <= 140;
-  const onMainZ = Math.abs(z) < ROAD_WIDTH * 0.52 && x >= -260 && x <= 260;
+  const onMainX = Math.abs(x) < ROAD_WIDTH * 0.52 && z >= -396 && z <= 140;
+  const onMainZ = Math.abs(z) < ROAD_WIDTH * 0.52 && x >= -396 && x <= 396;
   // Inner ring
   const onInnerRingX = Math.abs(Math.abs(x) - 48) < 5.2 && Math.abs(z) <= 53;
   const onInnerRingZ = Math.abs(Math.abs(z) - 48) < 5.2 && Math.abs(x) <= 53;
   // Outer boulevard ring
-  const onNorthBlvd = Math.abs(z + 112) < 6.2 && Math.abs(x) <= 245;
-  const onSouthCoast = Math.abs(z - 126) < 7.2 && Math.abs(x) <= 245;
-  const onWestIndAve = Math.abs(x + 112) < 6.2 && z >= -245 && z <= 133;
-  const onEastRingAve = Math.abs(x - 112) < 6.2 && z >= -245 && z <= 133;
+  const onNorthBlvd = Math.abs(z + 112) < 6.2 && Math.abs(x) <= 255;
+  const onSouthCoast = Math.abs(z - 126) < 7.2 && Math.abs(x) <= 396;
+  const onWestIndAve = Math.abs(x + 112) < 6.2 && z >= -255 && z <= 133;
+  const onEastRingAve = Math.abs(x - 112) < 6.2 && z >= -255 && z <= 133;
+  // Expanded outer ring boulevards (±248, ±390)
+  const onMidRingX = Math.abs(Math.abs(x) - 248) < 7.5 && z >= -255 && z <= 133;
+  const onMidRingZ = Math.abs(z + 248) < 7.5 && Math.abs(x) <= 255;
+  const onOuterRingX = Math.abs(Math.abs(x) - 390) < 7.5 && z >= -396 && z <= 133;
+  const onOuterRingZ = Math.abs(z + 390) < 7.5 && Math.abs(x) <= 396;
+  // New district asphalt connectors & yards
+  const onLogisticsYard = x >= -120 && x <= 120 && z >= -342 && z <= -292;
+  const onVillaBlvd = Math.abs(z + 312) < 6.2 && x >= 244 && x <= 394;
+  const onWestTestYard = x >= -356 && x <= -274 && z >= -116 && z <= 56;
+  const onWestConnector = Math.abs(z + 24) < 6.2 && x >= -394 && x <= -244;
   // Expanded Turkish neighborhood side avenues (ara mahalleler / sokaklar)
   const onFarNorthBlvd = Math.abs(z + 168) < 5.5 && Math.abs(x) <= 255;
   const onFarNorth2 = Math.abs(z + 224) < 5.5 && Math.abs(x) <= 255;
@@ -224,6 +243,14 @@ export function getSurfaceType(x: number, z: number): 'asphalt' | 'dirt' | 'offr
     onSouthCoast ||
     onWestIndAve ||
     onEastRingAve ||
+    onMidRingX ||
+    onMidRingZ ||
+    onOuterRingX ||
+    onOuterRingZ ||
+    onLogisticsYard ||
+    onVillaBlvd ||
+    onWestTestYard ||
+    onWestConnector ||
     onFarNorthBlvd ||
     onFarNorth2 ||
     onSouthStreet ||
@@ -237,12 +264,23 @@ export function getSurfaceType(x: number, z: number): 'asphalt' | 'dirt' | 'offr
     return 'asphalt';
   }
 
-  // Eastern countryside dirt road loop
+  // Eastern countryside dirt road loop + Anadolu Köyü dirt spurs + NW Peak trail
   const onEastDirtSpur = Math.abs(z) < 4.8 && x >= 118 && x <= 172;
   const onEastDirtNS = Math.abs(x - 166) < 4.8 && z >= -72 && z <= 48;
   const onEastDirtNorth = Math.abs(z + 68) < 4.8 && x >= 118 && x <= 172;
   const onEastDirtSouth = Math.abs(z - 44) < 4.8 && x >= 118 && x <= 172;
-  if (onEastDirtSpur || onEastDirtNS || onEastDirtNorth || onEastDirtSouth) {
+  const onVillageEW = Math.abs(z + 62) < 5.2 && x >= 244 && x <= 394;
+  const onVillageNS = Math.abs(x - 318) < 5.2 && z >= -150 && z <= 36;
+  const onPeakTrail = Math.abs(z + 316) < 5.5 && x >= -394 && x <= -244;
+  if (
+    onEastDirtSpur ||
+    onEastDirtNS ||
+    onEastDirtNorth ||
+    onEastDirtSouth ||
+    onVillageEW ||
+    onVillageNS ||
+    onPeakTrail
+  ) {
     return 'dirt';
   }
 

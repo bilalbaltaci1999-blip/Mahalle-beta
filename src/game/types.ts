@@ -422,6 +422,9 @@ export interface SaveData {
   gangRaidsCompleted?: number;
   gangCooldowns?: Record<string, number>;
   gangReputation?: number;
+  collectedSecretIds?: string[];
+  starterQuestStep?: number;
+  starterQuestRewardedSteps?: number[];
   defne?: DefneMemoryState;
   phone?: PhoneState;
   settings: GameSettings;
@@ -590,7 +593,10 @@ export interface InteractionPrompt {
     | 'courier_deliver'
     | 'heist_target'
     | 'gang_raid'
-    | 'car_toggle';
+    | 'car_toggle'
+    | 'secret_crate'
+    | 'car_wash'
+    | 'village_fountain';
   title: string;
   subtitle: string;
   actionLabel: string;
@@ -603,6 +609,7 @@ export interface InteractionPrompt {
   heistId?: string;
   gangId?: string;
   carId?: string;
+  secretId?: string;
   rewardMoney?: number;
   rewardXp?: number;
   footOnly?: boolean;
@@ -745,6 +752,13 @@ export interface HudSnapshot {
     lines: string[];
   } | null;
   customWaypoint?: { x: number; z: number; label: string } | null;
+  starterQuest?: {
+    step: number;
+    total: number;
+    label: string;
+    targetPos: { x: number; z: number } | null;
+    rewardMoney: number;
+  } | null;
 }
 
 export interface InputState {

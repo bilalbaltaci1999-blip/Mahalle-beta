@@ -234,6 +234,9 @@ export function createInitialSaveData(): SaveData {
     gangRaidsCompleted: 0,
     gangCooldowns: {},
     gangReputation: 0,
+    collectedSecretIds: [],
+    starterQuestStep: 0,
+    starterQuestRewardedSteps: [],
     defne: createInitialDefneState(),
     phone: createInitialPhoneState(),
     settings: { ...DEFAULT_SETTINGS },
@@ -689,6 +692,16 @@ export function validateSaveData(raw: unknown): SaveData {
       return clean;
     })(),
     gangReputation: Math.round(clampNumber(obj.gangReputation, 0, 10000, 0)),
+    collectedSecretIds: uniqueValidIds(obj.collectedSecretIds),
+    starterQuestStep: Math.round(clampNumber(obj.starterQuestStep, 0, 5, 0)),
+    starterQuestRewardedSteps: Array.isArray(obj.starterQuestRewardedSteps)
+      ? Array.from(
+          new Set(
+            obj.starterQuestRewardedSteps
+              .filter((v): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 5)
+          )
+        )
+      : [],
     defne: (() => {
       const baseD = createInitialDefneState();
       if (!obj.defne || typeof obj.defne !== 'object' || Array.isArray(obj.defne)) return baseD;
@@ -827,25 +840,57 @@ export function validateSaveData(raw: unknown): SaveData {
   };
 }
 
+const SAVE_BACKUP_KEY = `${SAVE_STORAGE_KEY}_backup`;
+
 export function loadSaveData(): { data: SaveData; recoveredFromCorrupt: boolean } {
+  let primaryFailed = false;
   try {
     const raw = localStorage.getItem(SAVE_STORAGE_KEY);
-    if (!raw) {
-      return { data: createInitialSaveData(), recoveredFromCorrupt: false };
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        const data = validateSaveData(parsed);
+        // Refresh backup asynchronously if valid
+        try {
+          localStorage.setItem(SAVE_BACKUP_KEY, JSON.stringify(data));
+        } catch {
+          // Ignore quota error on backup
+        }
+        return { data, recoveredFromCorrupt: false };
+      }
+      primaryFailed = true;
     }
-    const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      return { data: createInitialSaveData(), recoveredFromCorrupt: true };
-    }
-    return { data: validateSaveData(parsed), recoveredFromCorrupt: false };
   } catch {
-    return { data: createInitialSaveData(), recoveredFromCorrupt: true };
+    primaryFailed = true;
   }
+
+  // Try recovering last-known-good backup before resetting to a fresh save
+  try {
+    const backupRaw = localStorage.getItem(SAVE_BACKUP_KEY);
+    if (backupRaw) {
+      const backupParsed = JSON.parse(backupRaw);
+      if (backupParsed && typeof backupParsed === 'object' && !Array.isArray(backupParsed)) {
+        const recovered = validateSaveData(backupParsed);
+        writeSaveData(recovered);
+        return { data: recovered, recoveredFromCorrupt: true };
+      }
+    }
+  } catch {
+    // Fall through to clean initial save
+  }
+
+  return { data: createInitialSaveData(), recoveredFromCorrupt: primaryFailed };
 }
 
 export function writeSaveData(data: SaveData): boolean {
   try {
-    localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify(data));
+    const serialized = JSON.stringify(data);
+    localStorage.setItem(SAVE_STORAGE_KEY, serialized);
+    try {
+      localStorage.setItem(SAVE_BACKUP_KEY, serialized);
+    } catch {
+      // Ignore backup quota error while primary save succeeded
+    }
     return true;
   } catch {
     return false;
@@ -896,14 +941,14 @@ export function loadResumeSnapshot(): ResumeSnapshot | null {
     const finite = (v: unknown, fb: number) =>
       typeof v === 'number' && Number.isFinite(v) ? v : fb;
     return {
-      playerX: clampNumber(finite(obj.playerX, -4), -336, 336, -4),
+      playerX: clampNumber(finite(obj.playerX, -4), -396, 396, -4),
       playerY: clampNumber(finite(obj.playerY, 0), -2, 60, 0),
-      playerZ: clampNumber(finite(obj.playerZ, -14), -336, 186, -14),
+      playerZ: clampNumber(finite(obj.playerZ, -14), -396, 186, -14),
       playerRotY: finite(obj.playerRotY, 0),
       onBike: Boolean(obj.onBike),
-      bikeX: clampNumber(finite(obj.bikeX, -2.6), -336, 336, -2.6),
+      bikeX: clampNumber(finite(obj.bikeX, -2.6), -396, 396, -2.6),
       bikeY: clampNumber(finite(obj.bikeY, 0), -2, 60, 0),
-      bikeZ: clampNumber(finite(obj.bikeZ, -14), -336, 186, -14),
+      bikeZ: clampNumber(finite(obj.bikeZ, -14), -396, 186, -14),
       bikeRotY: finite(obj.bikeRotY, 0),
       energy: clampNumber(finite(obj.energy, 100), 5, 100, 100),
       hunger: clampNumber(finite(obj.hunger, 100), 5, 100, 100),

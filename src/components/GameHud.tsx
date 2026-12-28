@@ -520,6 +520,20 @@ export const GameHud: React.FC<GameHudProps> = ({
             </div>
           ) : null}
 
+          {!hud.activeMission && hud.starterQuest && (
+            <div className="pointer-events-none inline-flex max-w-full items-center gap-1.5 rounded-full border border-sky-400/40 bg-slate-950/82 px-2.5 py-0.5 shadow">
+              <span className="font-mono-num text-[9.5px] font-extrabold text-sky-300">
+                {hud.starterQuest.step}/{hud.starterQuest.total}
+              </span>
+              <span className="truncate text-[10px] sm:text-[11px] font-bold text-slate-100">
+                {hud.starterQuest.label}
+              </span>
+              <span className="shrink-0 font-mono-num text-[9.5px] font-bold text-emerald-300">
+                +{hud.starterQuest.rewardMoney}₺
+              </span>
+            </div>
+          )}
+
           {hud.motoTaxi && (
             <div className="pointer-events-auto inline-flex max-w-full items-center gap-1.5 rounded-xl border border-amber-400/50 bg-slate-950/90 px-2.5 py-1 shadow-lg">
               <span className="truncate text-[10px] sm:text-[11px] font-bold text-amber-200">
@@ -746,9 +760,9 @@ export const GameHud: React.FC<GameHudProps> = ({
       {hud.notification && (
         <div className="pointer-events-none fixed top-16 sm:top-14 left-1/2 -translate-x-1/2 z-30 max-w-[82vw]">
           <div
-            className={`rounded-full border px-3.5 py-1 text-[11px] sm:text-xs font-bold shadow-xl text-center ${
+            className={`rounded-full border px-3.5 py-1 text-[11px] sm:text-xs font-bold shadow-xl text-center transition-all duration-300 ${
               hud.notification.tone === 'success'
-                ? 'border-emerald-400/55 bg-slate-950/88 text-emerald-300'
+                ? 'border-emerald-300/80 bg-slate-950/92 text-emerald-200 ring-2 ring-emerald-400/35 scale-[1.03]'
                 : hud.notification.tone === 'error'
                   ? 'border-rose-400/55 bg-slate-950/88 text-rose-300'
                   : hud.notification.tone === 'warn'

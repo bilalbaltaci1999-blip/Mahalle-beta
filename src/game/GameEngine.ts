@@ -28,6 +28,7 @@ import {
 import { GarageShowroom, GarageStageBounds } from './garageShowroom';
 import { MissionManager } from './missions';
 import { WorldSystemsManager } from './worldSystems';
+import { OpenWorldExpansion } from './openWorldExpansion';
 import {
   buildCharacterModel,
   buildMotorcycleModel,
@@ -127,6 +128,7 @@ export class GameEngine {
   private ai: MahalleAIManager;
   private missions: MissionManager;
   private worldSystems: WorldSystemsManager;
+  private openWorld: OpenWorldExpansion;
   public audio: GameAudioEngine;
 
   private saveData: SaveData;
@@ -603,6 +605,9 @@ export class GameEngine {
     this.worldSystems = new WorldSystemsManager(this.world.colliders, this.contactTex);
     this.scene.add(this.worldSystems.root);
     this.scene.add(this.worldSystems.parcelMesh);
+
+    this.openWorld = new OpenWorldExpansion(this.world.colliders);
+    this.scene.add(this.openWorld.root);
 
     // Spawn Player & Active Motorcycle near Yıldız Bakkal / Central Ave
     this.playerState = {
@@ -3216,6 +3221,9 @@ export class GameEngine {
     const wsPrompt = this.worldSystems.findInteraction(px, pz, this.playerState.onBike, this.saveData);
     if (wsPrompt) return wsPrompt;
 
+    const expPrompt = this.openWorld.findInteraction(px, pz, this.saveData);
+    if (expPrompt) return expPrompt;
+
     let bestPrompt: InteractionPrompt | null = null;
     let bestDistSq = Infinity;
 
@@ -3255,8 +3263,12 @@ export class GameEngine {
   private handleInteraction(prompt: InteractionPrompt): void {
     this.audio.playUiClick();
     if (prompt.type === 'garage') {
+      this.advanceStarterQuest(1, 150, 40, 'Garajdan motorunu aldın');
       this.onScreenRequest('garage');
     } else if (prompt.type === 'modify') {
+      if ((this.saveData.starterQuestStep ?? 0) === 2) {
+        this.advanceStarterQuest(3, 200, 50, 'Tamirciye ulaştın');
+      }
       this.onScreenRequest('modify');
     } else if (prompt.type === 'clothes') {
       this.onScreenRequest('clothes');
@@ -3514,6 +3526,9 @@ export class GameEngine {
       this.persistSave(this.saveData);
       this.audio.playCashRegister();
       this.notify('Usta motoru sıfır gibi tamir etti! (-150 ₺)', 'success');
+      if ((this.saveData.starterQuestStep ?? 0) === 2) {
+        this.advanceStarterQuest(3, 200, 50, 'Tamirciye ulaştın');
+      }
     } else if (prompt.type === 'tea_garden') {
       const teaPrice = 40;
       if (this.saveData.money < teaPrice) {
@@ -3702,6 +3717,69 @@ export class GameEngine {
       } else if (res.message) {
         this.notify(res.message, 'warn');
       }
+    } else if (prompt.type === 'secret_crate' && prompt.secretId) {
+      const collected = this.saveData.collectedSecretIds ?? [];
+      if (collected.includes(prompt.secretId)) {
+        this.notify('Bu gizli sandık zaten açılmış.', 'info');
+        return;
+      }
+      const rewardMoney = 350;
+      const rewardXp = 85;
+      const nextIds = [...collected, prompt.secretId];
+      const xpRes = applyXpGain(
+        {
+          ...this.saveData,
+          money: this.saveData.money + rewardMoney,
+          collectedSecretIds: nextIds,
+          reputation: (this.saveData.reputation ?? 0) + 12,
+        },
+        rewardXp
+      );
+      this.saveData = xpRes.next;
+      this.onSaveChange(this.saveData);
+      this.persistSave(this.saveData);
+      this.audio.playCashRegister();
+      this.notify(
+        `${prompt.title} açıldı! +${rewardMoney} ₺ · +${rewardXp} XP (${nextIds.length}/6)`,
+        'success'
+      );
+      if (xpRes.leveledUp) {
+        this.notify(`Seviye Atladın! Yeni Seviye: ${this.saveData.level}`, 'success');
+      }
+    } else if (prompt.type === 'car_wash') {
+      const washPrice = 50;
+      if (this.saveData.money < washPrice) {
+        this.notify('Yetersiz bakiye! Oto yıkama için 50 ₺ gerekli.', 'error');
+        return;
+      }
+      this.dirtLevel = 0;
+      const bikeId = this.saveData.activeBikeId;
+      const prevHp = this.saveData.bikeHealthById[bikeId] ?? 100;
+      const xpRes = applyXpGain(
+        {
+          ...this.saveData,
+          money: this.saveData.money - washPrice,
+          bikeHealthById: {
+            ...this.saveData.bikeHealthById,
+            [bikeId]: Math.min(100, prevHp + 8),
+          },
+        },
+        25
+      );
+      this.saveData = xpRes.next;
+      this.onSaveChange(this.saveData);
+      this.persistSave(this.saveData);
+      this.audio.playCashRegister();
+      this.notify('Araç tertemiz yıkandı ve parlatıldı! (-50 ₺ · +25 XP)', 'success');
+      if (xpRes.leveledUp) {
+        this.notify(`Seviye Atladın! Yeni Seviye: ${this.saveData.level}`, 'success');
+      }
+    } else if (prompt.type === 'village_fountain') {
+      this.thirst = 100;
+      this.energy = Math.min(100, this.energy + 35);
+      this.lowThirstWarned = false;
+      this.lowEnergyWarned = false;
+      this.notify('Taze köy suyu içtin! Susuzluk doldu, enerjin yenilendi.', 'success');
     }
   }
 
@@ -4767,6 +4845,9 @@ export class GameEngine {
       this.playerState.rotY = wsRes.activeCarPos.rotY;
     }
 
+    // Update regional LOD streaming & collectible secret crates
+    this.openWorld.update(dt, px, pz, this.saveData);
+
     // Fuel, Health, Distance, Daily Metrics & Max Speed
     this.ensureCurrentPeriods();
     const currentKmh = Math.round(Math.abs(this.bikeState.speed) * 3.6);
@@ -4903,6 +4984,21 @@ export class GameEngine {
           break;
         }
       }
+    }
+
+    // Guided 5-step starter quest progress (strictly one-time rewards)
+    const sqStep = this.saveData.starterQuestStep ?? 0;
+    if (sqStep === 0 && this.playerState.onBike && Math.hypot(px + 4, pz + 14) >= 12) {
+      this.advanceStarterQuest(1, 150, 40, 'Motorunla yola çıktın');
+    } else if (sqStep === 1 && Math.hypot(px - 34, pz - 0) <= 14) {
+      this.advanceStarterQuest(2, 150, 40, 'Mahalle meydanına ulaştın');
+    } else if (sqStep === 2 && Math.hypot(px + 36, pz + 24) <= 12) {
+      this.advanceStarterQuest(3, 200, 50, 'Tamirciye ulaştın');
+    } else if (
+      sqStep === 3 &&
+      ((this.saveData.courierCompletedCount ?? 0) >= 1 || this.saveData.completedChainMissionIds.length >= 1)
+    ) {
+      this.advanceStarterQuest(4, 250, 60, 'İlk teslimatını tamamladın');
     }
 
     // Radar Speed Traps check (rewards clean speed runs, warns/heats excessive city speeding)
@@ -5457,11 +5553,64 @@ export class GameEngine {
         ...this.worldSystems.getHudReadouts(px, pz, this.saveData),
         worldPins: this.worldSystems.getWorldPins(this.saveData),
         customWaypoint: this.customWaypoint,
+        starterQuest: this.getStarterQuestHud(),
       });
     }
 
     this.renderFrame();
     this.scheduleNextTick();
+  }
+
+  private advanceStarterQuest(
+    completedStep: number,
+    rewardMoney: number,
+    rewardXp: number,
+    label: string
+  ): void {
+    const curStep = this.saveData.starterQuestStep ?? 0;
+    if (curStep >= completedStep) return;
+    const rewarded = this.saveData.starterQuestRewardedSteps ?? [];
+    if (rewarded.includes(completedStep)) {
+      this.saveData = { ...this.saveData, starterQuestStep: completedStep };
+      this.onSaveChange(this.saveData);
+      this.persistSave(this.saveData);
+      return;
+    }
+    const xpRes = applyXpGain(
+      {
+        ...this.saveData,
+        money: this.saveData.money + rewardMoney,
+        starterQuestStep: completedStep,
+        starterQuestRewardedSteps: [...rewarded, completedStep],
+      },
+      rewardXp
+    );
+    this.saveData = xpRes.next;
+    this.onSaveChange(this.saveData);
+    this.persistSave(this.saveData);
+    this.audio.playMissionSuccess();
+    this.notify(`Görev ${completedStep}/5: ${label}! (+${rewardMoney} ₺ · +${rewardXp} XP)`, 'success');
+    if (xpRes.leveledUp) {
+      this.notify(`Seviye Atladın! Yeni Seviye: ${this.saveData.level}`, 'success');
+    }
+  }
+
+  private getStarterQuestHud(): HudSnapshot['starterQuest'] {
+    const step = this.saveData.starterQuestStep ?? 0;
+    if (step >= 5) return null;
+    if (step === 0) {
+      return { step: 1, total: 5, label: 'Garajdan motorunu al ve yola çık', targetPos: { x: -4, z: -14 }, rewardMoney: 150 };
+    }
+    if (step === 1) {
+      return { step: 2, total: 5, label: 'Mahalle meydanına sür', targetPos: { x: 34, z: 0 }, rewardMoney: 150 };
+    }
+    if (step === 2) {
+      return { step: 3, total: 5, label: 'Tamirciye git', targetPos: { x: -36, z: -24 }, rewardMoney: 200 };
+    }
+    if (step === 3) {
+      return { step: 4, total: 5, label: 'Bir teslimat görevi tamamla', targetPos: null, rewardMoney: 250 };
+    }
+    return { step: 5, total: 5, label: 'Motoruna bir yükseltme satın al', targetPos: { x: -36, z: -24 }, rewardMoney: 500 };
   }
 
   private renderFrame(): void {
@@ -6159,6 +6308,7 @@ export class GameEngine {
     this.ai.dispose();
     this.missions.dispose();
     this.worldSystems.dispose();
+    this.openWorld.dispose();
     this.garageShowroom?.dispose();
     this.garageShowroom = null;
     if (typeof this.playerRig.root.userData.disposeExtra === 'function') {

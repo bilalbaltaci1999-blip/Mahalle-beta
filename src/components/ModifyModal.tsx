@@ -276,6 +276,7 @@ export const ModifyModal: React.FC<ModifyModalProps> = ({
   const [tab, setTab] = useState<ModTab>('paint');
   const [draft, setDraft] = useState<BikeMods>(() => ({ ...savedMods }));
   const [autoRotate, setAutoRotate] = useState(false);
+  const [compareOriginal, setCompareOriginal] = useState(false);
   const [msg, setMsg] = useState<{ text: string; tone: 'ok' | 'err' } | null>(null);
   const [plateInput, setPlateInput] = useState<string>(savedMods.plateText ?? DEFAULT_PLATE_TEXT);
 
@@ -327,6 +328,7 @@ export const ModifyModal: React.FC<ModifyModalProps> = ({
   }, [onSetGarageStageBounds]);
 
   const updateDraft = (patch: Partial<BikeMods>) => {
+    setCompareOriginal(false);
     setDraft((prev) => {
       const next = { ...prev, ...patch };
       onUpdatePreview(activeSpec.id, next);
@@ -376,8 +378,14 @@ export const ModifyModal: React.FC<ModifyModalProps> = ({
     };
     const ok = onApplyModsPurchase(activeSpec.id, normalized, effectiveCost);
     if (ok) {
+      setCompareOriginal(false);
+      const finishedStarter =
+        (saveData.starterQuestStep ?? 0) === 4 &&
+        !(saveData.starterQuestRewardedSteps ?? []).includes(5);
       setMsg({
-        text: 'Modifiyeler uygulandı ve motosikletine kaydedildi!',
+        text: finishedStarter
+          ? 'Modifiyeler kaydedildi! Görev 5/5 tamamlandı (+500 ₺ · +120 XP)'
+          : 'Modifiyeler uygulandı ve motosikletine kaydedildi!',
         tone: 'ok',
       });
     } else {
@@ -386,6 +394,7 @@ export const ModifyModal: React.FC<ModifyModalProps> = ({
   };
 
   const handleReset = () => {
+    setCompareOriginal(false);
     setDraft({ ...savedMods });
     setPlateInput(savedMods.plateText ?? DEFAULT_PLATE_TEXT);
     onUpdatePreview(activeSpec.id, savedMods);
@@ -1189,6 +1198,23 @@ export const ModifyModal: React.FC<ModifyModalProps> = ({
                     {p.label}
                   </button>
                 ))}
+                {hasChanges && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const nextOrig = !compareOriginal;
+                      setCompareOriginal(nextOrig);
+                      onUpdatePreview(activeSpec.id, nextOrig ? savedMods : draft);
+                    }}
+                    className={`ml-1 rounded-[5px] border px-1.5 py-0.5 text-[10px] font-extrabold transition ${
+                      compareOriginal
+                        ? 'border-amber-300 bg-amber-400 text-slate-950'
+                        : 'border-emerald-400/50 bg-emerald-500/20 text-emerald-200 hover:bg-emerald-500/35'
+                    }`}
+                  >
+                    {compareOriginal ? 'Önce' : 'Sonra'}
+                  </button>
+                )}
               </div>
 
               <div

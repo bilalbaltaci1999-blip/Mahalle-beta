@@ -926,11 +926,27 @@ export default function App() {
     const effectiveCost = cost;
     if (latest.money < effectiveCost) return false;
     engineRef.current?.audio.playCashRegister();
-    commitSave((s) => ({
-      ...s,
-      money: s.money - effectiveCost,
-      bikeModsById: { ...s.bikeModsById, [bikeId]: newMods },
-    }));
+    commitSave((s) => {
+      const baseNext = {
+        ...s,
+        money: s.money - effectiveCost,
+        bikeModsById: { ...s.bikeModsById, [bikeId]: newMods },
+      };
+      const rewarded = s.starterQuestRewardedSteps ?? [];
+      if ((s.starterQuestStep ?? 0) === 4 && !rewarded.includes(5)) {
+        const xpRes = applyXpGain(
+          {
+            ...baseNext,
+            money: baseNext.money + 500,
+            starterQuestStep: 5,
+            starterQuestRewardedSteps: [...rewarded, 5],
+          },
+          120
+        );
+        return xpRes.next;
+      }
+      return baseNext;
+    });
     return true;
   };
 

@@ -113,6 +113,15 @@ export const MAP_ROADS: MapRoadSegment[] = [
   { x1: -390, z1: -390, x2: -390, z2: 126, width: 14, surface: 'asphalt' },
   { x1: 390, z1: -390, x2: 390, z2: 126, width: 14, surface: 'asphalt' },
   { x1: -390, z1: 126, x2: 390, z2: 126, width: 14, surface: 'asphalt' },
+  // Open-world district connector roads
+  { x1: 248, z1: -62, x2: 390, z2: -62, width: 9, surface: 'dirt' },
+  { x1: 318, z1: -145, x2: 318, z2: 32, width: 9, surface: 'dirt' },
+  { x1: 248, z1: -312, x2: 390, z2: -312, width: 11, surface: 'asphalt' },
+  { x1: -115, z1: -318, x2: 115, z2: -318, width: 12, surface: 'asphalt' },
+  { x1: 0, z1: -390, x2: 0, z2: -248, width: 12, surface: 'asphalt' },
+  { x1: -390, z1: -24, x2: -248, z2: -24, width: 11, surface: 'asphalt' },
+  { x1: -316, z1: -165, x2: -316, z2: 68, width: 11, surface: 'asphalt' },
+  { x1: -390, z1: -316, x2: -248, z2: -316, width: 10, surface: 'dirt' },
 ];
 
 // District blocks styled cleanly for City Map & Circular Radar
@@ -145,6 +154,12 @@ export const MAP_BLOCKS: MapBlock[] = [
   { x: -146, z: 24, w: 54, d: 50, kind: 'industrial', label: 'BATI SANAYİ MAH.' },
   { x: 140, z: -12, w: 44, d: 96, kind: 'park', label: 'ZEYTİNLİK MAH.' },
   { x: 0, z: 141, w: 280, d: 16, kind: 'beach', label: 'SAHİL MAH.' },
+  // Expanded Open World Districts
+  { x: 318, z: -60, w: 112, d: 168, kind: 'park', label: 'ANADOLU KÖYÜ' },
+  { x: 318, z: -314, w: 116, d: 110, kind: 'residential', label: 'ÇAMLICA VİLLALARI' },
+  { x: 0, z: -318, w: 224, d: 106, kind: 'industrial', label: 'KUZEY LOJİSTİK' },
+  { x: -316, z: -42, w: 112, d: 215, kind: 'industrial', label: 'BATI TEST & SANAYİ' },
+  { x: -318, z: -316, w: 110, d: 106, kind: 'park', label: 'ZİRVE TEPESİ' },
 ];
 
 // Accurate 2D building footprints mirroring 3D world placement
@@ -211,6 +226,12 @@ export function buildCityPois(ownedHouseIds: string[]): CityPoi[] {
     { id: 'poi_taxi', name: 'Hasan Dayı Taksi Durağı', subtitle: 'Sarı Taksi · Yolcu Taşıma', x: 10.6, z: 31.5, category: 'taxi', color: '#facc15' },
     { id: 'poi_tea', name: 'Sahil Çay Bahçesi', subtitle: 'Çay & Simit Molası', x: 58, z: 133, category: 'tea', color: '#f87171' },
     { id: 'poi_park', name: 'Çınarlı Mahalle Parkı', subtitle: 'Dinlenme Meydanı', x: 28, z: 32, category: 'park', color: '#10b981' },
+    { id: 'poi_north_fuel', name: 'Kuzey Otoyol Petrol', subtitle: 'Yakıt & Oto Yıkama', x: -56, z: -308, category: 'fuel', color: '#eab308' },
+    { id: 'poi_west_wash', name: 'Batı Oto Yıkama & Boya', subtitle: 'Temizlik & Modifiye', x: -294, z: -84, category: 'repair', color: '#38bdf8' },
+    { id: 'poi_west_test', name: 'Motor Test & Rampa Pisti', subtitle: 'Akrobasi Alanı', x: -322, z: -4, category: 'garage', color: '#f97316' },
+    { id: 'poi_village', name: 'Anadolu Köyü Çeşmesi', subtitle: 'Ücretsiz Su & Enerji', x: 318, z: -58, category: 'tea', color: '#10b981' },
+    { id: 'poi_villas', name: 'Çamlıca Villaları', subtitle: 'Zenginler Mahallesi', x: 318, z: -302, category: 'park', color: '#a855f7' },
+    { id: 'poi_logistics', name: 'Kuzey Lojistik Depoları', subtitle: 'Depo & Konteyner Sahası', x: 46, z: -318, category: 'shop', color: '#64748b' },
   ];
 
   const housePois: CityPoi[] = HOUSES.map((h) => {
