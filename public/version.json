@@ -1,8 +1,8 @@
 {
-  "version": "2.10.8",
+  "version": "2.10.9",
   "dateLabel": "Güncel Sürüm",
-  "title": "Motor Sürüşü, Mobil Garaj ve Ses İyileştirmeleri",
-  "summary": "Motor yatışı ve çarpışma korumaları korunurken mobil garaj/modifiye kaydırması iyileştirildi; giriş yalnızca Mahalle Simulator yazısını gösteriyor. Yerdeki ambient güvercinler kaldırıldı, menü müziğinin keskin sentetik tonu azaltıldı ve ayarlar arka planı aydınlatıldı.",
+  "title": "Garaj ve Modifiye Ekranı Yenilendi",
+  "summary": "Garaj ve modifiye ekranları mobilde önizleme üstte, seçenekler altta olacak şekilde yeniden düzenlendi; küçük ekranlarda istatistikler taşmayı önlemek için sadeleştirildi. Menü müziği önceki sürümdeki özgün haline döndürüldü.",
   "maintenance": {
     "enabled": false,
     "title": "Kısa Süreli Bakım Çalışması",
