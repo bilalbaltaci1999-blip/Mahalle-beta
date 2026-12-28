@@ -1,4 +1,4 @@
-export const APP_VERSION = '2.9.3';
+export const APP_VERSION = '2.10.0';
 export const MAINTENANCE_LOCK = false;
 export const CHANGELOG_STORAGE_KEY = 'mahalle_krali_seen_version';
 export const PREVIOUS_VERSION_STORAGE_KEY = 'mahalle_krali_prev_version';
@@ -30,8 +30,32 @@ export interface ChangelogRelease {
 
 export const CHANGELOG_RELEASES: ChangelogRelease[] = [
   {
-    version: '2.9.3',
+    version: '2.10.0',
     dateLabel: 'Güncel Sürüm',
+    title: 'Büyüyen Şehir, Daha Yoğun Mahalleler ve Açık Yol Ağı',
+    summary:
+      'Şehir blokları sıklaştırıldı ve güneye yeni alçak katlı mahalle blokları eklendi. Üretilen binalar mevcut yol koridorlarına göre yerleştirildi; yolların ve kayıt sisteminin korunması hedeflendi.',
+    highlights: [
+      {
+        category: 'Genişletilmiş Şehir Dokusu',
+        tag: 'yeni',
+        text: 'Batı Siteleri, Doğu Konutları, Tepe Mahallesi, Sanayi Siteleri ve sahil mahallelerinde daha fazla bina yerleştirildi; güneyde iki yeni alçak katlı yerleşim şeridi oluşturuldu.',
+      },
+      {
+        category: 'Yol Ağı ve Çarpışma Güvenliği',
+        tag: 'iyilestirme',
+        text: 'Yeni bina üretimi ana bulvarları ve bağlantılı ara yolları kontrol ederek yol koridorlarına taşmayı azaltır. Bina çarpışma kutuları yalnızca yerleştirilen binalar için eklenir.',
+      },
+      {
+        category: 'Mobil Performans',
+        tag: 'iyilestirme',
+        text: 'Binalar InstancedMesh gruplarıyla çizilmeye devam eder; böylece yoğunluk artışı için ayrı ayrı çizim çağrıları oluşturulmaz.',
+      },
+    ],
+  },
+  {
+    version: '2.9.3',
+    dateLabel: 'Önceki Sürüm',
     title: 'Gelişmiş Yürüyüş Sesi, Otomatik Açılan Dükkan Kapıları, Canlı Karakter & Gerçekçi Mekanikler',
     summary:
       'Mevcut HUD barları ve tüm v2.9.2 özellikleri korunarak; zemine göre değişen gerçekçi yürüyüş ve iniş sesleri, tüm 6 dükkânda otomatik açılan camlı menteşeli çift kapılar ve pirinç kapı zili, daha canlı karakter animasyonları, ağırlık tepkili motora binme/inme ve geliştirilmiş vites/egzoz mekanikleri eklendi.',
