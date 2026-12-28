@@ -4476,7 +4476,10 @@ export function buildCharacterModel(
       // Upgraded 4-phase motorcycle mount & dismount:
       // step close -> brace hands on bars -> swing outer leg HIGH & WIDE over tail -> settle cleanly onto -0.71 seat height
       const raw = Math.max(0, Math.min(1, attackProgress));
-      const p = state === 'mount' ? raw : 1 - raw;
+      const isMount = state === 'mount';
+      // Mount and dismount are intentionally authored as different sequences.
+      // Dismount progress moves forward from seated to standing instead of reversing the mount.
+      const p = raw;
       const onLeftSide = attackVariant >= 0;
       const sideSign = onLeftSide ? -1 : 1;
       const smoothStep = (e0: number, e1: number, x: number) => {
@@ -4484,12 +4487,22 @@ export function buildCharacterModel(
         return t * t * (3 - 2 * t);
       };
 
-      const reachHands = smoothStep(0.0, 0.34, p);
-      const legArcRaw = THREE.MathUtils.clamp((p - 0.14) / 0.56, 0, 1);
+      const reachHands = isMount
+        ? smoothStep(0.0, 0.34, p)
+        : 1 - smoothStep(0.38, 0.72, p);
+      const legArcRaw = isMount
+        ? THREE.MathUtils.clamp((p - 0.14) / 0.56, 0, 1)
+        : THREE.MathUtils.clamp((p - 0.18) / 0.48, 0, 1);
       const legSwing = Math.sin(legArcRaw * Math.PI);
-      const legOver = smoothStep(0.0, 1.0, legArcRaw);
-      const sitBlend = smoothStep(0.46, 0.92, p);
-      const settleBounce = p > 0.78 ? Math.sin(((p - 0.78) / 0.22) * Math.PI) * -0.028 : 0;
+      const legOver = isMount
+        ? smoothStep(0.0, 1.0, legArcRaw)
+        : 1 - smoothStep(0.0, 1.0, legArcRaw);
+      const sitBlend = isMount
+        ? smoothStep(0.46, 0.92, p)
+        : 1 - smoothStep(0.48, 0.82, p);
+      const settleBounce = isMount
+        ? (p > 0.78 ? Math.sin(((p - 0.78) / 0.22) * Math.PI) * -0.028 : 0)
+        : (p > 0.72 ? Math.sin(((p - 0.72) / 0.28) * Math.PI) * -0.018 : 0);
 
       const isSportRide = rideStyle === 'sport' || rideStyle === 'superbike';
       const isScooterRide = rideStyle === 'scooter' || rideStyle === 'retro_scooter';
