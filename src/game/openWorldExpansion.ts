@@ -958,18 +958,21 @@ export class OpenWorldExpansion {
       maxH: number;
       isCommercial?: boolean;
     }> = [
-      // Batı Siteleri (NW inner-outer block)
-      { minX: -224, maxX: -128, minZ: -368, maxZ: -268, cols: 3, rows: 3, minH: 13, maxH: 25 },
-      // Doğu Konutları (NE inner-outer block)
-      { minX: 128, maxX: 224, minZ: -368, maxZ: -268, cols: 3, rows: 3, minH: 12, maxH: 24 },
-      // Tepe Mahallesi (East mid-north block)
-      { minX: 270, maxX: 370, minZ: -228, maxZ: -164, cols: 3, rows: 2, minH: 11, maxH: 20 },
-      // Sanayi Siteleri (West mid-north block)
-      { minX: -370, maxX: -270, minZ: -228, maxZ: -138, cols: 3, rows: 2, minH: 9, maxH: 16, isCommercial: true },
-      // Sahil Siteleri (SE coastal blocks, keeping secret_south_coast at (296, 114) clear)
-      { minX: 270, maxX: 370, minZ: 52, maxZ: 96, cols: 4, rows: 2, minH: 12, maxH: 22 },
-      // Batı Sahil Mahallesi (SW coastal blocks)
-      { minX: -370, maxX: -270, minZ: 68, maxZ: 104, cols: 4, rows: 1, minH: 12, maxH: 20 },
+      // Batı Siteleri — denser blocks between the outer boulevards
+      { minX: -224, maxX: -128, minZ: -368, maxZ: -268, cols: 4, rows: 4, minH: 13, maxH: 25 },
+      // Doğu Konutları
+      { minX: 128, maxX: 224, minZ: -368, maxZ: -268, cols: 4, rows: 4, minH: 12, maxH: 24 },
+      // Tepe Mahallesi — apartment streets
+      { minX: 270, maxX: 370, minZ: -228, maxZ: -164, cols: 4, rows: 3, minH: 11, maxH: 20 },
+      // Sanayi Siteleri — workshops and commercial blocks
+      { minX: -370, maxX: -270, minZ: -228, maxZ: -138, cols: 4, rows: 3, minH: 9, maxH: 16, isCommercial: true },
+      // Sahil Siteleri (keep secret_south_coast at (296, 114) clear)
+      { minX: 270, maxX: 370, minZ: 52, maxZ: 96, cols: 5, rows: 2, minH: 12, maxH: 22 },
+      // Batı Sahil Mahallesi
+      { minX: -370, maxX: -270, minZ: 68, maxZ: 104, cols: 5, rows: 2, minH: 12, maxH: 20 },
+      // New low-rise blocks between the southern neighbourhood roads
+      { minX: 128, maxX: 224, minZ: 92, maxZ: 118, cols: 4, rows: 1, minH: 8, maxH: 13 },
+      { minX: -224, maxX: -128, minZ: 92, maxZ: 118, cols: 4, rows: 1, minH: 8, maxH: 13 },
     ];
 
     interface InstBuilding {
@@ -986,6 +989,24 @@ export class OpenWorldExpansion {
     const comPalette = [0x94a3b8, 0xa8a29e, 0x7e8a9a, 0xb8b2a6];
     const buildings: InstBuilding[] = [];
     const trees: Array<{ x: number; z: number; scale: number }> = [];
+
+    // Keep generated buildings off the existing connected road network.
+    const verticalRoads: Array<{ x: number; minZ: number; maxZ: number }> = [
+      { x: -248, minZ: -255, maxZ: 133 },
+      { x: -236, minZ: -235, maxZ: 133 },
+      { x: -178, minZ: -235, maxZ: 133 },
+      { x: 178, minZ: -235, maxZ: 133 },
+      { x: 236, minZ: -235, maxZ: 133 },
+      { x: 248, minZ: -255, maxZ: 133 },
+    ];
+    const horizontalRoads: Array<{ z: number; minX: number; maxX: number }> = [
+      { z: -248, minX: -255, maxX: 255 },
+      { z: -224, minX: -255, maxX: 255 },
+      { z: -168, minX: -255, maxX: 255 },
+      { z: -112, minX: -255, maxX: 255 },
+      { z: 84, minX: -245, maxX: 245 },
+      { z: 126, minX: -396, maxX: 396 },
+    ];
 
     let seed = 1;
     const rand = () => {
@@ -1004,6 +1025,20 @@ export class OpenWorldExpansion {
           const cz = s.minZ + stepZ * (r + 0.5);
           const w = Math.max(10, Math.min(18, stepX * (0.56 + rand() * 0.14)));
           const d = Math.max(10, Math.min(18, stepZ * (0.56 + rand() * 0.14)));
+          const overlapsVerticalRoad = verticalRoads.some(
+            road =>
+              Math.abs(cx - road.x) < w * 0.5 + 5.5 &&
+              cz + d * 0.5 > road.minZ &&
+              cz - d * 0.5 < road.maxZ
+          );
+          const overlapsHorizontalRoad = horizontalRoads.some(
+            road =>
+              Math.abs(cz - road.z) < d * 0.5 + 5.5 &&
+              cx + w * 0.5 > road.minX &&
+              cx - w * 0.5 < road.maxX
+          );
+          if (overlapsVerticalRoad || overlapsHorizontalRoad) continue;
+
           const h = s.minH + rand() * (s.maxH - s.minH);
           const pal = s.isCommercial ? comPalette : resPalette;
           const colorHex = pal[Math.floor(rand() * pal.length)];
