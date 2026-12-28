@@ -296,7 +296,7 @@ export class GameEngine {
   private bonusBadge: { text: string; id: number } | null = null;
   private bonusBadgeTimer = 0;
   private bonusSeq = 1;
-  private static readonly MOUNT_ANIM_DURATION = 0.95;
+  private static readonly MOUNT_ANIM_DURATION = 1.45;
   private mountAnimTimer = 0;
   private mountAnimKind: 'mount' | 'dismount' | null = null;
   private mountFoleyStage = 0;
