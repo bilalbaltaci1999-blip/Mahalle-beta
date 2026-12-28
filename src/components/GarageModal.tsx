@@ -213,7 +213,7 @@ export const GarageModal: React.FC<GarageModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-30 flex flex-col pointer-events-none safe-top safe-bottom safe-left safe-right"
+      className="fixed inset-0 z-30 flex h-[100dvh] max-h-[100dvh] flex-col overflow-hidden pointer-events-none safe-top safe-bottom safe-left safe-right"
       role="dialog"
       aria-modal="true"
       aria-label="Garaj"
@@ -236,7 +236,7 @@ export const GarageModal: React.FC<GarageModalProps> = ({
       />
 
       {/* Main 2-Column Workspace — solid dark frame around left & bottom, transparent right preview window over live 3D showroom */}
-      <div className="flex min-h-0 flex-1 flex-col-reverse min-[820px]:flex-row">
+      <div className="flex min-h-0 flex-1 overflow-hidden flex-col-reverse min-[820px]:flex-row">
         {/* LEFT COLUMN: Solid dark skyline panel holding the bike grid */}
         <div className="pointer-events-auto relative flex min-h-0 flex-1 flex-col bg-[#0B1B26] p-2 sm:p-3 sm:pr-2">
           <WorkshopSkylineBg />
