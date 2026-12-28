@@ -77,5 +77,5 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
         MAHALLE SİMÜLATÖR
       </h1>
     </div>
-
+  );
 };
