@@ -32,6 +32,9 @@ jobs:
       - name: Install dependencies
         run: bun install
 
+      - name: Validate release metadata
+        run: node scripts/check-release.mjs
+
       - name: TypeScript check
         run: bun run lint
 
