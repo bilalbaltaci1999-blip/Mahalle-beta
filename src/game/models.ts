@@ -4473,7 +4473,7 @@ export function buildCharacterModel(
       rightArmRig.elbow.rotation.set(-0.4, 0, 0);
       torso.rotation.x = 0.12;
     } else if (state === 'mount' || state === 'dismount') {
-      // Purpose-authored mount/dismount choreography. Each phase has its own timing:
+      // Purpose-authored mount/dismount choreography, with the final mount pose matching ride height exactly. Each phase has its own timing:
       // brace -> transfer weight -> clear the saddle -> plant foot -> settle.
       const p = THREE.MathUtils.clamp(attackProgress, 0, 1);
       const isMount = state === 'mount';
