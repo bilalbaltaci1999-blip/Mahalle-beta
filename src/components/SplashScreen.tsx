@@ -74,7 +74,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
       className={`splash-screen fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-[#07090D] px-4 select-none cursor-pointer transition-opacity duration-500 ease-out ${exiting ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}
     >
       <h1 className="font-display font-black uppercase whitespace-nowrap text-center text-[clamp(1.45rem,7.2vw,4.5rem)] leading-none tracking-[0.055em] text-[#F7F3E8]">
-        MAHALLE SİMÜLATÖR
+        Mahalle Simulator
       </h1>
     </div>
   );
