@@ -1484,6 +1484,7 @@ export default function App() {
       {showSplash && !isMaintenanceActive && (
         <SplashScreen
           ready={engineReady}
+          onUserGesture={() => introMusicRef.current?.start()}
           onComplete={() => {
             setShowSplash(false);
           }}
