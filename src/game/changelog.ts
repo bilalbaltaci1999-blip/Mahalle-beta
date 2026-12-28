@@ -1,4 +1,4 @@
-export const APP_VERSION = '2.10.8';
+export const APP_VERSION = '2.10.9';
 export const MAINTENANCE_LOCK = false;
 export const CHANGELOG_STORAGE_KEY = 'mahalle_krali_seen_version';
 export const PREVIOUS_VERSION_STORAGE_KEY = 'mahalle_krali_prev_version';
@@ -30,17 +30,18 @@ export interface ChangelogRelease {
 
 export const CHANGELOG_RELEASES: ChangelogRelease[] = [
   {
-    version: '2.10.8',
+    version: '2.10.9',
     dateLabel: 'Güncel Sürüm',
-    title: 'Motor Sürüşü, Mobil Garaj ve Ses İyileştirmeleri',
+    title: 'Garaj ve Modifiye Ekranı Yenilendi',
     summary:
-      'Motor yatışı ve çarpışma korumaları korunurken mobil garaj/modifiye kaydırması iyileştirildi; giriş yalnızca Mahalle Simulator yazısını gösteriyor. Yerdeki ambient güvercinler kaldırıldı, menü müziğinin keskin sentetik tonu azaltıldı ve ayarlar arka planı aydınlatıldı.',
+      'Garaj ve modifiye ekranları mobilde önizleme üstte, seçenekler altta olacak şekilde yeniden düzenlendi; küçük ekranlarda istatistikler taşmayı önlemek için sadeleştirildi. Menü müziği önceki sürümdeki özgün haline döndürüldü.',
     highlights: [
       { category: 'Gerçekçi Motor Yatışı', tag: 'iyilestirme', text: 'Motor virajlarda yalnızca direksiyon açısına değil, hız ve dönüş ivmesine göre kontrollü biçimde yatar.' },
       { category: 'Daha Güvenilir Çarpışma', tag: 'duzeltme', text: 'Yüksek hızda engellerin içinden geçme riskini azaltmak için süpürmeli çarpışma alt adımları sıklaştırıldı.' },
       { category: 'Egzoz ve Motor Sesi', tag: 'iyilestirme', text: 'Egzoz buharı bağımsız ve düzenli üretilir; alev boyutu kareler arasında sıçramaz, giriş müziğinin keskin sentetik tonu azaltılır.' },
       { category: 'Çatı Güvercinleri', tag: 'duzeltme', text: 'Islık yalnızca çatı kümesindeki kuşları uçurur; meydan güvercinleri yerde kalır.' },
-      { category: 'Daha Temiz Arayüz', tag: 'iyilestirme', text: 'Giriş yalnızca oyun adını gösterir; ayarlar daha aydınlık, garaj ve modifiye önizlemesi küçük ekranlarda daha az yer kaplar.' },
+      { category: 'Garaj ve Modifiye', tag: 'iyilestirme', text: 'Mobilde 3D motosiklet önizlemesi ve ana eylemler görünür kalır; seçenek listeleri kendi alanında kayar. Masaüstünde performans istatistikleri korunur.' },
+      { category: 'Orijinal Müzik', tag: 'duzeltme', text: 'Önceki oyun müziği geri yüklendi.' },
     ],
   },
   {
