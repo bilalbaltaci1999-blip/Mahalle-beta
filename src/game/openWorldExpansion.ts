@@ -353,6 +353,9 @@ export class OpenWorldExpansion {
     this.buildBatiTestPisti();
     this.buildZirveTepesi();
 
+    // Fill all 6 previously empty outer urban sectors with ultra-fast instanced Turkish apartment blocks
+    this.buildOuterUrbanCity();
+
     // Build 6 collectible secret crates across the open world
     this.buildSecretCrates();
   }
@@ -941,6 +944,181 @@ export class OpenWorldExpansion {
       visible: true,
     });
     this.root.add(group);
+  }
+
+  private buildOuterUrbanCity(): void {
+    const sectors: Array<{
+      minX: number;
+      maxX: number;
+      minZ: number;
+      maxZ: number;
+      cols: number;
+      rows: number;
+      minH: number;
+      maxH: number;
+      isCommercial?: boolean;
+    }> = [
+      // Batı Siteleri (NW inner-outer block)
+      { minX: -224, maxX: -128, minZ: -368, maxZ: -268, cols: 3, rows: 3, minH: 13, maxH: 25 },
+      // Doğu Konutları (NE inner-outer block)
+      { minX: 128, maxX: 224, minZ: -368, maxZ: -268, cols: 3, rows: 3, minH: 12, maxH: 24 },
+      // Tepe Mahallesi (East mid-north block)
+      { minX: 270, maxX: 370, minZ: -228, maxZ: -164, cols: 3, rows: 2, minH: 11, maxH: 20 },
+      // Sanayi Siteleri (West mid-north block)
+      { minX: -370, maxX: -270, minZ: -228, maxZ: -138, cols: 3, rows: 2, minH: 9, maxH: 16, isCommercial: true },
+      // Sahil Siteleri (SE coastal blocks, keeping secret_south_coast at (296, 114) clear)
+      { minX: 270, maxX: 370, minZ: 52, maxZ: 96, cols: 4, rows: 2, minH: 12, maxH: 22 },
+      // Batı Sahil Mahallesi (SW coastal blocks)
+      { minX: -370, maxX: -270, minZ: 68, maxZ: 104, cols: 4, rows: 1, minH: 12, maxH: 20 },
+    ];
+
+    interface InstBuilding {
+      x: number;
+      z: number;
+      w: number;
+      d: number;
+      h: number;
+      colorHex: number;
+      roofHex: number;
+    }
+
+    const resPalette = [0xf2e8d5, 0xe8d5b8, 0xd8c3a5, 0xcad2c5, 0xe5c1b0, 0xcbd5e1, 0xf1dec9];
+    const comPalette = [0x94a3b8, 0xa8a29e, 0x7e8a9a, 0xb8b2a6];
+    const buildings: InstBuilding[] = [];
+    const trees: Array<{ x: number; z: number; scale: number }> = [];
+
+    let seed = 1;
+    const rand = () => {
+      seed = (seed * 16807) % 2147483647;
+      return (seed - 1) / 2147483646;
+    };
+
+    for (const s of sectors) {
+      const spanX = s.maxX - s.minX;
+      const spanZ = s.maxZ - s.minZ;
+      const stepX = spanX / s.cols;
+      const stepZ = spanZ / s.rows;
+      for (let r = 0; r < s.rows; r++) {
+        for (let c = 0; c < s.cols; c++) {
+          const cx = s.minX + stepX * (c + 0.5);
+          const cz = s.minZ + stepZ * (r + 0.5);
+          const w = Math.max(10, Math.min(18, stepX * (0.56 + rand() * 0.14)));
+          const d = Math.max(10, Math.min(18, stepZ * (0.56 + rand() * 0.14)));
+          const h = s.minH + rand() * (s.maxH - s.minH);
+          const pal = s.isCommercial ? comPalette : resPalette;
+          const colorHex = pal[Math.floor(rand() * pal.length)];
+          const roofHex = s.isCommercial ? 0x475569 : rand() > 0.45 ? 0xa34b32 : 0x64748b;
+          buildings.push({ x: cx, z: cz, w, d, h, colorHex, roofHex });
+
+          this.worldColliders.push({
+            minX: cx - w * 0.5,
+            maxX: cx + w * 0.5,
+            minZ: cz - d * 0.5,
+            maxZ: cz + d * 0.5,
+            maxY: h,
+          });
+
+          // Compact street tree tucked neatly beside corner (non-blocking)
+          if (rand() > 0.35) {
+            trees.push({
+              x: cx + w * 0.5 + 2.6,
+              z: cz + (rand() > 0.5 ? d * 0.35 : -d * 0.35),
+              scale: 0.85 + rand() * 0.45,
+            });
+          }
+        }
+      }
+    }
+
+    const bCount = buildings.length;
+    if (bCount === 0) return;
+
+    // 1. Instanced apartment bodies (1 draw call for entire outer metropolis)
+    const bodyMat = this.trackMat(
+      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.86, metalness: 0.04 })
+    );
+    const bodyInst = new THREE.InstancedMesh(this.geoUnitBox, bodyMat, bCount);
+    bodyInst.castShadow = false;
+    bodyInst.receiveShadow = true;
+
+    // 2. Instanced rooftop parapets/caps (1 draw call)
+    const roofMat = this.trackMat(
+      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.82, metalness: 0.08 })
+    );
+    const roofInst = new THREE.InstancedMesh(this.geoUnitBox, roofMat, bCount);
+    roofInst.castShadow = false;
+    roofInst.receiveShadow = false;
+
+    // 3. Instanced warm-lit upper window band strips (1 draw call)
+    const winMat = this.trackMat(
+      new THREE.MeshStandardMaterial({
+        color: 0xfef3c7,
+        emissive: 0xd97706,
+        emissiveIntensity: 0.32,
+        roughness: 0.35,
+        metalness: 0.25,
+      })
+    );
+    const winInst = new THREE.InstancedMesh(this.geoUnitBox, winMat, bCount);
+    winInst.castShadow = false;
+    winInst.receiveShadow = false;
+
+    const dummy = new THREE.Object3D();
+    const color = new THREE.Color();
+
+    for (let i = 0; i < bCount; i++) {
+      const b = buildings[i];
+      dummy.position.set(b.x, b.h * 0.5, b.z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(b.w, b.h, b.d);
+      dummy.updateMatrix();
+      bodyInst.setMatrixAt(i, dummy.matrix);
+      color.setHex(b.colorHex);
+      bodyInst.setColorAt(i, color);
+
+      dummy.position.set(b.x, b.h + 0.55, b.z);
+      dummy.scale.set(b.w + 0.6, 1.1, b.d + 0.6);
+      dummy.updateMatrix();
+      roofInst.setMatrixAt(i, dummy.matrix);
+      color.setHex(b.roofHex);
+      roofInst.setColorAt(i, color);
+
+      dummy.position.set(b.x, b.h * 0.56, b.z);
+      dummy.scale.set(b.w + 0.16, Math.max(2.2, b.h * 0.16), b.d + 0.16);
+      dummy.updateMatrix();
+      winInst.setMatrixAt(i, dummy.matrix);
+    }
+
+    bodyInst.instanceMatrix.needsUpdate = true;
+    if (bodyInst.instanceColor) bodyInst.instanceColor.needsUpdate = true;
+    roofInst.instanceMatrix.needsUpdate = true;
+    if (roofInst.instanceColor) roofInst.instanceColor.needsUpdate = true;
+    winInst.instanceMatrix.needsUpdate = true;
+
+    this.root.add(bodyInst, roofInst, winInst);
+
+    // 4. Instanced avenue trees (2 draw calls: trunks + crowns)
+    if (trees.length > 0) {
+      const trunkInst = new THREE.InstancedMesh(this.geoCyl8, this.matTrunk, trees.length);
+      const crownInst = new THREE.InstancedMesh(this.geoCone8, this.matFoliagePine, trees.length);
+      trunkInst.castShadow = false;
+      crownInst.castShadow = false;
+      for (let i = 0; i < trees.length; i++) {
+        const t = trees[i];
+        dummy.position.set(t.x, 1.3 * t.scale, t.z);
+        dummy.scale.set(0.45 * t.scale, 2.6 * t.scale, 0.45 * t.scale);
+        dummy.updateMatrix();
+        trunkInst.setMatrixAt(i, dummy.matrix);
+
+        dummy.position.set(t.x, 4.4 * t.scale, t.z);
+        dummy.scale.set(2.4 * t.scale, 5.2 * t.scale, 2.4 * t.scale);
+        dummy.updateMatrix();
+        crownInst.setMatrixAt(i, dummy.matrix);
+      }
+      trunkInst.instanceMatrix.needsUpdate = true;
+      crownInst.instanceMatrix.needsUpdate = true;
+      this.root.add(trunkInst, crownInst);
+    }
   }
 
   private buildSecretCrates(): void {

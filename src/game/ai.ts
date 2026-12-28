@@ -308,7 +308,9 @@ export class MahalleAIManager {
   public rebuild(density: 'low' | 'medium' | 'high'): void {
     this.disposeEntities();
 
-    const pedCount = density === 'low' ? 7 : density === 'medium' ? 12 : 18;
+    // Remove ambient wandering pedestrian crowds for smooth FPS and uncluttered streets
+    const pedCount = 0;
+    void density;
 
     for (let i = 0; i < pedCount; i++) {
       if (this.pedLoops.length === 0) break;

@@ -501,11 +501,7 @@ export class GameEngine {
     const shadowRes =
       !this.isMobile &&
       (initialSave.settings.graphicsQuality === 'ultra' || initShadowMode === 'high')
-        ? 2048
-        : !this.isMobile && initialSave.settings.graphicsQuality === 'high'
         ? 1024
-        : this.isMobile && initialSave.settings.graphicsQuality === 'ultra'
-        ? 768
         : 512;
     this.sunLight.shadow.mapSize.set(shadowRes, shadowRes);
     this.sunLight.shadow.camera.near = 8;
@@ -572,18 +568,11 @@ export class GameEngine {
     this.headlightPoolMesh.visible = false;
     this.scene.add(this.headlightPoolMesh);
 
-    // Optional desktop GPU-only selective bloom for high/ultra graphics mode (never allocated on low/medium/mobile/software WebGL)
-    this.useBloom =
-      !this.isSoftwareGl &&
-      !this.isMobile &&
-      (initialSave.settings.graphicsQuality === 'high' ||
-        initialSave.settings.graphicsQuality === 'ultra');
-    if (this.useBloom) {
-      this.ensureBloomComposer();
-    }
+    // Render directly without full-screen bloom post-processing to eliminate GPU stalls and memory spikes
+    this.useBloom = false;
 
     this.contactTex = createContactShadowTexture();
-    const maxAniso = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
+    const maxAniso = Math.min(4, this.renderer.capabilities.getMaxAnisotropy());
 
     // Build World
     this.world = buildNeighborhoodWorld(maxAniso, initialSave.settings.graphicsQuality, this.contactTex);
@@ -908,9 +897,9 @@ export class GameEngine {
 
   private getTargetMaxDpr(quality: 'low' | 'medium' | 'high' | 'ultra'): number {
     if (quality === 'low') return 1.0;
-    if (quality === 'medium') return this.isMobile ? 1.25 : 1.5;
-    if (quality === 'ultra') return this.isMobile ? 1.75 : 2.0;
-    return this.isMobile ? 1.5 : 1.75;
+    if (quality === 'medium') return this.isMobile ? 1.0 : 1.25;
+    if (quality === 'ultra') return this.isMobile ? 1.5 : 1.75;
+    return this.isMobile ? 1.25 : 1.5;
   }
 
   private getActiveBikeSpec() {
@@ -1927,13 +1916,7 @@ export class GameEngine {
         this.camera.far = targetFar;
         this.camera.updateProjectionMatrix();
       }
-      this.useBloom =
-        !this.isSoftwareGl &&
-        !this.isMobile &&
-        (next.settings.graphicsQuality === 'high' || next.settings.graphicsQuality === 'ultra');
-      if (this.useBloom) {
-        this.ensureBloomComposer();
-      }
+      this.useBloom = false;
       const maxDpr = this.getTargetMaxDpr(next.settings.graphicsQuality);
       if (!this.isSoftwareGl) {
         const nextDpr = Math.min(window.devicePixelRatio || 1, maxDpr);
@@ -1950,10 +1933,8 @@ export class GameEngine {
         const nextShadowRes =
           !this.isMobile &&
           (next.settings.graphicsQuality === 'ultra' || nextShadow === 'high')
-            ? 2048
-            : !this.isMobile && next.settings.graphicsQuality === 'high'
             ? 1024
-            : 768;
+            : 512;
         if (this.sunLight.shadow.mapSize.x !== nextShadowRes) {
           this.sunLight.shadow.mapSize.set(nextShadowRes, nextShadowRes);
           this.sunLight.shadow.map?.dispose();

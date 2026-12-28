@@ -160,6 +160,12 @@ export const MAP_BLOCKS: MapBlock[] = [
   { x: 0, z: -318, w: 224, d: 106, kind: 'industrial', label: 'KUZEY LOJİSTİK' },
   { x: -316, z: -42, w: 112, d: 215, kind: 'industrial', label: 'BATI TEST & SANAYİ' },
   { x: -318, z: -316, w: 110, d: 106, kind: 'park', label: 'ZİRVE TEPESİ' },
+  { x: -176, z: -318, w: 112, d: 114, kind: 'residential', label: 'BATI SİTELERİ' },
+  { x: 176, z: -318, w: 112, d: 114, kind: 'residential', label: 'DOĞU KONUTLARI' },
+  { x: 320, z: -196, w: 114, d: 78, kind: 'residential', label: 'TEPE MAH.' },
+  { x: -320, z: -182, w: 114, d: 102, kind: 'industrial', label: 'SANAYİ SİTELERİ' },
+  { x: 320, z: 74, w: 114, d: 58, kind: 'residential', label: 'SAHİL SİTELERİ' },
+  { x: -320, z: 86, w: 114, d: 48, kind: 'residential', label: 'BATI SAHİL MAH.' },
 ];
 
 // Accurate 2D building footprints mirroring 3D world placement

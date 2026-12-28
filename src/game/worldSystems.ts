@@ -960,40 +960,8 @@ export class WorldSystemsManager {
       crateMesh.add(strap);
       g.add(crateMesh);
 
-      // 2 patrolling gang members built with shared character rig builder
+      // Ambient patrolling gang member crowds removed for smoother performance
       const members: GangMember[] = [];
-      for (let i = 0; i < 2; i++) {
-        const cloth: ClothingConfig = {
-          jacketStyle: 'bomber',
-          jacketColor: def.jacketColor,
-          pantsColor: '#1e293b',
-          shoeColor: '#0f172a',
-          helmetType: 'none',
-          helmetColor: '#111827',
-          sunglasses: i === 0,
-        };
-        const rig = buildCharacterModel(cloth, contactTex, true, {
-          faceVariant: (i + 1) % 3,
-          hairStyle: i === 0 ? 'fade' : 'buzz',
-          sunglasses: i === 0,
-        });
-        const angle = i * Math.PI;
-        const orbitR = 5.2 + i * 1.4;
-        const mx = def.x + Math.cos(angle) * orbitR;
-        const mz = def.z + Math.sin(angle) * orbitR;
-        rig.root.position.set(mx, groundHeightAt(mx, mz) + 0.08, mz);
-        this.root.add(rig.root);
-        members.push({
-          rig,
-          x: mx,
-          z: mz,
-          rotY: angle,
-          angle,
-          orbitR,
-          speed: 0.36 + i * 0.08,
-          dir: i === 0 ? 1 : -1,
-        });
-      }
 
       this.root.add(g);
       this.gangs.push({
@@ -1005,67 +973,7 @@ export class WorldSystemsManager {
       });
     }
 
-    // --- 4. 2 PEACEFUL PATROLLING ZABITA OFFICERS ---
-    const zabitaRoutes: Array<Array<{ x: number; z: number }>> = [
-      [
-        { x: -12, z: -18 },
-        { x: 18, z: -18 },
-        { x: 18, z: 16 },
-        { x: -12, z: 16 },
-      ],
-      [
-        { x: 30, z: -40 },
-        { x: 56, z: -40 },
-        { x: 56, z: 4 },
-        { x: 30, z: 4 },
-      ],
-    ];
-    for (let i = 0; i < zabitaRoutes.length; i++) {
-      const cloth: ClothingConfig = {
-        jacketStyle: 'vest',
-        jacketColor: '#1e3a5f',
-        pantsColor: '#0f172a',
-        shoeColor: '#111827',
-        helmetType: 'none',
-        helmetColor: '#0f172a',
-        sunglasses: false,
-      };
-      const rig = buildCharacterModel(cloth, contactTex, true, {
-        faceVariant: i + 2,
-        hairStyle: 'cap',
-        capColor: '#172554',
-      });
-      // Reflective vest trim + handheld radio/clipboard prop
-      const vestTrim = new THREE.Mesh(
-        new THREE.BoxGeometry(0.46, 0.06, 0.28),
-        new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.4, emissive: 0x422006, emissiveIntensity: 0.2 })
-      );
-      vestTrim.position.set(0, 0.14, 0.01);
-      rig.torso.add(vestTrim);
-
-      const clipboard = new THREE.Mesh(
-        new THREE.BoxGeometry(0.18, 0.24, 0.025),
-        new THREE.MeshStandardMaterial({ color: i === 0 ? 0x111827 : 0x78350f, roughness: 0.6 })
-      );
-      clipboard.position.set(0.02, -0.44, 0.08);
-      clipboard.rotation.x = -0.35;
-      rig.rightArm.add(clipboard);
-
-      const start = zabitaRoutes[i][0];
-      rig.root.position.set(start.x, groundHeightAt(start.x, start.z) + 0.08, start.z);
-      this.root.add(rig.root);
-      this.patrolZabitas.push({
-        id: `patrol_zabita_${i}`,
-        rig,
-        waypoints: zabitaRoutes[i],
-        wpIndex: 1,
-        x: start.x,
-        z: start.z,
-        rotY: 0,
-        speed: 1.75 + i * 0.18,
-        idleTimer: 0,
-      });
-    }
+    // --- 4. AMBIENT PATROLLING ZABITA REMOVED FOR CLEAN STREETS & PERFORMANCE ---
 
     // --- 5. 4 COMPOSITE DRIVABLE TURKISH NEIGHBORHOOD CARS ---
     const carConfigs: Array<{
@@ -1137,31 +1045,7 @@ export class WorldSystemsManager {
       });
     }
 
-    // --- 6. ENHANCED REACTIVE GROUND PIGEONS ---
-    const pBodyMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.78 });
-    const pDarkMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.72 });
-    const pBeakMat = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.5 });
-    const pigeonAnchors = [
-      { x: 52.0, z: 129.0 },
-      { x: 54.0, z: 130.5 },
-      { x: 55.2, z: 128.4 },
-      { x: -1.5, z: -21.5 },
-      { x: 0.2, z: -22.2 },
-      { x: 1.4, z: -20.8 },
-    ];
-    for (const a of pigeonAnchors) {
-      const p = buildCompositePigeon(pBodyMat, pDarkMat, pBeakMat);
-      p.homeX = a.x;
-      p.homeZ = a.z;
-      p.x = a.x;
-      p.z = a.z;
-      p.y = groundHeightAt(a.x, a.z) + 0.04;
-      p.rotY = Math.random() * Math.PI * 2;
-      p.root.position.set(p.x, p.y, p.z);
-      p.root.rotation.y = p.rotY;
-      this.root.add(p.root);
-      this.pigeons.push(p);
-    }
+    // --- 6. AMBIENT GROUND PIGEONS REMOVED FOR PERFORMANCE ---
   }
 
   public getActiveOrder(): CourierOrder | null {
