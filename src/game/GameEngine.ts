@@ -2844,7 +2844,8 @@ export class GameEngine {
     isBurnout = false,
     tintHex?: number,
     scaleMult = 1,
-    opacityMult = 1
+    opacityMult = 1,
+    initialVelocity?: { vx: number; vy: number; vz: number }
   ): void {
     for (const p of this.smokePool) {
       if (p.life <= 0) {
@@ -2856,9 +2857,9 @@ export class GameEngine {
         mat.color.setHex(tintHex ?? (dark ? 0x64748b : isBurnout ? 0xf8fafc : 0xe2e8f0));
         mat.opacity = Math.min(0.85, (tintHex ? 0.52 : isBurnout ? 0.62 : 0.45) * opacityMult);
         p.mesh.visible = true;
-        p.vx = (Math.random() - 0.5) * (isBurnout ? 1.9 : 1.2);
-        p.vy = isBurnout ? 1.15 + Math.random() * 0.85 : 0.7 + Math.random() * 0.6;
-        p.vz = (Math.random() - 0.5) * (isBurnout ? 1.9 : 1.2);
+        p.vx = initialVelocity?.vx ?? (Math.random() - 0.5) * (isBurnout ? 1.9 : 1.2);
+        p.vy = initialVelocity?.vy ?? (isBurnout ? 1.15 + Math.random() * 0.85 : 0.7 + Math.random() * 0.6);
+        p.vz = initialVelocity?.vz ?? (Math.random() - 0.5) * (isBurnout ? 1.9 : 1.2);
         return;
       }
     }
@@ -5271,17 +5272,22 @@ export class GameEngine {
       const exhaustInterval = isBurnout || isRevving || effectiveThrottle ? 0.095 : 0.22;
       if (this.exhaustSmokeTimer >= exhaustInterval) {
         this.exhaustSmokeTimer = Math.max(0, this.exhaustSmokeTimer - exhaustInterval);
-        const exhaustX = this.bikeState.x - Math.sin(this.bikeState.rotY) * 0.9;
-        const exhaustZ = this.bikeState.z - Math.cos(this.bikeState.rotY) * 0.9;
+        const exhaustX = this.bikeState.x - Math.sin(this.bikeState.rotY) * 0.52 + Math.cos(this.bikeState.rotY) * 0.15;
+        const exhaustZ = this.bikeState.z - Math.cos(this.bikeState.rotY) * 0.52 - Math.sin(this.bikeState.rotY) * 0.15;
         this.spawnSmoke(
           exhaustX + (Math.random() - 0.5) * 0.035,
-          this.bikeState.y + 0.29,
+          this.bikeState.y + 0.39,
           exhaustZ + (Math.random() - 0.5) * 0.035,
           false,
           false,
           smokeTintValid,
           0.7,
-          0.42
+          0.42,
+          {
+            vx: this.bikeState.vx * 0.48 - Math.sin(this.bikeState.rotY) * 0.24,
+            vy: 0.22 + Math.min(0.18, Math.abs(this.bikeState.speed) * 0.003),
+            vz: this.bikeState.vz * 0.48 - Math.cos(this.bikeState.rotY) * 0.24,
+          }
         );
       }
       const rearX = this.bikeState.x - Math.sin(this.bikeState.rotY) * 0.72;
@@ -5320,8 +5326,8 @@ export class GameEngine {
       } else if (isRevving) {
         if (this.smokeTimer > (smokeStyle === 'thick' || smokeStyle === 'drift_cloud' ? 0.032 : 0.045)) {
           this.smokeTimer = 0;
-          const exhX = this.bikeState.x - Math.sin(this.bikeState.rotY) * 0.92;
-          const exhZ = this.bikeState.z - Math.cos(this.bikeState.rotY) * 0.92;
+          const exhX = this.bikeState.x - Math.sin(this.bikeState.rotY) * 0.52 + Math.cos(this.bikeState.rotY) * 0.15;
+          const exhZ = this.bikeState.z - Math.cos(this.bikeState.rotY) * 0.52 - Math.sin(this.bikeState.rotY) * 0.15;
           this.spawnSmoke(
             exhX + (Math.random() - 0.5) * 0.08,
             this.bikeState.y + 0.3,
@@ -5347,8 +5353,8 @@ export class GameEngine {
         } else if (bikeEvents.surfaceType !== 'asphalt' && Math.abs(this.bikeState.speed) > 5.0) {
           this.spawnSmoke(rearX, this.bikeState.y + 0.16, rearZ, true, false, 0x92673a);
         } else if (effectiveThrottle && (Math.abs(this.bikeState.speed) < 8 || smokeStyle === 'thick' || smokeStyle === 'drift_cloud')) {
-          const exhX = this.bikeState.x - Math.sin(this.bikeState.rotY) * 0.9;
-          const exhZ = this.bikeState.z - Math.cos(this.bikeState.rotY) * 0.9;
+          const exhX = this.bikeState.x - Math.sin(this.bikeState.rotY) * 0.52 + Math.cos(this.bikeState.rotY) * 0.15;
+          const exhZ = this.bikeState.z - Math.cos(this.bikeState.rotY) * 0.52 - Math.sin(this.bikeState.rotY) * 0.15;
           this.spawnSmoke(exhX, this.bikeState.y + 0.28, exhZ, true, false, smokeTintValid, smokeScaleMult, smokeOpacityMult);
         }
       }
