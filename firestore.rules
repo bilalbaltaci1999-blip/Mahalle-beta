@@ -279,6 +279,12 @@ service cloud.firestore {
         && incoming().status == 'active'
         && incoming().banReason == ''
         && incoming().adminNote == ''
+        // Cloud profiles are metadata, not an authoritative game economy.
+        && incoming().level == 1
+        && incoming().money == 0
+        && incoming().bankBalance == 0
+        && incoming().activeBikeId == 'default'
+        && incoming().ownedBikeCount == 1
         && incoming().lastSeenAt == request.time
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
@@ -297,11 +303,6 @@ service cloud.firestore {
             && incoming().lastSeenAt == request.time
             && affected().hasOnly([
               'playerName',
-              'level',
-              'money',
-              'bankBalance',
-              'activeBikeId',
-              'ownedBikeCount',
               'lastSeenAt',
               'updatedAt'
             ])

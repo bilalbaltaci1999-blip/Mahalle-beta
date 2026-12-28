@@ -283,11 +283,6 @@ export default function App() {
     const latest = saveDataRef.current;
     void resolveOrCreatePlayerProfile(latest.playerId, {
       playerName: latest.playerName,
-      level: latest.level,
-      money: latest.money,
-      bankBalance: latest.bankBalance,
-      activeBikeId: latest.activeBikeId,
-      ownedBikeCount: latest.ownedBikeIds.length,
     })
       .then((res) => {
         if (cancelled) return;
@@ -300,14 +295,7 @@ export default function App() {
           writeSaveData(updated);
           engineRef.current?.setSaveData(updated);
         }
-        const sig = [
-          res.profile.playerName,
-          res.profile.level,
-          res.profile.money,
-          res.profile.bankBalance,
-          res.profile.activeBikeId,
-          res.profile.ownedBikeCount,
-        ].join('|');
+        const sig = res.profile.playerName;
         lastSyncRef.current = { sig, atMs: Date.now() };
       })
       .catch((err) => {
@@ -343,14 +331,7 @@ export default function App() {
   useEffect(() => {
     if (!authUser || !authUser.emailVerified || !playerProfile) return;
     const activeId = playerProfile.playerId;
-    const sig = [
-      saveData.playerName,
-      saveData.level,
-      Math.round(saveData.money),
-      Math.round(saveData.bankBalance),
-      saveData.activeBikeId,
-      saveData.ownedBikeIds.length,
-    ].join('|');
+    const sig = saveData.playerName;
     if (sig === lastSyncRef.current.sig) return;
 
     const elapsed = Date.now() - lastSyncRef.current.atMs;
@@ -360,27 +341,13 @@ export default function App() {
       lastSyncRef.current = { sig, atMs: Date.now() };
       void syncPlayerProfileToCloud(activeId, {
         playerName: saveDataRef.current.playerName,
-        level: saveDataRef.current.level,
-        money: saveDataRef.current.money,
-        bankBalance: saveDataRef.current.bankBalance,
-        activeBikeId: saveDataRef.current.activeBikeId,
-        ownedBikeCount: saveDataRef.current.ownedBikeIds.length,
       }).catch((err) => {
         console.warn('[PlayerID] Profil güncelleme başarısız:', err);
       });
     }, delayMs);
 
     return () => window.clearTimeout(timer);
-  }, [
-    authUser,
-    playerProfile,
-    saveData.playerName,
-    saveData.level,
-    saveData.money,
-    saveData.bankBalance,
-    saveData.activeBikeId,
-    saveData.ownedBikeIds.length,
-  ]);
+  }, [authUser, playerProfile, saveData.playerName]);
 
   const handleCloseChangelog = () => {
     dismissChangelog();

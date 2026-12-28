@@ -95,11 +95,6 @@ export interface CloudPlayerGift {
 
 export interface PlayerSyncInput {
   playerName: string;
-  level: number;
-  money: number;
-  bankBalance: number;
-  activeBikeId: string;
-  ownedBikeCount: number;
 }
 
 export interface ResolvedPlayerResult {
@@ -578,17 +573,8 @@ function clampInt(val: number, min: number, max: number, fallback: number): numb
   return Math.max(min, Math.min(max, Math.round(val)));
 }
 
-function sanitizePlayerSyncInput(input: PlayerSyncInput): PlayerSyncInput {
-  const cleanName = (input.playerName || 'Kara Cemil').trim().slice(0, 32) || 'Kara Cemil';
-  const cleanBike = (input.activeBikeId || 'default').trim().slice(0, 48) || 'default';
-  return {
-    playerName: cleanName,
-    level: clampInt(input.level, 1, 500, 1),
-    money: clampInt(input.money, 0, 999999999, 0),
-    bankBalance: clampInt(input.bankBalance, 0, 999999999, 0),
-    activeBikeId: cleanBike,
-    ownedBikeCount: clampInt(input.ownedBikeCount, 0, 100, 1),
-  };
+function sanitizePlayerName(input: PlayerSyncInput): string {
+  return (input.playerName || 'Kara Cemil').trim().slice(0, 32) || 'Kara Cemil';
 }
 
 function parseOptionalTimestampMs(val: unknown): number | null {
@@ -671,7 +657,7 @@ export async function resolveOrCreatePlayerProfile(
     throw new Error('Bulut oyuncu ID bağlantısı için doğrulanmış bir Google hesabı gerekli.');
   }
 
-  const safeInput = sanitizePlayerSyncInput(input);
+  const cleanName = sanitizePlayerName(input);
   const linkRef = doc(db, 'playerUidLinks', user.uid);
   const linkPath = `playerUidLinks/${user.uid}`;
 
@@ -693,7 +679,7 @@ export async function resolveOrCreatePlayerProfile(
       const playerSnap = await getDoc(playerRef);
       if (playerSnap.exists()) {
         await updateDoc(playerRef, {
-          ...safeInput,
+          playerName: cleanName,
           lastSeenAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         });
@@ -703,7 +689,7 @@ export async function resolveOrCreatePlayerProfile(
         );
         return {
           playerId: existingPlayerId,
-          profile: { ...refreshed, ...safeInput, lastSeenAtMs: Date.now(), updatedAtMs: Date.now() },
+          profile: { ...refreshed, playerName: cleanName, lastSeenAtMs: Date.now(), updatedAtMs: Date.now() },
           restoredFromCloud: existingPlayerId !== normalizePlayerId(localPlayerId),
         };
       }
@@ -711,7 +697,12 @@ export async function resolveOrCreatePlayerProfile(
       await setDoc(playerRef, {
         playerId: existingPlayerId,
         ownerUid: user.uid,
-        ...safeInput,
+        playerName: cleanName,
+        level: 1,
+        money: 0,
+        bankBalance: 0,
+        activeBikeId: 'default',
+        ownedBikeCount: 1,
         status: 'active',
         banReason: '',
         adminNote: '',
@@ -725,7 +716,12 @@ export async function resolveOrCreatePlayerProfile(
         profile: {
           playerId: existingPlayerId,
           ownerUid: user.uid,
-          ...safeInput,
+          playerName: cleanName,
+          level: 1,
+          money: 0,
+          bankBalance: 0,
+          activeBikeId: 'default',
+          ownedBikeCount: 1,
           status: 'active',
           banReason: '',
           adminNote: '',
@@ -750,7 +746,12 @@ export async function resolveOrCreatePlayerProfile(
       await setDoc(playerRef, {
         playerId: candidate,
         ownerUid: user.uid,
-        ...safeInput,
+        playerName: cleanName,
+        level: 1,
+        money: 0,
+        bankBalance: 0,
+        activeBikeId: 'default',
+        ownedBikeCount: 1,
         status: 'active',
         banReason: '',
         adminNote: '',
@@ -790,7 +791,12 @@ export async function resolveOrCreatePlayerProfile(
     profile: {
       playerId: createdPlayerId,
       ownerUid: user.uid,
-      ...safeInput,
+      playerName: cleanName,
+      level: 1,
+      money: 0,
+      bankBalance: 0,
+      activeBikeId: 'default',
+      ownedBikeCount: 1,
       status: 'active',
       banReason: '',
       adminNote: '',
@@ -810,11 +816,11 @@ export async function syncPlayerProfileToCloud(
   const normalized = normalizePlayerId(playerId);
   if (!user || !user.emailVerified || !normalized) return;
 
-  const safeInput = sanitizePlayerSyncInput(input);
+  const cleanName = sanitizePlayerName(input);
   const path = `players/${normalized}`;
   try {
     await updateDoc(doc(db, 'players', normalized), {
-      ...safeInput,
+      playerName: cleanName,
       lastSeenAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
