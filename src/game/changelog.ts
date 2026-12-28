@@ -1,4 +1,4 @@
-export const APP_VERSION = '2.10.4';
+export const APP_VERSION = '2.10.5';
 export const MAINTENANCE_LOCK = false;
 export const CHANGELOG_STORAGE_KEY = 'mahalle_krali_seen_version';
 export const PREVIOUS_VERSION_STORAGE_KEY = 'mahalle_krali_prev_version';
@@ -30,15 +30,15 @@ export interface ChangelogRelease {
 
 export const CHANGELOG_RELEASES: ChangelogRelease[] = [
   {
-    version: '2.10.4',
+    version: '2.10.5',
     dateLabel: 'Güncel Sürüm',
-    title: 'Motora Binme ve İnme Animasyonları Yeniden Yapılandırıldı',
+    title: 'Daha Akıcı Mobil Performans ve Kasma Azaltma',
     summary:
-      'Motosiklet animasyonları ayrı hareket aşamalarıyla yeniden düzenlendi. Sele yüksekliğiyle karakter pozu eşleştirildi; yana geçiş ve oturup ayağa kalkma hareketleri ayrı eğrilerle senkronlandı.',
+      'Mobil cihazlarda çizim çözünürlüğü ve görüş mesafesi sınırlandı; kare süreleri uzun süre kötüleştiğinde grafik yükü aşamalı olarak azaltılır. Kısa takılmalar artık performans korumasını tetiklemek için daha uzun süre bekletmez.',
     highlights: [
-      { category: 'Motora Binme', tag: 'iyilestirme', text: 'Karakter önce gidona uzanır, ağırlığını aktarır, bacağını sele üzerinden geçirir ve ancak ardından seleye oturur.' },
-      { category: 'Motordan İnme', tag: 'iyilestirme', text: 'Bacak sele üzerinden geçerken karakter yana hareket eder; gövde ayağa kalkarken kök yüksekliği ayrı senkronlanır, erken zemine gömülme azaltılır.' },
-      { category: 'Animasyon Geçişleri', tag: 'duzeltme', text: 'Oturma pozu gerçek sürüş yüksekliğiyle eşleştirildi ve binme/inme süresi daha doğal bir ritim için uzatıldı.' },
+      { category: 'Mobil GPU Optimizasyonu', tag: 'iyilestirme', text: 'Telefon ve tabletlerde piksel oranı sınırları düşürüldü; ekran kartına çizdirilen piksel sayısı azaltılarak kare hızının daha kararlı olması hedeflendi.' },
+      { category: 'Uyarlanabilir Performans', tag: 'iyilestirme', text: 'Sürekli kare süresi düşüşünde önce ek efektler, sonra render çözünürlüğü ve gölgeler, son aşamada görüş mesafesi azaltılır.' },
+      { category: 'Daha Hafif Görüş Mesafesi', tag: 'duzeltme', text: 'Mobil cihazlarda başlangıç ve grafik ayarı değişimindeki çizim mesafesi azaltıldı; düşük güçlü cihazlarda sahne yükü daha kontrollü tutulur.' },
     ],
   },
   {
