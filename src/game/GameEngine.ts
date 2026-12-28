@@ -389,6 +389,7 @@ export class GameEngine {
   private fpsAdjustedDown = false;
   private shadowDisabledByFps = false;
   private drawDistanceReducedByFps = false;
+  private resolutionReducedByFps = false;
   private tickErrorCount = 0;
   private resizeObserver: ResizeObserver | null = null;
   private resizeTimers: number[] = [];
@@ -478,12 +479,9 @@ export class GameEngine {
       // Fallback safely to directional + hemisphere outdoor lighting
     }
 
-    const initFar =
-      initialSave.settings.viewDistance === 'near'
-        ? 420
-        : initialSave.settings.viewDistance === 'far'
-        ? 860
-        : 640;
+    const initFar = this.isMobile
+      ? (initialSave.settings.viewDistance === 'near' ? 300 : initialSave.settings.viewDistance === 'far' ? 520 : 420)
+      : (initialSave.settings.viewDistance === 'near' ? 420 : initialSave.settings.viewDistance === 'far' ? 860 : 640);
     this.camera = new THREE.PerspectiveCamera(
       62,
       initSize.w / Math.max(1, initSize.h),
@@ -896,10 +894,18 @@ export class GameEngine {
   }
 
   private getTargetMaxDpr(quality: 'low' | 'medium' | 'high' | 'ultra'): number {
+    // Mobile fill-rate is the main GPU bottleneck in this large open world.
+    // Keep pixel count bounded even when the device reports a high DPR.
+    if (this.isMobile) {
+      if (quality === 'low') return 0.82;
+      if (quality === 'medium') return 0.9;
+      if (quality === 'ultra') return 1.1;
+      return 1.0;
+    }
     if (quality === 'low') return 1.0;
-    if (quality === 'medium') return this.isMobile ? 1.0 : 1.25;
-    if (quality === 'ultra') return this.isMobile ? 1.5 : 1.75;
-    return this.isMobile ? 1.25 : 1.5;
+    if (quality === 'medium') return 1.25;
+    if (quality === 'ultra') return 1.75;
+    return 1.5;
   }
 
   private getActiveBikeSpec() {
@@ -1910,8 +1916,11 @@ export class GameEngine {
       this.fpsAdjustedDown = false;
       this.shadowDisabledByFps = false;
       this.drawDistanceReducedByFps = false;
+      this.resolutionReducedByFps = false;
       this.lowFpsAccum = 0;
-      const targetFar = nextViewDist === 'near' ? 420 : nextViewDist === 'far' ? 860 : 640;
+      const targetFar = this.isMobile
+        ? (nextViewDist === 'near' ? 300 : nextViewDist === 'far' ? 520 : 420)
+        : (nextViewDist === 'near' ? 420 : nextViewDist === 'far' ? 860 : 640);
       if (this.camera.far !== targetFar) {
         this.camera.far = targetFar;
         this.camera.updateProjectionMatrix();
@@ -3836,28 +3845,41 @@ export class GameEngine {
         this.handleResize();
       }
 
-      // One-way, zero-resize 3-stage thermal protection (never calls setPixelRatio or handleResize mid-gameplay!)
-      // Tuned thresholds avoid false-positive shader recompilation stutters from brief frame spikes
-      if (!this.isSoftwareGl && this.screen === 'playing') {
-        if (rawDt > 0.068 && rawDt < 0.35) {
+      // Adaptive performance guard: react to sustained frame-time pressure before the
+      // game falls into severe stutter. Ignore intentional 30 FPS mode and brief spikes.
+      if (!this.isSoftwareGl && this.screen === 'playing' && this.saveData.settings.targetFps !== 30) {
+        if (rawDt > 0.034 && rawDt < 0.35) {
           this.lowFpsAccum += rawDt;
-          if (!this.fpsAdjustedDown && this.lowFpsAccum > 3.2) {
+          if (!this.fpsAdjustedDown && this.lowFpsAccum > 1.8) {
             this.fpsAdjustedDown = true;
             this.useBloom = false;
             this.lowFpsAccum = 0;
-          } else if (this.fpsAdjustedDown && !this.shadowDisabledByFps && this.lowFpsAccum > 4.2) {
+          } else if (this.fpsAdjustedDown && !this.resolutionReducedByFps && this.lowFpsAccum > 1.8) {
+            this.resolutionReducedByFps = true;
+            const currentDpr = this.renderer.getPixelRatio();
+            const nextDpr = Math.max(this.isMobile ? 0.68 : 0.8, currentDpr * 0.82);
+            if (nextDpr < currentDpr - 0.02) {
+              this.renderer.setPixelRatio(nextDpr);
+              this.composer?.setPixelRatio(nextDpr);
+              const { w, h } = this.getViewportSize();
+              this.renderer.setSize(w, h, false);
+              this.composer?.setSize(w, h);
+              this.bloomPass?.setSize(w, h);
+            }
+            this.lowFpsAccum = 0;
+          } else if (this.resolutionReducedByFps && !this.shadowDisabledByFps && this.lowFpsAccum > 2.2) {
             this.shadowDisabledByFps = true;
             this.renderer.shadowMap.enabled = false;
             this.sunLight.castShadow = false;
             this.lowFpsAccum = 0;
-          } else if (this.shadowDisabledByFps && !this.drawDistanceReducedByFps && this.lowFpsAccum > 4.5) {
+          } else if (this.shadowDisabledByFps && !this.drawDistanceReducedByFps && this.lowFpsAccum > 2.4) {
             this.drawDistanceReducedByFps = true;
-            this.camera.far = 340;
+            this.camera.far = this.isMobile ? 280 : 340;
             this.camera.updateProjectionMatrix();
             this.lowFpsAccum = 0;
           }
         } else if (this.lowFpsAccum > 0) {
-          this.lowFpsAccum = Math.max(0, this.lowFpsAccum - rawDt * 0.25);
+          this.lowFpsAccum = Math.max(0, this.lowFpsAccum - rawDt * 0.5);
         }
       }
 
