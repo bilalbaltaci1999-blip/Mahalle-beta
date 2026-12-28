@@ -973,6 +973,13 @@ export class OpenWorldExpansion {
       // New low-rise blocks between the southern neighbourhood roads
       { minX: 128, maxX: 224, minZ: 92, maxZ: 118, cols: 4, rows: 1, minH: 8, maxH: 13 },
       { minX: -224, maxX: -128, minZ: 92, maxZ: 118, cols: 4, rows: 1, minH: 8, maxH: 13 },
+      // Dense but low-overhead city blocks fill the new connected streets.
+      { minX: -224, maxX: -128, minZ: -212, maxZ: -180, cols: 4, rows: 1, minH: 9, maxH: 16, isCommercial: true },
+      { minX: 128, maxX: 224, minZ: -212, maxZ: -180, cols: 4, rows: 1, minH: 9, maxH: 16, isCommercial: true },
+      { minX: -224, maxX: -128, minZ: -156, maxZ: -124, cols: 4, rows: 1, minH: 10, maxH: 18 },
+      { minX: 128, maxX: 224, minZ: -156, maxZ: -124, cols: 4, rows: 1, minH: 10, maxH: 18 },
+      { minX: -224, maxX: -128, minZ: -96, maxZ: 72, cols: 4, rows: 4, minH: 8, maxH: 19 },
+      { minX: 128, maxX: 224, minZ: -96, maxZ: 72, cols: 4, rows: 4, minH: 8, maxH: 19 },
     ];
 
     interface InstBuilding {
