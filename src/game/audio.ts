@@ -1745,18 +1745,19 @@ export class IntroMusicPlayer {
   private unlockBound: (() => void) | null = null;
   private visibilityBound: (() => void) | null = null;
   private noiseBuf: AudioBuffer | null = null;
-  private readonly stepDurationSec = 0.275; // Smooth ~109 BPM eighth-note groove
+  private readonly stepDurationSec = 0.268; // Original ~112 BPM cinematic street groove
 
-  // Warm A Hijaz / Mediterranean urban melody (Hz) — evocative Turkish sunset vibe
+  // Original "Gece Mahallesi" theme: a darker Turkish street motif with a brighter hook.
+  // Generated in Web Audio so the game needs no external copyrighted music file.
   private readonly melodyNotes = [
-    220.0, 0, 277.18, 293.66, 0, 329.63, 293.66, 277.18,
-    233.08, 0, 220.0, 0, 293.66, 329.63, 349.23, 329.63,
-    293.66, 0, 277.18, 233.08, 220.0, 0, 196.0, 220.0,
-    277.18, 0, 293.66, 277.18, 233.08, 220.0, 0, 0,
+    146.83, 0, 174.61, 196.0, 0, 220.0, 196.0, 174.61,
+    164.81, 0, 146.83, 0, 196.0, 220.0, 293.66, 261.63,
+    220.0, 0, 196.0, 174.61, 146.83, 0, 130.81, 146.83,
+    196.0, 0, 220.0, 261.63, 293.66, 261.63, 220.0, 0,
   ];
   private readonly bassNotes = [
-    110.0, 110.0, 110.0, 110.0, 116.54, 116.54, 116.54, 116.54,
-    98.0, 98.0, 98.0, 98.0, 110.0, 110.0, 110.0, 110.0,
+    73.42, 73.42, 73.42, 73.42, 82.41, 82.41, 82.41, 82.41,
+    65.41, 65.41, 65.41, 65.41, 73.42, 73.42, 73.42, 73.42,
   ];
 
   public setVolume(vol: number): void {
@@ -1856,26 +1857,26 @@ export class IntroMusicPlayer {
       const step = this.stepIdx % this.melodyNotes.length;
       const note = this.melodyNotes[step];
 
-      // 1) Plucked oud / saz-inspired melody
+      // 1) Warm, bright saz-like pluck with a filtered upper harmonic
       if (note > 0) {
         const osc = this.ctx.createOscillator();
         const over = this.ctx.createOscillator();
         const lp = this.ctx.createBiquadFilter();
         const g = this.ctx.createGain();
-        osc.type = 'triangle';
+        osc.type = 'sawtooth';
         over.type = 'sine';
         osc.frequency.setValueAtTime(note, when);
         over.frequency.setValueAtTime(note * 2.002, when);
         lp.type = 'lowpass';
-        lp.frequency.setValueAtTime(1450, when);
+        lp.frequency.setValueAtTime(1850, when);
         lp.frequency.exponentialRampToValueAtTime(320, when + 0.42);
 
         g.gain.setValueAtTime(0.001, when);
-        g.gain.linearRampToValueAtTime(0.16, when + 0.012);
+        g.gain.linearRampToValueAtTime(0.135, when + 0.012);
         g.gain.exponentialRampToValueAtTime(0.001, when + 0.54);
 
         const og = this.ctx.createGain();
-        og.gain.value = 0.22;
+        og.gain.value = 0.16;
         osc.connect(lp);
         over.connect(og);
         og.connect(lp);
@@ -1887,7 +1888,7 @@ export class IntroMusicPlayer {
         over.stop(when + 0.58);
       }
 
-      // 2) Warm urban bass pulse every 2 steps
+      // 2) Deeper, softer bass pulse to give the new theme more cinematic weight
       if (step % 2 === 0) {
         const bFreq = this.bassNotes[Math.floor(step / 2) % this.bassNotes.length];
         const bass = this.ctx.createOscillator();
@@ -1898,7 +1899,7 @@ export class IntroMusicPlayer {
         blp.type = 'lowpass';
         blp.frequency.value = 200;
         bg.gain.setValueAtTime(0.001, when);
-        bg.gain.linearRampToValueAtTime(0.28, when + 0.025);
+        bg.gain.linearRampToValueAtTime(0.22, when + 0.025);
         bg.gain.exponentialRampToValueAtTime(0.001, when + 0.5);
         bass.connect(blp);
         blp.connect(bg);
@@ -1907,10 +1908,10 @@ export class IntroMusicPlayer {
         bass.stop(when + 0.54);
       }
 
-      // 3) Soft atmospheric chord pad every 8 steps
+      // 3) Wide, slow night-time harmony
       if (step % 8 === 0) {
-        const root = step % 16 === 0 ? 220 : step % 32 === 8 ? 233.08 : 196;
-        [root, root * 1.26, root * 1.5].forEach((cf) => {
+        const root = step % 16 === 0 ? 146.83 : step % 32 === 8 ? 164.81 : 130.81;
+        [root, root * 1.2, root * 1.498, root * 2].forEach((cf) => {
           if (!this.ctx || !this.masterGain) return;
           const p = this.ctx.createOscillator();
           const plp = this.ctx.createBiquadFilter();
@@ -1920,7 +1921,7 @@ export class IntroMusicPlayer {
           plp.type = 'lowpass';
           plp.frequency.value = 480;
           pg.gain.setValueAtTime(0.001, when);
-          pg.gain.linearRampToValueAtTime(0.068, when + 0.42);
+          pg.gain.linearRampToValueAtTime(0.052, when + 0.42);
           pg.gain.linearRampToValueAtTime(0.001, when + 2.15);
           p.connect(plp);
           plp.connect(pg);
