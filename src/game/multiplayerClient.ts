@@ -124,6 +124,8 @@ export class MultiplayerClient {
   private playerId: string | null = null;
   private playerName = 'Mahalleli';
   private isVerified = false;
+  private localOnBike = false;
+  private localInTaxi = false;
   private guestToken: string | undefined; // Held strictly in memory for seamless reconnects
   private maxPlayers = MAX_PLAYERS_PER_ROOM;
   private remotePlayers = new Map<string, NetPlayerState>();
@@ -212,8 +214,8 @@ export class MultiplayerClient {
         id: this.playerId,
         name: `${this.playerName} (Sen)`,
         isVerified: this.isVerified,
-        onBike: true,
-        inTaxi: false,
+        onBike: this.localOnBike,
+        inTaxi: this.localInTaxi,
       });
     }
     return {
@@ -637,6 +639,9 @@ export class MultiplayerClient {
   }
 
   public sendState(state: Omit<NetPlayerStateDelta, 'seq'>, appearance?: NetAppearance): void {
+    // Keep the local roster accurate even when offline or the tab is temporarily hidden.
+    this.localOnBike = state.onBike;
+    this.localInTaxi = state.inTaxi;
     if (!this.isConnected() || this.tabHidden) return;
     const now = performance.now();
     if (now - this.lastSendAt < getAdaptiveSendIntervalMs()) return;
