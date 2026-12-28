@@ -1,3 +1,4 @@
+// @ts-expect-error Bun provides this test-only module at runtime; it is not part of the browser app.
 import { describe, expect, test } from 'bun:test';
 import { findNearestSafeRoadPos, resolveCircleAABB } from '../src/game/physics';
 import type { AABB } from '../src/game/types';
