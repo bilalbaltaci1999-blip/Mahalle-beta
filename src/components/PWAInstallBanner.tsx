@@ -33,6 +33,22 @@ interface BeforeInstallPromptEvent extends Event {
 
 export type UpdateCheckResult = 'update_found' | 'up_to_date' | 'maintenance' | 'offline' | 'error';
 
+function compareVersionStrings(remote: string, local: string): number {
+  const parse = (value: string) =>
+    value.trim().replace(/^v/i, '').split(/[.+-]/).slice(0, 3).map((part) => {
+      const match = part.match(/^\d+/);
+      return match ? Number(match[0]) : 0;
+    });
+  const a = parse(remote);
+  const b = parse(local);
+  for (let i = 0; i < 3; i += 1) {
+    const difference = (a[i] ?? 0) - (b[i] ?? 0);
+    if (difference !== 0) return difference > 0 ? 1 : -1;
+  }
+  return 0;
+}
+
+
 let sharedDeferredPrompt: BeforeInstallPromptEvent | null = null;
 const promptSubscribers = new Set<() => void>();
 
@@ -233,8 +249,18 @@ export function useChangelogModal(options?: { onBeforeAutoRouteUpdate?: () => vo
           typeof data?.buildId === 'string' &&
           data.buildId.length > 0 &&
           data.buildId !== localBuildId;
-        const remoteVersionChanged =
-          Boolean(data && typeof data.version === 'string' && data.version !== APP_VERSION);
+        const remoteVersionComparison =
+          typeof data?.version === 'string'
+            ? compareVersionStrings(data.version, APP_VERSION)
+            : 0;
+        // Ignore an older/cached version.json: it must never trigger an update loop.
+        const remoteVersionChanged = remoteVersionComparison > 0;
+        const remoteBuildChanged =
+          remoteVersionComparison === 0 &&
+          localBuildId !== 'dev' &&
+          typeof data?.buildId === 'string' &&
+          data.buildId.length > 0 &&
+          data.buildId !== localBuildId;
 
         if (remoteVersionChanged || remoteBuildChanged) {
           const updateKey = `${data.version ?? APP_VERSION}:${data.buildId ?? ''}`;
