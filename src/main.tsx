@@ -17,25 +17,10 @@ if (typeof window !== 'undefined' && window.location.search.includes('_u=')) {
   }
 }
 
-// Non-blocking cleanup: unregister any leftover service worker and wipe stale caches on every host
-// so no browser is ever stuck on a broken cached SW or Workbox offline error.
+// Do not unregister service workers or delete every browser cache on each launch.
+// Clearing caches on every visit can cause repeated downloads and interfere with
+// normal browser/PWA caching. Firebase initialization remains non-blocking.
 window.setTimeout(() => {
-  try {
-    if ('serviceWorker' in navigator && typeof navigator.serviceWorker.getRegistrations === 'function') {
-      void navigator.serviceWorker
-        .getRegistrations()
-        .then((regs) => Promise.all(regs.map((r) => r.unregister().catch(() => false))))
-        .catch(() => {});
-    }
-    if (typeof caches !== 'undefined' && typeof caches.keys === 'function') {
-      void caches
-        .keys()
-        .then((keys) => Promise.all(keys.map((k) => caches.delete(k).catch(() => false))))
-        .catch(() => {});
-    }
-  } catch {
-    // Ignore unsupported storage/serviceWorker APIs
-  }
   void testConnection().catch(() => {});
   void consumeGoogleRedirectResult().catch(() => {});
 }, 0);
