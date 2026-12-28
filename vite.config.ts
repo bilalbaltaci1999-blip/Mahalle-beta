@@ -67,11 +67,7 @@ export default defineConfig(({command}) => {
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
           }
-          // Strip unreferenced chat attachment screenshots (~73 MB) from production dist/
-          const distAiStudio = path.resolve(distDir, 'assets/aistudio');
-          if (fs.existsSync(distAiStudio)) {
-            fs.rmSync(distAiStudio, {recursive: true, force: true});
-          }
+          // Legacy chat-attachment screenshots were removed from public assets because they are not runtime assets.
         },
       },
     ],
