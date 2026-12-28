@@ -75,6 +75,62 @@ export interface WalkableRoofZone {
   y: number;
 }
 
+const COLLIDER_GRID_CELL_SIZE = 16;
+const COLLIDER_GRID_MIN_COUNT = 48;
+type ColliderGrid = { length: number; cells: Map<string, number[]>; always: number[] };
+const colliderGridCache = new WeakMap<AABB[], ColliderGrid>();
+const colliderCandidateIndices: number[] = [];
+const colliderCandidateSet = new Set<number>();
+
+function getColliderCandidateIndices(x: number, z: number, radius: number, colliders: AABB[]): number[] | null {
+  if (colliders.length < COLLIDER_GRID_MIN_COUNT) return null;
+  let grid = colliderGridCache.get(colliders);
+  if (!grid || grid.length !== colliders.length) {
+    const cells = new Map<string, number[]>();
+    const always: number[] = [];
+    for (let i = 0; i < colliders.length; i++) {
+      const box = colliders[i];
+      if (![box.minX, box.maxX, box.minZ, box.maxZ].every(Number.isFinite)) continue;
+      const minX = Math.floor(box.minX / COLLIDER_GRID_CELL_SIZE);
+      const maxX = Math.floor(box.maxX / COLLIDER_GRID_CELL_SIZE);
+      const minZ = Math.floor(box.minZ / COLLIDER_GRID_CELL_SIZE);
+      const maxZ = Math.floor(box.maxZ / COLLIDER_GRID_CELL_SIZE);
+      if ((maxX - minX + 1) * (maxZ - minZ + 1) > 4096) { always.push(i); continue; }
+      for (let cx = minX; cx <= maxX; cx++) {
+        for (let cz = minZ; cz <= maxZ; cz++) {
+          const key = `${cx},${cz}`;
+          const bucket = cells.get(key);
+          if (bucket) bucket.push(i); else cells.set(key, [i]);
+        }
+      }
+    }
+    grid = { length: colliders.length, cells, always };
+    colliderGridCache.set(colliders, grid);
+  }
+  const qr = Math.max(0, radius) + 3;
+  const minX = Math.floor((x - qr) / COLLIDER_GRID_CELL_SIZE);
+  const maxX = Math.floor((x + qr) / COLLIDER_GRID_CELL_SIZE);
+  const minZ = Math.floor((z - qr) / COLLIDER_GRID_CELL_SIZE);
+  const maxZ = Math.floor((z + qr) / COLLIDER_GRID_CELL_SIZE);
+  colliderCandidateIndices.length = 0;
+  colliderCandidateSet.clear();
+  for (let i = 0; i < grid.always.length; i++) {
+    const index = grid.always[i]; colliderCandidateSet.add(index); colliderCandidateIndices.push(index);
+  }
+  for (let cx = minX; cx <= maxX; cx++) {
+    for (let cz = minZ; cz <= maxZ; cz++) {
+      const bucket = grid.cells.get(`${cx},${cz}`);
+      if (!bucket) continue;
+      for (let i = 0; i < bucket.length; i++) {
+        const index = bucket[i];
+        if (!colliderCandidateSet.has(index)) { colliderCandidateSet.add(index); colliderCandidateIndices.push(index); }
+      }
+    }
+  }
+  colliderCandidateIndices.sort((a, b) => a - b);
+  return colliderCandidateIndices;
+}
+
 export function resolveCircleAABB(
   x: number,
   z: number,
@@ -89,8 +145,10 @@ export function resolveCircleAABB(
   let hitNx = 0;
   let hitNz = 0;
 
-  for (let i = 0; i < colliders.length; i++) {
-    const box = colliders[i];
+  const candidateIndices = getColliderCandidateIndices(outX, outZ, radius, colliders);
+  const candidateCount = candidateIndices ? candidateIndices.length : colliders.length;
+  for (let i = 0; i < candidateCount; i++) {
+    const box = colliders[candidateIndices ? candidateIndices[i] : i];
     if (box.disabled) continue;
     if (box.bikeOnly && !isBike) continue;
     if (

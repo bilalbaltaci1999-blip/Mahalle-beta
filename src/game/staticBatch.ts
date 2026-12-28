@@ -119,10 +119,13 @@ export function batchStaticMeshes(
 
   const cells = [...detailCells.values()];
   const limit = DETAIL_VIEW_DISTANCE + CELL_SIZE * 0.5;
-
+  let lastVisibilityX = Number.NaN;
+  let lastVisibilityZ = Number.NaN;
   return {
     geometries,
     updateDetailVisibility: (playerX, playerZ) => {
+      if (Number.isFinite(lastVisibilityX) && Math.hypot(playerX - lastVisibilityX, playerZ - lastVisibilityZ) < 4) return;
+      lastVisibilityX = playerX; lastVisibilityZ = playerZ;
       for (const cell of cells) {
         cell.group.visible = Math.abs(cell.x - playerX) < limit && Math.abs(cell.z - playerZ) < limit;
       }

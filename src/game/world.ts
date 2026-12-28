@@ -7431,6 +7431,12 @@ export function buildNeighborhoodWorld(
   const staticBatch = batchStaticMeshes(group, staticRoots, new Set(barberPoleMeshes));
   staticBatch.geometries.forEach((g) => track(g));
 
+  let lastNightMaterialFactor = -1;
+  let lastNightMaterialUpdateAt = Number.NEGATIVE_INFINITY;
+  let lastLampUpdateAt = Number.NEGATIVE_INFINITY;
+  let lastLampPlayerX = Number.NaN;
+  let lastLampPlayerZ = Number.NaN;
+
   const updateAtmosphereVisuals = (
     playerX: number,
     playerZ: number,
@@ -7442,14 +7448,15 @@ export function buildNeighborhoodWorld(
     staticBatch.updateDetailVisibility(playerX, playerZ);
     seaUniforms.uSeaTime.value += dt;
     seaUniforms.uNight.value = nightFactor;
-    storeGlassMat.emissiveIntensity = 0.18 + nightFactor * 1.55;
-    const facadeNightEm = Math.max(0, (nightFactor - 0.08) * 1.6);
-    for (let i = 0; i < facadeEmissiveMats.length; i++) {
-      facadeEmissiveMats[i].emissiveIntensity = facadeNightEm;
-    }
-    const shopNightEm = 0.22 + nightFactor * 0.96;
-    for (let i = 0; i < nightEmissiveMats.length; i++) {
-      nightEmissiveMats[i].emissiveIntensity = shopNightEm;
+    if (Math.abs(nightFactor - lastNightMaterialFactor) > 0.008 ||
+        seaUniforms.uSeaTime.value - lastNightMaterialUpdateAt >= 0.2) {
+      storeGlassMat.emissiveIntensity = 0.18 + nightFactor * 1.55;
+      const facadeNightEm = Math.max(0, (nightFactor - 0.08) * 1.6);
+      for (let i = 0; i < facadeEmissiveMats.length; i++) facadeEmissiveMats[i].emissiveIntensity = facadeNightEm;
+      const shopNightEm = 0.22 + nightFactor * 0.96;
+      for (let i = 0; i < nightEmissiveMats.length; i++) nightEmissiveMats[i].emissiveIntensity = shopNightEm;
+      lastNightMaterialFactor = nightFactor;
+      lastNightMaterialUpdateAt = seaUniforms.uSeaTime.value;
     }
     for (let i = 0; i < barberPoleMeshes.length; i++) {
       barberPoleMeshes[i].rotation.y += dt * 1.8;
@@ -7472,7 +7479,12 @@ export function buildNeighborhoodWorld(
     cloudGroup.rotation.y += dt * 0.008;
     cloudMat.opacity = Math.max(0.08, 0.52 * (1 - nightFactor * 0.8));
 
-    if (nearestLampLight && nearestLampLight.intensity > 0.05 && lampCoords.length > 0) {
+    const lampPlayerMoved = !Number.isFinite(lastLampPlayerX) ||
+      Math.hypot(playerX - lastLampPlayerX, playerZ - lastLampPlayerZ) >= 4;
+    if (nearestLampLight && nearestLampLight.intensity > 0.05 && lampCoords.length > 0 &&
+        (lampPlayerMoved || seaUniforms.uSeaTime.value - lastLampUpdateAt >= 0.5)) {
+      lastLampPlayerX = playerX; lastLampPlayerZ = playerZ;
+      lastLampUpdateAt = seaUniforms.uSeaTime.value;
       let bestDistSq = Infinity;
       let secondDistSq = Infinity;
       let best = lampCoords[0];

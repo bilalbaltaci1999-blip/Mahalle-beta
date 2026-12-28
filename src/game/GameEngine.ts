@@ -3845,42 +3845,39 @@ export class GameEngine {
         this.handleResize();
       }
 
-      // Adaptive performance guard: react to sustained frame-time pressure before the
-      // game falls into severe stutter. Ignore intentional 30 FPS mode and brief spikes.
-      if (!this.isSoftwareGl && this.screen === 'playing' && this.saveData.settings.targetFps !== 30) {
-        if (rawDt > 0.034 && rawDt < 0.35) {
+      // Adapt to frame-time pressure in 30 FPS and software-renderer modes too.
+      if (this.screen === 'playing') {
+        const targetFrameMs = this.saveData.settings.targetFps === 30 ? 0.048 : 0.028;
+        if (rawDt > targetFrameMs && rawDt < 1.4) {
           this.lowFpsAccum += rawDt;
           if (!this.fpsAdjustedDown && this.lowFpsAccum > 1.8) {
             this.fpsAdjustedDown = true;
-            this.useBloom = false;
+            const currentDpr = this.renderer.getPixelRatio();
+            const nextDpr = Math.max(this.isMobile ? 0.68 : 0.8, currentDpr * 0.88);
+            if (nextDpr < currentDpr - 0.01) {
+              this.renderer.setPixelRatio(nextDpr); this.composer?.setPixelRatio(nextDpr);
+              const { w, h } = this.getViewportSize();
+              this.renderer.setSize(w, h, false); this.composer?.setSize(w, h); this.bloomPass?.setSize(w, h);
+            }
             this.lowFpsAccum = 0;
           } else if (this.fpsAdjustedDown && !this.resolutionReducedByFps && this.lowFpsAccum > 1.8) {
             this.resolutionReducedByFps = true;
             const currentDpr = this.renderer.getPixelRatio();
-            const nextDpr = Math.max(this.isMobile ? 0.68 : 0.8, currentDpr * 0.82);
-            if (nextDpr < currentDpr - 0.02) {
-              this.renderer.setPixelRatio(nextDpr);
-              this.composer?.setPixelRatio(nextDpr);
+            const nextDpr = Math.max(this.isMobile ? 0.62 : 0.72, currentDpr * 0.78);
+            if (nextDpr < currentDpr - 0.01) {
+              this.renderer.setPixelRatio(nextDpr); this.composer?.setPixelRatio(nextDpr);
               const { w, h } = this.getViewportSize();
-              this.renderer.setSize(w, h, false);
-              this.composer?.setSize(w, h);
-              this.bloomPass?.setSize(w, h);
+              this.renderer.setSize(w, h, false); this.composer?.setSize(w, h); this.bloomPass?.setSize(w, h);
             }
             this.lowFpsAccum = 0;
           } else if (this.resolutionReducedByFps && !this.shadowDisabledByFps && this.lowFpsAccum > 2.2) {
             this.shadowDisabledByFps = true;
-            this.renderer.shadowMap.enabled = false;
-            this.sunLight.castShadow = false;
-            this.lowFpsAccum = 0;
+            this.renderer.shadowMap.enabled = false; this.sunLight.castShadow = false; this.lowFpsAccum = 0;
           } else if (this.shadowDisabledByFps && !this.drawDistanceReducedByFps && this.lowFpsAccum > 2.4) {
-            this.drawDistanceReducedByFps = true;
-            this.camera.far = this.isMobile ? 280 : 340;
-            this.camera.updateProjectionMatrix();
-            this.lowFpsAccum = 0;
+            this.drawDistanceReducedByFps = true; this.camera.far = this.isMobile ? 280 : 340;
+            this.camera.updateProjectionMatrix(); this.lowFpsAccum = 0;
           }
-        } else if (this.lowFpsAccum > 0) {
-          this.lowFpsAccum = Math.max(0, this.lowFpsAccum - rawDt * 0.5);
-        }
+        } else if (this.lowFpsAccum > 0) this.lowFpsAccum = Math.max(0, this.lowFpsAccum - rawDt * 0.5);
       }
 
       const { isNight, timeLabel, dayPeriodLabel, weatherLabel, weatherGripMult } = this.updateAtmosphere(dt);
