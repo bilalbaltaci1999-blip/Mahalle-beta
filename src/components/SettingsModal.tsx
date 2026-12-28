@@ -525,13 +525,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-40 flex items-center justify-center bg-[#17140F]/62 safe-top safe-bottom safe-left safe-right"
+      className="fixed inset-0 z-40 flex items-center justify-center overflow-y-auto bg-[#17140F]/45 px-2 py-2 safe-top safe-bottom safe-left safe-right"
       role="dialog"
       aria-modal="true"
       aria-labelledby="settings-enamel-title"
     >
       {/* Safe-area aware matte brick-red riveted aged-parchment signboard */}
-      <div className="relative flex h-full max-h-[96%] w-full max-w-[900px] flex-col rounded-[12px] border-[3px] border-[#7C3328] bg-[#E7DDC9] shadow-[0_18px_44px_rgba(0,0,0,0.42),0_0_0_2px_#3B1C16]">
+      <div className="relative flex h-full max-h-[98dvh] w-full max-w-[900px] flex-col overflow-hidden rounded-[12px] border-[3px] border-[#7C3328] bg-[#E7DDC9] shadow-[0_18px_44px_rgba(0,0,0,0.42),0_0_0_2px_#3B1C16]">
         {/* Outer frame rivets */}
         <span
           aria-hidden="true"
