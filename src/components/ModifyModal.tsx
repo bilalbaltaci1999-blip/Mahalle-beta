@@ -534,7 +534,7 @@ export const ModifyModal: React.FC<ModifyModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-30 flex flex-col pointer-events-none safe-top safe-bottom safe-left safe-right"
+      className="fixed inset-0 z-30 flex h-[100dvh] max-h-[100dvh] flex-col overflow-hidden pointer-events-none safe-top safe-bottom safe-left safe-right"
       role="dialog"
       aria-modal="true"
       aria-label="Modifiye"
@@ -595,7 +595,7 @@ export const ModifyModal: React.FC<ModifyModalProps> = ({
               </div>
             )}
 
-            <div className="min-h-0 flex-1 overflow-y-auto touch-pan-y pr-0.5 space-y-3">
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain touch-pan-y pr-0.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] space-y-3">
               {/* BOYA */}
               {tab === 'paint' && (
                 <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 sm:gap-2.5">
