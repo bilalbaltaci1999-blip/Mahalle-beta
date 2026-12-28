@@ -11,8 +11,8 @@ const title = firstBlock.match(/title: '((?:\\'|[^'])*)'/)?.[1]?.replace(/\\'/g,
 const summary = firstBlock.match(/summary:\s*\n\s*'([\s\S]*?)',\s*highlights:/)?.[1]?.replace(/\s+/g, ' ').trim();
 const semver = /^\d+\.\d+\.\d+$/;
 if (!semver.test(appVersion) || !semver.test(manifest.version)) throw new Error('Release versions must use MAJOR.MINOR.PATCH.');
-if (appVersion !== manifest.version || appVersion !== versions[0]) {
-  throw new Error(`Version mismatch: APP_VERSION=${appVersion}, first changelog=${versions[0]}, public/version.json=${manifest.version}`);
+if (appVersion !== manifest.version || appVersion !== versions[0] || appVersion !== packageJson.version) {
+  throw new Error(`Version mismatch: APP_VERSION=${appVersion}, first changelog=${versions[0]}, public/version.json=${manifest.version}, package.json=${packageJson.version}`);
 }
 if (title !== manifest.title) throw new Error(`Release title mismatch: changelog="${title}" manifest="${manifest.title}"`);
 if (summary && summary !== String(manifest.summary ?? '').replace(/\s+/g, ' ').trim()) throw new Error('Current release summary differs between changelog and public/version.json.');
