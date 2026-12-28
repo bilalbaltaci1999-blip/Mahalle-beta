@@ -51,6 +51,8 @@ interface GameHudProps {
   incomingCall?: HudSnapshot['incomingCall'];
   onAnswerIncomingCall?: () => void;
   onDeclineIncomingCall?: () => void;
+  onPayBail?: () => void;
+  onCancelHeist?: () => void;
 }
 
 const RADAR_SIZE = 96;
@@ -228,6 +230,8 @@ export const GameHud: React.FC<GameHudProps> = ({
   onWhistle,
   onOpenPhone,
   unreadMessages = 0,
+  onPayBail,
+  onCancelHeist,
   onCancelMotoTaxi,
   incomingCall,
   onAnswerIncomingCall,
@@ -296,6 +300,11 @@ export const GameHud: React.FC<GameHudProps> = ({
       <div className="flex items-start justify-between gap-2 px-3 pt-2.5 sm:px-4 sm:pt-3 safe-top safe-left safe-right">
         {/* TOP-LEFT */}
         <div className="flex flex-col items-start gap-1.5 min-w-0 max-w-[calc(100vw-160px)] sm:max-w-sm">
+          {hud.showFpsCounter && typeof hud.fps === 'number' && (
+            <div className="pointer-events-none rounded-lg border border-emerald-400/35 bg-slate-950/85 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-300 shadow">
+              {hud.fps} FPS{hud.seasonLabel ? ` · ${hud.seasonLabel}` : ''}
+            </div>
+          )}
           <div className="flex flex-col items-center gap-1.5 w-[82px] sm:w-[94px]">
             {/* Circular Mini-Map Radar */}
             <button
@@ -1052,6 +1061,74 @@ export const GameHud: React.FC<GameHudProps> = ({
           <p className="mt-1.5 text-sm text-slate-300">
             Sabah oluyor, enerjin %100 yenileniyor.
           </p>
+        </div>
+      )}
+
+      {/* Active Empire Heist Progress Strip */}
+      {hud.activeHeist && !hud.jail && (
+        <div className="pointer-events-auto fixed top-16 left-1/2 z-30 w-[min(92vw,340px)] -translate-x-1/2 rounded-xl border border-rose-400/45 bg-slate-950/92 px-3 py-2 shadow-2xl">
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="font-black text-rose-300 truncate">
+              {hud.activeHeist.name} ({'★'.repeat(hud.activeHeist.heatStars)})
+            </span>
+            <div className="flex items-center gap-2 shrink-0">
+              <span className="font-mono font-bold text-white">{hud.activeHeist.remainingSec}s</span>
+              {onCancelHeist && (
+                <button
+                  type="button"
+                  onClick={onCancelHeist}
+                  className="rounded-md bg-slate-800 px-1.5 py-0.5 text-[10px] font-bold text-slate-200 hover:bg-slate-700 cursor-pointer"
+                >
+                  İptal
+                </button>
+              )}
+            </div>
+          </div>
+          <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-slate-800">
+            <div
+              className="h-full bg-gradient-to-r from-rose-500 to-amber-400 transition-all duration-200"
+              style={{ width: `${hud.activeHeist.progressPct}%` }}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Jail / Nezarethane Overlay */}
+      {hud.jail?.active && (
+        <div className="pointer-events-auto fixed inset-0 z-50 flex flex-col items-center justify-center bg-slate-950/92 px-6 text-center backdrop-blur-sm">
+          <div className="w-full max-w-sm rounded-2xl border border-amber-500/45 bg-slate-950 p-6 shadow-2xl">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-amber-500/50 bg-amber-950/60 text-amber-400">
+              <ShieldAlert className="h-7 w-7" />
+            </div>
+            <h2 className="mt-4 font-display text-3xl font-extrabold tracking-wider text-amber-400">
+              NEZARETHANE
+            </h2>
+            <p className="mt-2 text-sm text-slate-200">{hud.jail.reason}</p>
+            <div className="mt-4 rounded-xl border border-white/10 bg-slate-900 p-3">
+              <div className="text-[11px] uppercase tracking-wider text-slate-400">Kalan Süre</div>
+              <div className="mt-0.5 font-mono text-3xl font-black text-white">
+                {hud.jail.remainingSec} sn
+              </div>
+              <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+                <div
+                  className="h-full bg-amber-400 transition-all duration-300"
+                  style={{
+                    width: `${Math.max(0, Math.min(100, (hud.jail.remainingSec / Math.max(1, hud.jail.totalSec)) * 100))}%`,
+                  }}
+                />
+              </div>
+            </div>
+            {onPayBail && (
+              <button
+                type="button"
+                onClick={onPayBail}
+                disabled={hud.money < hud.jail.bailAmount}
+                className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-amber-500 px-5 py-3 text-sm font-extrabold text-slate-950 shadow-lg transition hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-45 cursor-pointer"
+              >
+                Kefalet Öde ({hud.jail.bailAmount.toLocaleString('tr-TR')} ₺)
+              </button>
+            )}
+          </div>
         </div>
       )}
 

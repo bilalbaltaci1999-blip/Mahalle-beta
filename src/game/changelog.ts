@@ -1,4 +1,4 @@
-export const APP_VERSION = '2.12.0';
+export const APP_VERSION = '3.0.0';
 export const MAINTENANCE_LOCK = false;
 export const CHANGELOG_STORAGE_KEY = 'mahalle_krali_seen_version';
 export const PREVIOUS_VERSION_STORAGE_KEY = 'mahalle_krali_prev_version';
@@ -30,8 +30,24 @@ export interface ChangelogRelease {
 
 export const CHANGELOG_RELEASES: ChangelogRelease[] = [
   {
-    version: '2.12.0',
+    version: '3.0.0',
     dateLabel: 'Güncel Sürüm',
+    title: 'Mahalle Yönetimi, Çete, Mevsimler ve Mini Oyunlar',
+    summary:
+      'Resmi v2.12.0 altyapısı korunarak üzerine işletme sahipliği ve pasif gelir, özel çete kurma ve bölge hakimiyeti, zamanlı soygunlar, nezarethane ve kefalet, banka kredisi, 5 kariyer yolu, 6 hızlı mahalle işi, 4 mevsim ile sis/kar hava durumu, 3 mini oyun, 9 uygulamalı akıllı telefon ve donanıma göre otomatik grafik optimizasyonu eklendi.',
+    highlights: [
+      { category: 'İşletme ve Pasif Gelir', tag: 'yeni', text: '6 mahalle işletmesini satın alıp periyodik pasif gelir biriktirebilir ve tek dokunuşla tahsil edebilirsin.' },
+      { category: 'Çete ve Bölge Hakimiyeti', tag: 'yeni', text: 'Kendi adını, rengini ve sloganını belirleyip çeteni kur; üye al, karargahı yükselt ve 6 bölgeyi kontrol altına al.' },
+      { category: 'Zamanlı Soygun ve Nezarethane', tag: 'yeni', text: '6 soygundan birini başlatıp zabıta takibine dayan. Yüksek aranma seviyesinde yakalanırsan nezarethaneye düşer, süren dolunca çıkar veya kefalet ödersin.' },
+      { category: 'Kariyer, İşler ve Kredi', tag: 'yeni', text: '5 kariyer yolundan birini seç, 6 hızlı mahalle işinde enerji harcayarak kazan ve Mahalle Bankası\'ndan taksitli kredi çek.' },
+      { category: 'Mevsimler, Sis ve Kar', tag: 'yeni', text: 'İlkbahar, Yaz, Sonbahar ve Kış döngüsüyle sisli ve karlı hava koşulları, ıslak/buzlu yol tutuşu ve canlı kar taneleri eklendi.' },
+      { category: 'Mini Oyunlar ve 9 Uygulamalı Telefon', tag: 'yeni', text: 'Balık tutma, penaltı ve Kıraathane 21 mini oyunları ile telefona Sosyal akış, Yönetim ve Aktivite kısayolları eklendi.' },
+      { category: 'Performans ve Ayarlar', tag: 'iyilestirme', text: 'Otomatik grafik optimizasyonu, canlı FPS sayacı, kamera hassasiyeti, ortam sesleri, mobil titreşim, altyazı seçeneği ve anlık manuel kayıt eklendi.' },
+    ],
+  },
+  {
+    version: '2.12.0',
+    dateLabel: 'Önceki Sürüm',
     title: 'Garaj ve Modifiye Baştan Düzenlendi',
     summary:
       'Telefon ekranlarında 3D motosiklet önizlemesi, satın alma/uygulama alanı ve motor listesi ayrı, görünür bölümlere alındı. Motor kartları büyütüldü; modifiye seçenekleri kaydırılabilir alanda kaldı ve uygulama düğmesi sabit görünür bölgeye taşındı. Masaüstü iki sütun düzeni korundu.',

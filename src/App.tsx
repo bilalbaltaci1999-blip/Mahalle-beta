@@ -4,8 +4,10 @@ import {
   Ban,
   Bike,
   Bird,
+  Building2,
   ClipboardList,
   Compass,
+  Fish,
   Gift,
   Home,
   LifeBuoy,
@@ -35,8 +37,23 @@ import {
   type CloudPlayerGift,
   type CloudPlayerProfile,
 } from './firebase';
+import { ActivitiesModal } from './components/ActivitiesModal';
 import { CityMapModal } from './components/CityMapModal';
-import { DEFNE_PROFILE, DEFAULT_BIKE_MODS, MARKET_ITEMS } from './game/config';
+import {
+  BUSINESS_INCOME_CYCLE_SEC,
+  BUSINESSES,
+  CAREER_PATHS,
+  DEFNE_PROFILE,
+  DEFAULT_BIKE_MODS,
+  GANG_HQ_UPGRADE_COSTS,
+  GANG_MAX_MEMBERS,
+  GANG_RECRUIT_COST,
+  getActiveNeighborhoodEvent,
+  JOB_GIGS,
+  MARKET_ITEMS,
+  TURF_DISTRICTS,
+} from './game/config';
+import { MahalleEmpireModal } from './components/MahalleEmpireModal';
 import { DailyRewardsModal } from './components/DailyRewardsModal';
 import { DefneDialogModal } from './components/DefneDialogModal';
 import { ErrorAnalyzerModal } from './components/ErrorAnalyzerModal';
@@ -95,7 +112,9 @@ import {
   writeSaveData,
 } from './game/storage';
 import {
+  BankTransaction,
   BikeMods,
+  CareerPathId,
   ClothingConfig,
   GameScreen,
   GameSettings,
@@ -1405,6 +1424,311 @@ export default function App() {
     engineRef.current?.triggerTrashToss();
   };
 
+  const pushBankTx = (s: SaveData, kind: BankTransaction['kind'], amount: number, note: string) => {
+    if (!s.phone) return undefined;
+    const tx: BankTransaction = {
+      id: `${kind}_${Date.now()}_${Math.floor(Math.random() * 999)}`,
+      kind,
+      amount,
+      note,
+      timeLabel: hud.timeLabel || '12:00',
+      balanceAfter: s.bankBalance ?? 0,
+    };
+    return {
+      ...s.phone,
+      bankTransactions: [tx, ...(s.phone.bankTransactions ?? [])].slice(0, 40),
+    };
+  };
+
+  const handleBuyBusiness = (businessId: string) => {
+    const spec = BUSINESSES.find((b) => b.id === businessId);
+    if (!spec) return;
+    if (saveDataRef.current.level < spec.requiredLevel) {
+      engineRef.current?.notify(`Bu işletme için Lv.${spec.requiredLevel} gerekiyor.`, 'warn');
+      return;
+    }
+    if ((saveDataRef.current.ownedBusinessIds ?? []).includes(spec.id)) return;
+    if (saveDataRef.current.money < spec.price) {
+      engineRef.current?.notify('Yetersiz bakiye.', 'warn');
+      return;
+    }
+    commitSave((s) => {
+      const nextPhone = pushBankTx(s, 'business', -spec.price, `Satın alım: ${spec.name}`);
+      return {
+        ...s,
+        money: s.money - spec.price,
+        ownedBusinessIds: [...(s.ownedBusinessIds ?? []), spec.id],
+        businessLastCollectAt: s.businessLastCollectAt ?? Date.now(),
+        ...(nextPhone ? { phone: nextPhone } : {}),
+      };
+    });
+    engineRef.current?.audio.playCashRegister();
+    engineRef.current?.notify(`${spec.name} satın alındı!`, 'success');
+  };
+
+  const handleCollectEmpireIncome = () => {
+    const sNow = saveDataRef.current;
+    const owned = sNow.ownedBusinessIds ?? [];
+    const turf = sNow.turfControl ?? {};
+    const bizBase = BUSINESSES.filter((b) => owned.includes(b.id)).reduce((sum, b) => sum + b.incomePerCycle, 0);
+    const turfBase = TURF_DISTRICTS.filter((d) => turf[d.id]?.owner === 'player').reduce((sum, d) => sum + d.incomePerCycle, 0);
+    const career = CAREER_PATHS.find((c) => c.id === (sNow.careerPath ?? 'resident')) ?? CAREER_PATHS[0];
+    const evt = getActiveNeighborhoodEvent(hud.dayNumber, hud.weatherLabel);
+    const gangBonus = sNow.gang ? 1 + (sNow.gang.hqLevel - 1) * 0.1 + sNow.gang.members * 0.015 : 1;
+    const perCycle = Math.round((bizBase + turfBase) * career.businessIncomeMult * gangBonus * (1 + evt.businessBonusPct / 100));
+    const lastCollect = sNow.businessLastCollectAt ?? Date.now();
+    const cycles = Math.min(12, Math.max(0, (Date.now() - lastCollect) / 1000) / BUSINESS_INCOME_CYCLE_SEC);
+    const total = Math.floor(perCycle * cycles);
+    if (total <= 0) {
+      engineRef.current?.notify('Henüz toplanacak birikmiş gelir yok.', 'info');
+      return;
+    }
+    commitSave((s) => {
+      const nextPhone = pushBankTx(s, 'business', total, 'İşletme & Bölge Tahsilatı');
+      return {
+        ...s,
+        money: s.money + total,
+        totalBusinessEarned: (s.totalBusinessEarned ?? 0) + total,
+        businessLastCollectAt: Date.now(),
+        ...(nextPhone ? { phone: nextPhone } : {}),
+      };
+    });
+    engineRef.current?.audio.playBusinessCollect();
+    engineRef.current?.notify(`Pasif gelir toplandı! +${total.toLocaleString('tr-TR')} ₺`, 'success');
+  };
+
+  const handleClaimTurf = (districtId: string) => {
+    const spec = TURF_DISTRICTS.find((d) => d.id === districtId);
+    if (!spec) return;
+    if (saveDataRef.current.turfControl?.[districtId]?.owner === 'player') return;
+    if (saveDataRef.current.money < spec.claimCost) {
+      engineRef.current?.notify('Bölgeyi ele geçirmek için yetersiz bakiye.', 'warn');
+      return;
+    }
+    commitSave((s) => {
+      const nextPhone = pushBankTx(s, 'turf', -spec.claimCost, `Bölge: ${spec.name}`);
+      const res = applyXpGain(
+        {
+          ...s,
+          money: s.money - spec.claimCost,
+          reputation: Math.min(1000, (s.reputation ?? 0) + spec.reputationGain),
+          turfControl: {
+            ...(s.turfControl ?? {}),
+            [spec.id]: { owner: 'player', influence: 100, lastClaimedAt: Date.now() },
+          },
+          ...(nextPhone ? { phone: nextPhone } : {}),
+        },
+        spec.xpGain
+      );
+      return res.next;
+    });
+    engineRef.current?.audio.playTurfClaim();
+    engineRef.current?.notify(`${spec.name} artık senin kontrolünde!`, 'success');
+  };
+
+  const handleStartHeist = (heistId: string) => {
+    const ok = engineRef.current?.startHeist(heistId);
+    if (ok) setScreen('playing');
+  };
+
+  const handleCreateGang = (name: string, color: string, motto: string) => {
+    const trimmed = name.trim();
+    if (!trimmed) {
+      engineRef.current?.notify('Lütfen geçerli bir çete adı gir.', 'warn');
+      return;
+    }
+    if (saveDataRef.current.money < 1500) {
+      engineRef.current?.notify('Çete kurmak için 1.500 ₺ gerekli.', 'warn');
+      return;
+    }
+    commitSave((s) => {
+      const nextPhone = pushBankTx(s, 'gang', -1500, `Çete Kuruluş: ${trimmed}`);
+      return {
+        ...s,
+        money: s.money - 1500,
+        gang: {
+          name: trimmed,
+          color,
+          motto: motto.trim() || 'Mahalle bizim.',
+          members: 3,
+          hqLevel: 1,
+          foundedAt: Date.now(),
+        },
+        ...(nextPhone ? { phone: nextPhone } : {}),
+      };
+    });
+    engineRef.current?.audio.playTurfClaim();
+    engineRef.current?.notify(`${trimmed} çetesi kuruldu!`, 'success');
+  };
+
+  const handleRecruitGangMember = () => {
+    const gang = saveDataRef.current.gang;
+    if (!gang || gang.members >= GANG_MAX_MEMBERS) return;
+    if (saveDataRef.current.money < GANG_RECRUIT_COST) {
+      engineRef.current?.notify('Yetersiz bakiye.', 'warn');
+      return;
+    }
+    commitSave((s) => {
+      if (!s.gang) return s;
+      const nextPhone = pushBankTx(s, 'gang', -GANG_RECRUIT_COST, 'Yeni Çete Üyesi');
+      return {
+        ...s,
+        money: s.money - GANG_RECRUIT_COST,
+        gang: { ...s.gang, members: s.gang.members + 1 },
+        ...(nextPhone ? { phone: nextPhone } : {}),
+      };
+    });
+    engineRef.current?.audio.playCashRegister();
+    engineRef.current?.notify('Yeni üye ekibe katıldı!', 'success');
+  };
+
+  const handleUpgradeGangHq = () => {
+    const gang = saveDataRef.current.gang;
+    if (!gang || gang.hqLevel >= 5) return;
+    const cost = GANG_HQ_UPGRADE_COSTS[gang.hqLevel];
+    if (saveDataRef.current.money < cost) {
+      engineRef.current?.notify('Karargah geliştirme için yetersiz bakiye.', 'warn');
+      return;
+    }
+    commitSave((s) => {
+      if (!s.gang) return s;
+      const nextPhone = pushBankTx(s, 'gang', -cost, `Karargah Sv.${s.gang.hqLevel + 1}`);
+      return {
+        ...s,
+        money: s.money - cost,
+        gang: { ...s.gang, hqLevel: s.gang.hqLevel + 1 },
+        ...(nextPhone ? { phone: nextPhone } : {}),
+      };
+    });
+    engineRef.current?.audio.playMissionSuccess();
+    engineRef.current?.notify('Çete karargahı yükseltildi!', 'success');
+  };
+
+  const handleTakeLoan = (amount: number) => {
+    if (saveDataRef.current.loan) {
+      engineRef.current?.notify('Önce mevcut kredini kapatmalısın.', 'warn');
+      return;
+    }
+    const totalDebt = Math.round(amount * 1.12);
+    const installment = Math.ceil(totalDebt / 5);
+    commitSave((s) => {
+      const nextPhone = pushBankTx(s, 'loan', amount, `Kredi Çekimi (${amount} ₺)`);
+      return {
+        ...s,
+        money: s.money + amount,
+        loan: {
+          principal: amount,
+          remaining: totalDebt,
+          interestRatePct: 12,
+          takenAtDay: hud.dayNumber,
+          installmentAmount: installment,
+        },
+        ...(nextPhone ? { phone: nextPhone } : {}),
+      };
+    });
+    engineRef.current?.audio.playCashRegister();
+    engineRef.current?.notify(`${amount.toLocaleString('tr-TR')} ₺ kredi hesabına geçti.`, 'success');
+  };
+
+  const handlePayLoan = (amount: number) => {
+    const loan = saveDataRef.current.loan;
+    if (!loan) return;
+    const pay = Math.min(amount, loan.remaining);
+    if (saveDataRef.current.money < pay) {
+      engineRef.current?.notify('Ödeme için yetersiz bakiye.', 'warn');
+      return;
+    }
+    commitSave((s) => {
+      if (!s.loan) return s;
+      const nextRem = Math.max(0, s.loan.remaining - pay);
+      const nextPhone = pushBankTx(s, 'loan_pay', -pay, nextRem === 0 ? 'Kredi Kapatıldı' : 'Kredi Taksiti');
+      return {
+        ...s,
+        money: s.money - pay,
+        loan: nextRem === 0 ? null : { ...s.loan, remaining: nextRem },
+        ...(nextPhone ? { phone: nextPhone } : {}),
+      };
+    });
+    engineRef.current?.audio.playCashRegister();
+    engineRef.current?.notify(`Kredi ödemesi yapıldı (-${pay.toLocaleString('tr-TR')} ₺).`, 'success');
+  };
+
+  const handleSelectCareer = (careerId: CareerPathId) => {
+    commitSave((s) => ({ ...s, careerPath: careerId }));
+    const spec = CAREER_PATHS.find((c) => c.id === careerId);
+    engineRef.current?.notify(`Kariyer seçildi: ${spec?.name ?? careerId}`, 'info');
+  };
+
+  const handleCompleteJob = (jobId: string) => {
+    const job = JOB_GIGS.find((j) => j.id === jobId);
+    if (!job) return;
+    const last = saveDataRef.current.jobCooldowns?.[job.id] ?? 0;
+    if ((Date.now() - last) / 1000 < job.cooldownSec) return;
+    if (hud.energy < job.energyCost) {
+      engineRef.current?.notify('Bu iş için enerjin yetersiz.', 'warn');
+      return;
+    }
+    const career = CAREER_PATHS.find((c) => c.id === (saveDataRef.current.careerPath ?? 'resident')) ?? CAREER_PATHS[0];
+    const evt = getActiveNeighborhoodEvent(hud.dayNumber, hud.weatherLabel);
+    const pay = Math.round(job.rewardMoney * career.jobRewardMult * (1 + evt.jobBonusPct / 100));
+    engineRef.current?.spendEnergy(job.energyCost);
+    commitSave((s) => {
+      const nextPhone = pushBankTx(s, 'job', pay, `İş: ${job.title}`);
+      const res = applyXpGain(
+        {
+          ...s,
+          money: s.money + pay,
+          reputation: Math.min(1000, (s.reputation ?? 0) + job.reputationGain),
+          totalJobsEarned: (s.totalJobsEarned ?? 0) + pay,
+          jobCooldowns: { ...(s.jobCooldowns ?? {}), [job.id]: Date.now() },
+          ...(nextPhone ? { phone: nextPhone } : {}),
+        },
+        job.rewardXp
+      );
+      return res.next;
+    });
+    engineRef.current?.audio.playCashRegister();
+    engineRef.current?.notify(`${job.title} tamamlandı! +${pay} ₺ · +${job.rewardXp} XP`, 'success');
+  };
+
+  const handleActivityReward = (
+    rawMoney: number,
+    xp: number,
+    label: string,
+    kind: 'fish' | 'penalty' | 'blackjack'
+  ) => {
+    const career = CAREER_PATHS.find((c) => c.id === (saveDataRef.current.careerPath ?? 'resident')) ?? CAREER_PATHS[0];
+    const evt = getActiveNeighborhoodEvent(hud.dayNumber, hud.weatherLabel);
+    const mult =
+      rawMoney > 0
+        ? career.activityRewardMult * (kind === 'fish' ? 1 + evt.fishBonusPct / 100 : 1)
+        : 1;
+    const finalMoney = Math.round(rawMoney * mult);
+    commitSave((s) => {
+      const nextPhone = pushBankTx(s, 'activity', finalMoney, label);
+      const res = applyXpGain(
+        {
+          ...s,
+          money: Math.max(0, s.money + finalMoney),
+          fishCaughtCount: kind === 'fish' ? (s.fishCaughtCount ?? 0) + 1 : s.fishCaughtCount,
+          activitiesWon: finalMoney > 0 ? (s.activitiesWon ?? 0) + 1 : s.activitiesWon,
+          totalActivitiesEarned:
+            finalMoney > 0 ? (s.totalActivitiesEarned ?? 0) + finalMoney : s.totalActivitiesEarned,
+          ...(nextPhone ? { phone: nextPhone } : {}),
+        },
+        xp
+      );
+      return res.next;
+    });
+    if (finalMoney > 0) {
+      engineRef.current?.audio.playCashRegister();
+    }
+  };
+
+  const handleManualSave = () => {
+    engineRef.current?.forceSave();
+  };
+
   return (
     <div className="relative h-full w-full overflow-hidden bg-slate-950">
       {/* Isolated WebGL Mount Container */}
@@ -1499,6 +1823,8 @@ export default function App() {
             incomingCall={incomingCall}
             onAnswerIncomingCall={() => setPhoneOpen(true)}
             onDeclineIncomingCall={() => setIncomingCall(null)}
+            onPayBail={() => engineRef.current?.payBail()}
+            onCancelHeist={() => engineRef.current?.cancelHeist()}
           />
           {!hud.photoMode && (
             <MobileControls
@@ -1646,6 +1972,22 @@ export default function App() {
                   >
                     <Trophy className="h-3.5 w-3.5 text-amber-300 shrink-0" />
                     <span className="truncate">Profil</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openModalFrom('playing', 'empire')}
+                    className="flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border border-orange-400/35 bg-orange-950/45 px-2 font-semibold text-orange-200 text-[11px] hover:bg-orange-900/55"
+                  >
+                    <Building2 className="h-3.5 w-3.5 text-orange-300 shrink-0" />
+                    <span className="truncate">Yönetim</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openModalFrom('playing', 'activities')}
+                    className="flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border border-cyan-400/35 bg-cyan-950/45 px-2 font-semibold text-cyan-200 text-[11px] hover:bg-cyan-900/55"
+                  >
+                    <Fish className="h-3.5 w-3.5 text-cyan-300 shrink-0" />
+                    <span className="truncate">Aktivite</span>
                   </button>
                 </div>
               </div>
@@ -1919,6 +2261,45 @@ export default function App() {
           onClose={() => setScreen(modalOrigin)}
           onChange={handleSettingsChange}
           onResetSave={handleResetSave}
+          onManualSave={handleManualSave}
+        />
+      )}
+
+      {/* MAHALLE YÖNETİMİ (EMPIRE) MODAL */}
+      {screen === 'empire' && (
+        <MahalleEmpireModal
+          save={saveData}
+          currentEnergy={hud.energy}
+          dayNumber={hud.dayNumber}
+          weatherLabel={hud.weatherLabel}
+          onClose={() => setScreen(modalOrigin)}
+          onBuyBusiness={handleBuyBusiness}
+          onCollectIncome={handleCollectEmpireIncome}
+          onClaimTurf={handleClaimTurf}
+          onStartHeist={handleStartHeist}
+          onCreateGang={handleCreateGang}
+          onRecruitGangMember={handleRecruitGangMember}
+          onUpgradeGangHq={handleUpgradeGangHq}
+          onTakeLoan={handleTakeLoan}
+          onPayLoan={handlePayLoan}
+          onSelectCareer={handleSelectCareer}
+          onCompleteJob={handleCompleteJob}
+          onSetWaypoint={(x, z, label) => {
+            setCustomWaypoint({ id: `wp_${Date.now()}`, x, z, label, kind: 'poi' });
+            engineRef.current?.setCustomWaypoint({ x, z, label });
+            setScreen('playing');
+          }}
+          onManualSave={handleManualSave}
+        />
+      )}
+
+      {/* MAHALLE AKTİVİTELERİ MODAL */}
+      {screen === 'activities' && (
+        <ActivitiesModal
+          money={saveData.money}
+          weatherLabel={hud.weatherLabel}
+          onClose={() => setScreen(modalOrigin)}
+          onReward={handleActivityReward}
         />
       )}
 
@@ -2301,6 +2682,14 @@ export default function App() {
             }));
           }}
           onClearIncomingCall={() => setIncomingCall(null)}
+          onOpenEmpire={() => {
+            setPhoneOpen(false);
+            openModalFrom('playing', 'empire');
+          }}
+          onOpenActivities={() => {
+            setPhoneOpen(false);
+            openModalFrom('playing', 'activities');
+          }}
         />
       )}
 

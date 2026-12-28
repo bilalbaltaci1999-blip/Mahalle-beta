@@ -13,14 +13,18 @@ import {
 } from './errorReporter';
 import {
   ACHIEVEMENTS,
+  CAREER_PATHS,
   DEFAULT_BIKE_MODS,
   DEFAULT_HOUSE_DECOR,
   DEFNE_PROFILE,
   DISCOVERY_ZONES,
+  getActiveNeighborhoodEvent,
+  HEIST_TARGETS,
   HOUSES,
   MOTO_TAXI_CUSTOMER_NAMES,
   MOTO_TAXI_SPOTS,
   MOTORCYCLES,
+  SEASONS,
   SPEED_TRAPS,
   STORY_CHAPTERS,
   xpForNextLevel,
@@ -66,6 +70,7 @@ import {
   MotoTaxiOffer,
   MotoTaxiState,
   SaveData,
+  SeasonId,
   TurnSignalState,
 } from './types';
 import { buildNeighborhoodWorld, getSurfaceType, groundHeightAt, NeighborhoodWorld } from './world';
@@ -366,9 +371,34 @@ export class GameEngine {
 
   private rainPoints: THREE.Points;
   private rainPositions: Float32Array;
+  private snowPoints: THREE.Points;
+  private snowPositions: Float32Array;
   private weatherTimer = 0;
-  private currentWeather: 'clear' | 'cloudy' | 'rain' = 'clear';
+  private currentWeather: 'clear' | 'cloudy' | 'rain' | 'fog' | 'snow' = 'clear';
   private trafficLightTimer = 0;
+
+  private currentFps = 60;
+  private fpsAccum = 0;
+  private fpsFrames = 0;
+
+  private activeHeist: {
+    id: string;
+    name: string;
+    elapsedSec: number;
+    durationSec: number;
+    heatStars: 1 | 2 | 3;
+    rewardMin: number;
+    rewardMax: number;
+    cooldownSec: number;
+    x: number;
+    z: number;
+  } | null = null;
+  private jailState: {
+    remainingSec: number;
+    totalSec: number;
+    bailAmount: number;
+    reason: string;
+  } | null = null;
 
   private dynamicEvent: HudSnapshot['dynamicEvent'] = null;
   private dynamicEventCooldown = 38;
@@ -854,6 +884,28 @@ export class GameEngine {
     this.rainPoints.frustumCulled = false;
     this.scene.add(this.rainPoints);
 
+    // Lightweight pooled snow particle cloud (200 flakes)
+    const snowCount = 200;
+    this.snowPositions = new Float32Array(snowCount * 3);
+    for (let i = 0; i < snowCount; i++) {
+      this.snowPositions[i * 3] = (Math.random() - 0.5) * 34;
+      this.snowPositions[i * 3 + 1] = Math.random() * 14;
+      this.snowPositions[i * 3 + 2] = (Math.random() - 0.5) * 34;
+    }
+    const snowGeo = new THREE.BufferGeometry();
+    snowGeo.setAttribute('position', new THREE.BufferAttribute(this.snowPositions, 3));
+    const snowMat = new THREE.PointsMaterial({
+      color: 0xf8fafc,
+      size: 0.16,
+      transparent: true,
+      opacity: 0.84,
+      depthWrite: false,
+    });
+    this.snowPoints = new THREE.Points(snowGeo, snowMat);
+    this.snowPoints.visible = false;
+    this.snowPoints.frustumCulled = false;
+    this.scene.add(this.snowPoints);
+
     // Sync saved discoveries and house decors
     this.world.syncDiscoveries(initialSave.discoveredZoneIds);
     this.syncAllHouseDecors(initialSave);
@@ -978,8 +1030,9 @@ export class GameEngine {
     this.camDragLastY = e.clientY;
     this.camIdleTimer = 0;
 
-    const sensX = e.pointerType === 'touch' ? 0.0095 : 0.0068;
-    const sensY = e.pointerType === 'touch' ? 0.0065 : 0.005;
+    const camSens = this.saveData.settings.cameraSensitivity ?? 1.0;
+    const sensX = (e.pointerType === 'touch' ? 0.0095 : 0.0068) * camSens;
+    const sensY = (e.pointerType === 'touch' ? 0.0065 : 0.005) * camSens;
 
     if (this.playerState.onBike) {
       this.cameraManualOffset -= dx * sensX;
@@ -1669,6 +1722,195 @@ export class GameEngine {
 
   public restoreEnergy(amount: number): void {
     this.consumeNeedItems(amount, 0, 0);
+  }
+
+  public spendEnergy(amount: number): void {
+    if (!Number.isFinite(amount) || amount <= 0) return;
+    this.energy = Math.max(0, this.energy - amount);
+  }
+
+  public forceSave(): void {
+    this.saveDirty = true;
+    this.flushSaveState(true);
+    this.notify('Oyun kaydedildi.', 'success');
+  }
+
+  private triggerHaptic(ms = 18): void {
+    if (this.saveData.settings.vibrationEnabled === false) return;
+    try {
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        navigator.vibrate(ms);
+      }
+    } catch {
+      // Ignore unsupported vibration APIs
+    }
+  }
+
+  private getActiveSeasonId(): SeasonId {
+    const mode = this.saveData.settings.seasonMode ?? 'auto';
+    if (mode !== 'auto') return mode;
+    const idx = Math.floor((Math.max(1, this.dayNumber) - 1) / 3) % SEASONS.length;
+    return SEASONS[idx].id;
+  }
+
+  public startHeist(heistId: string): boolean {
+    if (this.jailState) {
+      this.notify('Nezarethanedeyken soygun başlatamazsın.', 'warn');
+      return false;
+    }
+    if (this.activeHeist) {
+      this.notify(`Zaten aktif bir soygun var: ${this.activeHeist.name}`, 'warn');
+      return false;
+    }
+    const spec = HEIST_TARGETS.find((h) => h.id === heistId);
+    if (!spec) return false;
+    const lastAt = this.saveData.heistCooldowns?.[spec.id] ?? 0;
+    const remainingCd = Math.ceil(spec.cooldownSec - (Date.now() - lastAt) / 1000);
+    if (remainingCd > 0) {
+      this.notify(`${spec.name} için ${remainingCd} sn beklemen gerekiyor.`, 'warn');
+      return false;
+    }
+
+    this.activeHeist = {
+      id: spec.id,
+      name: spec.name,
+      elapsedSec: 0,
+      durationSec: spec.durationSec,
+      heatStars: spec.heatStars,
+      rewardMin: spec.minLoot,
+      rewardMax: spec.maxLoot,
+      cooldownSec: spec.cooldownSec,
+      x: spec.x,
+      z: spec.z,
+    };
+    this.ai.wantedStars = Math.max(this.ai.wantedStars, spec.heatStars);
+    this.ai.wantedCooldown = 28;
+    this.ai.spawnZabitaSquad(this.playerState.x, this.playerState.z);
+    this.audio.playAlarmSiren();
+    this.triggerHaptic(35);
+    this.setCustomWaypoint({ x: spec.x, z: spec.z, label: spec.name });
+    this.notify(`SOYGUN BAŞLADI: ${spec.name}! ${spec.durationSec} sn dayan!`, 'warn');
+    return true;
+  }
+
+  public cancelHeist(): void {
+    if (!this.activeHeist) return;
+    const name = this.activeHeist.name;
+    this.activeHeist = null;
+    this.notify(`${name} iptal edildi.`, 'info');
+  }
+
+  private completeActiveHeist(): void {
+    const h = this.activeHeist;
+    if (!h) return;
+    this.activeHeist = null;
+    const evt = getActiveNeighborhoodEvent(this.dayNumber);
+    const gangBonus = this.saveData.gang ? 1 + (this.saveData.gang.hqLevel - 1) * 0.08 : 1;
+    const rawLoot = Math.round(
+      (h.rewardMin + Math.random() * (h.rewardMax - h.rewardMin)) * gangBonus * (evt.businessBonusPct > 0 ? 1 + evt.businessBonusPct / 100 : 1)
+    );
+    const xpGain = 55 + h.heatStars * 35;
+    const nextMoney = this.saveData.money + rawLoot;
+    const nowTime = `${String(Math.floor(this.timeOfDay * 24)).padStart(2, '0')}:${String(Math.floor(((this.timeOfDay * 24) % 1) * 60)).padStart(2, '0')}`;
+    const tx = {
+      id: `heist_${Date.now()}`,
+      kind: 'heist' as const,
+      amount: rawLoot,
+      note: `Soygun: ${h.name}`,
+      timeLabel: nowTime,
+      balanceAfter: this.saveData.bankBalance ?? 0,
+    };
+    const nextPhone = this.saveData.phone
+      ? {
+          ...this.saveData.phone,
+          bankTransactions: [tx, ...(this.saveData.phone.bankTransactions ?? [])].slice(0, 40),
+        }
+      : undefined;
+    const res = applyXpGain(
+      {
+        ...this.saveData,
+        money: nextMoney,
+        totalHeistLoot: (this.saveData.totalHeistLoot ?? 0) + rawLoot,
+        heistCooldowns: {
+          ...(this.saveData.heistCooldowns ?? {}),
+          [h.id]: Date.now(),
+        },
+        ...(nextPhone ? { phone: nextPhone } : {}),
+      },
+      xpGain
+    );
+    this.saveData = res.next;
+    this.onSaveChange(this.saveData);
+    this.persistSave(this.saveData);
+    this.audio.playHeistSuccess();
+    this.triggerHaptic(45);
+    this.notify(`SOYGUN TAMAMLANDI! +${rawLoot.toLocaleString('tr-TR')} ₺ · +${xpGain} XP`, 'success');
+    if (res.leveledUp) {
+      this.notify(`Seviye Atladın! Yeni Seviye: ${this.saveData.level}`, 'success');
+    }
+  }
+
+  public sendToJail(reason = 'Zabıta tarafından yakalandın', seconds = 30, baseBail = 650): void {
+    if (this.jailState) return;
+    this.activeHeist = null;
+    const career = CAREER_PATHS.find((c) => c.id === this.saveData.careerPath);
+    const discountPct = career?.bailDiscountPct ?? 0;
+    const bailAmount = Math.max(150, Math.round(baseBail * (1 - discountPct / 100)));
+    this.jailState = {
+      remainingSec: seconds,
+      totalSec: seconds,
+      bailAmount,
+      reason,
+    };
+    this.saveData = {
+      ...this.saveData,
+      arrestCount: (this.saveData.arrestCount ?? 0) + 1,
+    };
+    this.onSaveChange(this.saveData);
+    this.persistSave(this.saveData);
+    this.audio.playJailDoor();
+    this.triggerHaptic(60);
+    this.notify(`NEZARETHANEYE ALINDIN! ${seconds} sn bekle veya kefalet öde.`, 'error');
+  }
+
+  public payBail(): void {
+    if (!this.jailState) return;
+    const bail = this.jailState.bailAmount;
+    if (this.saveData.money < bail) {
+      this.notify(`Kefalet için yetersiz bakiye (${bail.toLocaleString('tr-TR')} ₺ gerekli).`, 'warn');
+      return;
+    }
+    const nowTime = `${String(Math.floor(this.timeOfDay * 24)).padStart(2, '0')}:${String(Math.floor(((this.timeOfDay * 24) % 1) * 60)).padStart(2, '0')}`;
+    const tx = {
+      id: `bail_${Date.now()}`,
+      kind: 'bail' as const,
+      amount: -bail,
+      note: 'Kefalet Ödemesi',
+      timeLabel: nowTime,
+      balanceAfter: this.saveData.bankBalance ?? 0,
+    };
+    const nextPhone = this.saveData.phone
+      ? {
+          ...this.saveData.phone,
+          bankTransactions: [tx, ...(this.saveData.phone.bankTransactions ?? [])].slice(0, 40),
+        }
+      : undefined;
+    this.saveData = {
+      ...this.saveData,
+      money: this.saveData.money - bail,
+      ...(nextPhone ? { phone: nextPhone } : {}),
+    };
+    this.onSaveChange(this.saveData);
+    this.persistSave(this.saveData);
+    this.releaseFromJail(`Kefalet ödendi (-${bail.toLocaleString('tr-TR')} ₺). Serbestsin!`);
+  }
+
+  private releaseFromJail(msg = 'Süren doldu, serbest bırakıldın.'): void {
+    this.jailState = null;
+    this.ai.wantedStars = 0;
+    this.ai.wantedCooldown = 0;
+    this.audio.playUiClick();
+    this.notify(msg, 'success');
   }
 
   public consumeNeedItems(energy: number, hunger = 0, thirst = 0): void {
@@ -3042,6 +3284,8 @@ export class GameEngine {
     dayPeriodLabel: string;
     weatherLabel: string;
     weatherGripMult: number;
+    seasonLabel: string;
+    activeEventLabel: string | null;
   } {
     const mode = this.saveData.settings.timeMode;
     if (mode === 'auto') {
@@ -3065,17 +3309,23 @@ export class GameEngine {
       this.timeOfDay = 0.96;
     }
 
+    const seasonId = this.getActiveSeasonId();
+    const seasonSpec = SEASONS.find((s) => s.id === seasonId) ?? SEASONS[1];
+    const activeEvent = getActiveNeighborhoodEvent(this.dayNumber);
+
     const wMode = this.saveData.settings.weatherMode;
     if (wMode === 'auto') {
       this.weatherTimer += dt;
-      if (this.weatherTimer > 240) {
+      if (this.weatherTimer > 220) {
         this.weatherTimer = 0;
-        this.currentWeather =
-          this.currentWeather === 'clear'
-            ? 'cloudy'
-            : this.currentWeather === 'cloudy'
-            ? 'rain'
-            : 'clear';
+        const pool: Array<'clear' | 'cloudy' | 'rain' | 'fog' | 'snow'> =
+          seasonId === 'winter'
+            ? ['clear', 'cloudy', 'snow', 'fog']
+            : seasonId === 'autumn'
+            ? ['clear', 'cloudy', 'rain', 'fog']
+            : ['clear', 'cloudy', 'rain'];
+        const curIdx = pool.indexOf(this.currentWeather);
+        this.currentWeather = pool[(curIdx + 1) % pool.length];
       }
     } else {
       this.currentWeather = wMode;
@@ -3097,27 +3347,53 @@ export class GameEngine {
 
     _skyColor.copy(_daySky).lerp(_eveSky, eveningFactor).lerp(_nightSky, nightFactor);
     if (this.currentWeather !== 'clear') {
-      _skyColor.lerp(_weatherSkyTint, this.currentWeather === 'rain' ? 0.55 : 0.35);
+      const tintAmt =
+        this.currentWeather === 'fog'
+          ? 0.68
+          : this.currentWeather === 'snow'
+          ? 0.52
+          : this.currentWeather === 'rain'
+          ? 0.55
+          : 0.35;
+      _skyColor.lerp(_weatherSkyTint, tintAmt);
     }
     _fogColor.copy(_skyColor);
     (this.scene.background as THREE.Color).copy(_skyColor);
     (this.scene.fog as THREE.FogExp2).color.copy(_fogColor);
-    (this.scene.fog as THREE.FogExp2).density = this.currentWeather === 'rain' ? 0.0072 : 0.0038;
+    (this.scene.fog as THREE.FogExp2).density =
+      this.currentWeather === 'fog'
+        ? 0.0135
+        : this.currentWeather === 'snow'
+        ? 0.0086
+        : this.currentWeather === 'rain'
+        ? 0.0078
+        : 0.0038;
 
     const focusPx = this.playerState.onBike ? this.bikeState.x : this.playerState.x;
     const focusPy = this.playerState.onBike ? this.bikeState.y : this.playerState.y;
     const focusPz = this.playerState.onBike ? this.bikeState.z : this.playerState.z;
     this.world.updateAtmosphereVisuals(focusPx, focusPz, _skyColor, nightFactor, dt, focusPy);
 
-    const weatherSunScale = this.currentWeather === 'rain' ? 0.62 : this.currentWeather === 'cloudy' ? 0.78 : 1.0;
+    const weatherSunScale =
+      this.currentWeather === 'fog'
+        ? 0.54
+        : this.currentWeather === 'snow'
+        ? 0.72
+        : this.currentWeather === 'rain'
+        ? 0.62
+        : this.currentWeather === 'cloudy'
+        ? 0.78
+        : 1.0;
     this.sunLight.color.copy(_daySunColor).lerp(_eveSunColor, eveningFactor).lerp(_nightSunColor, nightFactor);
     this.sunLight.intensity = THREE.MathUtils.lerp(1.45, 0.32, nightFactor) * weatherSunScale;
     this.hemiLight.intensity = THREE.MathUtils.lerp(0.75, 0.28, nightFactor);
 
-    // Wet asphalt sheen when raining (synced across EW + NS asphalt layers)
-    const roadRoughness = this.currentWeather === 'rain' ? 0.34 : 0.82;
+    // Wet/icy asphalt sheen when raining or snowing
+    const roadRoughness =
+      this.currentWeather === 'rain' ? 0.34 : this.currentWeather === 'snow' ? 0.42 : 0.82;
     this.world.roadMaterial.roughness = roadRoughness;
     this.world.roadMaterialNS.roughness = roadRoughness;
+
     this.rainPoints.visible = this.currentWeather === 'rain';
     if (this.rainPoints.visible) {
       this.rainPoints.position.set(focusPx, 0, focusPz);
@@ -3126,6 +3402,24 @@ export class GameEngine {
         let ry = posAttr.getY(i) - dt * 16;
         if (ry < 0) ry = 14;
         posAttr.setY(i, ry);
+      }
+      posAttr.needsUpdate = true;
+    }
+
+    this.snowPoints.visible = this.currentWeather === 'snow';
+    if (this.snowPoints.visible) {
+      this.snowPoints.position.set(focusPx, 0, focusPz);
+      const posAttr = this.snowPoints.geometry.attributes.position as THREE.BufferAttribute;
+      const nowSec = performance.now() * 0.001;
+      for (let i = 0; i < posAttr.count; i++) {
+        let sx = posAttr.getX(i) + Math.sin(nowSec + i) * dt * 0.65;
+        let sy = posAttr.getY(i) - dt * 2.2;
+        if (sy < 0) {
+          sy = 14;
+          sx = (Math.random() - 0.5) * 34;
+        }
+        posAttr.setX(i, sx);
+        posAttr.setY(i, sy);
       }
       posAttr.needsUpdate = true;
     }
@@ -3144,7 +3438,7 @@ export class GameEngine {
     this.rimLight.intensity = THREE.MathUtils.lerp(0.45, 0.22, nightFactor);
 
     const discElevation = Math.sin(sunAngle) * 145;
-    this.sunDisc.visible = this.currentWeather !== 'rain';
+    this.sunDisc.visible = this.currentWeather !== 'rain' && this.currentWeather !== 'fog';
     this.sunDisc.position.set(
       focusPx + Math.cos(sunAngle) * 195,
       nightFactor > 0.5 ? Math.max(48, Math.abs(discElevation) + 32) : Math.max(16, discElevation),
@@ -3154,7 +3448,13 @@ export class GameEngine {
       nightFactor > 0.5 ? 0xe2e8f0 : eveningFactor > 0.3 ? 0xfb923c : 0xfef3c7
     );
 
-    const lampTarget = nightFactor > 0.32 || eveningFactor > 0.42 || this.currentWeather === 'rain' ? 1 : 0;
+    const lampTarget =
+      nightFactor > 0.32 ||
+      eveningFactor > 0.42 ||
+      this.currentWeather === 'rain' ||
+      this.currentWeather === 'fog'
+        ? 1
+        : 0;
     this.lampBlend = THREE.MathUtils.lerp(this.lampBlend, lampTarget, Math.min(1, dt * 1.45));
     const lampOn = this.lampBlend > 0.35;
     this.lastIsNight = lampOn;
@@ -3177,9 +3477,26 @@ export class GameEngine {
         ? 'Akşam'
         : 'Gece';
     const weatherLabel =
-      this.currentWeather === 'rain' ? 'Yağmurlu' : this.currentWeather === 'cloudy' ? 'Bulutlu' : 'Açık';
-    const weatherGripMult = this.currentWeather === 'rain' ? 0.86 : 1.0;
-    return { isNight: lampOn, timeLabel, dayPeriodLabel, weatherLabel, weatherGripMult };
+      this.currentWeather === 'snow'
+        ? 'Karlı'
+        : this.currentWeather === 'fog'
+        ? 'Sisli'
+        : this.currentWeather === 'rain'
+        ? 'Yağmurlu'
+        : this.currentWeather === 'cloudy'
+        ? 'Bulutlu'
+        : 'Açık';
+    const weatherGripMult =
+      this.currentWeather === 'snow' ? 0.72 : this.currentWeather === 'rain' ? 0.86 : 1.0;
+    return {
+      isNight: lampOn,
+      timeLabel,
+      dayPeriodLabel,
+      weatherLabel,
+      weatherGripMult,
+      seasonLabel: seasonSpec.label,
+      activeEventLabel: `${activeEvent.title} · ${activeEvent.bonusLabel}`,
+    };
   }
 
   private findNearestInteraction(): InteractionPrompt | null {
@@ -3882,7 +4199,18 @@ export class GameEngine {
         } else if (this.lowFpsAccum > 0) this.lowFpsAccum = Math.max(0, this.lowFpsAccum - rawDt * 0.5);
       }
 
-      const { isNight, timeLabel, dayPeriodLabel, weatherLabel, weatherGripMult } = this.updateAtmosphere(dt);
+      // Smoothed live FPS readout
+      if (rawDt > 0.0005 && rawDt < 1.5) {
+        this.fpsAccum += rawDt;
+        this.fpsFrames += 1;
+        if (this.fpsAccum >= 0.45) {
+          this.currentFps = Math.max(1, Math.min(240, Math.round(this.fpsFrames / this.fpsAccum)));
+          this.fpsAccum = 0;
+          this.fpsFrames = 0;
+        }
+      }
+
+      const { isNight, timeLabel, dayPeriodLabel, weatherLabel, weatherGripMult, seasonLabel, activeEventLabel } = this.updateAtmosphere(dt);
 
       // Traffic light 16s cycle (0..7 NS green, 7..8 yellow, 8..15 EW green, 15..16 yellow)
       this.trafficLightTimer = (this.trafficLightTimer + dt) % 16;
@@ -3891,7 +4219,7 @@ export class GameEngine {
         (this.trafficLightTimer >= 7 && this.trafficLightTimer < 8) || this.trafficLightTimer >= 15;
       this.world.updateTrafficLights(nsGreen, tlYellow);
 
-      this.runTickBody(dt, isNight, timeLabel, dayPeriodLabel, weatherLabel, weatherGripMult, nsGreen);
+      this.runTickBody(dt, isNight, timeLabel, dayPeriodLabel, weatherLabel, weatherGripMult, nsGreen, seasonLabel, activeEventLabel);
       this.tickErrorCount = 0;
     } catch (err) {
       this.tickErrorCount += 1;
@@ -3910,7 +4238,9 @@ export class GameEngine {
     dayPeriodLabel: string,
     weatherLabel: string,
     weatherGripMult: number,
-    nsGreen: boolean
+    nsGreen: boolean,
+    seasonLabel: string,
+    activeEventLabel: string | null
   ): void {
 
     // Garage Showroom 3D Stage mode
@@ -4060,8 +4390,22 @@ export class GameEngine {
     }
 
     // --- ACTIVE GAMEPLAY SIMULATION ---
+    // Update Jail / Active Empire Heist timers
+    if (this.jailState) {
+      this.jailState.remainingSec = Math.max(0, this.jailState.remainingSec - dt);
+      if (this.jailState.remainingSec <= 0) {
+        this.releaseFromJail();
+      }
+    } else if (this.activeHeist) {
+      this.activeHeist.elapsedSec += dt;
+      this.ai.wantedCooldown = Math.max(this.ai.wantedCooldown, 8);
+      if (this.activeHeist.elapsedSec >= this.activeHeist.durationSec) {
+        this.completeActiveHeist();
+      }
+    }
+
     this.mergeInputs();
-    if (this.isDead || this.phoneOpen) {
+    if (this.isDead || this.phoneOpen || this.jailState) {
       this.input.moveX = 0;
       this.input.moveY = 0;
       this.input.throttle = false;
@@ -4080,7 +4424,7 @@ export class GameEngine {
       if (this.isDead && !this.playerState.onBike) {
         this.playerRig.animate(dt, 'fall', 0, 0, 0);
       }
-      if (this.isDead) this.bikeState.speed = 0;
+      if (this.isDead || this.jailState) this.bikeState.speed = 0;
     }
 
     const bikeId = this.saveData.activeBikeId;
@@ -4943,7 +5287,14 @@ export class GameEngine {
         );
       },
       () => {
-        // Zabıta caught the player — issue a municipal fine and clear alert
+        // Zabıta caught the player — arrest if high heat or during heist, else municipal fine
+        if (this.ai.wantedStars >= 2 || this.activeHeist) {
+          const reason = this.activeHeist
+            ? `${this.activeHeist.name} sırasında yakalandın`
+            : 'Yüksek aranma seviyesinde zabıtaya yakalandın';
+          this.sendToJail(reason, 28 + Math.min(20, this.ai.wantedStars * 6), 550 + this.ai.wantedStars * 200);
+          return;
+        }
         const fine = Math.min(this.saveData.money, 150);
         this.saveData = {
           ...this.saveData,
@@ -5503,6 +5854,29 @@ export class GameEngine {
         dayNumber: this.dayNumber,
         dayPeriodLabel,
         weatherLabel,
+        seasonLabel,
+        activeEventLabel,
+        fps: this.currentFps,
+        showFpsCounter: Boolean(this.saveData.settings.showFpsCounter),
+        showSubtitles: this.saveData.settings.showSubtitles !== false,
+        activeHeist: this.activeHeist
+          ? {
+              id: this.activeHeist.id,
+              name: this.activeHeist.name,
+              progressPct: Math.min(100, Math.round((this.activeHeist.elapsedSec / this.activeHeist.durationSec) * 100)),
+              remainingSec: Math.max(0, Math.ceil(this.activeHeist.durationSec - this.activeHeist.elapsedSec)),
+              heatStars: this.activeHeist.heatStars,
+            }
+          : null,
+        jail: this.jailState
+          ? {
+              active: true,
+              remainingSec: Math.max(0, Math.ceil(this.jailState.remainingSec)),
+              totalSec: this.jailState.totalSec,
+              bailAmount: this.jailState.bailAmount,
+              reason: this.jailState.reason,
+            }
+          : null,
         interaction: activeInteraction,
         activeMission: this.missions.activeMission
           ? {
@@ -6390,6 +6764,8 @@ export class GameEngine {
     this.world.dispose();
     this.rainPoints.geometry.dispose();
     (this.rainPoints.material as THREE.Material).dispose();
+    this.snowPoints.geometry.dispose();
+    (this.snowPoints.material as THREE.Material).dispose();
     this.sunDisc.geometry.dispose();
     this.sunDiscMat.dispose();
     this.headlightBeamMesh.geometry.dispose();

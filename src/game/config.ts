@@ -3,23 +3,34 @@ import {
   BarberHairstyleSpec,
   BikeMods,
   BirdSpeciesSpec,
+  BusinessSpec,
+  CareerPathSpec,
   ClothingConfig,
   DailyTaskSpec,
   DiscoveryZone,
   ExhaustSmokeStyle,
   ExhaustType,
+  FishSpec,
   GameSettings,
   GarageTheme,
+  GraphicsQuality,
   GuardAccessoryType,
+  HeistTargetSpec,
   HouseDecor,
   HouseSpec,
   InteractiveNpcSpec,
+  JobGigSpec,
   LiveryType,
   MarketItemSpec,
   MissionObjective,
   MotorcycleSpec,
+  NeighborhoodEventInfo,
+  SeasonId,
+  ShadowQuality,
   SpeedTrapZone,
   StoryChapterSpec,
+  TurfDistrictSpec,
+  ViewDistanceMode,
 } from './types';
 
 export const SAVE_STORAGE_KEY = 'mahalle_krali_save_v1';
@@ -1370,16 +1381,22 @@ export const DEFAULT_SETTINGS: GameSettings = {
   masterVolume: 0.75,
   sfxVolume: 0.8,
   engineVolume: 0.7,
+  ambientVolume: 0.75,
   musicVolume: 0.55,
   muted: false,
   trafficDensity: 'medium',
   timeMode: 'auto',
   weatherMode: 'auto',
+  seasonMode: 'auto',
   graphicsQuality: 'medium',
   shadowQuality: 'normal',
   viewDistance: 'normal',
   targetFps: 60,
   steeringSensitivity: 1.0,
+  cameraSensitivity: 1.0,
+  vibrationEnabled: true,
+  showFpsCounter: false,
+  showSubtitles: true,
   suspensionMode: 'balanced',
   cameraShake: true,
   steeringControlStyle: 'buttons',
@@ -2645,4 +2662,565 @@ export const DEFAULT_PHONE_CONTACTS = [
     avatarColor: '#0284c7',
   },
 ];
+
+// ============================================================================
+// MAHALLE SIMULATOR v3.0.0 — EMPIRE, GANG, CAREERS, JOBS, ACTIVITIES & SEASONS
+// ============================================================================
+
+export const BUSINESS_INCOME_CYCLE_SEC = 120;
+
+export const BUSINESSES: BusinessSpec[] = [
+  {
+    id: 'biz_tea',
+    name: 'Köşe Çay Bahçesi',
+    category: 'Kafe & Dinlenme',
+    price: 2800,
+    incomePerCycle: 210,
+    cycleSec: BUSINESS_INCOME_CYCLE_SEC,
+    requiredLevel: 1,
+    x: 58,
+    z: 133,
+    description: 'Mahallenin uğrak çay ocağı. Düzenli ve istikrarlı günlük gelir sağlar.',
+  },
+  {
+    id: 'biz_barber',
+    name: 'Makas Berber',
+    category: 'Hizmet & Stil',
+    price: 3400,
+    incomePerCycle: 260,
+    cycleSec: BUSINESS_INCOME_CYCLE_SEC,
+    requiredLevel: 1,
+    x: 24,
+    z: -19.5,
+    description: 'Sürekli müşteri çeken klasik mahalle berberi.',
+  },
+  {
+    id: 'biz_market',
+    name: 'Yıldız Market',
+    category: 'Perakende',
+    price: 4600,
+    incomePerCycle: 340,
+    cycleSec: BUSINESS_INCOME_CYCLE_SEC,
+    requiredLevel: 2,
+    x: -24,
+    z: -17.5,
+    description: 'Ana caddenin en işlek bakkalı; yüksek cirolu pasif gelir üretir.',
+  },
+  {
+    id: 'biz_garage',
+    name: 'Usta Tamirhane',
+    category: 'Otomotiv',
+    price: 7500,
+    incomePerCycle: 540,
+    cycleSec: BUSINESS_INCOME_CYCLE_SEC,
+    requiredLevel: 3,
+    x: -22,
+    z: 12.5,
+    description: 'Tüm motorcuların geldiği ana servis; yüksek işletme geliri bırakır.',
+  },
+  {
+    id: 'biz_coast_cafe',
+    name: 'Sahil Büfesi & Balık Evi',
+    category: 'Sahil & Turizm',
+    price: 9200,
+    incomePerCycle: 680,
+    cycleSec: BUSINESS_INCOME_CYCLE_SEC,
+    requiredLevel: 4,
+    x: 18,
+    z: 138,
+    description: 'Sahil bandının en popüler büfesi; yaz ve şenlik ciroları çok güçlü.',
+  },
+  {
+    id: 'biz_realty',
+    name: 'Kuzey Çarşı Emlak Ofisi',
+    category: 'Finans & Emlak',
+    price: 12500,
+    incomePerCycle: 920,
+    cycleSec: BUSINESS_INCOME_CYCLE_SEC,
+    requiredLevel: 5,
+    x: 16,
+    z: -134,
+    description: 'Büyük şehrin emlak ve yatırım merkezi; en yüksek düzenli kira gelirini üretir.',
+  },
+];
+
+export const TURF_DISTRICTS: TurfDistrictSpec[] = [
+  {
+    id: 'turf_meydan',
+    name: 'Merkez Meydan',
+    rivalGang: 'Çınarlı Ekibi',
+    incomePerCycle: 180,
+    claimCost: 350,
+    reputationGain: 35,
+    xpGain: 80,
+    x: 0,
+    z: 0,
+    radius: 42,
+  },
+  {
+    id: 'turf_park',
+    name: 'Sahil Parkı',
+    rivalGang: 'Martılar',
+    incomePerCycle: 160,
+    claimCost: 300,
+    reputationGain: 30,
+    xpGain: 70,
+    x: 52,
+    z: 118,
+    radius: 46,
+  },
+  {
+    id: 'turf_sanayi',
+    name: 'Sanayi Çarşısı',
+    rivalGang: 'Demir Tayfa',
+    incomePerCycle: 240,
+    claimCost: 500,
+    reputationGain: 45,
+    xpGain: 110,
+    x: -32,
+    z: 16,
+    radius: 44,
+  },
+  {
+    id: 'turf_siteler',
+    name: 'Siteler Tepesi',
+    rivalGang: 'Kuzeyli Grubu',
+    incomePerCycle: 290,
+    claimCost: 650,
+    reputationGain: 55,
+    xpGain: 140,
+    x: 42,
+    z: -36,
+    radius: 44,
+  },
+  {
+    id: 'turf_kuzey_carsi',
+    name: 'Kuzey Çarşı Bulvarı',
+    rivalGang: 'Asfalt Kartalları',
+    incomePerCycle: 360,
+    claimCost: 850,
+    reputationGain: 65,
+    xpGain: 160,
+    x: 0,
+    z: -135,
+    radius: 54,
+  },
+  {
+    id: 'turf_bati_sanayi',
+    name: 'Batı Sanayi Bölgesi',
+    rivalGang: 'Çelik Yumruklar',
+    incomePerCycle: 420,
+    claimCost: 1100,
+    reputationGain: 75,
+    xpGain: 190,
+    x: -146,
+    z: 24,
+    radius: 50,
+  },
+];
+
+export const HEIST_TARGETS: HeistTargetSpec[] = [
+  {
+    id: 'heist_bakkal',
+    name: 'Bakkal Kasası',
+    kind: 'shop',
+    difficulty: 'Kolay',
+    minLoot: 380,
+    maxLoot: 620,
+    durationSec: 6,
+    cooldownSec: 90,
+    heatStars: 1,
+    repPenalty: 8,
+    x: -24,
+    z: -17.5,
+    description: 'Düşük riskli hızlı kasa işi. Alarm çalarsa zabıtadan hemen uzaklaş!',
+  },
+  {
+    id: 'heist_barber',
+    name: 'Berber Kasa Çekmecesi',
+    kind: 'shop',
+    difficulty: 'Kolay',
+    minLoot: 450,
+    maxLoot: 740,
+    durationSec: 7,
+    cooldownSec: 105,
+    heatStars: 1,
+    repPenalty: 10,
+    x: 24,
+    z: -19.5,
+    description: 'Sessiz girişle akşam hasılatını alabilirsin. Yakalanırsan nezarethane yolu görünür.',
+  },
+  {
+    id: 'heist_house_west',
+    name: 'Batı Apartman Dairesi',
+    kind: 'house',
+    difficulty: 'Orta',
+    minLoot: 850,
+    maxLoot: 1350,
+    durationSec: 9,
+    cooldownSec: 140,
+    heatStars: 2,
+    repPenalty: 16,
+    x: -44,
+    z: -32,
+    description: 'Değerli saat ve nakit dolu daire. 2 yıldız aranma ve hızlı ekip takibi başlatır.',
+  },
+  {
+    id: 'heist_villa',
+    name: 'Lüks Köşk Soygunu',
+    kind: 'house',
+    difficulty: 'Zor',
+    minLoot: 1650,
+    maxLoot: 2550,
+    durationSec: 12,
+    cooldownSec: 210,
+    heatStars: 3,
+    repPenalty: 25,
+    x: 56,
+    z: -48,
+    description: 'Mahallenin en büyük ganimeti! Yüksek alarm, 3 yıldız aranma ve sert takip.',
+  },
+  {
+    id: 'heist_harbor_depot',
+    name: 'Sahil Deposu',
+    kind: 'shop',
+    difficulty: 'Orta',
+    minLoot: 1100,
+    maxLoot: 1750,
+    durationSec: 10,
+    cooldownSec: 160,
+    heatStars: 2,
+    repPenalty: 18,
+    x: -14,
+    z: 136,
+    description: 'Gece vardiyasında korumasız kalan ticaret deposu. Hızlı kaçış rotası gerektirir.',
+  },
+  {
+    id: 'heist_jeweler',
+    name: 'Kuzey Çarşı Kuyumcusu',
+    kind: 'shop',
+    difficulty: 'Zor',
+    minLoot: 2250,
+    maxLoot: 3450,
+    durationSec: 14,
+    cooldownSec: 250,
+    heatStars: 3,
+    repPenalty: 30,
+    x: -22,
+    z: -135,
+    description: 'Şehrin en değerli soygun hedefi! Tam alarm, 3 yıldız ve yüksek kefalet riski.',
+  },
+];
+
+export const SEASONS: Array<{ id: SeasonId; label: string; tempLabel: string; skyTintHex: number }> = [
+  { id: 'spring', label: 'İlkbahar', tempLabel: '18°C', skyTintHex: 0xa7f3d0 },
+  { id: 'summer', label: 'Yaz', tempLabel: '30°C', skyTintHex: 0xfde68a },
+  { id: 'autumn', label: 'Sonbahar', tempLabel: '15°C', skyTintHex: 0xfdba74 },
+  { id: 'winter', label: 'Kış', tempLabel: '3°C', skyTintHex: 0xcbd5e1 },
+];
+
+export const GANG_MAX_MEMBERS = 25;
+export const GANG_RECRUIT_COST = 450;
+export const GANG_HQ_UPGRADE_COSTS = [0, 1200, 2800, 5500, 9500];
+export const GANG_COLORS = [
+  { name: 'Altın Kehribar', hex: '#f59e0b' },
+  { name: 'Gece Kırmızısı', hex: '#ef4444' },
+  { name: 'Zümrüt Yeşil', hex: '#10b981' },
+  { name: 'Çelik Mavisi', hex: '#3b82f6' },
+  { name: 'Mor Asalet', hex: '#a855f7' },
+  { name: 'Kömür Beyaz', hex: '#e2e8f0' },
+];
+
+export const CAREER_PATHS: CareerPathSpec[] = [
+  {
+    id: 'resident',
+    name: 'Mahalle Sakini',
+    badge: 'Dengeli',
+    description: 'Her alanda özgür ve dengeli mahalle yaşamı.',
+    perkLabel: 'Tüm gelirlerde standart oran',
+    businessIncomeMult: 1,
+    jobRewardMult: 1,
+    activityRewardMult: 1,
+    bailDiscountPct: 0,
+  },
+  {
+    id: 'tradesman',
+    name: 'Esnaf & Usta',
+    badge: 'İş & Emek',
+    description: 'Çalışkan mahalle esnafı; iş vardiyalarından daha fazla kazanır.',
+    perkLabel: '+%25 İş ilanı geliri · +%10 İşletme geliri',
+    businessIncomeMult: 1.1,
+    jobRewardMult: 1.25,
+    activityRewardMult: 1,
+    bailDiscountPct: 0,
+  },
+  {
+    id: 'tycoon',
+    name: 'Yatırımcı',
+    badge: 'Ekonomi',
+    description: 'Emlak ve işletme imparatorluğu kurar, pasif geliri katlar.',
+    perkLabel: '+%25 İşletme & Bölge geliri',
+    businessIncomeMult: 1.25,
+    jobRewardMult: 1,
+    activityRewardMult: 1.05,
+    bailDiscountPct: 10,
+  },
+  {
+    id: 'racer',
+    name: 'Sporcu & Yarışçı',
+    badge: 'Aktivite',
+    description: 'Sahil balıkçılığı, halı saha ve yarış etkinliklerinde ustadır.',
+    perkLabel: '+%30 Aktivite & Mini oyun ödülü',
+    businessIncomeMult: 1,
+    jobRewardMult: 1.05,
+    activityRewardMult: 1.3,
+    bailDiscountPct: 0,
+  },
+  {
+    id: 'gang_leader',
+    name: 'Çete Lideri',
+    badge: 'Yeraltı',
+    description: 'Bölge hâkimiyeti ve zor durumlardan sıyrılmada rakipsiz.',
+    perkLabel: '+%15 Bölge/İşletme geliri · -%30 Kefalet indirimi',
+    businessIncomeMult: 1.15,
+    jobRewardMult: 1,
+    activityRewardMult: 1,
+    bailDiscountPct: 30,
+  },
+];
+
+export const JOB_GIGS: JobGigSpec[] = [
+  {
+    id: 'job_courier',
+    title: 'Hızlı Kurye Vardiyası',
+    category: 'Teslimat',
+    durationSec: 4,
+    rewardMoney: 260,
+    rewardXp: 45,
+    reputationGain: 6,
+    energyCost: 12,
+    cooldownSec: 45,
+    x: -24,
+    z: -17.5,
+    description: 'Çarşı ve apartmanlara sıcak sipariş teslimi yap.',
+  },
+  {
+    id: 'job_market_clerk',
+    title: 'Market Raf & Kasa Görevi',
+    category: 'Perakende',
+    durationSec: 5,
+    rewardMoney: 320,
+    rewardXp: 55,
+    reputationGain: 8,
+    energyCost: 14,
+    cooldownSec: 60,
+    x: 24,
+    z: 11.5,
+    description: 'Yıldız Market reyonlarını düzenle ve kasaya destek ol.',
+  },
+  {
+    id: 'job_barber_assist',
+    title: 'Berber Çıraklığı',
+    category: 'Hizmet',
+    durationSec: 5,
+    rewardMoney: 350,
+    rewardXp: 60,
+    reputationGain: 10,
+    energyCost: 10,
+    cooldownSec: 65,
+    x: 24,
+    z: -19.5,
+    description: 'Makas Berber’de müşterilere çay ve havlu servisi yap.',
+  },
+  {
+    id: 'job_mechanic',
+    title: 'Oto Tamir & Bakım',
+    category: 'Sanayi',
+    durationSec: 6,
+    rewardMoney: 480,
+    rewardXp: 80,
+    reputationGain: 12,
+    energyCost: 18,
+    cooldownSec: 80,
+    x: -22,
+    z: 12.5,
+    description: 'Usta Tamirhane’de yağ değişimi ve fren balatası yenile.',
+  },
+  {
+    id: 'job_construction',
+    title: 'İnşaat & Tadilat Ekibi',
+    category: 'Emek',
+    durationSec: 7,
+    rewardMoney: 620,
+    rewardXp: 100,
+    reputationGain: 14,
+    energyCost: 22,
+    cooldownSec: 95,
+    x: -146,
+    z: 24,
+    description: 'Batı Sanayi şantiyesinde malzeme taşı ve duvar ör.',
+  },
+  {
+    id: 'job_logistics',
+    title: 'Kuzey Çarşı Nakliye',
+    category: 'Lojistik',
+    durationSec: 8,
+    rewardMoney: 780,
+    rewardXp: 120,
+    reputationGain: 18,
+    energyCost: 24,
+    cooldownSec: 120,
+    x: 0,
+    z: -135,
+    description: 'Dükkanların toptan erzak kolilerini kamyonetten indir.',
+  },
+];
+
+export const FISH_SPECIES: FishSpec[] = [
+  { id: 'hamsi', name: 'Taze Hamsi', rarity: 'Yaygın', value: 75, xp: 18, weightKg: '0.4 kg', color: '#94a3b8' },
+  { id: 'istavrit', name: 'Sahil İstavriti', rarity: 'Yaygın', value: 110, xp: 24, weightKg: '0.7 kg', color: '#cbd5e1' },
+  { id: 'cipura', name: 'Ege Çipurası', rarity: 'Nadir', value: 230, xp: 45, weightKg: '1.6 kg', color: '#38bdf8' },
+  { id: 'levrek', name: 'Deniz Levreği', rarity: 'Nadir', value: 310, xp: 60, weightKg: '2.3 kg', color: '#10b981' },
+  { id: 'lufer', name: 'Kral Lüfer', rarity: 'Efsane', value: 580, xp: 110, weightKg: '3.8 kg', color: '#f59e0b' },
+];
+
+export function getActiveNeighborhoodEvent(dayNumber: number, weatherLabel?: string): NeighborhoodEventInfo {
+  const safeDay = Math.max(1, Math.floor(dayNumber || 1));
+  if (weatherLabel && /yağmur/i.test(weatherLabel)) {
+    return {
+      id: 'ev_rain_fish',
+      title: 'Yağmurlu Sahil Bereketi',
+      description: 'Yağmur sonrası balıklar kıyıya yaklaştı! Sahilde balık ödülleri arttı.',
+      bonusLabel: '+%40 Balık Kazancı',
+      shopDiscountPct: 0,
+      jobBonusPct: 10,
+      fishBonusPct: 40,
+      businessBonusPct: 0,
+    };
+  }
+  const slot = safeDay % 4;
+  if (slot === 0) {
+    return {
+      id: 'ev_festival',
+      title: 'Mahalle Şenliği & Festival',
+      description: 'Meydanda müzik ve eğlence var! İşletme ve aktivite gelirleri yükseldi.',
+      bonusLabel: '+%25 İşletme · +%25 Aktivite',
+      shopDiscountPct: 10,
+      jobBonusPct: 15,
+      fishBonusPct: 25,
+      businessBonusPct: 25,
+    };
+  }
+  if (slot === 1) {
+    return {
+      id: 'ev_bazaar',
+      title: 'Semt Pazarı Günü',
+      description: 'Mahalle esnafı hareketli! Kurye ve raf görevleri daha kârlı.',
+      bonusLabel: '+%25 İş İlanı Ödülü',
+      shopDiscountPct: 15,
+      jobBonusPct: 25,
+      fishBonusPct: 0,
+      businessBonusPct: 15,
+    };
+  }
+  if (slot === 2) {
+    return {
+      id: 'ev_wedding',
+      title: 'Mahalle Düğün Konvoyu',
+      description: 'Tüm mahalle kutlamada! Esnaf ve berber gelirlerinde artış var.',
+      bonusLabel: '+%20 İşletme · +%15 İş',
+      shopDiscountPct: 0,
+      jobBonusPct: 15,
+      fishBonusPct: 10,
+      businessBonusPct: 20,
+    };
+  }
+  return {
+    id: 'ev_trade_boom',
+    title: 'Ticaret Hareketliliği',
+    description: 'Şehir merkezinde talep yüksek. Emlak ve esnaf getirileri canlı.',
+    bonusLabel: '+%20 İşletme Geliri',
+    shopDiscountPct: 5,
+    jobBonusPct: 10,
+    fishBonusPct: 15,
+    businessBonusPct: 20,
+  };
+}
+
+export interface DetectedGraphicsProfile {
+  graphicsQuality: GraphicsQuality;
+  shadowQuality: ShadowQuality;
+  viewDistance: ViewDistanceMode;
+  targetFps: 30 | 60;
+  trafficDensity: 'low' | 'medium' | 'high';
+  summary: string;
+}
+
+export function detectOptimalGraphicsProfile(): DetectedGraphicsProfile {
+  const isTouchMobile =
+    typeof navigator !== 'undefined' &&
+    (/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
+      (navigator.maxTouchPoints ?? 0) > 1);
+  const cores = typeof navigator !== 'undefined' ? navigator.hardwareConcurrency ?? 4 : 4;
+  const mem =
+    typeof navigator !== 'undefined'
+      ? ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? (isTouchMobile ? 4 : 8))
+      : 4;
+  let isSoftware = false;
+  if (typeof document !== 'undefined') {
+    try {
+      const gl = document.createElement('canvas').getContext('webgl2');
+      if (!gl) {
+        isSoftware = true;
+      } else {
+        const ext = gl.getExtension('WEBGL_debug_renderer_info');
+        const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
+        const gpu = String(gl.getParameter(param));
+        gl.getExtension('WEBGL_lose_context')?.loseContext();
+        isSoftware = /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
+      }
+    } catch {
+      isSoftware = false;
+    }
+  }
+
+  if (isSoftware || cores <= 2 || mem <= 2) {
+    return {
+      graphicsQuality: 'low',
+      shadowQuality: 'off',
+      viewDistance: 'near',
+      targetFps: 30,
+      trafficDensity: 'low',
+      summary: `Hafif profil uygulandı (${cores} çekirdek · ~${mem} GB RAM · Akıcı 30 FPS).`,
+    };
+  }
+  if (isTouchMobile || cores <= 4 || mem <= 4) {
+    return {
+      graphicsQuality: 'medium',
+      shadowQuality: 'normal',
+      viewDistance: 'normal',
+      targetFps: 60,
+      trafficDensity: 'medium',
+      summary: `Dengeli profil uygulandı (${cores} çekirdek · ~${mem} GB RAM · ${isTouchMobile ? 'Mobil' : 'Masaüstü'}).`,
+    };
+  }
+  if (cores >= 8 && mem >= 8 && !isTouchMobile) {
+    return {
+      graphicsQuality: 'ultra',
+      shadowQuality: 'high',
+      viewDistance: 'far',
+      targetFps: 60,
+      trafficDensity: 'high',
+      summary: `Ultra profil uygulandı (${cores} çekirdek · ~${mem} GB RAM · Yüksek performans).`,
+    };
+  }
+  return {
+    graphicsQuality: 'high',
+    shadowQuality: 'high',
+    viewDistance: 'normal',
+    targetFps: 60,
+    trafficDensity: 'medium',
+    summary: `Yüksek profil uygulandı (${cores} çekirdek · ~${mem} GB RAM).`,
+  };
+}
 

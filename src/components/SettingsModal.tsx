@@ -8,6 +8,7 @@ import {
   Check,
   CheckCircle2,
   Cloud,
+  CloudFog,
   CloudRain,
   CloudSun,
   Compass,
@@ -31,10 +32,12 @@ import {
   Plus,
   RefreshCw,
   RotateCcw,
+  Save,
   Settings,
   Shield,
   SlidersHorizontal,
   Smartphone,
+  Snowflake,
   Sparkles,
   Sun,
   Sunrise,
@@ -49,11 +52,12 @@ import {
 import type { User } from 'firebase/auth';
 import { isSupportAdmin, type CloudPlayerGift, type CloudPlayerProfile } from '../firebase';
 import { APP_VERSION } from '../game/changelog';
-import { DEFAULT_SETTINGS, MARKET_ITEMS, MOTORCYCLES } from '../game/config';
+import { DEFAULT_SETTINGS, detectOptimalGraphicsProfile, MARKET_ITEMS, MOTORCYCLES, SEASONS } from '../game/config';
 import type {
   CameraMode,
   GameSettings,
   GraphicsQuality,
+  SeasonId,
   ShadowQuality,
   SteeringControlStyle,
   SuspensionMode,
@@ -323,6 +327,7 @@ export interface SettingsModalProps {
   onClose: () => void;
   onChange: (next: GameSettings) => void;
   onResetSave: () => void;
+  onManualSave?: () => void;
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -349,6 +354,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onClose,
   onChange,
   onResetSave,
+  onManualSave,
 }) => {
   const [tab, setTab] = useState<SettingsTab>('game');
   const [confirmResetSave, setConfirmResetSave] = useState(false);
@@ -759,6 +765,61 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       />
                     }
                   />
+
+                  <EnamelRow
+                    icon={<Compass className="h-5 w-5 stroke-[2.4]" />}
+                    label="Serbest Kamera Hassasiyeti"
+                    hint={`Dokunma/fare oranı: ${(settings.cameraSensitivity ?? 1).toFixed(1)}x`}
+                    control={
+                      <EnamelStepper
+                        value={Math.round((settings.cameraSensitivity ?? 1) * 10)}
+                        min={5}
+                        max={20}
+                        valueText={`${(settings.cameraSensitivity ?? 1).toFixed(1)}`}
+                        onChange={(lvl) =>
+                          onChange({ ...settings, cameraSensitivity: Number((lvl / 10).toFixed(1)) })
+                        }
+                        decLabel="Kamera hassasiyetini azalt"
+                        incLabel="Kamera hassasiyetini artır"
+                      />
+                    }
+                  />
+
+                  <EnamelRow
+                    icon={<Smartphone className="h-5 w-5 stroke-[2.4]" />}
+                    label="Mobil Titreşim"
+                    hint="Soygun ve darbe geri bildirimi"
+                    control={
+                      <EnamelToggleButton
+                        label={settings.vibrationEnabled !== false ? 'AÇIK' : 'KAPALI'}
+                        tone={settings.vibrationEnabled !== false ? 'teal' : 'crimson'}
+                        onClick={() =>
+                          onChange({
+                            ...settings,
+                            vibrationEnabled: settings.vibrationEnabled === false,
+                          })
+                        }
+                      />
+                    }
+                  />
+
+                  <EnamelRow
+                    icon={<Eye className="h-5 w-5 stroke-[2.4]" />}
+                    label="İpuçları & Altyazı"
+                    hint="Ekran içi kısa yönlendirmeler"
+                    control={
+                      <EnamelToggleButton
+                        label={settings.showSubtitles !== false ? 'AÇIK' : 'KAPALI'}
+                        tone={settings.showSubtitles !== false ? 'teal' : 'crimson'}
+                        onClick={() =>
+                          onChange({
+                            ...settings,
+                            showSubtitles: settings.showSubtitles === false,
+                          })
+                        }
+                      />
+                    }
+                  />
                 </div>
               </div>
             )}
@@ -789,6 +850,34 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         onClick={() => applyGraphicsPreset(preset.id)}
                       />
                     ))}
+                  </div>
+                  <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const prof = detectOptimalGraphicsProfile();
+                        onChange({
+                          ...settings,
+                          graphicsQuality: prof.graphicsQuality,
+                          shadowQuality: prof.shadowQuality,
+                          viewDistance: prof.viewDistance,
+                          targetFps: prof.targetFps,
+                          trafficDensity: prof.trafficDensity,
+                        });
+                        setResetNotice(prof.summary);
+                      }}
+                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-[7px] border-[2.5px] border-[#0E3F31] bg-[#1D6B53] px-3.5 font-display text-xs font-extrabold uppercase tracking-wide text-[#EFE9DC] shadow-[0_2px_0_#0E3F31] hover:bg-[#237B60]"
+                    >
+                      <Zap className="h-3.5 w-3.5" />
+                      OTOMATİK OPTİMİZE
+                    </button>
+                    <EnamelToggleButton
+                      label={settings.showFpsCounter ? 'FPS: AÇIK' : 'FPS: KAPALI'}
+                      tone={settings.showFpsCounter ? 'teal' : 'yellow'}
+                      onClick={() =>
+                        onChange({ ...settings, showFpsCounter: !settings.showFpsCounter })
+                      }
+                    />
                   </div>
                 </div>
 
@@ -984,6 +1073,23 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       />
                     }
                   />
+                  <EnamelRow
+                    icon={<Wind className="h-5 w-5 stroke-[2.4]" />}
+                    label="Ortam Sesleri"
+                    hint="Yağmur, rüzgar ve sokak ambiyansı"
+                    control={
+                      <EnamelStepper
+                        value={Math.round((settings.ambientVolume ?? 0.75) * 10)}
+                        min={0}
+                        max={10}
+                        disabled={settings.muted}
+                        valueText={String(Math.round((settings.ambientVolume ?? 0.75) * 10))}
+                        onChange={(lvl) => onChange({ ...settings, ambientVolume: lvl / 10 })}
+                        decLabel="Ortam sesini azalt"
+                        incLabel="Ortam sesini artır"
+                      />
+                    }
+                  />
                 </div>
               </div>
             )}
@@ -1016,13 +1122,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
                 <div className="border-b border-[#72634C]/75 pb-3">
                   <EnamelSectionTitle title="Hava Durumu" hint="Atmosfer ve yağış efektleri" />
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                     {(
                       [
-                        { id: 'auto' as WeatherMode, label: 'OTOMATİK', meta: 'Değişken', icon: <RefreshCw className="h-3.5 w-3.5" /> },
+                        { id: 'auto' as WeatherMode, label: 'OTOMATİK', meta: 'Mevsime göre', icon: <RefreshCw className="h-3.5 w-3.5" /> },
                         { id: 'clear' as WeatherMode, label: 'AÇIK', meta: 'Berrak hava', icon: <CloudSun className="h-3.5 w-3.5" /> },
                         { id: 'cloudy' as WeatherMode, label: 'BULUTLU', meta: 'Yumuşak ışık', icon: <Cloud className="h-3.5 w-3.5" /> },
                         { id: 'rain' as WeatherMode, label: 'YAĞMUR', meta: 'Islak asfalt', icon: <CloudRain className="h-3.5 w-3.5" /> },
+                        { id: 'fog' as WeatherMode, label: 'SİSLİ', meta: 'Yoğun sis', icon: <CloudFog className="h-3.5 w-3.5" /> },
+                        { id: 'snow' as WeatherMode, label: 'KARLI', meta: 'Kar & buz', icon: <Snowflake className="h-3.5 w-3.5" /> },
                       ] as const
                     ).map((opt) => (
                       <EnamelChipButton
@@ -1032,6 +1140,27 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         meta={opt.meta}
                         icon={opt.icon}
                         onClick={() => onChange({ ...settings, weatherMode: opt.id })}
+                      />
+                    ))}
+                  </div>
+                </div>
+
+                <div className="border-b border-[#72634C]/75 pb-3">
+                  <EnamelSectionTitle title="Mevsim Döngüsü" hint="Her 3 günde otomatik değişir" />
+                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                    <EnamelChipButton
+                      selected={(settings.seasonMode ?? 'auto') === 'auto'}
+                      label="OTOMATİK"
+                      meta="Doğal"
+                      onClick={() => onChange({ ...settings, seasonMode: 'auto' })}
+                    />
+                    {SEASONS.map((s) => (
+                      <EnamelChipButton
+                        key={s.id}
+                        selected={settings.seasonMode === s.id}
+                        label={s.label.toUpperCase()}
+                        meta={s.tempLabel}
+                        onClick={() => onChange({ ...settings, seasonMode: s.id as SeasonId })}
                       />
                     ))}
                   </div>
@@ -1300,6 +1429,21 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   hint="Ana ekrana kısayol ekle"
                   control={<PWAInstallButton />}
                 />
+
+                {onManualSave && (
+                  <EnamelRow
+                    icon={<Save className="h-5 w-5 stroke-[2.4]" />}
+                    label="Şimdi Kaydet"
+                    hint="İlerlemeni anında yerel diske yaz"
+                    control={
+                      <EnamelToggleButton
+                        tone="teal"
+                        label="KAYDET"
+                        onClick={onManualSave}
+                      />
+                    }
+                  />
+                )}
 
                 {onOpenSupport && (
                   <EnamelRow

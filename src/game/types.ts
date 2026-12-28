@@ -16,6 +16,8 @@ export type GameScreen =
   | 'missions'
   | 'progression'
   | 'map'
+  | 'empire'
+  | 'activities'
   | 'settings';
 
 export type BikeModelId =
@@ -265,7 +267,9 @@ export interface HouseSpec {
 }
 
 export type TimeOfDayMode = 'auto' | 'day' | 'evening' | 'night';
-export type WeatherMode = 'auto' | 'clear' | 'cloudy' | 'rain';
+export type WeatherMode = 'auto' | 'clear' | 'cloudy' | 'rain' | 'fog' | 'snow';
+export type SeasonId = 'spring' | 'summer' | 'autumn' | 'winter';
+export type CareerPathId = 'resident' | 'tradesman' | 'tycoon' | 'racer' | 'gang_leader';
 export type GraphicsQuality = 'low' | 'medium' | 'high' | 'ultra';
 export type ShadowQuality = 'off' | 'normal' | 'high';
 export type ViewDistanceMode = 'near' | 'normal' | 'far';
@@ -273,20 +277,139 @@ export type GarageTheme = 'classic' | 'modern' | 'industrial';
 export type SuspensionMode = 'soft' | 'balanced' | 'sport';
 export type SteeringControlStyle = 'buttons' | 'joystick';
 
+export interface BusinessSpec {
+  id: string;
+  name: string;
+  category: string;
+  price: number;
+  incomePerCycle: number;
+  cycleSec: number;
+  requiredLevel: number;
+  x: number;
+  z: number;
+  description: string;
+}
+
+export interface TurfDistrictSpec {
+  id: string;
+  name: string;
+  rivalGang: string;
+  incomePerCycle: number;
+  claimCost: number;
+  reputationGain: number;
+  xpGain: number;
+  x: number;
+  z: number;
+  radius: number;
+}
+
+export interface TurfDistrictState {
+  owner: 'neutral' | 'rival' | 'player';
+  influence: number;
+  lastClaimedAt: number;
+}
+
+export interface HeistTargetSpec {
+  id: string;
+  name: string;
+  kind: 'shop' | 'house';
+  difficulty: 'Kolay' | 'Orta' | 'Zor';
+  minLoot: number;
+  maxLoot: number;
+  durationSec: number;
+  cooldownSec: number;
+  heatStars: 1 | 2 | 3;
+  repPenalty: number;
+  x: number;
+  z: number;
+  description: string;
+}
+
+export interface PlayerGangState {
+  name: string;
+  color: string;
+  motto: string;
+  members: number;
+  hqLevel: number;
+  foundedAt: number;
+}
+
+export interface BankLoanState {
+  principal: number;
+  remaining: number;
+  interestRatePct: number;
+  takenAtDay: number;
+  installmentAmount: number;
+}
+
+export interface CareerPathSpec {
+  id: CareerPathId;
+  name: string;
+  badge: string;
+  description: string;
+  perkLabel: string;
+  businessIncomeMult: number;
+  jobRewardMult: number;
+  activityRewardMult: number;
+  bailDiscountPct: number;
+}
+
+export interface JobGigSpec {
+  id: string;
+  title: string;
+  category: string;
+  durationSec: number;
+  rewardMoney: number;
+  rewardXp: number;
+  reputationGain: number;
+  energyCost: number;
+  cooldownSec: number;
+  x: number;
+  z: number;
+  description: string;
+}
+
+export interface FishSpec {
+  id: string;
+  name: string;
+  rarity: 'Yaygın' | 'Nadir' | 'Efsane';
+  value: number;
+  xp: number;
+  weightKg: string;
+  color: string;
+}
+
+export interface NeighborhoodEventInfo {
+  id: string;
+  title: string;
+  description: string;
+  bonusLabel: string;
+  shopDiscountPct: number;
+  jobBonusPct: number;
+  fishBonusPct: number;
+  businessBonusPct: number;
+}
+
 export interface GameSettings {
   masterVolume: number;
   sfxVolume: number;
   engineVolume: number;
+  ambientVolume?: number;
   musicVolume?: number;
   muted: boolean;
   trafficDensity: 'low' | 'medium' | 'high';
   timeMode: TimeOfDayMode;
   weatherMode: WeatherMode;
+  seasonMode?: 'auto' | SeasonId;
   graphicsQuality: GraphicsQuality;
   shadowQuality?: ShadowQuality;
   viewDistance?: ViewDistanceMode;
   targetFps?: 30 | 60;
   steeringSensitivity: number;
+  cameraSensitivity?: number;
+  vibrationEnabled?: boolean;
+  showFpsCounter?: boolean;
+  showSubtitles?: boolean;
   suspensionMode: SuspensionMode;
   cameraShake: boolean;
   steeringControlStyle: SteeringControlStyle;
@@ -425,6 +548,20 @@ export interface SaveData {
   collectedSecretIds?: string[];
   starterQuestStep?: number;
   starterQuestRewardedSteps?: number[];
+  ownedBusinessIds?: string[];
+  businessLastCollectAt?: number;
+  turfControl?: Record<string, TurfDistrictState>;
+  arrestCount?: number;
+  totalHeistLoot?: number;
+  totalBusinessEarned?: number;
+  gang?: PlayerGangState | null;
+  loan?: BankLoanState | null;
+  careerPath?: CareerPathId;
+  jobCooldowns?: Record<string, number>;
+  fishCaughtCount?: number;
+  activitiesWon?: number;
+  totalJobsEarned?: number;
+  totalActivitiesEarned?: number;
   defne?: DefneMemoryState;
   phone?: PhoneState;
   settings: GameSettings;
@@ -519,7 +656,20 @@ export interface PhoneGalleryItem {
 
 export interface BankTransaction {
   id: string;
-  kind: 'deposit' | 'withdraw' | 'taxi' | 'reward';
+  kind:
+    | 'deposit'
+    | 'withdraw'
+    | 'taxi'
+    | 'reward'
+    | 'business'
+    | 'turf'
+    | 'heist'
+    | 'bail'
+    | 'loan'
+    | 'loan_pay'
+    | 'job'
+    | 'activity'
+    | 'gang';
   amount: number;
   note: string;
   timeLabel: string;
@@ -662,6 +812,8 @@ export interface HudSnapshot {
   dayNumber: number;
   dayPeriodLabel: string;
   weatherLabel: string;
+  seasonLabel?: string;
+  activeEventLabel?: string | null;
   interaction: InteractionPrompt | null;
   activeMission: {
     title: string;
@@ -758,6 +910,23 @@ export interface HudSnapshot {
     label: string;
     targetPos: { x: number; z: number } | null;
     rewardMoney: number;
+  } | null;
+  fps?: number;
+  showFpsCounter?: boolean;
+  showSubtitles?: boolean;
+  activeHeist?: {
+    id: string;
+    name: string;
+    progressPct: number;
+    remainingSec: number;
+    heatStars: 1 | 2 | 3;
+  } | null;
+  jail?: {
+    active: boolean;
+    remainingSec: number;
+    totalSec: number;
+    bailAmount: number;
+    reason: string;
   } | null;
 }
 

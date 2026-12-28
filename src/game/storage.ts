@@ -1,14 +1,19 @@
 import {
   ACHIEVEMENTS,
   BARBER_HAIRSTYLES,
+  BUSINESSES,
+  CAREER_PATHS,
   DEFAULT_BIKE_MODS,
   DEFAULT_CLOTHING,
   DEFAULT_HOUSE_DECOR,
   DEFAULT_PHONE_CONTACTS,
   DEFAULT_SETTINGS,
   DISCOVERY_ZONES,
+  GANG_COLORS,
+  GANG_MAX_MEMBERS,
   getDefneStageFromScore,
   HOUSES,
+  JOB_GIGS,
   MARKET_ITEMS,
   MAX_BIRDS_PER_COOP,
   MISSIONS,
@@ -17,11 +22,14 @@ import {
   PET_BIRDS,
   SAVE_STORAGE_KEY,
   SAVE_VERSION,
+  TURF_DISTRICTS,
   xpForNextLevel,
 } from './config';
 import {
+  BankLoanState,
   BankTransaction,
   BikeMods,
+  CareerPathId,
   DefneMemoryState,
   GarageTheme,
   HairStyleId,
@@ -32,7 +40,9 @@ import {
   PhoneMessage,
   PhoneNotification,
   PhoneState,
+  PlayerGangState,
   SaveData,
+  TurfDistrictState,
 } from './types';
 
 export function createInitialDefneState(): DefneMemoryState {
@@ -237,6 +247,25 @@ export function createInitialSaveData(): SaveData {
     collectedSecretIds: [],
     starterQuestStep: 0,
     starterQuestRewardedSteps: [],
+    ownedBusinessIds: [],
+    businessLastCollectAt: Date.now(),
+    turfControl: Object.fromEntries(
+      TURF_DISTRICTS.map((t) => [
+        t.id,
+        { owner: 'rival' as const, influence: 0, lastClaimedAt: 0 },
+      ])
+    ),
+    arrestCount: 0,
+    totalHeistLoot: 0,
+    totalBusinessEarned: 0,
+    gang: null,
+    loan: null,
+    careerPath: 'resident',
+    jobCooldowns: {},
+    fishCaughtCount: 0,
+    activitiesWon: 0,
+    totalJobsEarned: 0,
+    totalActivitiesEarned: 0,
     defne: createInitialDefneState(),
     phone: createInitialPhoneState(),
     settings: { ...DEFAULT_SETTINGS },
@@ -702,6 +731,81 @@ export function validateSaveData(raw: unknown): SaveData {
           )
         )
       : [],
+    ownedBusinessIds: uniqueValidIds(obj.ownedBusinessIds, new Set(BUSINESSES.map((b) => b.id))),
+    businessLastCollectAt: Math.round(
+      clampNumber(obj.businessLastCollectAt, 0, 9_999_999_999_999, Date.now())
+    ),
+    turfControl: (() => {
+      const out: Record<string, TurfDistrictState> = {};
+      const src =
+        obj.turfControl && typeof obj.turfControl === 'object' && !Array.isArray(obj.turfControl)
+          ? (obj.turfControl as Record<string, Partial<TurfDistrictState>>)
+          : {};
+      for (const dist of TURF_DISTRICTS) {
+        const entry = src[dist.id];
+        const owner =
+          entry?.owner === 'player' || entry?.owner === 'neutral' ? entry.owner : 'rival';
+        out[dist.id] = {
+          owner,
+          influence: Math.round(clampNumber(entry?.influence, 0, 100, owner === 'player' ? 100 : 0)),
+          lastClaimedAt: Math.round(clampNumber(entry?.lastClaimedAt, 0, 9_999_999_999_999, 0)),
+        };
+      }
+      return out;
+    })(),
+    arrestCount: Math.round(clampNumber(obj.arrestCount, 0, 99999, 0)),
+    totalHeistLoot: Math.round(clampNumber(obj.totalHeistLoot, 0, 999_999_999, 0)),
+    totalBusinessEarned: Math.round(clampNumber(obj.totalBusinessEarned, 0, 999_999_999, 0)),
+    gang: ((): PlayerGangState | null => {
+      if (!obj.gang || typeof obj.gang !== 'object' || Array.isArray(obj.gang)) return null;
+      const g = obj.gang as Partial<PlayerGangState>;
+      const name = typeof g.name === 'string' ? g.name.trim().slice(0, 26) : '';
+      if (!name) return null;
+      const validColors = new Set(GANG_COLORS.map((c) => c.hex));
+      return {
+        name,
+        color: typeof g.color === 'string' && validColors.has(g.color) ? g.color : '#f59e0b',
+        motto: typeof g.motto === 'string' ? g.motto.trim().slice(0, 60) : 'Mahallenin Sözü Bizimdir',
+        members: Math.round(clampNumber(g.members, 1, GANG_MAX_MEMBERS, 1)),
+        hqLevel: Math.round(clampNumber(g.hqLevel, 1, 5, 1)),
+        foundedAt: Math.round(clampNumber(g.foundedAt, 0, 9_999_999_999_999, Date.now())),
+      };
+    })(),
+    loan: ((): BankLoanState | null => {
+      if (!obj.loan || typeof obj.loan !== 'object' || Array.isArray(obj.loan)) return null;
+      const l = obj.loan as Partial<BankLoanState>;
+      const remaining = Math.round(clampNumber(l.remaining, 0, 50_000_000, 0));
+      if (remaining <= 0) return null;
+      return {
+        principal: Math.round(clampNumber(l.principal, 100, 50_000_000, remaining)),
+        remaining,
+        interestRatePct: clampNumber(l.interestRatePct, 0, 60, 12),
+        takenAtDay: Math.round(clampNumber(l.takenAtDay, 1, 99999, 1)),
+        installmentAmount: Math.round(clampNumber(l.installmentAmount, 50, 50_000_000, Math.ceil(remaining / 5))),
+      };
+    })(),
+    careerPath: ((): CareerPathId => {
+      const valid = new Set<string>(CAREER_PATHS.map((c) => c.id));
+      return typeof obj.careerPath === 'string' && valid.has(obj.careerPath)
+        ? (obj.careerPath as CareerPathId)
+        : 'resident';
+    })(),
+    jobCooldowns: (() => {
+      const out: Record<string, number> = {};
+      const validJobs = new Set(JOB_GIGS.map((j) => j.id));
+      if (obj.jobCooldowns && typeof obj.jobCooldowns === 'object' && !Array.isArray(obj.jobCooldowns)) {
+        for (const [k, v] of Object.entries(obj.jobCooldowns as Record<string, unknown>)) {
+          if (validJobs.has(k) && typeof v === 'number' && Number.isFinite(v) && v > 0) {
+            out[k] = Math.round(v);
+          }
+        }
+      }
+      return out;
+    })(),
+    fishCaughtCount: Math.round(clampNumber(obj.fishCaughtCount, 0, 999_999, 0)),
+    activitiesWon: Math.round(clampNumber(obj.activitiesWon, 0, 999_999, 0)),
+    totalJobsEarned: Math.round(clampNumber(obj.totalJobsEarned, 0, 999_999_999, 0)),
+    totalActivitiesEarned: Math.round(clampNumber(obj.totalActivitiesEarned, 0, 999_999_999, 0)),
     defne: (() => {
       const baseD = createInitialDefneState();
       if (!obj.defne || typeof obj.defne !== 'object' || Array.isArray(obj.defne)) return baseD;
@@ -794,6 +898,7 @@ export function validateSaveData(raw: unknown): SaveData {
       masterVolume: clampNumber(rawSettings.masterVolume, 0, 1, base.settings.masterVolume),
       sfxVolume: clampNumber(rawSettings.sfxVolume, 0, 1, base.settings.sfxVolume),
       engineVolume: clampNumber(rawSettings.engineVolume, 0, 1, base.settings.engineVolume),
+      ambientVolume: clampNumber(rawSettings.ambientVolume, 0, 1, base.settings.ambientVolume ?? 0.75),
       musicVolume: clampNumber(rawSettings.musicVolume, 0, 1, base.settings.musicVolume ?? 0.55),
       muted: Boolean(rawSettings.muted),
       trafficDensity:
@@ -809,8 +914,17 @@ export function validateSaveData(raw: unknown): SaveData {
       weatherMode:
         rawSettings.weatherMode === 'clear' ||
         rawSettings.weatherMode === 'cloudy' ||
-        rawSettings.weatherMode === 'rain'
+        rawSettings.weatherMode === 'rain' ||
+        rawSettings.weatherMode === 'fog' ||
+        rawSettings.weatherMode === 'snow'
           ? rawSettings.weatherMode
+          : 'auto',
+      seasonMode:
+        rawSettings.seasonMode === 'spring' ||
+        rawSettings.seasonMode === 'summer' ||
+        rawSettings.seasonMode === 'autumn' ||
+        rawSettings.seasonMode === 'winter'
+          ? rawSettings.seasonMode
           : 'auto',
       graphicsQuality:
         rawSettings.graphicsQuality === 'low' ||
@@ -828,6 +942,10 @@ export function validateSaveData(raw: unknown): SaveData {
           : 'normal',
       targetFps: rawSettings.targetFps === 30 ? 30 : 60,
       steeringSensitivity: clampNumber(rawSettings.steeringSensitivity, 0.5, 1.8, 1.0),
+      cameraSensitivity: clampNumber(rawSettings.cameraSensitivity, 0.5, 2.0, 1.0),
+      vibrationEnabled: rawSettings.vibrationEnabled !== false,
+      showFpsCounter: Boolean(rawSettings.showFpsCounter),
+      showSubtitles: rawSettings.showSubtitles !== false,
       suspensionMode:
         rawSettings.suspensionMode === 'soft' || rawSettings.suspensionMode === 'sport'
           ? rawSettings.suspensionMode

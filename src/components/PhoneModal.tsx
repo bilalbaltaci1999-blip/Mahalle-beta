@@ -2,13 +2,16 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   Bell,
+  Building2,
   Camera,
   Check,
   Download,
+  Fish,
   Heart,
   Landmark,
   Map as MapIcon,
   MessageSquare,
+  Newspaper,
   Phone,
   PhoneCall,
   PhoneOff,
@@ -26,7 +29,7 @@ import {
   PhoneState,
 } from '../game/types';
 
-type PhoneApp = 'home' | 'messages' | 'contacts' | 'call' | 'map' | 'gallery' | 'bank' | 'notifications';
+type PhoneApp = 'home' | 'messages' | 'contacts' | 'call' | 'map' | 'gallery' | 'bank' | 'notifications' | 'social';
 
 interface PhoneModalProps {
   phone: PhoneState;
@@ -48,6 +51,8 @@ interface PhoneModalProps {
   onSetWaypoint: (x: number, z: number, label: string) => void;
   onRecordCall: (contactId: string, name: string, direction: 'incoming' | 'outgoing' | 'missed', durationSec: number) => void;
   onClearIncomingCall: () => void;
+  onOpenEmpire?: () => void;
+  onOpenActivities?: () => void;
 }
 
 export const PhoneModal: React.FC<PhoneModalProps> = ({
@@ -70,6 +75,8 @@ export const PhoneModal: React.FC<PhoneModalProps> = ({
   onSetWaypoint,
   onRecordCall,
   onClearIncomingCall,
+  onOpenEmpire,
+  onOpenActivities,
 }) => {
   const [app, setApp] = useState<PhoneApp>(incomingCall ? 'call' : 'home');
   const [selectedContactId, setSelectedContactId] = useState<string | null>(null);
@@ -257,9 +264,17 @@ export const PhoneModal: React.FC<PhoneModalProps> = ({
                 </div>
                 <div className="mt-1 tabular-nums text-3xl font-black text-white">{timeLabel}</div>
                 <div className="mt-1 flex items-center justify-between text-xs text-slate-400">
-                  <span>{hud.weatherLabel} • Gün {dayNumber}</span>
+                  <span>
+                    {hud.seasonLabel ? `${hud.seasonLabel} • ` : ''}
+                    {hud.weatherLabel} • Gün {dayNumber}
+                  </span>
                   <span className="tabular-nums font-bold text-emerald-400">{money.toLocaleString('tr-TR')} TL</span>
                 </div>
+                {hud.activeEventLabel && (
+                  <div className="mt-2 rounded-lg border border-amber-400/25 bg-amber-500/10 px-2.5 py-1 text-[10px] font-bold text-amber-300">
+                    {hud.activeEventLabel}
+                  </div>
+                )}
               </div>
 
               {defne.hasPhoneNumber && (
@@ -285,19 +300,26 @@ export const PhoneModal: React.FC<PhoneModalProps> = ({
 
               <div className="grid grid-cols-3 gap-3">
                 {[
-                  { id: 'messages' as PhoneApp, label: 'Mesajlar', icon: MessageSquare, color: 'bg-sky-600', badge: unreadMsgCount },
-                  { id: 'contacts' as PhoneApp, label: 'Rehber', icon: UserRound, color: 'bg-emerald-600', badge: 0 },
-                  { id: 'map' as PhoneApp, label: 'Harita', icon: MapIcon, color: 'bg-amber-600', badge: 0 },
-                  { id: 'gallery' as PhoneApp, label: 'Galeri', icon: Camera, color: 'bg-indigo-600', badge: 0 },
-                  { id: 'bank' as PhoneApp, label: 'Banka', icon: Landmark, color: 'bg-teal-600', badge: 0 },
-                  { id: 'notifications' as PhoneApp, label: 'Bildirim', icon: Bell, color: 'bg-rose-600', badge: unreadNotifCount },
+                  { id: 'messages' as PhoneApp, label: 'Mesajlar', icon: MessageSquare, color: 'bg-sky-600', badge: unreadMsgCount, action: () => setApp('messages') },
+                  { id: 'contacts' as PhoneApp, label: 'Rehber', icon: UserRound, color: 'bg-emerald-600', badge: 0, action: () => setApp('contacts') },
+                  { id: 'map' as PhoneApp, label: 'Harita', icon: MapIcon, color: 'bg-amber-600', badge: 0, action: () => setApp('map') },
+                  { id: 'gallery' as PhoneApp, label: 'Galeri', icon: Camera, color: 'bg-indigo-600', badge: 0, action: () => setApp('gallery') },
+                  { id: 'bank' as PhoneApp, label: 'Banka', icon: Landmark, color: 'bg-teal-600', badge: 0, action: () => setApp('bank') },
+                  { id: 'notifications' as PhoneApp, label: 'Bildirim', icon: Bell, color: 'bg-rose-600', badge: unreadNotifCount, action: () => setApp('notifications') },
+                  { id: 'social' as PhoneApp, label: 'Sosyal', icon: Newspaper, color: 'bg-fuchsia-600', badge: 0, action: () => setApp('social') },
+                  ...(onOpenEmpire
+                    ? [{ id: 'empire' as const, label: 'Yönetim', icon: Building2, color: 'bg-orange-600', badge: 0, action: onOpenEmpire }]
+                    : []),
+                  ...(onOpenActivities
+                    ? [{ id: 'activities' as const, label: 'Aktivite', icon: Fish, color: 'bg-cyan-600', badge: 0, action: onOpenActivities }]
+                    : []),
                 ].map((tile) => {
                   const Icon = tile.icon;
                   return (
                     <button
                       key={tile.id}
                       type="button"
-                      onClick={() => setApp(tile.id)}
+                      onClick={tile.action}
                       className="flex flex-col items-center gap-1.5 rounded-2xl p-2 hover:bg-slate-900 active:scale-95 transition cursor-pointer"
                     >
                       <div className={`relative flex h-14 w-14 items-center justify-center rounded-2xl ${tile.color} text-white shadow-lg`}>
@@ -808,6 +830,32 @@ export const PhoneModal: React.FC<PhoneModalProps> = ({
                   </button>
                 ))
               )}
+            </div>
+          )}
+
+          {/* SOCIAL FEED APP */}
+          {app === 'social' && (
+            <div className="space-y-2.5">
+              <div className="rounded-2xl border border-fuchsia-500/30 bg-fuchsia-950/30 p-3">
+                <div className="text-[11px] font-black uppercase text-fuchsia-300">Mahalle Akışı</div>
+                <p className="mt-0.5 text-xs text-slate-200">
+                  {hud.activeEventLabel || 'Mahallede sakin bir gün yaşanıyor.'}
+                </p>
+              </div>
+              {[
+                { user: 'Hüseyin Usta', tag: '@sanayi', text: 'Bugün motor bakımlarında yoğunluk var. Yağmur öncesi lastiklere baktırın.' },
+                { user: 'Kıraathane Cemil', tag: '@meydan', text: `Gün ${dayNumber}: Hava ${hud.weatherLabel.toLowerCase()}, çaylar taze demlendi!` },
+                { user: 'Mahalle Gazetesi', tag: '@bulten', text: `${hud.seasonLabel ?? 'İlkbahar'} sezonuyla beraber sokak ekonomisi ve işletme gelirleri canlı.` },
+                { user: 'Defne', tag: '@sahaf', text: 'Yeni romanlar geldi, uğramak istersen sahafın kapısı hep açık.' },
+              ].map((post, idx) => (
+                <div key={idx} className="rounded-2xl border border-white/10 bg-slate-900 p-3 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-white">{post.user}</span>
+                    <span className="text-[10px] text-slate-500">{post.tag}</span>
+                  </div>
+                  <p className="mt-1 text-slate-300">{post.text}</p>
+                </div>
+              ))}
             </div>
           )}
         </div>
