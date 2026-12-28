@@ -1,34 +1,29 @@
 {
-  "version": "2.9.3",
+  "version": "2.10.0",
   "dateLabel": "Güncel Sürüm",
-  "title": "Gelişmiş Yürüyüş Sesi, Otomatik Açılan Dükkan Kapıları, Canlı Karakter & Gerçekçi Mekanikler",
-  "summary": "Mevcut HUD barları ve tüm v2.9.2 özellikleri korunarak; zemine göre değişen gerçekçi yürüyüş ve iniş sesleri, tüm 6 dükkânda otomatik açılan camlı menteşeli çift kapılar ve pirinç kapı zili, daha canlı karakter animasyonları, ağırlık tepkili motora binme/inme ve geliştirilmiş vites/egzoz mekanikleri eklendi.",
+  "title": "Büyüyen Şehir, Daha Yoğun Mahalleler ve Açık Yol Ağı",
+  "summary": "Şehir blokları sıklaştırıldı ve güneye yeni alçak katlı mahalle blokları eklendi. Üretilen binalar mevcut yol koridorlarına göre yerleştirildi; yolların ve kayıt sisteminin korunması hedeflendi.",
   "maintenance": {
     "enabled": false,
-    "title": "Büyük Bakım & Güncelleme",
-    "message": "Oyunumuzu daha iyi ve sorunsuz hale getirmek için bakım yapıyoruz. Kayıtların tamamen güvende, çalışma bittiğinde otomatik olarak devam edebilirsin.",
+    "title": "Kısa Süreli Bakım Çalışması",
+    "message": "Oyunumuzu daha iyi ve sorunsuz hale getirmek için bakım yapıyoruz. Kayıtların güvende; çalışma bittiğinde otomatik olarak devam edebilirsin.",
     "estimatedEnd": null
   },
   "highlights": [
     {
-      "category": "Gelişmiş Zemine Duyarlı Yürüyüş & İniş Sesleri",
+      "category": "Genişletilmiş Şehir Dokusu",
       "tag": "yeni",
-      "text": "Asfalt, toprak, çim, dükkân seramiği ve ev parkesi için ayrı katmanlı gerçekçi adım sesleri eklendi. Koşarken ritim/ağırlık artar, sağ-sol adım tonu değişir ve zıplamadan inişte tok zemin sesi çalar."
+      "text": "Batı Siteleri, Doğu Konutları, Tepe Mahallesi, Sanayi Siteleri ve sahil mahallelerinde daha fazla bina yerleştirildi; güneyde iki yeni alçak katlı yerleşim şeridi oluşturuldu."
     },
     {
-      "category": "Otomatik Açılan Menteşeli Dükkan Kapıları & Kapı Zili",
-      "tag": "yeni",
-      "text": "Market, Berber, Pet Shop, Usta Garaj & Galeri, Tamirhane & Modifiye ve Moda Tekstil kapıları sabit kutu yerine yaklaşınca yumuşakça açılıp kapanan camlı çift kanatlı kapılara dönüştürüldü. Giriş-çıkışta klasik dükkân pirinç kapı zili çalar."
-    },
-    {
-      "category": "Daha Canlı Karakter & Gerçekçi Binme/İnme",
+      "category": "Yol Ağı ve Çarpışma Güvenliği",
       "tag": "iyilestirme",
-      "text": "Beklemede göğüs nefesi ve doğal bakış gezdirme; yürüyüş/koşuda kalça-gövde karşı dönüşü; sürüşte viraja bakış eklendi. Motora binerken/inerken motosiklet sürücünün ağırlığına göre hafifçe yatar, bacak arkadan yüksek kavisle aşar, ayaklık ve sele sesleri tam zamanında çalar ve marş oturunca basılır."
+      "text": "Yeni bina üretimi ana bulvarları ve bağlantılı ara yolları kontrol ederek yol koridorlarına taşmayı azaltır. Bina çarpışma kutuları yalnızca yerleştirilen binalar için eklenir."
     },
     {
-      "category": "Gelişmiş Vites, Egzoz & Hız Dengesi",
+      "category": "Mobil Performans",
       "tag": "iyilestirme",
-      "text": "Vites geçişlerinde hafif debriyaj/tork geçişi ve mekanik şanzıman sesi eklendi. Modifiye egzozlarda gazı bırakınca yüksek devirde patlama/burble tetiklenir; hız ve ivme eğrileri ayrıştırılıp güvenli tavanla dengelendi."
+      "text": "Binalar InstancedMesh gruplarıyla çizilmeye devam eder; böylece yoğunluk artışı için ayrı ayrı çizim çağrıları oluşturulmaz."
     }
   ]
 }
