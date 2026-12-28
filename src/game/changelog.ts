@@ -1,4 +1,4 @@
-export const APP_VERSION = '2.10.3';
+export const APP_VERSION = '2.10.4';
 export const MAINTENANCE_LOCK = false;
 export const CHANGELOG_STORAGE_KEY = 'mahalle_krali_seen_version';
 export const PREVIOUS_VERSION_STORAGE_KEY = 'mahalle_krali_prev_version';
@@ -30,8 +30,20 @@ export interface ChangelogRelease {
 
 export const CHANGELOG_RELEASES: ChangelogRelease[] = [
   {
-    version: '2.10.3',
+    version: '2.10.4',
     dateLabel: 'Güncel Sürüm',
+    title: 'Motora Binme ve İnme Animasyonları Yeniden Yapılandırıldı',
+    summary:
+      'Motosiklet animasyonları ayrı hareket aşamalarıyla yeniden düzenlendi. Sele yüksekliğiyle karakter pozu eşleştirildi; yana geçiş ve oturup ayağa kalkma hareketleri ayrı eğrilerle senkronlandı.',
+    highlights: [
+      { category: 'Motora Binme', tag: 'iyilestirme', text: 'Karakter önce gidona uzanır, ağırlığını aktarır, bacağını sele üzerinden geçirir ve ancak ardından seleye oturur.' },
+      { category: 'Motordan İnme', tag: 'iyilestirme', text: 'Bacak sele üzerinden geçerken karakter yana hareket eder; gövde ayağa kalkarken kök yüksekliği ayrı senkronlanır, erken zemine gömülme azaltılır.' },
+      { category: 'Animasyon Geçişleri', tag: 'duzeltme', text: 'Oturma pozu gerçek sürüş yüksekliğiyle eşleştirildi ve binme/inme süresi daha doğal bir ritim için uzatıldı.' },
+    ],
+  },
+  {
+    version: '2.10.3',
+    dateLabel: 'Önceki Sürüm',
     title: 'Yeni Gece Mahallesi Müziği ve Sinematik Açılış',
     summary:
       'Tamamen özgün Web Audio müziği daha derin bas, saz esintili yeni melodi ve geniş gece armonileriyle yenilendi. Açılış ekranına şehir silüeti, yol ışıkları, animasyonlu amblem ve dokunarak başlat göstergesi eklendi.',
