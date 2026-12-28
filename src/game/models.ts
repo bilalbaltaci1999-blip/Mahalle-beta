@@ -4473,69 +4473,87 @@ export function buildCharacterModel(
       rightArmRig.elbow.rotation.set(-0.4, 0, 0);
       torso.rotation.x = 0.12;
     } else if (state === 'mount' || state === 'dismount') {
-      // Upgraded 4-phase motorcycle mount & dismount:
-      // step close -> brace hands on bars -> swing outer leg HIGH & WIDE over tail -> settle cleanly onto -0.71 seat height
-      const raw = Math.max(0, Math.min(1, attackProgress));
+      // Purpose-authored mount/dismount choreography. Each phase has its own timing:
+      // brace -> transfer weight -> clear the saddle -> plant foot -> settle.
+      const p = THREE.MathUtils.clamp(attackProgress, 0, 1);
       const isMount = state === 'mount';
-      // Mount and dismount are intentionally authored as different sequences.
-      // Dismount progress moves forward from seated to standing instead of reversing the mount.
-      const p = raw;
       const onLeftSide = attackVariant >= 0;
       const sideSign = onLeftSide ? -1 : 1;
-      const smoothStep = (e0: number, e1: number, x: number) => {
-        const t = THREE.MathUtils.clamp((x - e0) / (e1 - e0), 0, 1);
+      const smoothStep = (a: number, b: number, x: number) => {
+        const t = THREE.MathUtils.clamp((x - a) / (b - a), 0, 1);
         return t * t * (3 - 2 * t);
       };
+      const smoother = (a: number, b: number, x: number) => {
+        const t = THREE.MathUtils.clamp((x - a) / (b - a), 0, 1);
+        return t * t * t * (t * (t * 6 - 15) + 10);
+      };
 
-      const reachHands = isMount
-        ? smoothStep(0.0, 0.34, p)
-        : 1 - smoothStep(0.38, 0.72, p);
-      const legArcRaw = isMount
-        ? THREE.MathUtils.clamp((p - 0.14) / 0.56, 0, 1)
-        : THREE.MathUtils.clamp((p - 0.18) / 0.48, 0, 1);
-      const legSwing = Math.sin(legArcRaw * Math.PI);
-      const legOver = isMount
-        ? smoothStep(0.0, 1.0, legArcRaw)
-        : 1 - smoothStep(0.0, 1.0, legArcRaw);
+      // On mount the outside leg clears the rear saddle only after the rider has braced.
+      // On dismount the same leg starts lifting after the rider has shifted onto the planted foot.
+      const arcT = isMount
+        ? THREE.MathUtils.clamp((p - 0.19) / 0.55, 0, 1)
+        : THREE.MathUtils.clamp((p - 0.14) / 0.53, 0, 1);
+      const legArc = Math.sin(arcT * Math.PI);
+      const legClear = isMount
+        ? smoother(0.19, 0.70, p)
+        : 1 - smoother(0.16, 0.70, p);
       const sitBlend = isMount
-        ? smoothStep(0.46, 0.92, p)
-        : 1 - smoothStep(0.48, 0.82, p);
-      const settleBounce = isMount
-        ? (p > 0.78 ? Math.sin(((p - 0.78) / 0.22) * Math.PI) * -0.028 : 0)
-        : (p > 0.72 ? Math.sin(((p - 0.72) / 0.28) * Math.PI) * -0.018 : 0);
+        ? smoother(0.48, 0.94, p)
+        : 1 - smoother(0.43, 0.82, p);
+      const handBrace = isMount
+        ? smoother(0.05, 0.32, p)
+        : 1 - smoother(0.68, 0.91, p);
+      const weightShift = Math.sin(Math.PI * (isMount
+        ? smoother(0.08, 0.58, p)
+        : smoother(0.08, 0.64, p)));
+      const landSettle = isMount
+        ? (p > 0.82 ? Math.sin(((p - 0.82) / 0.18) * Math.PI) * -0.018 : 0)
+        : (p > 0.68 && p < 0.94 ? Math.sin(((p - 0.68) / 0.26) * Math.PI) * 0.014 : 0);
 
-      const isSportRide = rideStyle === 'sport' || rideStyle === 'superbike';
-      const isScooterRide = rideStyle === 'scooter' || rideStyle === 'retro_scooter';
-      const isMotocrossRide = rideStyle === 'motocross';
-      const seatTorsoLean = isSportRide ? 0.45 : isMotocrossRide ? 0.28 : isScooterRide ? 0.20 : 0.22;
-      const seatHeadPitch = isSportRide ? -0.32 : isMotocrossRide ? -0.18 : -0.12;
-      const seatHipX = isSportRide ? -1.08 : isScooterRide ? -1.26 : isMotocrossRide ? -1.04 : -1.02;
-      const seatKneeX = isSportRide ? 1.48 : isScooterRide ? 1.32 : isMotocrossRide ? 1.38 : 1.32;
-      const seatArmX = isSportRide ? -1.10 : isScooterRide ? -0.96 : isMotocrossRide ? -1.04 : -1.02;
-      const seatElbowX = isSportRide ? -0.40 : isScooterRide ? -0.34 : isMotocrossRide ? -0.52 : -0.38;
-      const seatSplay = isSportRide ? 0.12 : isMotocrossRide ? 0.30 : 0.16;
+      const isSport = rideStyle === 'sport' || rideStyle === 'superbike';
+      const isScooter = rideStyle === 'scooter' || rideStyle === 'retro_scooter';
+      const isMotocross = rideStyle === 'motocross';
+      const seatTorsoLean = isSport ? (rideStyle === 'superbike' ? 0.48 : 0.42)
+        : isMotocross ? 0.28 : isScooter ? 0.20 : rideStyle === 'cruiser' ? 0.16 : 0.22;
+      const seatHeadPitch = -seatTorsoLean * 0.72;
+      const seatHipX = isSport ? (rideStyle === 'superbike' ? -1.08 : -1.08)
+        : isScooter ? -1.26 : isMotocross ? -1.04 : rideStyle === 'cruiser' ? -1.24 : -1.02;
+      const seatKneeX = isSport ? 1.48 : isScooter ? 1.32 : isMotocross ? 1.38 : rideStyle === 'cruiser' ? 1.0 : 1.32;
+      const seatArmX = isSport ? (rideStyle === 'superbike' ? -1.12 : -1.08)
+        : isScooter ? -0.96 : isMotocross ? -1.04 : rideStyle === 'naked' ? -1.08 : -1.02;
+      const seatElbowX = isSport ? -0.40 : isScooter ? -0.34 : isMotocross ? -0.52 : -0.38;
+      const seatSplay = isSport ? 0.12 : isMotocross ? 0.30 : rideStyle === 'naked' ? 0.22 : 0.16;
+      const seatSpread = isScooter ? (rideStyle === 'retro_scooter' ? 0.115 : 0.142)
+        : isSport ? 0.148 : rideStyle === 'cruiser' ? 0.16 : 0.142;
+      const seatKnee = seatKneeX;
+      const dismountFootPlant = !isMount ? smoother(0.54, 0.76, p) : 0;
 
-      shadowPlane.visible = state === 'dismount' ? raw > 0.55 : raw < 0.25;
-      // Rotate body gently to face seat while throwing leg over, then square forward smoothly
-      const faceBikeYaw = -sideSign * (1 - sitBlend) * (0.42 + legSwing * 0.24);
-      // Matches ride state EXACTLY at p=1 (bodyPivot.y = -0.71, torso.y = 0.92) -> zero pop!
+      shadowPlane.visible = isMount ? p < 0.18 : p > 0.72;
+
+      // Torso leads the motion before the hips move. A small counter-rotation keeps the
+      // head level while the pelvis turns toward the bike, avoiding a stiff one-piece pivot.
+      const faceBikeYaw = -sideSign * (1 - sitBlend) * (0.30 + legArc * 0.18);
+      const chestReach = handBrace * (1 - sitBlend * 0.12);
       bodyPivot.position.set(
-        0,
-        THREE.MathUtils.lerp(0, -0.71, sitBlend) + legSwing * 0.08 + settleBounce,
-        THREE.MathUtils.lerp(0, -0.02, sitBlend)
+        sideSign * weightShift * 0.025,
+        THREE.MathUtils.lerp(0, -0.79, sitBlend) + landSettle + legArc * 0.025,
+        THREE.MathUtils.lerp(0, -0.01, sitBlend) - legArc * 0.035
       );
-      bodyPivot.rotation.set(0, faceBikeYaw, -sideSign * legSwing * 0.09);
-      torso.position.y = 0.92;
+      bodyPivot.rotation.set(0, faceBikeYaw, -sideSign * weightShift * 0.035);
+      torso.position.y = 0.92 + legArc * 0.018;
       torso.scale.set(1, 1, 1);
+      const forwardLean = isMount
+        ? THREE.MathUtils.lerp(0.04, seatTorsoLean, sitBlend) + handBrace * 0.06 + legArc * 0.045
+        : THREE.MathUtils.lerp(0.04, seatTorsoLean, sitBlend) + (1 - sitBlend) * legArc * 0.035;
       torso.rotation.set(
-        THREE.MathUtils.lerp(0.04, seatTorsoLean, sitBlend) + legSwing * 0.16,
-        -sideSign * legSwing * 0.14,
-        sideSign * legSwing * 0.06
+        forwardLean,
+        -sideSign * legArc * 0.055,
+        sideSign * (weightShift * 0.06 + legArc * 0.025)
       );
       head.rotation.set(
-        THREE.MathUtils.lerp(0.04, seatHeadPitch, sitBlend) + legSwing * 0.08,
-        sideSign * (1 - sitBlend) * 0.26,
-        -sideSign * legSwing * 0.04
+        THREE.MathUtils.lerp(0.02, seatHeadPitch, sitBlend) - legArc * 0.025,
+        sideSign * (1 - sitBlend) * 0.14,
+        -sideSign * legArc * 0.025
       );
 
       const plantedLeg = onLeftSide ? leftLegRig : rightLegRig;
@@ -4543,39 +4561,53 @@ export function buildCharacterModel(
       const plantSign = onLeftSide ? -1 : 1;
       const swingSign = -plantSign;
 
-      // Planted foot stays anchored firmly on ground until hip seats
-      plantedLeg.hip.position.set(plantSign * THREE.MathUtils.lerp(0.11, 0.144, sitBlend), 0.87, 0.015 * sitBlend);
-      plantedLeg.hip.rotation.set(
-        THREE.MathUtils.lerp(-0.04, seatHipX, sitBlend),
-        -plantSign * THREE.MathUtils.lerp(0.04, 0.18, sitBlend),
-        plantSign * THREE.MathUtils.lerp(0.02, 0.13, sitBlend)
+      // Support leg remains almost straight and under the body's centre until the saddle
+      // takes the rider's weight; during dismount it becomes the landing leg.
+      const plantedHipX = THREE.MathUtils.lerp(0.02, seatHipX, sitBlend);
+      const plantedKneeX = THREE.MathUtils.lerp(0.06, seatKnee, sitBlend);
+      plantedLeg.hip.position.set(
+        plantSign * THREE.MathUtils.lerp(0.105, seatSpread, sitBlend),
+        0.87,
+        THREE.MathUtils.lerp(0.035, 0.015, sitBlend)
       );
-      plantedLeg.knee.rotation.set(THREE.MathUtils.lerp(0.06, seatKneeX, sitBlend), 0, 0);
-      plantedLeg.footGroup.rotation.x = THREE.MathUtils.lerp(0, -0.16, sitBlend);
+      plantedLeg.hip.rotation.set(
+        plantedHipX - dismountFootPlant * 0.10,
+        -plantSign * THREE.MathUtils.lerp(0.02, 0.18, sitBlend),
+        plantSign * THREE.MathUtils.lerp(0.015, 0.13, sitBlend) - dismountFootPlant * plantSign * 0.025
+      );
+      plantedLeg.knee.rotation.set(plantedKneeX * (1 - dismountFootPlant * 0.88), 0, 0);
+      plantedLeg.footGroup.rotation.x = THREE.MathUtils.lerp(0, -0.16, sitBlend) * (1 - dismountFootPlant);
 
-      // Outer leg lifts high & swings cleanly behind/over the tail section
-      const swingHipX = THREE.MathUtils.lerp(0.0, seatHipX, legOver) + legSwing * 0.62;
-      const swingHipZ = swingSign * (0.04 + legSwing * 1.18 + 0.12 * sitBlend);
-      const swingKneeX = THREE.MathUtils.lerp(0.08, seatKneeX, legOver) + legSwing * 0.85;
-      swingLeg.hip.position.set(swingSign * THREE.MathUtils.lerp(0.11, 0.144, sitBlend), 0.87, 0.015 * sitBlend);
-      swingLeg.hip.rotation.set(swingHipX, -swingSign * 0.18 * sitBlend, swingHipZ);
+      // Swing leg lifts with a bent knee, clears the seat/tail, then reaches down before
+      // the hips finish rising. Keep the arc modest enough to avoid clipping through the bike.
+      const swingHipX = THREE.MathUtils.lerp(0.02, seatHipX, legClear) + legArc * 0.42;
+      const swingHipZ = swingSign * (0.025 + legArc * 0.82 + sitBlend * 0.10);
+      const swingKneeX = THREE.MathUtils.lerp(0.08, seatKnee, legClear) + legArc * 0.58;
+      swingLeg.hip.position.set(
+        swingSign * THREE.MathUtils.lerp(0.105, seatSpread, sitBlend),
+        0.87 + legArc * 0.025,
+        THREE.MathUtils.lerp(0.035, 0.015, sitBlend) - legArc * 0.04
+      );
+      swingLeg.hip.rotation.set(swingHipX, -swingSign * 0.12 * sitBlend, swingHipZ);
       swingLeg.knee.rotation.set(swingKneeX, 0, 0);
-      swingLeg.footGroup.rotation.x = THREE.MathUtils.lerp(0, -0.16, sitBlend) + legSwing * 0.32;
+      swingLeg.footGroup.rotation.x = THREE.MathUtils.lerp(0, -0.16, sitBlend) + legArc * 0.22;
 
+      // Hands reach the bars before the leg moves. During dismount they remain braced until
+      // the foot is down, then release as the torso returns to a neutral standing pose.
       leftArmRig.shoulder.rotation.set(
-        THREE.MathUtils.lerp(-0.08, seatArmX, reachHands),
+        THREE.MathUtils.lerp(-0.08, seatArmX, chestReach),
         0,
-        THREE.MathUtils.lerp(0.07, -seatSplay, reachHands)
+        THREE.MathUtils.lerp(0.07, -seatSplay, chestReach)
       );
       rightArmRig.shoulder.rotation.set(
-        THREE.MathUtils.lerp(-0.08, seatArmX, reachHands),
+        THREE.MathUtils.lerp(-0.08, seatArmX, chestReach),
         0,
-        THREE.MathUtils.lerp(-0.07, seatSplay, reachHands)
+        THREE.MathUtils.lerp(-0.07, seatSplay, chestReach)
       );
-      leftArmRig.elbow.rotation.set(THREE.MathUtils.lerp(-0.20, seatElbowX, reachHands), 0, 0);
-      rightArmRig.elbow.rotation.set(THREE.MathUtils.lerp(-0.20, seatElbowX, reachHands), 0, 0);
-      leftArmRig.handWrist.rotation.set(0, THREE.MathUtils.lerp(1.15, 0, reachHands), 0);
-      rightArmRig.handWrist.rotation.set(0, THREE.MathUtils.lerp(-1.15, 0, reachHands), 0);
+      leftArmRig.elbow.rotation.set(THREE.MathUtils.lerp(-0.20, seatElbowX, chestReach), 0, 0);
+      rightArmRig.elbow.rotation.set(THREE.MathUtils.lerp(-0.20, seatElbowX, chestReach), 0, 0);
+      leftArmRig.handWrist.rotation.set(0, THREE.MathUtils.lerp(1.15, 0, chestReach), 0);
+      rightArmRig.handWrist.rotation.set(0, THREE.MathUtils.lerp(-1.15, 0, chestReach), 0);
       return;
     } else if (state === 'toss') {
       const p = Math.max(0, Math.min(1, attackProgress));
