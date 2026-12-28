@@ -4479,10 +4479,6 @@ export function buildCharacterModel(
       const isMount = state === 'mount';
       const onLeftSide = attackVariant >= 0;
       const sideSign = onLeftSide ? -1 : 1;
-      const smoothStep = (a: number, b: number, x: number) => {
-        const t = THREE.MathUtils.clamp((x - a) / (b - a), 0, 1);
-        return t * t * (3 - 2 * t);
-      };
       const smoother = (a: number, b: number, x: number) => {
         const t = THREE.MathUtils.clamp((x - a) / (b - a), 0, 1);
         return t * t * t * (t * (t * 6 - 15) + 10);
