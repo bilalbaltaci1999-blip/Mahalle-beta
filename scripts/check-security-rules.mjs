@@ -6,8 +6,9 @@ const app = fs.readFileSync('src/App.tsx', 'utf8');
 function assert(condition, message) {
   if (!condition) throw new Error(`Security contract failed: ${message}`);
 }
-const createBlock = rules.match(/match \/players\/\{playerId\} \{([\s\S]*?)allow update:/)?.[1] ?? '';
-const ownerUpdate = rules.match(/resource\.data\.ownerUid == request\.auth\.uid[\s\S]*?affected\(\)\.hasOnly\(\[([\s\S]*?)\]\)/)?.[1] ?? '';
+const playerBlock = rules.match(/match \/players\/\{playerId\} \{([\s\S]*?)\n    match \/playerGifts/)?.[1] ?? '';
+const createBlock = playerBlock.split('allow update:')[0];
+const ownerUpdate = playerBlock.match(/resource\.data\.ownerUid == request\.auth\.uid[\s\S]*?affected\(\)\.hasOnly\(\[([\s\S]*?)\]\)/)?.[1] ?? '';
 for (const [needle, label] of [
   ['incoming().level == 1', 'level baseline'],
   ['incoming().money == 0', 'money baseline'],
