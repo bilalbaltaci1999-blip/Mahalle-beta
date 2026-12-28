@@ -35,6 +35,9 @@ jobs:
       - name: Validate release metadata
         run: node scripts/check-release.mjs
 
+      - name: Local save tests
+        run: bun test
+
       - name: TypeScript check
         run: bun run lint
 
