@@ -2,7 +2,7 @@
   "version": "2.10.6",
   "dateLabel": "Güncel Sürüm",
   "title": "Mahalle Performansı, Çarpışma ve Hesap Güvenliği",
-  "summary": "Büyük haritalarda çarpışma sorguları uzamsal indeksle daraltıldı; sahne görünürlüğü ve gece malzemesi güncellemeleri seyrekleştirildi. Uyarlanabilir grafik koruması 30 FPS ve yazılımsal render yollarını da kapsar. Bulut oyuncu profilleri artık istemciden para, seviye ve araç sahipliği değişikliği kabul etmez.",
+  "summary": "Büyük haritalarda çarpışma sorguları uzamsal indeksle daraltıldı; sahne görünürlüğü ve gece malzemesi güncellemeleri seyrekleştirildi. Uyarlanabilir grafik koruması 30 FPS ve yazılımsal render yollarını da kapsar. Bulut profil istemcisi artık ekonomi alanlarını senkronize etmez; Firestore kısıtları ve bunları denetleyen CI güvenlik kontrolü depoya eklendi.",
   "maintenance": {
     "enabled": false,
     "title": "Kısa Süreli Bakım Çalışması",
@@ -28,7 +28,7 @@
     {
       "category": "Bulut Profil Güvenliği",
       "tag": "duzeltme",
-      "text": "Yeni bulut profilleri sabit başlangıç değerleriyle açılır; istemci para, banka bakiyesi, seviye ve araç sahipliği alanlarını değiştiremez."
+      "text": "Yeni profil başlangıç değerleri sabitlenir; istemci senkronizasyonu para, banka bakiyesi, seviye ve araç sahipliği alanlarını göndermez. Firestore kural kısıtları kaynak depoda ve CI güvenlik kontrolünde doğrulanır."
     },
     {
       "category": "Mahalle Canlılığı",

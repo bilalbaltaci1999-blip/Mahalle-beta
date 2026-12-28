@@ -34,7 +34,7 @@ export const CHANGELOG_RELEASES: ChangelogRelease[] = [
     dateLabel: 'Güncel Sürüm',
     title: 'Mahalle Performansı, Çarpışma ve Hesap Güvenliği',
     summary:
-      'Büyük haritalarda çarpışma sorguları uzamsal indeksle daraltıldı; sahne görünürlüğü ve gece malzemesi güncellemeleri seyrekleştirildi. Uyarlanabilir grafik koruması 30 FPS ve yazılımsal render yollarını da kapsar. Bulut oyuncu profilleri artık istemciden para, seviye ve araç sahipliği değişikliği kabul etmez.',
+      'Büyük haritalarda çarpışma sorguları uzamsal indeksle daraltıldı; sahne görünürlüğü ve gece malzemesi güncellemeleri seyrekleştirildi. Uyarlanabilir grafik koruması 30 FPS ve yazılımsal render yollarını da kapsar. Bulut profil istemcisi artık ekonomi alanlarını senkronize etmez; Firestore kısıtları ve bunları denetleyen CI güvenlik kontrolü depoya eklendi.',
     highlights: [
       { category: 'Çarpışma Performansı', tag: 'iyilestirme', text: 'Büyük çarpışma listelerinde oyuncunun yakınındaki hücreler sorgulanır; çarpışma yanıtının deterministik sırası korunur.' },
       { category: 'Daha Hafif Dünya Güncellemesi', tag: 'iyilestirme', text: 'Uzak detay görünürlüğü, cephe ışıkları ve en yakın sokak lambası araması gereksiz her karelik işlerden arındırıldı.' },
