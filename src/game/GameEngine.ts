@@ -1778,6 +1778,14 @@ export class GameEngine {
       this.notify(`${spec.name} için ${remainingCd} sn beklemen gerekiyor.`, 'warn');
       return false;
     }
+    // Menüden başlatılsa bile soygun yalnızca hedefin yanında yapılır.
+    const px = this.playerState.onBike ? this.bikeState.x : this.playerState.x;
+    const pz = this.playerState.onBike ? this.bikeState.z : this.playerState.z;
+    if (Math.hypot(px - spec.x, pz - spec.z) > 16) {
+      this.setCustomWaypoint({ x: spec.x, z: spec.z, label: spec.name });
+      this.notify(`Önce ${spec.name} yanına git, sonra soygunu başlat.`, 'warn');
+      return false;
+    }
 
     this.activeHeist = {
       id: spec.id,
