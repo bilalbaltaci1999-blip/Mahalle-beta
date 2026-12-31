@@ -10,6 +10,8 @@ page.on('console', (m) => m.type() === 'error' && log.push('console: ' + m.text(
 const shot = async (name, wait = 2500) => {
   try {
     await page.waitForTimeout(wait);
+    const btn = page.getByRole('button', { name: /Oyuna Geç|Kaldığım Yerden/ });
+    if (await btn.count()) { await btn.first().click({ force: true }); await page.waitForTimeout(3000); }
     await page.screenshot({ path: `${out}/${name}.jpg`, type: 'jpeg', quality: 70, timeout: 90000 });
   } catch (e) { log.push(name + ': ' + e.message); }
 };
