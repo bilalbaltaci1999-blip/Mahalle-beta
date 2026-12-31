@@ -13,7 +13,7 @@ const shot = async (name, wait = 2500) => {
     const btn = page.getByRole('button', { name: /Oyuna Geç|Kaldığım Yerden/ });
     if (await btn.count()) { await btn.first().click({ force: true }); await page.waitForTimeout(3000); }
     const gift = page.getByRole('button', { name: /ÖDÜLÜ AL/i });
-    if (await gift.count()) { await gift.first().click({ force: true }); await page.waitForTimeout(1500); await page.evaluate(() => window.__screen('playing')); await page.waitForTimeout(1500); }
+    if (await gift.count()) { await gift.first().click({ force: true }); await page.waitForTimeout(1500); const go = page.getByRole("button", { name: "Devam Et" }); if (await go.count()) await go.first().click({ force: true }); await page.waitForTimeout(800); await page.evaluate(() => window.__screen('playing')); await page.waitForTimeout(1500); }
     await page.screenshot({ path: `${out}/${name}.jpg`, type: 'jpeg', quality: 70, timeout: 90000 });
   } catch (e) { log.push(name + ': ' + e.message); }
 };
@@ -21,7 +21,8 @@ try {
   await page.goto('http://localhost:3000', { timeout: 60000 });
   await page.waitForFunction(() => window.__engine, null, { timeout: 120000 });
   await page.evaluate(() => window.__splash(false));
-  await shot('01-menu', 5000);
+  await shot('00-popup', 5000);
+  await shot('01-menu', 3000);
   for (const s of ['garage', 'modify', 'settings']) {
     await page.evaluate((s) => window.__screen(s), s);
     await shot(`02-${s}`, 5000);
