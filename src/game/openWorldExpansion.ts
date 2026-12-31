@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createShopSignTexture } from './textures';
+import { batchStaticMeshes, StaticBatchResult } from './staticBatch';
 import { AABB, InteractionPrompt, SaveData } from './types';
 
 interface RegionalChunk {
@@ -142,6 +143,7 @@ export class OpenWorldExpansion {
   private animTime = 0;
   private lastStreamX = 1e9;
   private lastStreamZ = 1e9;
+  private readonly batches: StaticBatchResult[] = [];
 
   // Shared materials
   private matAsphalt: THREE.MeshStandardMaterial;
@@ -355,6 +357,13 @@ export class OpenWorldExpansion {
 
     // Fill all 6 previously empty outer urban sectors with ultra-fast instanced Turkish apartment blocks
     this.buildOuterUrbanCity();
+
+    // Bölge parçaları hareketsiz: tek tek çizmek yerine malzemeye göre birleştir (çok daha az draw call).
+    for (const chunk of this.chunks) {
+      const batch = batchStaticMeshes(chunk.group, [chunk.group], new Set());
+      batch.geometries.forEach((g) => this.trackGeo(g));
+      this.batches.push(batch);
+    }
 
     // Build 6 collectible secret crates across the open world
     this.buildSecretCrates();
@@ -1260,6 +1269,8 @@ export class OpenWorldExpansion {
         }
       }
     }
+
+    for (const batch of this.batches) batch.updateDetailVisibility(px, pz);
 
     // Animate uncollected secret crates & hide collected ones
     const collected = save.collectedSecretIds ?? [];

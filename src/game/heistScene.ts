@@ -54,6 +54,8 @@ export class HeistScene {
   private readonly houses = new Map<string, House>();
   private readonly mask: THREE.Mesh;
   private readonly plateCovers = new THREE.Group();
+  private readonly materials = new Map<number, THREE.MeshStandardMaterial>();
+  private readonly unitBox = new THREE.BoxGeometry(1, 1, 1);
 
   constructor(private readonly colliders: AABB[], private readonly emit: (e: HeistEvent) => void) {
     const isRoad = (x: number, z: number) => getSurfaceType(x, z) !== 'offroad';
@@ -85,10 +87,13 @@ export class HeistScene {
   }
 
   private box(x: number, y: number, z: number, w: number, h: number, d: number, color: number, solid = false): THREE.Mesh {
-    const m = new THREE.Mesh(
-      new THREE.BoxGeometry(w, h, d),
-      new THREE.MeshStandardMaterial({ color, roughness: 0.82 })
-    );
+    let material = this.materials.get(color);
+    if (!material) {
+      material = new THREE.MeshStandardMaterial({ color, roughness: 0.82 });
+      this.materials.set(color, material);
+    }
+    const m = new THREE.Mesh(this.unitBox, material);
+    m.scale.set(w, h, d);
     const gy = groundHeightAt(x, z);
     m.position.set(x, gy + y, z);
     m.receiveShadow = true;

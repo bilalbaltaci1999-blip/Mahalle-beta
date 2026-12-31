@@ -5870,9 +5870,9 @@ export class GameEngine {
       this.flushSaveState(true);
     }
 
-    // Throttled HUD snapshot to React (10Hz mobile / 15Hz desktop for smoother FPS)
+    // HUD her yayında tüm arayüzü yeniden çizdirir; 7Hz mobil / 10Hz masaüstü yeterli.
     this.hudEmitAccum += dt;
-    const hudInterval = this.isMobile ? 0.1 : 0.067;
+    const hudInterval = this.isMobile ? 0.14 : 0.1;
     if (this.hudEmitAccum >= hudInterval) {
       this.hudEmitAccum = 0;
       this.onHudUpdate({
