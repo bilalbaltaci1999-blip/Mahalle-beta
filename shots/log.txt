@@ -1,9 +1,0 @@
-places: [["garaj",-68,71,3.141592653589793],["job_tefeci",162,-84,3.141592653589793],["job_muteahhit",-194,28,3.141592653589793],["job_baron",76,-170,3.141592653589793],["meydan",0,30,3.141592653589793],["sanayi",-112,30,3.141592653589793],["koy",318,-20,3.141592653589793],["villalar",270,-312,1.5707963267948966]]
-garaj draw calls: 554
-job_tefeci draw calls: 275
-job_muteahhit draw calls: 2892
-job_baron draw calls: 2416
-meydan draw calls: 4521
-sanayi draw calls: 3426
-koy draw calls: 2056
-villalar draw calls: 203

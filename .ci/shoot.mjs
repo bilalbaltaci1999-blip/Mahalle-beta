@@ -12,6 +12,8 @@ const shot = async (name, wait = 2500) => {
     await page.waitForTimeout(wait);
     const btn = page.getByRole('button', { name: /Oyuna Geç|Kaldığım Yerden/ });
     if (await btn.count()) { await btn.first().click({ force: true }); await page.waitForTimeout(3000); }
+    const gift = page.getByRole('button', { name: /ÖDÜLÜ AL/i });
+    if (await gift.count()) { await gift.first().click({ force: true }); await page.waitForTimeout(1500); await page.evaluate(() => window.__screen('playing')); await page.waitForTimeout(1500); }
     await page.screenshot({ path: `${out}/${name}.jpg`, type: 'jpeg', quality: 70, timeout: 90000 });
   } catch (e) { log.push(name + ': ' + e.message); }
 };
@@ -40,6 +42,48 @@ try {
     await shot(`04-${name}`, 6000);
     log.push(name + ' draw calls: ' + (await page.evaluate(() => window.__engine.renderer.info.render.calls)));
   }
+  // Karakter yakın çekimleri: kamerayı oyuncunun çevresine sabitle
+  await page.evaluate(() => {
+    const e = window.__engine;
+    e.teleportToHouse({ x: 0, z: 30, rotY: 0 });
+    const orig = e.renderFrame.bind(e);
+    e.renderFrame = () => {
+      if (window.__angle !== undefined) {
+        const p = e.playerState, a = p.rotY + window.__angle;
+        e.camera.position.set(p.x + Math.sin(a) * 3, p.y + 1.45, p.z + Math.cos(a) * 3);
+        e.camera.lookAt(p.x, p.y + 0.95, p.z);
+      }
+      orig();
+    };
+  });
+  const view = async (name, angle, wait = 3000) => {
+    await page.evaluate((a) => (window.__angle = a), angle);
+    await shot(name, wait);
+  };
+  await view('05-on', 0);
+  await view('05-yan', Math.PI / 2);
+  await view('05-arka', Math.PI);
+  await page.keyboard.down('KeyW');
+  await view('06-yurume', Math.PI / 2, 1500);
+  await view('06-yurume-on', 0.3, 700);
+  await page.keyboard.down('ShiftLeft');
+  await view('06-kosma', Math.PI / 2, 1200);
+  await page.keyboard.up('ShiftLeft');
+  await page.keyboard.up('KeyW');
+  await page.keyboard.press('Space');
+  await view('06-ziplama', 0.5, 250);
+  await page.evaluate(() => (window.__engine.heistScene.mask.visible = true));
+  await view('07-maske', 0.3);
+  await page.evaluate(() => {
+    const e = window.__engine;
+    e.heistScene.mask.visible = false;
+    e.bikeState.x = e.playerState.x + 1; e.bikeState.z = e.playerState.z;
+  });
+  await page.keyboard.press('KeyF');
+  await view('08-motor-yan', Math.PI / 2, 5000);
+  await view('08-motor-on', 0.5);
+  log.push('glb: ' + (await page.evaluate(() => !!window.__engine.scene.getObjectByName('player_model'))));
+  await page.evaluate(() => (window.__angle = undefined));
 } catch (e) { log.push('fatal: ' + e.message); }
 fs.writeFileSync(`${out}/log.txt`, log.join('\n'));
 await browser.close();
