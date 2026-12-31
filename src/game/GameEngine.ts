@@ -33,6 +33,7 @@ import { GarageShowroom, GarageStageBounds } from './garageShowroom';
 import { MissionManager } from './missions';
 import { WorldSystemsManager } from './worldSystems';
 import { OpenWorldExpansion } from './openWorldExpansion';
+import { HeistEvent, HeistScene } from './heistScene';
 import {
   buildCharacterModel,
   buildMotorcycleModel,
@@ -134,6 +135,7 @@ export class GameEngine {
   private missions: MissionManager;
   private worldSystems: WorldSystemsManager;
   private openWorld: OpenWorldExpansion;
+  private heistScene!: HeistScene;
   public audio: GameAudioEngine;
 
   private saveData: SaveData;
@@ -625,6 +627,9 @@ export class GameEngine {
     this.scene.add(this.worldSystems.parcelMesh);
 
     this.openWorld = new OpenWorldExpansion(this.world.colliders);
+    // Boş arsa araması için tüm dünya çarpışmaları eklendikten sonra kurulmalı.
+    this.heistScene = new HeistScene(this.world.colliders, (e) => this.handleHeistEvent(e));
+    this.scene.add(this.heistScene.root);
     this.scene.add(this.openWorld.root);
 
     // Spawn Player & Active Motorcycle near Yıldız Bakkal / Central Ave
@@ -690,6 +695,9 @@ export class GameEngine {
     this.bikeRig.headlightBeamAnchor.add(this.headlightBeamMesh);
     this.bikeRig.riderSeatAnchor.add(this.playerRig.root);
     this.playerRig.root.position.set(0, 0, 0);
+    const spot = this.heistScene.vanSpot;
+    const van = spot ? this.worldSystems.addHeistVan(spot.x, spot.z, spot.rotY) : null;
+    this.heistScene.attach(this.playerRig.root, van);
 
     // Pillion passenger anchor seated flush & centered on every motorcycle rear passenger pad
     this.pillionAnchor.position.set(0, 0.035, -0.3);
@@ -3499,6 +3507,41 @@ export class GameEngine {
     };
   }
 
+  private handleHeistEvent(e: HeistEvent): void {
+    if (e.kind === 'notify') this.notify(e.text, e.tone);
+    else if (e.kind === 'waypoint') this.setCustomWaypoint(e.point);
+    else if (e.kind === 'wanted') {
+      this.ai.addWantedHeat(e.level, e.x, e.z);
+      this.ai.spawnZabitaSquad(e.x, e.z);
+      this.audio.playAlarmSiren();
+    } else {
+      const res = applyXpGain(
+        {
+          ...this.saveData,
+          money: this.saveData.money + e.money,
+          totalHeistLoot: (this.saveData.totalHeistLoot ?? 0) + e.money,
+          heistStoryDone: (this.saveData.heistStoryDone ?? 0) + 1,
+        },
+        120
+      );
+      this.saveData = res.next;
+      this.onSaveChange(this.saveData);
+      this.persistSave(this.saveData);
+      this.audio.playHeistSuccess();
+      this.notify(`${e.title} tamamlandı! +${e.money} ₺ · +120 XP`, 'success');
+    }
+  }
+
+  public resolveHeistPick(success: boolean): void {
+    if (success) this.audio.playUiClick();
+    else this.triggerHaptic(35);
+    this.heistScene.resolvePick(success);
+  }
+
+  public cancelHeistPick(): void {
+    this.heistScene.cancelPick();
+  }
+
   private findNearestInteraction(): InteractionPrompt | null {
     if (this.isSleeping || this.transitionTargetApt || this.screen !== 'playing') return null;
     if (this.isSitting) {
@@ -3526,6 +3569,11 @@ export class GameEngine {
     const px = this.playerState.onBike ? this.bikeState.x : this.playerState.x;
     const py = this.playerState.onBike ? this.bikeState.y : this.playerState.y;
     const pz = this.playerState.onBike ? this.bikeState.z : this.playerState.z;
+
+    const storyPrompt = this.heistScene.findPrompt(
+      px, pz, this.playerState.onBike || this.inCar || this.inTaxi, this.timeOfDay, this.saveData.heistStoryDone ?? 0
+    );
+    if (storyPrompt) return storyPrompt;
 
     const wsPrompt = this.worldSystems.findInteraction(px, pz, this.playerState.onBike, this.saveData);
     if (wsPrompt) return wsPrompt;
@@ -3983,6 +4031,8 @@ export class GameEngine {
       } else {
         this.notify(res.message, 'warn');
       }
+    } else if (prompt.type === 'heist_story') {
+      this.heistScene.interact(prompt.id, this.saveData.heistStoryDone ?? 0);
     } else if (prompt.type === 'heist_target' && prompt.heistId) {
       const res = this.worldSystems.tryStartHeist(prompt.heistId, this.saveData);
       this.notify(res.message, res.ok ? 'warn' : 'info');
@@ -5191,6 +5241,9 @@ export class GameEngine {
       this.playerState.rotY = wsRes.activeCarPos.rotY;
     }
 
+    if (this.isDead || this.jailState) this.heistScene.fail();
+    else this.heistScene.update(this.playerState.x, this.playerState.z, this.inCar);
+
     // Update regional LOD streaming & collectible secret crates
     this.openWorld.update(dt, px, pz, this.saveData);
 
@@ -5817,9 +5870,9 @@ export class GameEngine {
       this.flushSaveState(true);
     }
 
-    // Throttled HUD snapshot to React (10Hz mobile / 15Hz desktop for smoother FPS)
+    // HUD her yayında tüm arayüzü yeniden çizdirir; 7Hz mobil / 10Hz masaüstü yeterli.
     this.hudEmitAccum += dt;
-    const hudInterval = this.isMobile ? 0.1 : 0.067;
+    const hudInterval = this.isMobile ? 0.14 : 0.1;
     if (this.hudEmitAccum >= hudInterval) {
       this.hudEmitAccum = 0;
       this.onHudUpdate({
@@ -5948,6 +6001,7 @@ export class GameEngine {
         defneOnBike: this.defneOnBike,
         defneRoutineLabel: this.defneOnBike ? 'Motorunda' : this.worldSystems.getDefneRoutineLabel(),
         inCar: this.inCar,
+        heistStory: this.heistScene.getHud(),
         activeCarLabel: this.worldSystems.getActiveCar()?.name,
         ...this.worldSystems.getHudReadouts(px, pz, this.saveData),
         worldPins: this.worldSystems.getWorldPins(this.saveData),
