@@ -550,6 +550,7 @@ export interface SaveData {
   starterQuestRewardedSteps?: number[];
   ownedBusinessIds?: string[];
   businessLastCollectAt?: number;
+  heistStoryDone?: number;
   turfControl?: Record<string, TurfDistrictState>;
   arrestCount?: number;
   totalHeistLoot?: number;
@@ -742,6 +743,7 @@ export interface InteractionPrompt {
     | 'courier_pickup'
     | 'courier_deliver'
     | 'heist_target'
+    | 'heist_story'
     | 'gang_raid'
     | 'car_toggle'
     | 'secret_crate'
@@ -885,6 +887,7 @@ export interface HudSnapshot {
     rewardMoney: number;
     targetPos: { x: number; z: number };
   } | null;
+  heistStory?: import('./heistScene').HeistHud | null;
   worldPins?: Array<{
     id: string;
     kind: 'courier_hub' | 'heist' | 'gang' | 'car';

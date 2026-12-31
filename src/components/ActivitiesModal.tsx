@@ -9,6 +9,8 @@ interface ActivitiesModalProps {
   weatherLabel: string;
   onClose: () => void;
   onReward: (money: number, xp: number, label: string, kind: 'fish' | 'penalty' | 'blackjack') => void;
+  /** Hakkı kullanır; beklemek gerekiyorsa kalan saniyeyi döndürür. */
+  onStartActivity: (kind: 'fish' | 'penalty') => number;
 }
 
 const drawCard = (): number => {
@@ -31,6 +33,7 @@ export const ActivitiesModal: React.FC<ActivitiesModalProps> = ({
   weatherLabel,
   onClose,
   onReward,
+  onStartActivity,
 }) => {
   const [tab, setTab] = useState<ActivityTab>('fishing');
 
@@ -50,6 +53,11 @@ export const ActivitiesModal: React.FC<ActivitiesModalProps> = ({
   }, [fishPhase, isRainy]);
 
   const handleCast = () => {
+    const left = onStartActivity('fish');
+    if (left > 0) {
+      setFishMsg(`Balıklar ürktü, ${left} sn sonra tekrar at.`);
+      return;
+    }
     setFishPhase('waiting');
     setFishMsg('Olta suda, şamandıra bekleniyor...');
   };
@@ -76,6 +84,11 @@ export const ActivitiesModal: React.FC<ActivitiesModalProps> = ({
   const [penMsg, setPenMsg] = useState('Köşeyi seç ve şutunu çek!');
   const [penScore, setPenScore] = useState(0);
   const handleKick = (corner: 'Sol' | 'Orta' | 'Sağ') => {
+    const left = onStartActivity('penalty');
+    if (left > 0) {
+      setPenMsg(`Kaleci hazırlanıyor, ${left} sn bekle.`);
+      return;
+    }
     const corners: Array<'Sol' | 'Orta' | 'Sağ'> = ['Sol', 'Orta', 'Sağ'];
     const keeper = corners[Math.floor(Math.random() * 3)];
     if (corner === keeper) {

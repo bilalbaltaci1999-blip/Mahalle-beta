@@ -263,6 +263,7 @@ export function createInitialSaveData(): SaveData {
     careerPath: 'resident',
     jobCooldowns: {},
     fishCaughtCount: 0,
+    heistStoryDone: 0,
     activitiesWon: 0,
     totalJobsEarned: 0,
     totalActivitiesEarned: 0,
@@ -792,7 +793,7 @@ export function validateSaveData(raw: unknown): SaveData {
     })(),
     jobCooldowns: (() => {
       const out: Record<string, number> = {};
-      const validJobs = new Set(JOB_GIGS.map((j) => j.id));
+      const validJobs = new Set([...JOB_GIGS.map((j) => j.id), 'activity_fish', 'activity_penalty']);
       if (obj.jobCooldowns && typeof obj.jobCooldowns === 'object' && !Array.isArray(obj.jobCooldowns)) {
         for (const [k, v] of Object.entries(obj.jobCooldowns as Record<string, unknown>)) {
           if (validJobs.has(k) && typeof v === 'number' && Number.isFinite(v) && v > 0) {
@@ -802,6 +803,7 @@ export function validateSaveData(raw: unknown): SaveData {
       }
       return out;
     })(),
+    heistStoryDone: Math.round(clampNumber(obj.heistStoryDone, 0, 999_999, 0)),
     fishCaughtCount: Math.round(clampNumber(obj.fishCaughtCount, 0, 999_999, 0)),
     activitiesWon: Math.round(clampNumber(obj.activitiesWon, 0, 999_999, 0)),
     totalJobsEarned: Math.round(clampNumber(obj.totalJobsEarned, 0, 999_999_999, 0)),

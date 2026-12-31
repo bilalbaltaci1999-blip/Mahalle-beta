@@ -624,6 +624,7 @@ export class WorldSystemsManager {
   private readonly patrolZabitas: PatrolZabita[] = [];
   public readonly cars: DrivableCar[] = [];
   public activeCarId: string | null = null;
+  private carResources!: CarSharedResources;
 
   private readonly pigeons: AmbientPigeon[] = [];
 
@@ -1045,6 +1046,8 @@ export class WorldSystemsManager {
       });
     }
 
+    this.carResources = sharedCarRes;
+
     // --- 6. AMBIENT GROUND PIGEONS REMOVED FOR PERFORMANCE ---
   }
 
@@ -1213,6 +1216,21 @@ export class WorldSystemsManager {
     if (d > 4.2) return { entered: false, exited: false, message: 'Araca biraz daha yaklaş.' };
     this.activeCarId = target.id;
     return { entered: true, exited: false, car: target, message: `${target.name} direksiyonuna geçtin.` };
+  }
+
+  public addHeistVan(x: number, z: number, rotY: number): THREE.Group {
+    const built = buildDrivableCarMesh('panelvan', 0x15171c, this.carResources);
+    const y = groundHeightAt(x, z);
+    built.root.position.set(x, y, z);
+    built.root.rotation.y = rotY;
+    this.root.add(built.root);
+    this.cars.push({
+      id: 'car_heist_van', name: 'Soygun Minibüsü', ...built,
+      x, y, z, rotY, speed: 0, steerAngle: 0, wheelSpin: 0, radius: 1.45,
+      maxSpeed: 24, accel: 13, brakeDecel: 22,
+    });
+    this.worldPinsDirty = true;
+    return built.root;
   }
 
   public getActiveCar(): DrivableCar | null {
