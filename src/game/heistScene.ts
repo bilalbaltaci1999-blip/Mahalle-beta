@@ -290,7 +290,7 @@ export class HeistScene {
     const door = this.piece(this.root, x, 1.25, z + 5, 2.4, 2.5, 0.18, 0x5c3d28, true);
     const doorCollider = this.colliders[this.colliders.length - 1];
     const panel = this.piece(this.root, x - 1.42, 1.3, z + 3.6, 0.1, 0.4, 0.3, 0xdc2626);
-    this.sign('VİLLA', 'ÖZEL MÜLK', x, 3.25, z + 5.2, 3);
+    this.sign('VİLLA', 'ÖZEL MÜLK', x + 4, 0.7, z + 12.2, 2.4);
 
     const at = (dx: number, y: number, dz: number) => new THREE.Vector3(x + dx, groundHeightAt(x + dx, z + dz) + y, z + dz);
     const spots = [
