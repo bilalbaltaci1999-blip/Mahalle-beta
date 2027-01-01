@@ -7,84 +7,97 @@ const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=sw
 const page = await browser.newPage({ viewport: { width: 932, height: 430 }, hasTouch: true, isMobile: true });
 page.on('pageerror', (e) => log.push('pageerror: ' + e.message));
 page.on('console', (m) => m.type() === 'error' && log.push('console: ' + m.text()));
-const shot = async (name, wait = 2500) => {
-  try {
-    await page.waitForTimeout(wait);
-    const btn = page.getByRole('button', { name: /Oyuna Geç|Kaldığım Yerden/ });
-    if (await btn.count()) { await btn.first().click({ force: true }); await page.waitForTimeout(3000); }
-    const gift = page.getByRole('button', { name: /ÖDÜLÜ AL/i });
-    if (await gift.count()) { await gift.first().click({ force: true }); await page.waitForTimeout(1500); const go = page.getByRole("button", { name: "Devam Et" }); if (await go.count()) await go.first().click({ force: true }); await page.waitForTimeout(800); await page.evaluate(() => window.__screen('playing')); await page.waitForTimeout(1500); }
-    await page.screenshot({ path: `${out}/${name}.jpg`, type: 'jpeg', quality: 70, timeout: 90000 });
-  } catch (e) { log.push(name + ': ' + e.message); }
+const popups = async () => {
+  for (const name of [/Oyuna Geç|Kaldığım Yerden/, /ÖDÜLÜ AL/i, /Devam Et/i]) {
+    const b = page.getByRole('button', { name });
+    if (await b.count()) { await b.first().click({ force: true, timeout: 5000 }).catch(() => {}); await page.waitForTimeout(1500); }
+  }
 };
+const shot = async (name, wait = 3000) => {
+  await page.waitForTimeout(wait);
+  await popups();
+  await page.screenshot({ path: `${out}/${name}.jpg`, type: 'jpeg', quality: 70, timeout: 90000 }).catch((e) => log.push(name + ': ' + e.message));
+};
+const ev = (fn, arg) => page.evaluate(fn, arg);
+const tp = (x, z, rotY = Math.PI) => ev(([x, z, rotY]) => { window.__engine.teleportToHouse({ x, z, rotY }); window.__engine.timeOfDay = 23.5 / 24; }, [x, z, rotY]);
+const state = async (label) => log.push(label + ' ' + (await ev(() => {
+  const e = window.__engine, h = e.heistScene, p = e.playerState, hud = h.getHud();
+  const pr = h.findPrompt(p.x, p.z, false, e.timeOfDay, 0, 0);
+  return JSON.stringify({ pos: [+p.x.toFixed(1), +p.z.toFixed(1)], prompt: pr && pr.id, stage: hud?.stage, loaded: hud?.loaded, value: hud?.lootValue, carry: hud?.carrying, susp: hud?.suspicion, money: e.saveData.money });
+})));
+const act = async (label) => {
+  await state(label);
+  await ev(() => { const e = window.__engine, h = e.heistScene, p = e.playerState; const pr = h.findPrompt(p.x, p.z, false, e.timeOfDay, 0, 0); if (pr) e.handleInteraction(pr); });
+  await page.waitForTimeout(700);
+};
+const talk = async () => { for (let i = 0; i < 4; i++) { await ev(() => window.__engine.advanceHeistDialog(true)); await page.waitForTimeout(200); } };
 try {
   await page.goto('http://localhost:3000', { timeout: 60000 });
   await page.waitForFunction(() => window.__engine, null, { timeout: 120000 });
-  await page.evaluate(() => window.__splash(false));
-  await shot('00-popup', 5000);
-  await shot('01-menu', 3000);
-  for (const s of ['garage', 'modify', 'settings']) {
-    await page.evaluate((s) => window.__screen(s), s);
-    await shot(`02-${s}`, 5000);
-  }
-  await page.evaluate(() => window.__screen('playing'));
-  await shot('03-start', 8000);
-  const places = await page.evaluate(() => {
-    const h = window.__engine.heistScene;
-    const list = [['garaj', h.garage?.x, h.garage ? h.garage.z + 13 : 0, Math.PI]];
-    for (const [id, v] of h.houses) list.push([id, v.x, v.z + 12, Math.PI]);
-    list.push(['meydan', 0, 30, Math.PI], ['sanayi', -112, 30, Math.PI], ['koy', 318, -20, Math.PI], ['villalar', 270, -312, Math.PI / 2]);
-    return list;
-  });
-  log.push('places: ' + JSON.stringify(places));
-  for (const [name, x, z, rotY] of places) {
-    if (x === undefined) continue;
-    await page.evaluate(([x, z, rotY]) => window.__engine.teleportToHouse({ x, z, rotY }), [x, z, rotY]);
-    await shot(`04-${name}`, 6000);
-    log.push(name + ' draw calls: ' + (await page.evaluate(() => window.__engine.renderer.info.render.calls)));
-  }
-  // Karakter yakın çekimleri: kamerayı oyuncunun çevresine sabitle
-  await page.evaluate(() => {
-    const e = window.__engine;
-    e.teleportToHouse({ x: 0, z: 30, rotY: 0 });
-    const orig = e.renderFrame.bind(e);
+  await ev(() => window.__splash(false));
+  await page.waitForTimeout(5000);
+  await popups();
+  await ev(() => window.__screen('playing'));
+  await page.waitForTimeout(6000);
+  await popups();
+  const info = await ev(() => { const h = window.__engine.heistScene; return { garage: h.garage, yasar: h.yasar, villa: h.villa && { x: h.villa.x, z: h.villa.z }, van: h.van && { x: h.van.position.x, z: h.van.position.z, r: h.van.rotation.y } }; });
+  log.push(JSON.stringify(info));
+  const { yasar, villa, van } = info;
+  const rear = { x: van.x - Math.sin(van.r) * 2.9, z: van.z - Math.cos(van.r) * 2.9 };
+
+  await tp(yasar.x, yasar.z + 2);
+  await shot('01-garaj', 6000);
+  await act('yasar');
+  await shot('02-diyalog', 1500);
+  await talk();
+  await tp(rear.x, rear.z - 0.8, 0);
+  for (let i = 0; i < 4; i++) await act('prep' + i);
+  await talk();
+  await shot('03-hazirlik', 4000);
+
+  await tp(villa.x, villa.z + 13);
+  await shot('04-villa-dis', 7000);
+  await tp(villa.x, villa.z + 6.2);
+  await act('kapi');
+  await shot('05-maymuncuk', 1500);
+  await ev(() => { for (let i = 0; i < 4; i++) window.__engine.resolveHeistPick(true); });
+  await state('acildi');
+  await shot('06-kapi-acik', 5000);
+
+  // üstten görünüm
+  await ev(() => {
+    const e = window.__engine, v = e.heistScene.villa, orig = e.renderFrame.bind(e);
     e.renderFrame = () => {
-      if (window.__angle !== undefined) {
-        const p = e.playerState, a = p.rotY + window.__angle;
-        e.camera.position.set(p.x + Math.sin(a) * 3, p.y + 1.45, p.z + Math.cos(a) * 3);
-        e.camera.lookAt(p.x, p.y + 0.95, p.z);
-      }
+      if (window.__top) { e.camera.position.set(v.x, 30, v.z + 13); e.camera.lookAt(v.x, 0, v.z - 2); }
       orig();
     };
+    window.__top = true;
   });
-  const view = async (name, angle, wait = 3000) => {
-    await page.evaluate((a) => (window.__angle = a), angle);
-    await shot(name, wait);
-  };
-  await view('05-on', 0);
-  await view('05-yan', Math.PI / 2);
-  await view('05-arka', Math.PI);
-  await page.keyboard.down('KeyW');
-  await view('06-yurume', Math.PI / 2, 1500);
-  await view('06-yurume-on', 0.3, 700);
-  await page.keyboard.down('ShiftLeft');
-  await view('06-kosma', Math.PI / 2, 1200);
-  await page.keyboard.up('ShiftLeft');
-  await page.keyboard.up('KeyW');
-  await page.keyboard.press('Space');
-  await view('06-ziplama', 0.5, 250);
-  await page.evaluate(() => (window.__engine.heistScene.mask.visible = true));
-  await view('07-maske', 0.3);
-  await page.evaluate(() => {
-    const e = window.__engine;
-    e.heistScene.mask.visible = false;
-    e.bikeState.x = e.playerState.x + 1; e.bikeState.z = e.playerState.z;
-  });
-  await page.keyboard.press('KeyF');
-  await view('08-motor-yan', Math.PI / 2, 5000);
-  await view('08-motor-on', 0.5);
-  log.push('glb: ' + (await page.evaluate(() => !!window.__engine.scene.getObjectByName('player_model'))));
-  await page.evaluate(() => (window.__angle = undefined));
+  await shot('07-ustten', 4000);
+  await ev(() => (window.__top = false));
+
+  await tp(villa.x - 1.4, villa.z + 3.8);
+  await act('alarm');
+  await tp(villa.x, villa.z + 1.8);
+  await shot('08-iceride', 5000);
+
+  // her eşyayı gerçek etkileşimle al ve bagaja yükle
+  const items = await ev(() => window.__engine.heistScene.loot.map((l) => ({ id: l.id, x: l.mesh.position.x, z: l.mesh.position.z })));
+  log.push('items ' + JSON.stringify(items));
+  for (let i = 0; i < 2; i++) {
+    const it = items[i];
+    await tp(it.x, it.z + 1.0);
+    await act('al-' + it.id);
+    if (i === 0) await shot('09-tasima', 4000);
+    await tp(rear.x, rear.z - 0.8, 0);
+    await act('yukle-' + it.id);
+  }
+  await shot('10-bagaj', 2000);
+  await tp(yasar.x, yasar.z + 1.6);
+  await act('teslim');
+  await page.waitForTimeout(1000);
+  await state('sonra');
+  await shot('11-teslim', 1500);
 } catch (e) { log.push('fatal: ' + e.message); }
 fs.writeFileSync(`${out}/log.txt`, log.join('\n'));
 await browser.close();
