@@ -202,11 +202,10 @@ export class HeistScene {
     this.piece(g, x, 1.8, z - 6, 12, 3.6, 0.4, 0x374151, true);
     this.piece(g, x - 6, 1.8, z - 2, 0.4, 3.6, 8, 0x374151, true);
     this.piece(g, x + 6, 1.8, z - 2, 0.4, 3.6, 8, 0x374151, true);
-    this.piece(g, x, 3.75, z - 2, 12.6, 0.3, 8.6, 0x1f2937);
     this.piece(g, x - 3.5, 0.5, z - 5, 3, 1, 1, 0x78350f, true);
     for (let i = 0; i < 4; i++) this.piece(g, x - 4.4 + i * 0.6, 1.15, z - 5, 0.4, 0.28, 0.4, [0xdc2626, 0x2563eb, 0x9ca3af, 0xd97706][i]);
     for (let i = 0; i < 3; i++) this.piece(g, x + 5, 0.22 + i * 0.4, z - 4.8, 1, 0.38, 1, 0x18181b, false, this.unitCyl);
-    this.sign('YAŞAR\'IN GARAJI', 'OTO & BOYA', x, 3.2, z + 2.35, 7);
+    this.sign('YAŞAR\'IN GARAJI', 'OTO & BOYA', x, 2.8, z - 5.75, 7);
     this.yasar = { x: x - 2.5, z: z - 2.5 };
     this.npc(makeNpc, this.yasar.x, this.yasar.z, 0, '#3f3f46', '#1f2937', { hairColor: '#9ca3af', hairStyle: 'buzz', buildScale: 1.12, faceVariant: 2 });
     this.npc(makeNpc, x + 4, z + 3.5, -Math.PI / 2, '#7c2d12', '#111827', { hairStyle: 'cap', capColor: '#111827', faceVariant: 4 });
