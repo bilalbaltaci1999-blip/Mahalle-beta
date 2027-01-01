@@ -1,2 +1,0 @@
-draw 675 tri 212701
-breakdown [["Group#1802",6436],["Group#13",207],["Group#6",156],["Group#3",143],["Group#20",126],["OpenWorldExpansion#17",96],["Group#2",67],["Mesh#0",1],["HemisphereLight#0",0],["DirectionalLight#0",0],["Object3D#0",0],["Group#1",0],["Points#0",0]]

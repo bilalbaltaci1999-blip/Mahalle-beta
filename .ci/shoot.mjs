@@ -24,44 +24,28 @@ try {
   await ev(() => window.__splash(false));
   await page.waitForTimeout(5000);
   await popups();
-  for (const s of ['garage', 'modify', 'clothing', 'wardrobe', 'menu']) { await ev((s) => window.__screen(s), s); await shot(`00-${s}`, 5000); }
   await ev(() => window.__screen('playing'));
   await page.waitForTimeout(6000);
   await popups();
-  await ev(() => {
-    const e = window.__engine;
-    e.teleportToHouse({ x: 0, z: 30, rotY: 0 });
-    const orig = e.renderFrame.bind(e);
-    e.renderFrame = () => {
-      if (window.__angle !== undefined) {
-        const p = e.playerState, a = p.rotY + window.__angle, d = window.__dist || 3;
-        e.camera.position.set(p.x + Math.sin(a) * d, p.y + 1.4, p.z + Math.cos(a) * d);
-        e.camera.lookAt(p.x, p.y + 0.9, p.z);
-      }
-      orig();
-    };
-  });
-  const view = async (name, angle, wait = 3000) => { await ev((a) => (window.__angle = a), angle); await shot(name, wait); };
-  await view('1-motor-yan', Math.PI / 2, 6000);
-  await view('2-motor-on', 0.6);
-  await view('3-motor-arka', Math.PI + 0.5);
-  await ev(() => window.__engine.dismountBike());
-  await view('4-yaya-on', 0, 5000);
-  await view('5-yaya-yan', Math.PI / 2);
-  await view('6-yaya-arka', Math.PI);
-  await ev(() => { window.__angle = undefined; });
-  await shot('7-normal', 3000);
-  log.push('draw ' + (await ev(() => { const r = window.__engine.renderer.info.render; return r.calls + ' tri ' + r.triangles; })));
-  log.push('breakdown ' + (await ev(() => {
-    const e = window.__engine, m = {};
-    for (const child of e.scene.children) {
-      let n = 0;
-      child.traverseVisible((o) => { if (o.isMesh || o.isSprite || o.isPoints || o.isLine) n++; });
-      const k = (child.name || child.type) + '#' + child.children.length;
-      m[k] = (m[k] || 0) + n;
-    }
-    return JSON.stringify(Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 15));
-  })));
+  await ev(() => window.__engine.teleportToHouse({ x: 0, z: 30, rotY: Math.PI }));
+  await shot('meydan', 8000);
+  log.push(await ev(() => {
+    const e = window.__engine, w = e.world.group, sig = (m) => [m.type, m.color?.getHex(), m.map?.uuid, m.emissive?.getHex(), m.roughness, m.metalness, m.transparent, m.opacity, m.side].join();
+    const mats = new Set(), sigs = new Set(), t = {};
+    let merged = 0, loose = 0;
+    const inc = (k) => (t[k] = (t[k] || 0) + 1);
+    w.traverseVisible((o) => {
+      if (!o.isMesh) return;
+      const m = Array.isArray(o.material) ? o.material[0] : o.material;
+      mats.add(m.uuid); sigs.add(sig(m));
+      if (o.matrixAutoUpdate === false) { merged++; return; }
+      loose++;
+      let top = o; while (top.parent !== w) top = top.parent;
+      inc((top === o ? 'direct' : 'under ' + (top.name || top.type) + ' n=' + top.children.length) + (m.transparent ? ' transp' : '') + (Array.isArray(o.material) ? ' multi' : '') + (o.isInstancedMesh ? ' inst' : '') + (o.isSkinnedMesh ? ' skin' : ''));
+    });
+    const r = e.renderer.info.render;
+    return JSON.stringify({ calls: r.calls, tris: r.triangles, merged, loose, mats: mats.size, sigs: sigs.size, top: Object.entries(t).sort((a, b) => b[1] - a[1]).slice(0, 30) });
+  }));
 } catch (e) { log.push('fatal: ' + e.message); }
 fs.writeFileSync(`${out}/log.txt`, log.join('\n'));
 await browser.close();
