@@ -6,45 +6,91 @@ export type HeistStage = 'idle' | 'prep' | 'drive' | 'pick' | 'loot' | 'return';
 export interface HeistJob {
   id: string;
   title: string;
-  brief: string;
+  brief: string[];
   pins: number;
   wanted: number;
-  anchor: { x: number; z: number };
-  loot: Array<{ name: string; value: number }>;
+}
+
+export interface LootSpec {
+  id: string;
+  name: string;
+  weightKg: number;
+  min: number;
+  max: number;
+  size: [number, number, number];
+  color: number;
 }
 
 export const HEIST_JOBS: HeistJob[] = [
   {
     id: 'job_tefeci',
-    title: '1. Bölüm: Tefecinin Evi',
-    brief: 'Usta: "Tefeci Rıza esnafın senetlerini evinde tutuyor. Gir, ne bulursan al, sessizce dön."',
+    title: 'Villa 1: Tefecinin Evi',
+    brief: [
+      'Tefeci Rıza esnafın senetlerini villasında tutuyor, kendisi de orada uyuyor.',
+      'Bıçkın Ramo direksiyonda. Maske, eldiven, alet çantası: hazırlıksız çıkmak yok.',
+      'Koşarsan uyanır. Alarm panelini kapının dibinde bulursun.',
+    ],
     pins: 2,
     wanted: 1,
-    anchor: { x: 170, z: -60 },
-    loot: [{ name: 'Senet Kutusu', value: 600 }, { name: 'Eski Televizyon', value: 350 }, { name: 'Saat', value: 450 }],
   },
   {
     id: 'job_muteahhit',
-    title: '2. Bölüm: Müteahhidin Kasası',
-    brief: 'Usta: "Rıza yalnız değilmiş. Ortağı müteahhit, paranın izini saklıyor."',
+    title: 'Villa 2: Müteahhidin Serveti',
+    brief: ['Rıza yalnız değilmiş, ortağı müteahhit yeni mal yığmış.', 'Kilit daha sağlam, sessiz ol.'],
     pins: 3,
     wanted: 2,
-    anchor: { x: -170, z: 60 },
-    loot: [{ name: 'Laptop', value: 900 }, { name: 'Tablo', value: 700 }, { name: 'Para Çantası', value: 1100 }],
   },
   {
     id: 'job_baron',
-    title: '3. Bölüm: Büyük Hesap',
-    brief: 'Usta: "Son iş. Mahalleyi satmaya kalkan adamın evi. Dikkatli ol, zabıta uyanık."',
+    title: 'Villa 3: Büyük Hesap',
+    brief: ['Son iş. Mahalleyi satmaya kalkan adamın malları.', 'Zabıta uyanık, oyalanma.'],
     pins: 4,
     wanted: 3,
-    anchor: { x: 60, z: -190 },
-    loot: [{ name: 'Tapu Dosyası', value: 1500 }, { name: 'Mücevher Kutusu', value: 1800 }, { name: 'Antika Vazo', value: 900 }],
   },
 ];
 
+export const LOOT: LootSpec[] = [
+  { id: 'vase', name: 'Antika Vazo', weightKg: 7, min: 900, max: 1500, size: [0.4, 0.7, 0.4], color: 0x2563eb },
+  { id: 'tablet', name: 'Tablet', weightKg: 1, min: 350, max: 550, size: [0.42, 0.05, 0.3], color: 0x111827 },
+  { id: 'jewel', name: 'Mücevher Kutusu', weightKg: 2, min: 1100, max: 1900, size: [0.35, 0.2, 0.28], color: 0x7f1d1d },
+  { id: 'camera', name: 'Kamera', weightKg: 2, min: 500, max: 850, size: [0.3, 0.22, 0.2], color: 0x27272a },
+  { id: 'watch', name: 'Saat', weightKg: 0.5, min: 700, max: 1300, size: [0.18, 0.1, 0.18], color: 0xeab308 },
+  { id: 'console', name: 'Oyun Konsolu', weightKg: 4, min: 450, max: 700, size: [0.45, 0.12, 0.34], color: 0xe5e7eb },
+  { id: 'tv', name: 'Televizyon', weightKg: 16, min: 800, max: 1200, size: [1.1, 0.65, 0.12], color: 0x09090b },
+  { id: 'painting', name: 'Yağlı Boya Tablo', weightKg: 5, min: 600, max: 1600, size: [0.8, 0.6, 0.08], color: 0x92400e },
+];
+
+export const LOOT_PER_RUN = 5;
+export const VILLA_COOLDOWN_SEC = 300;
+export const ALARM_DELAY_SEC = 18;
+
+export function rollLoot(rand: () => number = Math.random): Array<LootSpec & { value: number }> {
+  const pool = [...LOOT];
+  const out: Array<LootSpec & { value: number }> = [];
+  while (out.length < LOOT_PER_RUN && pool.length) {
+    const spec = pool.splice(Math.floor(rand() * pool.length), 1)[0];
+    out.push({ ...spec, value: Math.round((spec.min + rand() * (spec.max - spec.min)) / 10) * 10 });
+  }
+  return out;
+}
+
+/** Ağır eşya yürüyüşü yavaşlatır. */
+export function carrySpeed(weightKg: number): number {
+  return Math.max(0.45, 1 - weightKg * 0.032);
+}
+
+/** 0..1 şüphe; 1 olunca ev sahibi uyanır. */
+export function suspicionStep(current: number, distance: number, running: boolean, dt: number): number {
+  let rise = 0;
+  if (distance < 1.8) rise = 0.7;
+  else if (running && distance < 8) rise = 0.55;
+  else if (distance < 3.2) rise = 0.12;
+  return Math.max(0, Math.min(1, current + (rise > 0 ? rise : -0.08) * dt));
+}
+
 export const GARAGE_ANCHOR = { x: -60, z: 82 };
-export const JOB_OPEN_HOUR = 20;
+export const VILLA_ANCHORS = [{ x: 300, z: 70 }, { x: -300, z: 90 }, { x: 150, z: -320 }, { x: -200, z: -340 }];
+export const JOB_OPEN_HOUR = 23;
 export const JOB_CLOSE_HOUR = 4;
 export const PICK_TRIES = 3;
 

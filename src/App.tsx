@@ -2317,6 +2317,8 @@ export default function App() {
           heist={hud.heistStory}
           onPick={(ok) => engineRef.current?.resolveHeistPick(ok)}
           onCancelPick={() => engineRef.current?.cancelHeistPick()}
+          onDialog={(accept) => engineRef.current?.advanceHeistDialog(accept)}
+          onCloseDialog={() => engineRef.current?.closeHeistDialog()}
         />
       )}
 

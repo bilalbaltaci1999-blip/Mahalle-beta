@@ -793,7 +793,7 @@ export function validateSaveData(raw: unknown): SaveData {
     })(),
     jobCooldowns: (() => {
       const out: Record<string, number> = {};
-      const validJobs = new Set([...JOB_GIGS.map((j) => j.id), 'activity_fish', 'activity_penalty']);
+      const validJobs = new Set([...JOB_GIGS.map((j) => j.id), 'activity_fish', 'activity_penalty', 'heist_villa_story']);
       if (obj.jobCooldowns && typeof obj.jobCooldowns === 'object' && !Array.isArray(obj.jobCooldowns)) {
         for (const [k, v] of Object.entries(obj.jobCooldowns as Record<string, unknown>)) {
           if (validJobs.has(k) && typeof v === 'number' && Number.isFinite(v) && v > 0) {

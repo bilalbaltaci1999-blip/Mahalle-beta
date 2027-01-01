@@ -6,7 +6,9 @@ export const HeistOverlay: React.FC<{
   heist: HeistHud;
   onPick: (success: boolean) => void;
   onCancelPick: () => void;
-}> = ({ heist, onPick, onCancelPick }) => {
+  onDialog: (accept: boolean) => void;
+  onCloseDialog: () => void;
+}> = ({ heist, onPick, onCancelPick, onDialog, onCloseDialog }) => {
   const [pos, setPos] = useState(0);
   const posRef = useRef(0);
 
@@ -28,8 +30,30 @@ export const HeistOverlay: React.FC<{
       <div className="pointer-events-none fixed left-1/2 top-28 z-30 w-[min(92vw,360px)] -translate-x-1/2 rounded-xl border border-amber-400/30 bg-slate-950/80 px-3 py-2 text-center">
         <div className="text-[11px] font-black text-amber-300">{heist.title}</div>
         <div className="text-xs text-white">{heist.objective}</div>
-        {heist.lootValue > 0 && <div className="text-[11px] text-emerald-300">Çanta: {heist.lootValue} ₺</div>}
+        {heist.loaded > 0 && (
+          <div className="text-[11px] text-emerald-300">Bagaj: {heist.loaded} eşya · {heist.lootValue} ₺</div>
+        )}
+        {heist.carrying && <div className="text-[11px] text-sky-300">Elinde: {heist.carrying}</div>}
+        {heist.suspicion > 0.02 && (
+          <div className="mt-1 h-1.5 overflow-hidden rounded bg-slate-800">
+            <div className="h-full bg-red-500" style={{ width: `${heist.suspicion * 100}%` }} />
+          </div>
+        )}
       </div>
+      {heist.dialog && (
+        <div className="fixed bottom-24 left-1/2 z-50 w-[min(94vw,480px)] -translate-x-1/2 rounded-2xl border border-amber-400/30 bg-slate-950/95 p-3">
+          <div className="text-xs font-black text-amber-300">{heist.dialog.speaker}</div>
+          <p className="mt-1 text-sm text-white">{heist.dialog.text}</p>
+          <div className="mt-2 flex justify-end gap-2">
+            <button onClick={onCloseDialog} className="rounded-lg px-3 py-2 text-xs text-slate-400">
+              Kapat
+            </button>
+            <button onClick={() => onDialog(true)} className="rounded-lg bg-amber-500 px-4 py-2 text-xs font-black text-slate-950">
+              {!heist.dialog.last ? 'Devam' : heist.dialog.offer ? 'İşi Kabul Et' : 'Tamam'}
+            </button>
+          </div>
+        </div>
+      )}
       {heist.picking && (
         <div className="fixed left-1/2 top-1/2 z-50 w-[min(92vw,320px)] -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-white/15 bg-slate-900 p-4 text-center">
           <div className="text-sm font-black text-white">

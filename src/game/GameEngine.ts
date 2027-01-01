@@ -628,7 +628,11 @@ export class GameEngine {
 
     this.openWorld = new OpenWorldExpansion(this.world.colliders);
     // Boş arsa araması için tüm dünya çarpışmaları eklendikten sonra kurulmalı.
-    this.heistScene = new HeistScene(this.world.colliders, (e) => this.handleHeistEvent(e));
+    this.heistScene = new HeistScene(
+      this.world.colliders,
+      (e) => this.handleHeistEvent(e),
+      (clothing, look) => buildCharacterModel(clothing, this.contactTex, true, look)
+    );
     this.scene.add(this.heistScene.root);
     this.scene.add(this.openWorld.root);
 
@@ -697,7 +701,7 @@ export class GameEngine {
     this.playerRig.root.position.set(0, 0, 0);
     const spot = this.heistScene.vanSpot;
     const van = spot ? this.worldSystems.addHeistVan(spot.x, spot.z, spot.rotY) : null;
-    this.heistScene.attach(this.playerRig.root, van);
+    this.heistScene.attach(this.playerRig, van);
 
     // Pillion passenger anchor seated flush & centered on every motorcycle rear passenger pad
     this.pillionAnchor.position.set(0, 0.035, -0.3);
@@ -3521,7 +3525,18 @@ export class GameEngine {
     else if (e.kind === 'wanted') {
       this.ai.addWantedHeat(e.level, e.x, e.z);
       this.ai.spawnZabitaSquad(e.x, e.z);
-      this.audio.playAlarmSiren();
+    } else if (e.kind === 'sound') {
+      if (e.name === 'door') this.audio.playDoorSwing(true);
+      else if (e.name === 'alarm') this.audio.playAlarmSiren();
+      else if (e.name === 'talk') this.audio.playMessagePing();
+      else this.audio.playUiClick();
+    } else if (e.kind === 'cooldown') {
+      this.saveData = {
+        ...this.saveData,
+        jobCooldowns: { ...(this.saveData.jobCooldowns ?? {}), heist_villa_story: Date.now() },
+      };
+      this.onSaveChange(this.saveData);
+      this.persistSave(this.saveData);
     } else {
       const res = applyXpGain(
         {
@@ -3544,6 +3559,19 @@ export class GameEngine {
     if (success) this.audio.playUiClick();
     else this.triggerHaptic(35);
     this.heistScene.resolvePick(success);
+  }
+
+  public advanceHeistDialog(accept: boolean): void {
+    this.heistScene.advanceDialog(accept);
+  }
+
+  public closeHeistDialog(): void {
+    this.heistScene.closeDialog();
+  }
+
+  private heistCooldownLeft(): number {
+    const last = this.saveData.jobCooldowns?.heist_villa_story ?? 0;
+    return Math.max(0, Math.ceil(HeistScene.COOLDOWN_SEC - (Date.now() - last) / 1000));
   }
 
   public cancelHeistPick(): void {
@@ -3579,7 +3607,8 @@ export class GameEngine {
     const pz = this.playerState.onBike ? this.bikeState.z : this.playerState.z;
 
     const storyPrompt = this.heistScene.findPrompt(
-      px, pz, this.playerState.onBike || this.inCar || this.inTaxi, this.timeOfDay, this.saveData.heistStoryDone ?? 0
+      px, pz, this.playerState.onBike || this.inCar || this.inTaxi, this.timeOfDay, this.saveData.heistStoryDone ?? 0,
+      this.heistCooldownLeft()
     );
     if (storyPrompt) return storyPrompt;
 
@@ -4792,7 +4821,8 @@ export class GameEngine {
           }
         }
 
-        const moveScale = this.attackKind ? 0.34 : 1;
+        const carry = this.heistScene.getMoveScale();
+        const moveScale = (this.attackKind ? 0.34 : 1) * carry;
         const charInput: InputState =
           moveScale === 1
             ? this.input
@@ -5250,7 +5280,7 @@ export class GameEngine {
     }
 
     if (this.isDead || this.jailState) this.heistScene.fail();
-    else this.heistScene.update(this.playerState.x, this.playerState.z, this.inCar);
+    else this.heistScene.update(dt, this.playerState.x, this.playerState.z, this.inCar, this.timeOfDay, this.heistCooldownLeft());
 
     // Update regional LOD streaming & collectible secret crates
     this.openWorld.update(dt, px, pz, this.saveData);
