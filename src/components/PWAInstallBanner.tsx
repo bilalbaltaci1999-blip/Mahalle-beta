@@ -665,7 +665,7 @@ export const ChangelogModal: React.FC<{
           {activeTab === 'current' ? (
             <>
               {activeRelease.summary && (
-                <p className="rounded-xl border border-white/10 bg-slate-900/75 px-3.5 py-2 text-[11px] sm:text-xs leading-snug text-slate-200 line-clamp-2">
+                <p className="rounded-xl border border-white/10 bg-slate-900/75 px-3.5 py-2 text-[11px] sm:text-xs leading-snug text-slate-200 shrink-0">
                   {activeRelease.summary}
                 </p>
               )}
