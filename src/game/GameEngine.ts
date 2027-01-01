@@ -3607,7 +3607,7 @@ export class GameEngine {
     const pz = this.playerState.onBike ? this.bikeState.z : this.playerState.z;
 
     const storyPrompt = this.heistScene.findPrompt(
-      px, pz, this.playerState.onBike || this.inCar || this.inTaxi, this.timeOfDay, this.saveData.heistStoryDone ?? 0,
+      px, pz, this.playerState.onBike || this.inCar || this.playerState.onBike || this.inTaxi, this.timeOfDay, this.saveData.heistStoryDone ?? 0,
       this.heistCooldownLeft()
     );
     if (storyPrompt) return storyPrompt;
