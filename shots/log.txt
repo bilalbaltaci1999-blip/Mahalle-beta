@@ -1,0 +1,16 @@
+{"garage":{"x":-68,"z":58},"yasar":{"x":-70.5,"z":55.5},"villa":{"x":272,"z":42},"van":{"x":-66.5,"z":62.5,"r":0}}
+yasar {"pos":[-70.5,57.5],"prompt":"hs_talk","money":2100}
+prep0 {"pos":[-66.5,58.8],"prompt":"hs_prep_mask","stage":"prep","loaded":0,"value":0,"carry":null,"susp":0,"money":2100}
+prep1 {"pos":[-66.5,58.8],"prompt":"hs_prep_gloves","stage":"prep","loaded":0,"value":0,"carry":null,"susp":0,"money":2100}
+prep2 {"pos":[-66.5,58.8],"prompt":"hs_prep_bag","stage":"prep","loaded":0,"value":0,"carry":null,"susp":0,"money":2100}
+prep3 {"pos":[-66.5,58.8],"prompt":"hs_prep_plate","stage":"prep","loaded":0,"value":0,"carry":null,"susp":0,"money":2100}
+kapi {"pos":[272,48.2],"prompt":"hs_pick","stage":"drive","loaded":0,"value":0,"carry":null,"susp":0,"money":2100}
+acildi {"pos":[272,48.2],"prompt":null,"stage":"loot","loaded":0,"value":0,"carry":null,"susp":0,"money":2100}
+alarm {"pos":[270.9,45.8],"prompt":"hs_alarm","stage":"loot","loaded":0,"value":0,"carry":null,"susp":0,"money":2100}
+items [{"id":"vase","x":265.8,"z":43.7},{"id":"jewel","x":275,"z":33.6},{"id":"console","x":280.4,"z":44.6},{"id":"tablet","x":272,"z":33.6},{"id":"watch","x":269.5,"z":34.2}]
+al-vase {"pos":[265.8,44.7],"prompt":"hs_take_vase","stage":"loot","loaded":0,"value":0,"carry":null,"susp":0,"money":2100}
+yukle-vase {"pos":[-66.5,58.8],"prompt":"hs_load","stage":"loot","loaded":0,"value":0,"carry":"Antika Vazo · 7 kg · 910 ₺","susp":0,"money":2100}
+al-jewel {"pos":[275,34.6],"prompt":"hs_take_jewel","stage":"return","loaded":1,"value":910,"carry":null,"susp":0,"money":2100}
+yukle-jewel {"pos":[-66.5,58.8],"prompt":"hs_load","stage":"return","loaded":1,"value":910,"carry":"Mücevher Kutusu · 2 kg · 1520 ₺","susp":0,"money":2100}
+teslim {"pos":[-70.5,57.1],"prompt":"hs_deliver","stage":"return","loaded":2,"value":2430,"carry":null,"susp":0,"money":2100}
+sonra {"pos":[-70.5,57.1],"prompt":null,"stage":"idle","loaded":0,"value":0,"carry":null,"susp":0,"money":4530}
