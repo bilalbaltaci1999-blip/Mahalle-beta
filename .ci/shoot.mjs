@@ -19,7 +19,7 @@ const shot = async (name, wait = 3000) => {
   await page.screenshot({ path: `${out}/${name}.jpg`, type: 'jpeg', quality: 70, timeout: 90000 }).catch((e) => log.push(name + ': ' + e.message));
 };
 const ev = (fn, arg) => page.evaluate(fn, arg);
-const tp = (x, z, rotY = Math.PI) => ev(([x, z, rotY]) => { window.__engine.teleportToHouse({ x, z, rotY }); window.__engine.timeOfDay = 23.5 / 24; }, [x, z, rotY]);
+const tp = (x, z, rotY = Math.PI) => ev(([x, z, rotY]) => { const e = window.__engine; e.teleportToHouse({ x, z, rotY }); if (e.playerState.onBike) e.dismountBike(); Object.assign(e.playerState, { x, z, rotY, speed: 0 }); e.timeOfDay = 23.5 / 24; }, [x, z, rotY]).then(() => page.waitForTimeout(1500));
 const state = async (label) => log.push(label + ' ' + (await ev(() => {
   const e = window.__engine, h = e.heistScene, p = e.playerState, hud = h.getHud();
   const pr = h.findPrompt(p.x, p.z, false, e.timeOfDay, 0, 0);
